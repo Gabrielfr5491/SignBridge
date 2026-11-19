@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Spike B — Avatar Audit &amp; Finger Rigging (Three.js)</title>
+  <style>
+    body { margin: 0; background: #0F111A; color: #E2E8F0; font-family: ui-monospace, monospace; }
+    .layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; padding: 16px; }
+    #avatar-container { width: 480px; height: 640px; background: #181B28; border-radius: 12px; overflow: hidden; }
+    pre { background: #181B28; padding: 16px; border-radius: 12px; overflow: auto; max-height: 608px; font-size: 12px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <div id="avatar-container"></div>
+    <pre id="output">Loading brunette-t.glb...</pre>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const ARKIT_52 = [
+      'eyeBlinkLeft', 'eyeBlinkRight', 'eyeLookDownLeft', 'eyeLookDownRight',
+      'eyeLookInLeft', 'eyeLookInRight', 'eyeLookOutLeft', 'eyeLookOutRight',
+      'eyeLookUpLeft', 'eyeLookUpRight', 'eyeSquintLeft', 'eyeSquintRight',
+      'eyeWideLeft', 'eyeWideRight', 'jawForward', 'jawLeft', 'jawRight', 'jawOpen',
+      'mouthClose', 'mouthFunnel', 'mouthPucker', 'mouthLeft', 'mouthRight',
+      'mouthSmileLeft', 'mouthSmileRight', 'mouthFrownLeft', 'mouthFrownRight',
+      'mouthDimpleLeft', 'mouthDimpleRight', 'mouthStretchLeft', 'mouthStretchRight',
+      'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower', 'mouthShrugUpper',
+      'mouthPressLeft', 'mouthPressRight', 'mouthLowerDownLeft', 'mouthLowerDownRight',
+      'mouthUpperUpLeft', 'mouthUpperUpRight', 'browDownLeft', 'browDownRight',
+      'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight',
+      'cheekPuff', 'cheekSquintLeft', 'cheekSquintRight',
+      'noseSneerLeft', 'noseSneerRight', 'tongueOut'
+    ];
+
+    const HAND_BONE_SUFFIXES = [
+      'Thumb1', 'Thumb2', 'Thumb3',
+      'Index1', 'Index2', 'Index3',
+      'Middle1', 'Middle2', 'Middle3',
+      'Ring1', 'Ring2', 'Ring3',
+      'Pinky1', 'Pinky2', 'Pinky3'
+    ];
+
+    const container = document.getElementById('avatar-container');
+    const output = document.getElementById('output');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#181B28');
+
+    const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 0.1, 20);
+    camera.position.set(0, 1.35, 1.8);
+    camera.lookAt(0, 1.25, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Three-point lighting
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
+    keyLight.position.set(1.5, 2.5, 2.0);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xa5b4fc, 1.0);
+    fillLight.position.set(-2.0, 1.5, 1.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+    rimLight.position.set(0.0, 2.2, -2.0);
+    scene.add(rimLight);
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+
+    const loader = new GLTFLoader();
+    loader.load('/spike-b-avatar/assets/brunette-t.glb', (gltf) => {
+      const root = gltf.scene;
+      scene.add(root);
+
+      const bones = new Map();
+      const morphMeshes = [];
+      const allMorphNames = new Set();
+
+      root.traverse((obj) => {
+        if (obj.isBone) {
+          bones.set(obj.name, obj);
+        }
+        if (obj.isMesh && obj.morphTargetDictionary && obj.morphTargetInfluences) {
+          const keys = Object.keys(obj.morphTargetDictionary);
+          keys.forEach((k) => allMorphNames.add(k));
+          morphMeshes.push({ name: obj.name, keys, mesh: obj });
+        }
+      });
+
+      const findBone = (suffix) =>
+        bones.get(suffix) ?? bones.get(`mixamorig${suffix}`) ?? null;
+
+      const leftHandBones = HAND_BONE_SUFFIXES.map((s) => ({
+        expected: `LeftHand${s}`,
+        found: findBone(`LeftHand${s}`)?.name ?? null,
+      }));
+      const rightHandBones = HAND_BONE_SUFFIXES.map((s) => ({
+        expected: `RightHand${s}`,
+        found: findBone(`RightHand${s}`)?.name ?? null,
+      }));
+
+      const missingLeftHand = leftHandBones.filter((b) => !b.found).map((b) => b.expected);
+      const missingRightHand = rightHandBones.filter((b) => !b.found).map((b) => b.expected);
+
+      const presentArkit = ARKIT_52.filter((name) => allMorphNames.has(name));
+      const missingArkit = ARKIT_52.filter((name) => !allMorphNames.has(name));
+
+      // Pose arm slightly forward & curl right index finger programmatically
+      const rightArm = findBone('RightArm');
+      const rightForeArm = findBone('RightForeArm');
+      const index1 = findBone('RightHandIndex1');
+      const index2 = findBone('RightHandIndex2');
+      const index3 = findBone('RightHandIndex3');
+
+      if (rightArm) rightArm.rotation.x = -0.5;
+      if (rightForeArm) rightForeArm.rotation.y = -0.6;
+
+      let fingerMoved = false;
+      let fingerAngleDeltaDeg = 0;
+      if (index1 && index2 && index3) {
+        const beforeQ = index1.quaternion.clone();
+        index1.rotation.z += 0.8;
+        index2.rotation.z += 0.9;
+        index3.rotation.z += 0.6;
+        index1.updateMatrixWorld(true);
+        fingerAngleDeltaDeg = THREE.MathUtils.radToDeg(beforeQ.angleTo(index1.quaternion));
+        fingerMoved = fingerAngleDeltaDeg > 10;
+      }
+
+      // Apply facial blendshapes programmatically
+      const appliedBlendshapes = {};
+      for (const { mesh } of morphMeshes) {
+        for (const [k, v] of [['jawOpen', 0.45], ['browDownLeft', 0.7], ['eyeSquintLeft', 0.6]]) {
+          const idx = mesh.morphTargetDictionary[k];
+          if (idx !== undefined) {
+            mesh.morphTargetInfluences[idx] = v;
+            appliedBlendshapes[k] = v;
+          }
+        }
+      }
+
+      // Measure render FPS over 60 animation frames
+      const frameTimes = [];
+      let last = performance.now();
+      let count = 0;
+
+      function tick(now) {
+        renderer.render(scene, camera);
+        frameTimes.push(now - last);
+        last = now;
+        count++;
+        if (count < 60) {
+          requestAnimationFrame(tick);
+        } else {
+          const valid = frameTimes.slice(1);
+          const avgMs = valid.reduce((a, b) => a + b, 0) / valid.length;
+          const result = {
+            status: 'ok',
+            totalBones: bones.size,
+            boneSample: Array.from(bones.keys()).slice(0, 20),
+            leftHandCount: leftHandBones.filter((b) => b.found).length,
+            rightHandCount: rightHandBones.filter((b) => b.found).length,
+            missingLeftHand,
+            missingRightHand,
+            morphMeshCount: morphMeshes.length,
+            totalUniqueMorphTargets: allMorphNames.size,
+            arkitPresentCount: presentArkit.length,
+            missingArkit,
+            allMorphNames: Array.from(allMorphNames),
+            fingerMoved,
+            fingerAngleDeltaDeg: Number(fingerAngleDeltaDeg.toFixed(3)),
+            appliedBlendshapes,
+            avgFrameMs: Number(avgMs.toFixed(2)),
+            approxFps: Number((1000 / avgMs).toFixed(1)),
+          };
+          window.__SPIKE_B_RESULT__ = result;
+          output.textContent = JSON.stringify(result, null, 2);
+          // Keep rendering gently
+          const keepAnimating = () => {
+            renderer.render(scene, camera);
+            requestAnimationFrame(keepAnimating);
+          };
+          requestAnimationFrame(keepAnimating);
+        }
+      }
+      requestAnimationFrame(tick);
+    }, undefined, (err) => {
+      const result = { status: 'error', error: String(err) };
+      window.__SPIKE_B_RESULT__ = result;
+      output.textContent = JSON.stringify(result, null, 2);
+    });
+  </script>
+</body>
+</html>
