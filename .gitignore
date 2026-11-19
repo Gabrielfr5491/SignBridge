@@ -11,6 +11,8 @@ BenchmarkDotNet.Artifacts/
 # Node / Angular
 node_modules/
 dist/
+coverage/
+frontend/coverage/
 .angular/
 npm-debug.log*
 yarn-error.log*

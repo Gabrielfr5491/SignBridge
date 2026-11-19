@@ -1,0 +1,14 @@
+{
+  "name": "signbridge-3d",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "lint": "npm --prefix frontend run lint",
+    "format:check": "npm --prefix frontend run format:check",
+    "format:write": "npm --prefix frontend run format:write",
+    "test:ci": "npm --prefix frontend run test:ci",
+    "build": "npm --prefix frontend run build"
+  }
+}
+

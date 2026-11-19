@@ -1,0 +1,48 @@
+name: SignBridge 3D CI
+
+on:
+  push:
+    branches: [main, 'feat/**', 'chore/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend:
+    name: .NET Clean Architecture Build & Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Restore
+        run: dotnet restore SignBridge.sln
+      - name: Build (Release, Warnings as Errors)
+        run: dotnet build SignBridge.sln -c Release --no-restore --nologo
+      - name: Test with coverage
+        run: dotnet test SignBridge.sln -c Release --no-build --collect:"XPlat Code Coverage" --nologo
+
+  frontend:
+    name: Angular 19 Strict Lint, Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Format check
+        run: npm run format:check
+      - name: Unit tests (CI + coverage)
+        run: npm run test:ci
+      - name: Production build
+        run: npm run build
+

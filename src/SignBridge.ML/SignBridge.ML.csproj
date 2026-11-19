@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\SignBridge.Core\SignBridge.Core.csproj" />
+  </ItemGroup>
+</Project>
+
