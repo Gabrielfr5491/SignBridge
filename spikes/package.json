@@ -1,0 +1,12 @@
+{
+  "name": "signbridge-spikes",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Etapa 0 feasibility spikes for SignBridge 3D",
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.2.3",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "0.187.0"
+  }
+}

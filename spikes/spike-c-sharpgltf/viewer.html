@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Spike C — SharpGLTF Output in Three.js</title>
+  <style>
+    body { margin: 0; background: #0F111A; color: #E2E8F0; font-family: ui-monospace, monospace; padding: 16px; }
+    .layout { display: grid; grid-template-columns: 480px 1fr; gap: 16px; }
+    #viewer { width: 480px; height: 480px; background: #181B28; border-radius: 12px; overflow: hidden; }
+    pre { background: #181B28; padding: 16px; border-radius: 12px; font-size: 13px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/addons/": "/node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div class="layout">
+    <div id="viewer"></div>
+    <pre id="output">Loading rotating-bone.glb...</pre>
+  </div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const container = document.getElementById('viewer');
+    const output = document.getElementById('output');
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#181B28');
+
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 20);
+    camera.position.set(0.8, 0.7, 2.2);
+    camera.lookAt(0, 0.55, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(480, 480);
+    container.appendChild(renderer.domElement);
+
+    const light1 = new THREE.DirectionalLight(0xffffff, 2.0);
+    light1.position.set(2, 3, 2);
+    scene.add(light1);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+    scene.add(new THREE.GridHelper(2, 10, 0x334155, 0x1e293b));
+
+    const loader = new GLTFLoader();
+    loader.load('/spike-c-sharpgltf/out/rotating-bone.glb', (gltf) => {
+      scene.add(gltf.scene);
+
+      const rotatingBone = gltf.scene.getObjectByName('RotatingBone');
+      const rootBone = gltf.scene.getObjectByName('RootBone');
+      const initialQ = rotatingBone.quaternion.clone();
+
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const clip = gltf.animations[0];
+      const action = mixer.clipAction(clip);
+      action.play();
+
+      // Advance to t = 0.5s (expected 90 degree rotation around Z)
+      mixer.update(0.5);
+      const angleAtHalfSecDeg = THREE.MathUtils.radToDeg(initialQ.angleTo(rotatingBone.quaternion));
+      renderer.render(scene, camera);
+
+      const result = {
+        status: 'ok',
+        animationCount: gltf.animations.length,
+        clipName: clip.name,
+        clipDurationSec: Number(clip.duration.toFixed(3)),
+        rootBoneFound: Boolean(rootBone),
+        rotatingBoneFound: Boolean(rotatingBone),
+        angleAtHalfSecDeg: Number(angleAtHalfSecDeg.toFixed(3)),
+        rotationVerified90Deg: Math.abs(angleAtHalfSecDeg - 90) < 1.0,
+      };
+      window.__SPIKE_C_RESULT__ = result;
+      output.textContent = JSON.stringify(result, null, 2);
+
+      let prev = performance.now();
+      function animate(now) {
+        const dt = (now - prev) / 1000;
+        prev = now;
+        mixer.update(dt);
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+      requestAnimationFrame(animate);
+    }, undefined, (err) => {
+      const result = { status: 'error', error: String(err) };
+      window.__SPIKE_C_RESULT__ = result;
+      output.textContent = JSON.stringify(result, null, 2);
+    });
+  </script>
+</body>
+</html>
