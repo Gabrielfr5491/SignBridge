@@ -1,13 +1,341 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  NgZone,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { AvatarStageComponent } from './avatar/avatar-stage.component';
+import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
+import { computeAverageFps, computePercentile } from './telemetry/telemetry.utils';
+import { SignHubService } from './transport/sign-hub.service';
+import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 
 @Component({
   selector: 'sb-root',
   standalone: true,
+  imports: [AvatarStageComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AppComponent {
+export class AppComponent implements OnInit, OnDestroy {
+  private readonly signHub = inject(SignHubService);
+  private readonly createWorker = inject(VISION_WORKER_FACTORY);
+  private readonly ngZone = inject(NgZone);
+
+  private readonly videoRef = viewChild<ElementRef<HTMLVideoElement>>('webcamVideo');
+  private readonly avatarStage = viewChild(AvatarStageComponent);
+
   readonly title = signal('SignBridge 3D');
-  readonly subtitleText = signal('Sistema pronto. Aguardando inicialização das próximas etapas.');
+  readonly connectionStatus = this.signHub.connectionStatus;
+  readonly workerStatus = signal('Aguardando inicialização');
+  readonly workerFps = signal(0);
+  readonly avatarFps = signal(0);
+  readonly lastRttMs = signal(0);
+  readonly p50RttMs = signal(0);
+  readonly p95RttMs = signal(0);
+  readonly e2eP50Ms = signal(0);
+  readonly e2eP95Ms = signal(0);
+  readonly framesReceivedByAvatar = signal(0);
+  readonly hasLeftHand = signal(false);
+  readonly isStreaming = signal(false);
+  readonly isMirrored = signal(true);
+  readonly subtitleText = signal(
+    'Walking skeleton pronto. Inicie a câmera para enviar quadros ao hub SignalR.',
+  );
+
+  private worker: Worker | null = null;
+  private workerReady = false;
+  private workerBusy = false;
+  private mediaStream: MediaStream | null = null;
+  private captureCanvas: OffscreenCanvas | null = null;
+  private captureCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private captureTimerId: number | null = null;
+  private pendingSentAtMs = 0;
+  private lastWorkerTickMs = 0;
+
+  private readonly rttSamples: number[] = [];
+  private readonly e2eSamples: number[] = [];
+  private readonly workerIntervals: number[] = [];
+  private totalWorkerResults = 0;
+  private readonly sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
+
+  ngOnInit(): void {
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('autostart') === '1') {
+      void this.startPipeline();
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.stopPipeline();
+    void this.signHub.disconnect();
+  }
+
+  toggleMirror(): void {
+    this.isMirrored.update((current) => !current);
+  }
+
+  onPulseLeftHand(): void {
+    this.avatarStage()?.pulseTestLeftHand();
+    this.framesReceivedByAvatar.set(this.avatarStage()?.framesReceived() ?? 0);
+    this.subtitleText.set('Pulso manual de mão esquerda aplicado no avatar 3D.');
+  }
+
+  async startPipeline(): Promise<void> {
+    if (this.isStreaming()) {
+      return;
+    }
+
+    this.subtitleText.set('Conectando ao hub SignalR e iniciando webcam/Worker...');
+
+    const apiBaseUrl = this.resolveApiBaseUrl();
+    try {
+      await this.signHub.connect(apiBaseUrl);
+    } catch {
+      this.subtitleText.set(
+        `Falha ao conectar ao hub SignalR em ${apiBaseUrl}. Verifique se SignBridge.Api está ativa.`,
+      );
+      return;
+    }
+
+    this.initWorker();
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.subtitleText.set('Navegador sem suporte a navigator.mediaDevices.getUserMedia.');
+      return;
+    }
+
+    try {
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        audio: false,
+      });
+
+      const video = this.videoRef()?.nativeElement;
+      if (video) {
+        video.srcObject = this.mediaStream;
+        await video.play();
+      }
+
+      this.isStreaming.set(true);
+      this.subtitleText.set('Pipeline ativo: webcam → Worker → SignalR MessagePack → Avatar 3D.');
+      this.scheduleCaptureLoop();
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.subtitleText.set(`Não foi possível acessar a webcam: ${reason}`);
+    }
+  }
+
+  stopPipeline(): void {
+    if (this.captureTimerId !== null) {
+      window.clearInterval(this.captureTimerId);
+      this.captureTimerId = null;
+    }
+
+    if (this.mediaStream) {
+      for (const track of this.mediaStream.getTracks()) {
+        track.stop();
+      }
+      this.mediaStream = null;
+    }
+
+    const video = this.videoRef()?.nativeElement;
+    if (video) {
+      video.srcObject = null;
+    }
+
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady = false;
+    this.workerBusy = false;
+    this.isStreaming.set(false);
+    this.subtitleText.set('Captura encerrada.');
+  }
+
+  onAvatarFpsChanged(fps: number): void {
+    this.avatarFps.set(fps);
+  }
+
+  private resolveApiBaseUrl(): string {
+    if (typeof window === 'undefined') {
+      return 'http://127.0.0.1:5050';
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    return params.get('api') ?? 'http://127.0.0.1:5050';
+  }
+
+  private initWorker(): void {
+    if (this.worker) {
+      return;
+    }
+
+    const created = this.createWorker();
+    if (!created) {
+      this.workerStatus.set('Indisponível neste ambiente');
+      return;
+    }
+
+    this.worker = created;
+    this.workerStatus.set('Inicializando MediaPipe...');
+
+    this.worker.onerror = (ev: ErrorEvent) => {
+      this.ngZone.run(() => {
+        this.workerStatus.set(`Erro no Worker: ${ev.message || 'falha de carregamento'}`);
+        this.workerBusy = false;
+      });
+    };
+
+    this.worker.onmessage = (event: MessageEvent<WorkerOutboundMessage>) => {
+      this.ngZone.run(() => {
+        const msg = event.data;
+        if (msg.type === 'READY') {
+          this.workerReady = true;
+          this.workerStatus.set(`Pronto (${msg.delegate})`);
+          return;
+        }
+
+        if (msg.type === 'INIT_ERROR') {
+          this.workerStatus.set(`Erro na inicialização: ${msg.error}`);
+          this.workerBusy = false;
+          return;
+        }
+
+        if (msg.type === 'DETECT_ERROR') {
+          this.workerBusy = false;
+          return;
+        }
+
+        if (msg.type === 'RESULT') {
+          this.recordWorkerFps();
+          void this.forwardPayloadToHub(msg.payload);
+        }
+      });
+    };
+
+    this.worker.postMessage({ type: 'INIT' });
+  }
+
+  private scheduleCaptureLoop(): void {
+    if (this.captureTimerId !== null) {
+      return;
+    }
+
+    this.captureTimerId = window.setInterval(() => {
+      this.captureAndDispatchFrame();
+    }, 33);
+  }
+
+  private captureAndDispatchFrame(): void {
+    if (!this.worker || !this.workerReady || this.workerBusy) {
+      return;
+    }
+
+    const video = this.videoRef()?.nativeElement;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      return;
+    }
+
+    if (typeof OffscreenCanvas === 'undefined') {
+      return;
+    }
+
+    if (
+      !this.captureCanvas ||
+      this.captureCanvas.width !== video.videoWidth ||
+      this.captureCanvas.height !== video.videoHeight
+    ) {
+      this.captureCanvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+      this.captureCtx = this.captureCanvas.getContext('2d');
+    }
+
+    if (!this.captureCtx || !this.captureCanvas) {
+      return;
+    }
+
+    this.captureCtx.drawImage(video, 0, 0, this.captureCanvas.width, this.captureCanvas.height);
+    const bitmap = this.captureCanvas.transferToImageBitmap();
+
+    this.workerBusy = true;
+    this.pendingSentAtMs = performance.now();
+    this.worker.postMessage(
+      {
+        type: 'FRAME',
+        bitmap,
+        timestampMs: this.pendingSentAtMs,
+        sessionId: this.sessionId,
+        sourceLanguage: 'LIBRAS-BR',
+        isMirrored: this.isMirrored(),
+      },
+      [bitmap],
+    );
+  }
+
+  private async forwardPayloadToHub(payload: HolisticFramePayload): Promise<void> {
+    this.totalWorkerResults++;
+    const hubSentAtMs = performance.now();
+    try {
+      const echo = await this.signHub.echoFrame(payload);
+      const hubRoundTripMs = performance.now() - hubSentAtMs;
+      const fullPipelineMs = performance.now() - this.pendingSentAtMs;
+
+      this.ngZone.run(() => {
+        this.recordHubRtt(hubRoundTripMs);
+        if (this.totalWorkerResults > 1) {
+          this.recordE2eLatency(fullPipelineMs);
+        }
+
+        this.hasLeftHand.set(echo.hasLeftHand);
+        const stage = this.avatarStage();
+        if (stage) {
+          stage.applyEcho(echo);
+          this.framesReceivedByAvatar.set(stage.framesReceived());
+        }
+      });
+    } catch {
+      // Keep pipeline resilient if a single frame drops during reconnect
+    } finally {
+      this.workerBusy = false;
+    }
+  }
+
+  private recordWorkerFps(): void {
+    const now = performance.now();
+    if (this.lastWorkerTickMs > 0) {
+      this.workerIntervals.push(now - this.lastWorkerTickMs);
+      if (this.workerIntervals.length > 30) {
+        this.workerIntervals.shift();
+      }
+      this.workerFps.set(computeAverageFps(this.workerIntervals));
+    }
+    this.lastWorkerTickMs = now;
+  }
+
+  private recordHubRtt(rttMs: number): void {
+    const rounded = Number(rttMs.toFixed(2));
+    this.lastRttMs.set(rounded);
+    this.rttSamples.push(rounded);
+    if (this.rttSamples.length > 100) {
+      this.rttSamples.shift();
+    }
+    this.p50RttMs.set(computePercentile(this.rttSamples, 0.5));
+    this.p95RttMs.set(computePercentile(this.rttSamples, 0.95));
+  }
+
+  private recordE2eLatency(e2eMs: number): void {
+    const rounded = Number(e2eMs.toFixed(2));
+    this.e2eSamples.push(rounded);
+    if (this.e2eSamples.length > 100) {
+      this.e2eSamples.shift();
+    }
+    this.e2eP50Ms.set(computePercentile(this.e2eSamples, 0.5));
+    this.e2eP95Ms.set(computePercentile(this.e2eSamples, 0.95));
+  }
 }

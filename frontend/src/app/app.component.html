@@ -1,13 +1,116 @@
 <a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
 
 <header class="sb-header">
-  <h1 class="sb-title">{{ title() }}</h1>
-  <span class="sb-badge">Etapa 1 · Fundação</span>
+  <div>
+    <h1 class="sb-title">{{ title() }}</h1>
+    <p class="sb-subtitle">Walking Skeleton · Webcam → Worker → SignalR MessagePack → Avatar 3D</p>
+  </div>
+  <span class="sb-badge" data-testid="connection-status">
+    @switch (connectionStatus()) {
+      @case ('connected') {
+        Conectado
+      }
+      @case ('connecting') {
+        Conectando...
+      }
+      @case ('reconnecting') {
+        Reconectando...
+      }
+      @case ('error') {
+        Erro de conexão
+      }
+      @default {
+        Desconectado
+      }
+    }
+  </span>
 </header>
 
 <main id="main-content" class="sb-main">
-  <section class="sb-stage" aria-label="Palco do avatar 3D">
-    <p class="sb-stage-placeholder">Container do Avatar 3D (#181B28)</p>
+  <section class="sb-panel" aria-label="Captura de vídeo e telemetria">
+    <div class="sb-video-box">
+      <video
+        #webcamVideo
+        autoplay
+        playsinline
+        muted
+        class="sb-video"
+        [class.sb-video-mirrored]="isMirrored()"
+        aria-label="Visualização da câmera"
+      ></video>
+    </div>
+
+    <div class="sb-controls">
+      <button
+        type="button"
+        class="sb-btn sb-btn-primary"
+        data-testid="start-btn"
+        [disabled]="isStreaming()"
+        (click)="startPipeline()"
+      >
+        Iniciar Câmera
+      </button>
+      <button
+        type="button"
+        class="sb-btn"
+        data-testid="stop-btn"
+        [disabled]="!isStreaming()"
+        (click)="stopPipeline()"
+      >
+        Parar
+      </button>
+      <button type="button" class="sb-btn" data-testid="pulse-btn" (click)="onPulseLeftHand()">
+        Testar Mão Esquerda
+      </button>
+      <label class="sb-checkbox">
+        <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
+        Espelho selfie (apenas visual)
+      </label>
+    </div>
+
+    <dl class="sb-telemetry">
+      <div>
+        <dt>Worker MediaPipe</dt>
+        <dd data-testid="worker-status">{{ workerStatus() }}</dd>
+      </div>
+      <div>
+        <dt>FPS Worker</dt>
+        <dd data-testid="worker-fps">{{ workerFps() }}</dd>
+      </div>
+      <div>
+        <dt>FPS Avatar</dt>
+        <dd data-testid="avatar-fps">{{ avatarFps() }}</dd>
+      </div>
+      <div>
+        <dt>SignalR RTT último / p50 / p95 (ms)</dt>
+        <dd>
+          <span data-testid="rtt-last-ms">{{ lastRttMs() }}</span> /
+          <span data-testid="rtt-p50-ms">{{ p50RttMs() }}</span> /
+          <span data-testid="rtt-p95-ms">{{ p95RttMs() }}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Pipeline E2E p50 / p95 (ms)</dt>
+        <dd>
+          <span data-testid="e2e-p50-ms">{{ e2eP50Ms() }}</span> /
+          <span data-testid="e2e-p95-ms">{{ e2eP95Ms() }}</span>
+        </dd>
+      </div>
+      <div>
+        <dt>Quadros no Avatar</dt>
+        <dd data-testid="avatar-frames-count">{{ framesReceivedByAvatar() }}</dd>
+      </div>
+      <div>
+        <dt>Mão Esquerda</dt>
+        <dd data-testid="left-hand-status">
+          {{ hasLeftHand() ? 'Detectada' : 'Aguardando mão esquerda' }}
+        </dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="sb-stage-wrapper" aria-label="Palco do avatar 3D">
+    <sb-avatar-stage (fpsChanged)="onAvatarFpsChanged($event)" />
   </section>
 
   <section class="sb-captions" aria-label="Legendas acessíveis">

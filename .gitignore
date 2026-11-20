@@ -30,6 +30,10 @@ __pycache__/
 spikes/**/assets/*.glb
 spikes/**/models/
 spikes/**/out/
+frontend/public/assets/avatars/*.glb
+frontend/public/assets/mediapipe/*.task
+frontend/test-results/
+frontend/playwright-report/
 *.mp4
 *.webm
 *.mkv

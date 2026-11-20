@@ -10,6 +10,7 @@ public sealed class BinaryContractsSerializationTests
     private static readonly Type[] ContractTypes =
     [
         typeof(HolisticFramePayload),
+        typeof(HolisticEchoDto),
         typeof(UnifiedTranslationResult),
         typeof(SignToSignPacketDto),
         typeof(TargetAvatarCommandDto),
@@ -172,5 +173,37 @@ public sealed class BinaryContractsSerializationTests
         restored.FaceBlendshapes.Should().Equal(blendshapes);
         restored.SubtitleText.Should().Be("Water");
         wireJson.Should().Contain("\"crossFadeSeconds\"");
+    }
+
+    [Fact]
+    public void HolisticEchoDto_RoundTripMessagePack_PreservesTelemetryAndLeftHandData()
+    {
+        float[] leftHand = Enumerable.Range(0, 63).Select(static i => i * 0.01f).ToArray();
+        float[] blendshapes = [0.2f, 0.8f];
+
+        var original = new HolisticEchoDto
+        {
+            SessionId = "sess-echo",
+            ClientTimestampMs = 5000L,
+            ServerTimestampMs = 5004L,
+            FrameSequence = 12L,
+            HasLeftHand = true,
+            LeftHandWorldLandmarks = leftHand,
+            FaceBlendshapes = blendshapes,
+        };
+
+        byte[] bytes = MessagePackSerializer.Serialize(original);
+        HolisticEchoDto restored = MessagePackSerializer.Deserialize<HolisticEchoDto>(bytes);
+        string wireJson = MessagePackSerializer.ConvertToJson(bytes);
+
+        restored.SessionId.Should().Be(original.SessionId);
+        restored.ClientTimestampMs.Should().Be(5000L);
+        restored.ServerTimestampMs.Should().Be(5004L);
+        restored.FrameSequence.Should().Be(12L);
+        restored.HasLeftHand.Should().BeTrue();
+        restored.LeftHandWorldLandmarks.Should().Equal(leftHand);
+        restored.FaceBlendshapes.Should().Equal(blendshapes);
+        wireJson.Should().Contain("\"clientTimestampMs\"");
+        wireJson.Should().Contain("\"frameSequence\"");
     }
 }

@@ -7,10 +7,11 @@
     "start": "ng serve",
     "build": "ng build --configuration production",
     "lint": "eslint .",
-    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css,json}\" jest.config.ts setup-jest.ts",
-    "format:write": "prettier --write \"src/**/*.{ts,html,scss,css,json}\" jest.config.ts setup-jest.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,html,scss,css,json}\" \"e2e/**/*.ts\" playwright.config.ts jest.config.ts setup-jest.ts",
+    "format:write": "prettier --write \"src/**/*.{ts,html,scss,css,json}\" \"e2e/**/*.ts\" playwright.config.ts jest.config.ts setup-jest.ts",
     "test": "jest",
-    "test:ci": "jest --ci --coverage --passWithNoTests=false"
+    "test:ci": "jest --ci --coverage --passWithNoTests=false",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@angular/animations": "19.2.19",
@@ -21,7 +22,11 @@
     "@angular/platform-browser": "19.2.19",
     "@angular/platform-browser-dynamic": "19.2.19",
     "@angular/router": "19.2.19",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@microsoft/signalr": "10.0.0",
+    "@microsoft/signalr-protocol-msgpack": "10.0.0",
     "rxjs": "~7.8.2",
+    "three": "0.187.0",
     "tslib": "^2.8.1",
     "zone.js": "~0.15.0"
   },
@@ -30,8 +35,10 @@
     "@angular/cli": "19.2.19",
     "@angular/compiler-cli": "19.2.19",
     "@eslint/js": "^9.25.0",
+    "@playwright/test": "1.65.1",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.15.0",
+    "@types/three": "0.187.0",
     "angular-eslint": "19.8.1",
     "eslint": "^9.25.0",
     "eslint-config-prettier": "^10.1.2",
