@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+echo "[pre-push] 1/6 Building .NET solution (Release)..."
+if [[ -f "src/SignBridge.Core/obj/project.assets.json" ]]; then
+  dotnet build SignBridge.sln -c Release --no-restore --nologo
+else
+  dotnet build SignBridge.sln -c Release --nologo
+fi
+
+echo "[pre-push] 2/6 Running .NET full test suite with coverage..."
+dotnet test SignBridge.sln -c Release --no-build --collect:"XPlat Code Coverage" --nologo
+
+echo "[pre-push] 3/6 Linting Angular frontend..."
+npm --prefix frontend run lint
+
+echo "[pre-push] 4/6 Checking Prettier formatting..."
+npm --prefix frontend run format:check
+
+echo "[pre-push] 5/6 Running Angular unit tests with coverage..."
+npm --prefix frontend run test:ci
+
+echo "[pre-push] 6/6 Building Angular production bundle..."
+npm --prefix frontend run build
+
+echo "[pre-push] All full-suite gates passed."
+

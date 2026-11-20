@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(git rev-parse --show-toplevel)"
+cd "$ROOT_DIR"
+
+echo "[pre-commit] 1/4 Building .NET solution..."
+if [[ -f "src/SignBridge.Core/obj/project.assets.json" ]]; then
+  dotnet build SignBridge.sln --no-restore --nologo
+else
+  dotnet build SignBridge.sln --nologo
+fi
+
+echo "[pre-commit] 2/4 Running .NET unit tests..."
+dotnet test SignBridge.sln --no-build --nologo
+
+echo "[pre-commit] 3/4 Linting Angular frontend..."
+npm --prefix frontend run lint
+
+echo "[pre-commit] 4/4 Running Angular unit tests (CI)..."
+npm --prefix frontend run test:ci
+
+echo "[pre-commit] All quality gates passed."
+
