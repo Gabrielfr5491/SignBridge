@@ -8,7 +8,7 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
-  it('should create the app shell with dark design tokens and accessible landmarks', () => {
+  it('should render the walking skeleton shell with telemetry and accessible captions', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
@@ -17,5 +17,27 @@ describe('AppComponent', () => {
     expect(compiled.querySelector('h1')?.textContent).toContain('SignBridge 3D');
     expect(compiled.querySelector('main#main-content')).not.toBeNull();
     expect(compiled.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="connection-status"]')?.textContent).toContain(
+      'Desconectado',
+    );
+    expect(compiled.querySelector('[data-testid="avatar-frames-count"]')?.textContent).toContain(
+      '0',
+    );
+  });
+
+  it('updates avatar frame counter when pulsing left hand manually', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    const button = fixture.nativeElement.querySelector(
+      '[data-testid="pulse-btn"]',
+    ) as HTMLButtonElement;
+    button.click();
+    fixture.detectChanges();
+
+    const countText = fixture.nativeElement.querySelector(
+      '[data-testid="avatar-frames-count"]',
+    )?.textContent;
+    expect(countText?.trim()).toBe('1');
   });
 });

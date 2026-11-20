@@ -1,14 +1,14 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-19** · Branch atual: **`feat/etapa-1-fundacao`**
+Última atualização: **2026-11-19** · Branch atual: **`feat/etapa-2-esqueleto`**
 
 ## Quadro Geral das Etapas
 
 | Etapa | Branch | Camada | Status | Evidência / Commit |
 |---|---|---|---|---|
 | **0. Descoberta e Spikes de Risco** | `chore/etapa-0-spikes` → `main` (`v0.1.0`) | MVP | **Concluída** | [`docs/spikes/`](spikes/) · [`docs/adr/`](adr/) · tag `v0.1.0` |
-| **1. Fundação, contratos e qualidade automática** | `feat/etapa-1-fundacao` | MVP | **Concluída** (aguardando confirmação do usuário) | `SignBridge.sln`, `frontend/`, `.githooks/`, CI e contratos MessagePack |
-| 2. Walking skeleton ponta a ponta | `feat/etapa-2-esqueleto` | MVP | Pendente | — |
+| **1. Fundação, contratos e qualidade automática** | `feat/etapa-1-fundacao` → `main` (`v0.2.0`) | MVP | **Concluída** | `SignBridge.sln`, `frontend/`, `.githooks/`, CI e contratos MessagePack · tag `v0.2.0` |
+| **2. Walking skeleton ponta a ponta** | `feat/etapa-2-esqueleto` | MVP | **Concluída** (aguardando confirmação do usuário) | Webcam → Worker MediaPipe → SignalR MessagePack (`SignHub`) → Avatar 3D (`brunette-t.glb`) + E2E Playwright |
 | 3. Motor matemático espacial em TDD | `feat/etapa-3-matematica` | MVP | Pendente | — |
 | 4. Pivô Semântico, regionalismos e datilologia | `feat/etapa-4-pivo` | MVP/V1 | Pendente | — |
 | 5. Avatar 3D, rigging e Via 2 | `feat/etapa-5-avatar` | MVP | Pendente | — |
@@ -20,12 +20,29 @@
 
 ---
 
-## Resumo da Etapa 1 (Fundação e Contratos)
+## Resumo da Etapa 2 (Walking Skeleton Ponta a Ponta)
 
-- **Clean Architecture `.NET 10`:** solution `SignBridge.sln` com os 6 projetos (`Core`, `ML`, `Rigging3D`, `Nlp`, `Api`, `Tests`), `TreatWarningsAsErrors=true`, analisadores Roslyn (`latest-recommended`), `.editorconfig` e testes verificando que `Core` não depende das camadas externas.
-- **Contratos Binários Imutáveis (`SignBridge.Core.Contracts`):** `HolisticFramePayload`, `UnifiedTranslationResult`, `SignToSignPacketDto` e `TargetAvatarCommandDto` como `sealed record` imutáveis (`init`-only) com `[MessagePackObject]` e chaves `camelCase` ([ADR 0006](adr/0006-messagepack-binary-wire-contracts.md)), validados com testes de round-trip.
-- **Frontend Angular 19 Strict:** aplicação standalone em `frontend/` (`ChangeDetectionStrategy.OnPush`, Signals, TypeScript `strict: true`, proibido `any`), tokens do design system escuro (`#0F111A`, `#181B28`, paleta do tutor `#10B981`/`#F59E0B`/`#EF4444`), ESLint flat config + Prettier + Jest.
-- **Qualidade Automática e CI:** hooks `.githooks/pre-commit` (rápido) e `.githooks/pre-push` (Release + cobertura + formatação + build produção), com pipeline espelhado em `.github/workflows/ci.yml`; comprovado que o `pre-commit` bloqueia commits quando o build falha.
+- **Backend (`SignBridge.Api` + `SignBridge.Core`):**
+  - Novo contrato binário imutável [`HolisticEchoDto`](../src/SignBridge.Core/Contracts/HolisticEchoDto.cs) validado com round-trip MessagePack e reflexão de imutabilidade.
+  - Hub [`SignHub`](/hubs/sign) em [`SignHub.cs`](../src/SignBridge.Api/Hubs/SignHub.cs) com protocolo `MessagePackHubProtocol` e sequência por conexão (`EchoFrame`).
+  - Testes de integração em [`SignHubMessagePackIntegrationTests.cs`](../tests/SignBridge.Tests/Hubs/SignHubMessagePackIntegrationTests.cs) via `WebApplicationFactory<Program>`.
+- **Frontend Angular 19 (`frontend/`):**
+  - Web Worker [`vision.worker.ts`](../frontend/src/app/vision/vision.worker.ts) com `HolisticLandmarker` (`@mediapipe/tasks-vision@1.2.3`) e seleção automática `GPU` vs `CPU` XNNPACK em software renderers.
+  - Transporte [`SignHubService`](../frontend/src/app/transport/sign-hub.service.ts) com `@microsoft/signalr@10.0.0` + `@microsoft/signalr-protocol-msgpack@10.0.0`.
+  - Palco 3D [`AvatarStageComponent`](../frontend/src/app/avatar/avatar-stage.component.ts) carregando `brunette-t.glb` (`three@0.187.0`), aplicando o eco nos ossos do braço/mão esquerda (`left-hand-kinematics.ts`) e morph targets faciais, além de botão manual de pulso e flag separada de espelhamento selfie.
+- **Medição Real no Teste E2E Playwright com Câmera Simulada ([`walking-skeleton.spec.ts`](../frontend/e2e/walking-skeleton.spec.ts)):**
+  - Ambiente: Chromium `156.0.8078.47` headless (`--use-fake-device-for-media-stream`, SwiftShader WebGL) ↔ `SignBridge.Api` local (`127.0.0.1:5050`).
+  - **Quadros recebidos pelo Avatar:** `15` (em 8,3 s) · **`pageErrors`:** `[]` (`0` erros).
+  - **SignalR MessagePack RTT (ida e volta):** `último = 2,4 ms` · **`p50 = 2,6 ms`** · **`p95 = 6,2 ms`** (orçamento ≤ 250 ms).
+  - **Pipeline E2E steady-state (Worker MediaPipe CPU + Hub + Avatar):** **`p50 = 147,7 ms`** · **`p95 = 190,2 ms`**.
+  - **Worker / Avatar FPS (headless sem GPU física):** `Worker = 6,2 FPS` (`Pronto (CPU)`), `Avatar = 18,8 FPS` (renderização software SwiftShader; validação em GPU de hardware será feita na Etapa 9).
+
+---
+
+## Resumo das Etapas Anteriores
+
+- **Etapa 1 (`v0.2.0`):** `SignBridge.sln` (6 projetos Clean Architecture), `TreatWarningsAsErrors`, `.editorconfig`, Angular 19 strict, hooks `pre-commit`/`pre-push`, CI e contratos binários MessagePack (`HolisticFramePayload`, `UnifiedTranslationResult`, `SignToSignPacketDto`, `TargetAvatarCommandDto`).
+- **Etapa 0 (`v0.1.0`):** Spikes A, B, C, D e ADRs `0001`–`0005`.
 
 ### ADRs Registrados
 - [`0001-runtime-and-library-versions.md`](adr/0001-runtime-and-library-versions.md)
@@ -34,22 +51,10 @@
 - [`0004-avatar-selection-and-licensing.md`](adr/0004-avatar-selection-and-licensing.md)
 - [`0005-privacy-lgpd-and-medical-triage-ethics.md`](adr/0005-privacy-lgpd-and-medical-triage-ethics.md)
 - [`0006-messagepack-binary-wire-contracts.md`](adr/0006-messagepack-binary-wire-contracts.md)
+- [`0007-signalr-messagepack-walking-skeleton.md`](adr/0007-signalr-messagepack-walking-skeleton.md)
 
 ---
 
-## Resumo da Etapa 0 (Concluída — Tag `v0.1.0`)
-
-| Spike | Veredito | Evidência Principal | Relatório |
-|---|---|---|---|
-| **A — Visão no Worker** | **`SEGUE`** | `@mediapipe/tasks-vision@1.2.3` (`HolisticLandmarker`, `useModule=true`) em Module Web Worker + `OffscreenCanvas`: `detectP50Ms=14,55 ms`, `detectP95Ms=21,71 ms` (~65,5 FPS steady-state em `GPU`) e `detectP50Ms=29,40 ms` (~34,4 FPS steady-state em `CPU`) | [`spike-a-mediapipe-worker.md`](spikes/spike-a-mediapipe-worker.md) |
-| **B — Avatar 3D** | **`SEGUE`** | `brunette-t.glb` (CC BY-NC 4.0, 2,74 MiB): `67` ossos, **`15/15` ossos/mão**, **`52/52` ARKit blendshapes**, `0` erros no `gltf-validator`, dedo rotacionado `45,837°` + morph targets aplicados no Three.js | [`spike-b-avatar.md`](spikes/spike-b-avatar.md) |
-| **C — Rigging em C#** | **`SEGUE`** | `SharpGLTF.Toolkit@1.0.7` (.NET 10, `TreatWarningsAsErrors=true`) gerou `rotating-bone.glb` (4.020 bytes) com **`0` erros e `0` avisos** no Khronos `gltf-validator`; rotação exata de `90°` no Three.js | [`spike-c-sharpgltf.md`](spikes/spike-c-sharpgltf.md) |
-| **D — Datasets & Vocabulário** | **`SEGUE COM PLANO B PREVISTO`** | Inventário verificado (`MINDS-Libras` CC BY 4.0 LIVE, `ASL Citizen` LIVE, `MALTA-LIBRAS` LIVE, `SignBank/Corpus UFSC` LIVE); **40 `ConceptId`s** definidos com itens linguísticos marcados como `PENDENTE_VALIDACAO` | [`spike-d-datasets-vocab.md`](spikes/spike-d-datasets-vocab.md) |
-
----
-
-## Decisões / Observações Registradas pelo Usuário
-- **Escopo integral confirmado:** usuário confirmou que **não há necessidade de corte de funcionalidades** (entregar MVP + V1 + V2 completos).
-- **Decisões em aberto para as etapas futuras (não bloqueiam a Etapa 2):**
-  1. Confirmar disponibilidade do revisor surdo antes da Etapa 4/Etapa 9 para validar glosas, regionalismos e datilologia.
-  2. Ajustar `git config user.name/email` definitivo se desejar substituir `Gabriel <gabriel@signbridge.local>`.
+## Decisões / Pendências Abertas
+- Escopo integral confirmado pelo usuário (**sem cortes** — MVP + V1 + V2 completos).
+- Pendente para etapas futuras: confirmação do revisor surdo (Etapas 4 e 9) e eventual ajuste da identidade Git local (`Gabriel <gabriel@signbridge.local>`).

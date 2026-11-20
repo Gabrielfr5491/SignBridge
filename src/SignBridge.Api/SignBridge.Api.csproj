@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Protocols.MessagePack" Version="10.0.14" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SignBridge.Core\SignBridge.Core.csproj" />
     <ProjectReference Include="..\SignBridge.ML\SignBridge.ML.csproj" />
     <ProjectReference Include="..\SignBridge.Rigging3D\SignBridge.Rigging3D.csproj" />

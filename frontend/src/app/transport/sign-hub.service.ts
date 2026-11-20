@@ -1,0 +1,86 @@
+import { Injectable, signal } from '@angular/core';
+import {
+  HubConnection,
+  HubConnectionBuilder,
+  HubConnectionState,
+  LogLevel,
+} from '@microsoft/signalr';
+import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
+import { HolisticEchoDto, HolisticFramePayload } from '../contracts/holistic.contracts';
+
+export type SignConnectionStatus =
+  'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
+
+@Injectable({ providedIn: 'root' })
+export class SignHubService {
+  private connection: HubConnection | null = null;
+  private readonly statusSignal = signal<SignConnectionStatus>('disconnected');
+  private readonly errorMessageSignal = signal<string | null>(null);
+
+  readonly connectionStatus = this.statusSignal.asReadonly();
+  readonly lastError = this.errorMessageSignal.asReadonly();
+
+  async connect(apiBaseUrl: string): Promise<void> {
+    if (this.connection?.state === HubConnectionState.Connected) {
+      return;
+    }
+
+    await this.disconnect();
+    this.statusSignal.set('connecting');
+    this.errorMessageSignal.set(null);
+
+    const normalizedBase = apiBaseUrl.replace(/\/+$/, '');
+    const hubUrl = `${normalizedBase}/hubs/sign`;
+
+    const conn = new HubConnectionBuilder()
+      .withUrl(hubUrl)
+      .withHubProtocol(new MessagePackHubProtocol())
+      .withAutomaticReconnect()
+      .configureLogging(LogLevel.Warning)
+      .build();
+
+    conn.onreconnecting(() => {
+      this.statusSignal.set('reconnecting');
+    });
+
+    conn.onreconnected(() => {
+      this.statusSignal.set('connected');
+    });
+
+    conn.onclose((err) => {
+      if (err) {
+        this.statusSignal.set('error');
+        this.errorMessageSignal.set(err.message);
+      } else {
+        this.statusSignal.set('disconnected');
+      }
+    });
+
+    try {
+      await conn.start();
+      this.connection = conn;
+      this.statusSignal.set('connected');
+    } catch (err: unknown) {
+      this.statusSignal.set('error');
+      this.errorMessageSignal.set(err instanceof Error ? err.message : String(err));
+      throw err;
+    }
+  }
+
+  async echoFrame(payload: HolisticFramePayload): Promise<HolisticEchoDto> {
+    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
+      throw new Error('SignalR connection is not active.');
+    }
+
+    return this.connection.invoke<HolisticEchoDto>('EchoFrame', payload);
+  }
+
+  async disconnect(): Promise<void> {
+    if (this.connection) {
+      const existing = this.connection;
+      this.connection = null;
+      await existing.stop();
+    }
+    this.statusSignal.set('disconnected');
+  }
+}
