@@ -9,16 +9,24 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { AvatarStageComponent } from './avatar/avatar-stage.component';
+import { expandPlaybackItemsToQueue } from './avatar/animation-queue.controller';
+import { AvatarViewerComponent } from './avatar/avatar-viewer.component';
 import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
 import { computeAverageFps, computePercentile } from './telemetry/telemetry.utils';
+import { SpeechRecognitionService } from './translation/speech-recognition.service';
+import {
+  TextToSignPlaybackItem,
+  Via2SourceLanguage,
+  Via2TargetSignLocale,
+} from './translation/text-to-sign.contracts';
+import { TextToSignService } from './translation/text-to-sign.service';
 import { SignHubService } from './transport/sign-hub.service';
 import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 
 @Component({
   selector: 'sb-root',
   standalone: true,
-  imports: [AvatarStageComponent],
+  imports: [AvatarViewerComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -26,10 +34,12 @@ import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 export class AppComponent implements OnInit, OnDestroy {
   private readonly signHub = inject(SignHubService);
   private readonly createWorker = inject(VISION_WORKER_FACTORY);
+  private readonly textToSign = inject(TextToSignService);
+  readonly speechRecognition = inject(SpeechRecognitionService);
   private readonly ngZone = inject(NgZone);
 
   private readonly videoRef = viewChild<ElementRef<HTMLVideoElement>>('webcamVideo');
-  private readonly avatarStage = viewChild(AvatarStageComponent);
+  private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
   readonly title = signal('SignBridge 3D');
   readonly connectionStatus = this.signHub.connectionStatus;
@@ -46,8 +56,20 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly isStreaming = signal(false);
   readonly isMirrored = signal(true);
   readonly subtitleText = signal(
-    'Walking skeleton pronto. Inicie a câmera para enviar quadros ao hub SignalR.',
+    'Pronto: inicie a câmera (Via 1) ou digite/dite uma frase (Via 2) para sinalizar no avatar 3D.',
   );
+
+  // Via 2 state
+  readonly via2InputText = signal('');
+  readonly via2SourceLanguage = signal<Via2SourceLanguage>('pt-BR');
+  readonly via2TargetLocale = signal<Via2TargetSignLocale>('LIBRAS-BR');
+  readonly via2IsTranslating = signal(false);
+  readonly via2Engine = signal('Aguardando entrada');
+  readonly via2Error = signal<string | null>(null);
+  readonly via2Items = signal<readonly TextToSignPlaybackItem[]>([]);
+  readonly via2ActiveItem = signal('Aguardando sequência');
+  readonly via2PlayedCount = signal(0);
+  readonly via2TotalCount = signal(0);
 
   private worker: Worker | null = null;
   private workerReady = false;
@@ -74,6 +96,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.speechRecognition.stop();
     this.stopPipeline();
     void this.signHub.disconnect();
   }
@@ -83,9 +106,110 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onPulseLeftHand(): void {
-    this.avatarStage()?.pulseTestLeftHand();
-    this.framesReceivedByAvatar.set(this.avatarStage()?.framesReceived() ?? 0);
+    this.avatarViewer()?.pulseTestLeftHand();
+    this.framesReceivedByAvatar.set(this.avatarViewer()?.framesReceived() ?? 0);
     this.subtitleText.set('Pulso manual de mão esquerda aplicado no avatar 3D.');
+  }
+
+  onVia2TextInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.via2InputText.set(input.value);
+  }
+
+  onVia2SourceLanguageChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.via2SourceLanguage.set(select.value === 'en-US' ? 'en-US' : 'pt-BR');
+  }
+
+  onVia2TargetLocaleChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const val = select.value;
+    if (val === 'LIBRAS-BA' || val === 'LIBRAS-SP' || val === 'ASL-US') {
+      this.via2TargetLocale.set(val);
+    } else {
+      this.via2TargetLocale.set('LIBRAS-BR');
+    }
+  }
+
+  onTranslateTextSubmit(event: Event): void {
+    event.preventDefault();
+    void this.translateAndPlayVia2();
+  }
+
+  onToggleVoiceInput(): void {
+    if (this.speechRecognition.isListening()) {
+      this.speechRecognition.stop();
+      return;
+    }
+
+    this.via2Error.set(null);
+    this.speechRecognition.start(this.via2SourceLanguage(), (finalTranscript) => {
+      this.via2InputText.set(finalTranscript);
+      void this.translateAndPlayVia2();
+    });
+  }
+
+  onStopAvatarSequence(): void {
+    this.avatarViewer()?.stopSequence();
+    this.via2ActiveItem.set('Interrompido');
+  }
+
+  async translateAndPlayVia2(): Promise<void> {
+    const trimmed = this.via2InputText().trim();
+    if (!trimmed) {
+      this.via2Error.set('Digite ou dite uma frase para sinalizar no avatar.');
+      return;
+    }
+
+    this.via2IsTranslating.set(true);
+    this.via2Error.set(null);
+    this.via2PlayedCount.set(0);
+
+    const apiBaseUrl = this.resolveApiBaseUrl();
+    try {
+      const response = await this.textToSign.translate(apiBaseUrl, {
+        text: trimmed,
+        sourceLanguage: this.via2SourceLanguage(),
+        targetSignLocale: this.via2TargetLocale(),
+      });
+
+      this.via2Items.set(response.items);
+      this.via2Engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
+
+      const queue = expandPlaybackItemsToQueue(
+        response.items,
+        apiBaseUrl,
+        response.crossFadeSeconds,
+      );
+      this.via2TotalCount.set(queue.length);
+
+      const summaryGloss = response.items
+        .map((item) => (item.isFingerspelling ? `[${item.gloss}]` : item.gloss))
+        .join(' ');
+      this.subtitleText.set(`Via 2 (${response.targetSignLocale}): ${summaryGloss}`);
+
+      this.avatarViewer()?.playSequence(queue);
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.via2Error.set(reason);
+      this.subtitleText.set(`Falha na tradução Via 2: ${reason}`);
+    } finally {
+      this.via2IsTranslating.set(false);
+    }
+  }
+
+  onActiveClipChanged(label: string | null): void {
+    if (label) {
+      this.via2ActiveItem.set(label);
+    } else if (this.via2TotalCount() > 0 && this.via2PlayedCount() >= this.via2TotalCount()) {
+      this.via2ActiveItem.set('Sequência concluída');
+    } else {
+      this.via2ActiveItem.set('Aguardando sequência');
+    }
+  }
+
+  onPlayedCountChanged(count: number): void {
+    this.via2PlayedCount.set(count);
   }
 
   async startPipeline(): Promise<void> {
@@ -293,10 +417,10 @@ export class AppComponent implements OnInit, OnDestroy {
         }
 
         this.hasLeftHand.set(echo.hasLeftHand);
-        const stage = this.avatarStage();
-        if (stage) {
-          stage.applyEcho(echo);
-          this.framesReceivedByAvatar.set(stage.framesReceived());
+        const viewer = this.avatarViewer();
+        if (viewer) {
+          viewer.applyEcho(echo);
+          this.framesReceivedByAvatar.set(viewer.framesReceived());
         }
       });
     } catch {

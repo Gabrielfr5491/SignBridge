@@ -1,0 +1,67 @@
+import { TestBed } from '@angular/core/testing';
+import { QueuedClipItem } from './animation-queue.controller';
+import { AvatarViewerComponent } from './avatar-viewer.component';
+
+describe('AvatarViewerComponent', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AvatarViewerComponent],
+    }).compileComponents();
+  });
+
+  it('degrades gracefully without WebGL and accepts queued clip playback without throwing', () => {
+    const fixture = TestBed.createComponent(AvatarViewerComponent);
+    fixture.detectChanges();
+
+    const viewer = fixture.componentInstance;
+    expect(viewer.isReady()).toBe(true);
+
+    const queue: QueuedClipItem[] = [
+      {
+        id: 'clip-0-VERB_WANT',
+        label: 'QUERER',
+        conceptId: 'VERB_WANT',
+        clipUrl: 'http://127.0.0.1:5050/api/clips/concepts/verb_want.glb',
+        isFingerspelling: false,
+        letter: null,
+        directionalVector: 'NONE',
+        facialExpressionHint: 'NEUTRAL',
+        crossFadeSeconds: 0.22,
+      },
+      {
+        id: 'clip-1-NOUN_WATER',
+        label: 'AGUA',
+        conceptId: 'NOUN_WATER',
+        clipUrl: 'http://127.0.0.1:5050/api/clips/concepts/noun_water.glb',
+        isFingerspelling: false,
+        letter: null,
+        directionalVector: 'NONE',
+        facialExpressionHint: 'NEUTRAL',
+        crossFadeSeconds: 0.22,
+      },
+    ];
+
+    viewer.playSequence(queue);
+    fixture.detectChanges();
+
+    expect(viewer.totalQueuedClips()).toBe(2);
+    expect(viewer.activeClipLabel()).toBe('QUERER');
+
+    viewer.stopSequence();
+    fixture.detectChanges();
+
+    expect(viewer.activeClipLabel()).toBeNull();
+    expect(viewer.isPlayingQueue()).toBe(false);
+  });
+
+  it('increments framesReceived on manual left hand pulse', () => {
+    const fixture = TestBed.createComponent(AvatarViewerComponent);
+    fixture.detectChanges();
+
+    const viewer = fixture.componentInstance;
+    expect(viewer.framesReceived()).toBe(0);
+
+    viewer.pulseTestLeftHand();
+    expect(viewer.framesReceived()).toBe(1);
+  });
+});
