@@ -21,11 +21,14 @@ yarn-error.log*
 .venv/
 venv/
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *.parquet
+tools/data/
 
 # Heavy ML / 3D / Video assets (downloaded or generated locally)
 *.onnx
+!tests/SignBridge.Tests/Fixtures/*.onnx
 *.task
 spikes/**/assets/*.glb
 spikes/**/models/
