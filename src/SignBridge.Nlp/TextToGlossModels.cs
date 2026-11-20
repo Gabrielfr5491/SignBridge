@@ -1,0 +1,111 @@
+using System.Text.Json.Serialization;
+using SignBridge.Core.Geometry;
+using SignBridge.Core.Pivot;
+
+namespace SignBridge.Nlp;
+
+/// <summary>
+/// Engine identifiers describing whether a text-to-gloss synthesis came from Ollama LLM or the deterministic rule fallback.
+/// </summary>
+public static class TextToGlossEngine
+{
+    public const string OllamaLlm = "OLLAMA_LLM";
+    public const string RuleBasedFallback = "RULE_BASED_FALLBACK";
+}
+
+/// <summary>
+/// Input request for translating Portuguese or English natural text into an ordered sequence of MVP concept/gloss tokens.
+/// </summary>
+public sealed record TextToGlossRequest(
+    string Text,
+    string SourceLanguage = "pt-BR",
+    string TargetSignLocale = SignLocale.LibrasBr);
+
+/// <summary>
+/// Single output unit in a synthesized sign sequence (either a known MVP concept or an OOV fingerspelling word).
+/// </summary>
+public sealed record GlossSequenceItem(
+    string ConceptId,
+    string Gloss,
+    bool IsFingerspelling,
+    string? FingerspellingWord,
+    string DirectionalVector = DirectionalVerbCodes.None,
+    string? FacialExpressionHint = null);
+
+/// <summary>
+/// Complete deterministic text-to-gloss synthesis result including cache/fallback telemetry.
+/// </summary>
+public sealed record TextToGlossResult(
+    string NormalizedInput,
+    string SourceLanguage,
+    string TargetSignLocale,
+    IReadOnlyList<GlossSequenceItem> Items,
+    string Engine,
+    bool UsedFallback,
+    bool CacheHit,
+    string? FallbackReason = null);
+
+/// <summary>
+/// Configuration for deterministic LLM inference (<c>Temperature = 0.1</c>, fixed <c>Seed = 42</c>) and fallback timeout.
+/// </summary>
+public sealed record DeterministicTextToGlossOptions(
+    float Temperature = 0.1f,
+    long Seed = 42L,
+    int LlmTimeoutMs = 4000,
+    string? ModelId = null)
+{
+    public static DeterministicTextToGlossOptions Default { get; } = new();
+
+    public DeterministicTextToGlossOptions Validate()
+    {
+        if (!float.IsFinite(Temperature) || Temperature < 0f || Temperature > 2f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Temperature), Temperature, "Temperature must be finite and in [0, 2].");
+        }
+
+        if (LlmTimeoutMs <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(LlmTimeoutMs), LlmTimeoutMs, "LlmTimeoutMs must be strictly positive.");
+        }
+
+        return this;
+    }
+}
+
+/// <summary>
+/// Strict JSON Schema contract enforced on LLM outputs via <c>ChatResponseFormat.ForJsonSchema</c>.
+/// </summary>
+public sealed record LlmGlossResponseSchema
+{
+    [JsonPropertyName("items")]
+    public IReadOnlyList<LlmGlossTokenSchema> Items { get; init; } = [];
+}
+
+/// <summary>
+/// Single token entry inside <see cref="LlmGlossResponseSchema"/>.
+/// </summary>
+public sealed record LlmGlossTokenSchema
+{
+    [JsonPropertyName("conceptId")]
+    public string ConceptId { get; init; } = string.Empty;
+
+    [JsonPropertyName("isFingerspelling")]
+    public bool IsFingerspelling { get; init; }
+
+    [JsonPropertyName("fingerspellingWord")]
+    public string? FingerspellingWord { get; init; }
+
+    [JsonPropertyName("directionalVector")]
+    public string? DirectionalVector { get; init; }
+
+    [JsonPropertyName("facialExpressionHint")]
+    public string? FacialExpressionHint { get; init; }
+}
+
+/// <summary>
+/// Abstraction for synthesizing ordered sign gloss sequences from natural text in PT-BR or EN-US.
+/// </summary>
+public interface ITextToGlossService
+{
+    Task<TextToGlossResult> SynthesizeAsync(TextToGlossRequest request, CancellationToken cancellationToken = default);
+}
