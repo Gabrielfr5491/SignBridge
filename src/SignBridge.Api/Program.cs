@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
 using SignBridge.Core.Pivot;
+using SignBridge.Rigging3D.Export;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,13 +54,42 @@ else
 }
 
 builder.Services.AddSingleton<CrossSignTranslationService>();
+builder.Services.AddSingleton<ValidatedClipStore>();
 
 var app = builder.Build();
 
 app.UseCors();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "SignBridge.Api" }));
+
+app.MapGet("/api/clips/concepts/{conceptId}", (string conceptId, ValidatedClipStore clipStore) =>
+{
+    if (!clipStore.TryGetConceptClip(conceptId, out GeneratedGlbClip? clip) || clip is null)
+    {
+        return Results.NotFound(new { error = $"Concept clip '{conceptId}' not found." });
+    }
+
+    return Results.Bytes(clip.GlbBytes, "model/gltf-binary");
+});
+
+app.MapGet("/api/clips/letters/{letter}", (string letter, ValidatedClipStore clipStore) =>
+{
+    if (!clipStore.TryGetLetterClip(letter, out GeneratedGlbClip? clip) || clip is null)
+    {
+        return Results.NotFound(new { error = $"Fingerspelling clip '{letter}' not found." });
+    }
+
+    return Results.Bytes(clip.GlbBytes, "model/gltf-binary");
+});
+
 app.MapHub<SignHub>("/hubs/sign");
+
+if (args.Length >= 2 && string.Equals(args[0], "--export-clips", StringComparison.Ordinal))
+{
+    IReadOnlyList<string> exported = MvpClipLibraryGenerator.ExportAllToDirectory(args[1]);
+    Console.WriteLine($"Exported {exported.Count} validated GLB clips to {Path.GetFullPath(args[1])}");
+    return;
+}
 
 app.Run();
 
