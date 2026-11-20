@@ -1,4 +1,7 @@
+using Microsoft.EntityFrameworkCore;
 using SignBridge.Api.Hubs;
+using SignBridge.Api.Persistence;
+using SignBridge.Core.Pivot;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +32,26 @@ builder.Services
         options.MaximumReceiveMessageSize = 256 * 1024;
     })
     .AddMessagePackProtocol();
+
+string? connectionString = builder.Configuration.GetConnectionString("SignBridgeDb")
+    ?? Environment.GetEnvironmentVariable("SIGNBRIDGE_DB_CONNECTION");
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddDbContextFactory<SignBridgeDbContext>(options =>
+        options.UseNpgsql(connectionString));
+    builder.Services.AddSingleton<PostgresSemanticPivotRepository>();
+    builder.Services.AddSingleton<ISemanticPivotRepository>(static sp =>
+        new CachedSemanticPivotRepository(sp.GetRequiredService<PostgresSemanticPivotRepository>()));
+}
+else
+{
+    builder.Services.AddSingleton<InMemorySemanticPivotRepository>();
+    builder.Services.AddSingleton<ISemanticPivotRepository>(static sp =>
+        new CachedSemanticPivotRepository(sp.GetRequiredService<InMemorySemanticPivotRepository>()));
+}
+
+builder.Services.AddSingleton<CrossSignTranslationService>();
 
 var app = builder.Build();
 
