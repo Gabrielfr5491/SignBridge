@@ -280,3 +280,25 @@
   margin: 0;
   color: var(--sb-text-primary);
 }
+
+.sb-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sb-space-sm);
+}
+
+.sb-nav-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--sb-border-subtle);
+  background-color: var(--sb-bg-elevated);
+  color: var(--sb-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &.sb-nav-active {
+    border-color: var(--sb-accent);
+    color: var(--sb-accent);
+  }
+}

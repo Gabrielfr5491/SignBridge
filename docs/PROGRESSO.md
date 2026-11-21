@@ -1,6 +1,6 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-20** · Branch atual: **`feat/etapa-6-ia`**
+Última atualização: **2026-11-20** · Branch atual: **`feat/etapa-7-estudio`**
 
 ## Quadro Geral das Etapas
 
@@ -12,15 +12,32 @@
 | **3. Motor matemático espacial em TDD** | `feat/etapa-3-matematica` → `main` (`v0.4.0`) | MVP | **Concluída** | 5 módulos em [`SignBridge.Core/Geometry/`](../src/SignBridge.Core/Geometry/), `65/65` testes (incl. FsCheck) e `98,68%` linhas em `Core` · tag `v0.4.0` |
 | **4. Pivô Semântico, regionalismos e datilologia** | `feat/etapa-4-pivo` → `main` (`v0.5.0`) | MVP/V1 | **Concluída** | PostgreSQL/EF Core + migration `InitialSemanticPivot`, cache `FrozenDictionary`, `CrossSignTranslationService`, `89/89` testes e `96,15%` linhas em `Core` · tag `v0.5.0` |
 | **5. Avatar 3D, rigging e Via 2** | `feat/etapa-5-avatar` → `main` (`v0.6.0`) | MVP | **Concluída** | `BoneKinematicsCalculator`, `AvatarAnimationBuilder` (`66/66` clipes no `gltf-validator` com `0` erros), `SignBridge.Nlp`, `AvatarViewerComponent`, `110/110` .NET, `18/18` Jest e `3/3` Playwright E2E · tag `v0.6.0` |
-| **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` | MVP/V1 | **Concluída** (aguardando confirmação do usuário) | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, Via 1 + Web Speech TTS, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E |
-| 7. Estúdio `/training` e tutor biomecânico | `feat/etapa-7-estudio` | V1 | Pendente | — |
+| **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` → `main` (`v0.7.0`) | MVP/V1 | **Concluída** | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E · tag `v0.7.0` |
+| **7. Estúdio `/training` e tutor biomecânico** | `feat/etapa-7-estudio` | V1 | **Concluída** (aguardando confirmação do usuário) | Endpoints LGPD `/api/training` (landmarks-only, `.glb` validado, exclusão por participante) e `/api/tutor` (`BiomechanicalTutorEvaluator`), tela `/training` Angular lazy + overlay `<canvas>` Verde/Âmbar/Vermelho + modo canhoto, `128/128` .NET, `28/28` Jest e `5/5` Playwright E2E |
 | 8. Via 3, sala WebRTC e triagem médica | `feat/etapa-8-sala` | V1/V2 | Pendente | — |
 | 9. Qualidade, desempenho, acessibilidade e validação | `feat/etapa-9-qualidade` | Todas | Pendente | — |
 | 10. Deploy, documentação e material da banca | `feat/etapa-10-entrega` | Todas | Pendente | — |
 
 ---
 
-## Resumo da Etapa 6 (IA, Inferência Zero-Alocação e Via 1)
+## Resumo da Etapa 7 (Estúdio `/training`, Privacidade LGPD e Tutor Biomecânico)
+
+- **Backend Dual-Purpose & LGPD (`src/SignBridge.Api/Training/`):**
+  - [`TrainingStudioModels.cs`](../src/SignBridge.Api/Training/TrainingStudioModels.cs) e [`TrainingStudioService.cs`](../src/SignBridge.Api/Training/TrainingStudioService.cs): exigem `consentAccepted = true` e `consentVersion`, rejeitam (`400`) qualquer propriedade de mídia bruta (`videoBase64`, `rawVideo`, `audio`, `image`, etc.), convertem landmarks para glTF, geram `.glb` com filtro One-Euro validado por `AvatarAnimationBuilder.ValidateGlb` e gravam JSON compatível com [`tools/dataset_miner.py`](../tools/dataset_miner.py) (`--mode studio`) e exclusão completa via `DELETE /api/training/participants/{participantId}`.
+  - [`TutorReferencePoseCatalog.cs`](../src/SignBridge.Api/Training/TutorReferencePoseCatalog.cs) e [`BiomechanicalTutorService.cs`](../src/SignBridge.Api/Training/BiomechanicalTutorService.cs): avaliam as `15` articulações da mão com [`BiomechanicalTutorEvaluator`](../src/SignBridge.Core/Geometry/BiomechanicalTutorEvaluator.cs) (`applyAnatomicalClamping: false` para não mascarar erros acima de `25°`), suporte ao modo canhoto (`leftHanded=true` + `mirrorTargetForLeftHanded=true`) e medição de latência.
+- **Frontend Angular 19 `/training` & Tutor Visual (`frontend/src/app/training/`):**
+  - Rota *lazy* `/training` em [`app.routes.ts`](../frontend/src/app/app.routes.ts) com navegação no [`AppComponent`](../frontend/src/app/app.component.ts) preservando walking skeleton e Vias 1/2 em `/`.
+  - [`TrainingStudioComponent`](../frontend/src/app/training/training-studio.component.ts): portão de consentimento LGPD, contagem regressiva + janela de `3 s` (`90` quadros), seleção dos 40 conceitos/regiões (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`, `ASL-US`), pré-visualização imediata no [`AvatarViewerComponent`](../frontend/src/app/avatar/avatar-viewer.component.ts), exclusão LGPD e botões de simulação biomecânica.
+  - [`TutorHandOverlayComponent`](../frontend/src/app/training/tutor-hand-overlay.component.ts): overlay `<canvas>` com paleta de 3 faixas (`#10B981`, `#F59E0B`, `#EF4444`) e dicas textuais acessíveis (`role="status"`).
+- **Evidências Coletadas (`Release` + Frontend + E2E):**
+  - **Build `.NET Release`:** `0` avisos, `0` erros; **`128/128` testes aprovados** (inclui [`TrainingStudioAndTutorTests.cs`](../tests/SignBridge.Tests/Api/TrainingStudioAndTutorTests.cs)).
+  - **Cobertura Coverlet (`Release`):** `SignBridge.Core` **`96,15%`** linhas (`1275/1326`) / **`85,71%`** branches; `SignBridge.Rigging3D` **`91,15%`** linhas (`680/746`) / **`80,93%`** branches; `SignBridge.Nlp` **`87,07%`** linhas (`781/897`) / **`60,77%`** branches; `SignBridge.ML` **`82,99%`** linhas (`327/394`) / **`68,18%`** branches; `SignBridge.Api` `19,22%` total (**`82,69%`** excl. migrations EF Core).
+  - **Frontend Angular 19:** `eslint` (`0` erros), `prettier --check` OK, Jest **`13/13` suítes / `28/28` testes aprovados**, `ng build --configuration production` (`1,02 MB` initial / `235,28 kB` est. + chunk `training-studio-component` `27,21 kB`).
+  - **Playwright E2E (`chromium` headless + `SignBridge.Api`):** **`5/5` aprovados em `46,1 s`**, `0` `pageErrors`: [`training-studio-tutor.spec.ts`](../frontend/e2e/training-studio-tutor.spec.ts) (`21,7 s`, consentimento LGPD, captura 3 s + `.glb` no avatar, tutor Verde/Vermelho/canhoto `≤ 100 ms`, exclusão retornando `404`), [`via1-sign-to-speech.spec.ts`](../frontend/e2e/via1-sign-to-speech.spec.ts) (`2,5 s`), [`via2-text-to-avatar.spec.ts`](../frontend/e2e/via2-text-to-avatar.spec.ts) (`5,8 s` + `6,5 s`) e [`walking-skeleton.spec.ts`](../frontend/e2e/walking-skeleton.spec.ts) (`7,5 s`, `15` quadros, `Hub RTT p50 = 3,1 ms`, `Pipeline E2E p50 = 143,7 ms / p95 = 175,9 ms`, `avatarFps = 21,4`).
+
+---
+
+## Resumo da Etapa 6 (IA, Inferência Zero-Alocação e Via 1) — `v0.7.0`
 
 - **Pipeline Offline Python 3.12 + `uv` (`tools/`):**
   - [`tools/mvp_catalog.py`](../tools/mvp_catalog.py), [`tools/dataset_miner.py`](../tools/dataset_miner.py) (tensor `(T=30, F=162)` em espaço glTF normalizado pelos ombros, aumento SO(3) `±10°` sem inversão especular e split estrito por indivíduo `8/2/2`) e [`tools/train_export_onnx.py`](../tools/train_export_onnx.py) (BiGRU exportado para `models/libras.onnx` e `models/asl.onnx` com `827.567` bytes cada, mais fixture [`tiny-sign-classifier.onnx`](../tests/SignBridge.Tests/Fixtures/tiny-sign-classifier.onnx) para CI).
@@ -92,6 +109,7 @@
 - [`0008-semantic-pivot-schema-and-validation-policy.md`](adr/0008-semantic-pivot-schema-and-validation-policy.md)
 - [`0009-rigging-glb-pipeline-and-nlp-fallback.md`](adr/0009-rigging-glb-pipeline-and-nlp-fallback.md)
 - [`0010-ml-onnx-zero-alloc-and-via1-async-refinement.md`](adr/0010-ml-onnx-zero-alloc-and-via1-async-refinement.md)
+- [`0011-training-studio-lgpd-and-biomechanical-tutor.md`](adr/0011-training-studio-lgpd-and-biomechanical-tutor.md)
 
 ---
 

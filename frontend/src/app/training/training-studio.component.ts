@@ -1,0 +1,362 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  InjectionToken,
+  OnDestroy,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
+import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
+import {
+  buildSyntheticStudioFrames,
+  displaceIndexFinger,
+  TrainingConceptOption,
+  TrainingSampleSummary,
+  TutorEvaluateResponse,
+} from './training.contracts';
+import { TrainingStudioService } from './training-studio.service';
+import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
+
+export interface TrainingTimingOptions {
+  countdownStepMs: number;
+  recordingDurationMs: number;
+}
+
+export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>(
+  'TRAINING_TIMING_OPTIONS',
+  {
+    providedIn: 'root',
+    factory: () => ({
+      countdownStepMs: 200,
+      recordingDurationMs: 3000,
+    }),
+  },
+);
+
+@Component({
+  selector: 'sb-training-studio',
+  standalone: true,
+  imports: [AvatarViewerComponent, TutorHandOverlayComponent],
+  templateUrl: './training-studio.component.html',
+  styleUrl: './training-studio.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class TrainingStudioComponent implements OnInit, OnDestroy {
+  private readonly studioService = inject(TrainingStudioService);
+  private readonly timingOptions = inject(TRAINING_TIMING_OPTIONS);
+  private readonly avatarViewer = viewChild(AvatarViewerComponent);
+
+  readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
+  readonly participantId = signal('participante-01');
+  readonly consentChecked = signal(false);
+  readonly consentAccepted = signal(false);
+  readonly consentStatus = signal('Consentimento pendente (somente landmarks são armazenados).');
+
+  readonly concepts = signal<readonly TrainingConceptOption[]>([
+    {
+      conceptId: 'VERB_HELP',
+      category: 'DirectionalVerb',
+      librasGloss: 'AJUDAR',
+      aslGloss: 'HELP',
+    },
+    { conceptId: 'VERB_WANT', category: 'CorePhrase', librasGloss: 'QUERER', aslGloss: 'WANT' },
+    { conceptId: 'NOUN_WATER', category: 'CorePhrase', librasGloss: 'AGUA', aslGloss: 'WATER' },
+  ]);
+  readonly locales = signal<readonly string[]>(['LIBRAS-BR', 'LIBRAS-BA', 'LIBRAS-SP', 'ASL-US']);
+  readonly selectedConceptId = signal('VERB_HELP');
+  readonly selectedLocale = signal('LIBRAS-BR');
+
+  readonly countdownLabel = signal('Pronto para gravar (3s)');
+  readonly isRecording = signal(false);
+  readonly isUploading = signal(false);
+  readonly recordedSamples = signal<readonly TrainingSampleSummary[]>([]);
+  readonly studioPlayedCount = signal(0);
+  readonly studioActiveClip = signal('Aguardando gravação');
+  readonly studioError = signal<string | null>(null);
+  readonly deleteStatus = signal<string | null>(null);
+
+  readonly isLeftHanded = signal(false);
+  readonly referenceLandmarks = signal<readonly number[]>([]);
+  readonly studentLandmarks = signal<readonly number[]>([]);
+  readonly tutorEvaluation = signal<TutorEvaluateResponse | null>(null);
+  readonly tutorLatencyMs = signal(0);
+
+  private readonly pendingTimers = new Set<number>();
+  private destroyed = false;
+
+  ngOnInit(): void {
+    void this.loadCatalogAndReference();
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    for (const id of this.pendingTimers) {
+      window.clearTimeout(id);
+    }
+    this.pendingTimers.clear();
+  }
+
+  onParticipantInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.participantId.set(input.value);
+  }
+
+  onConsentCheckboxChange(event: Event): void {
+    const checkbox = event.target as HTMLInputElement;
+    this.consentChecked.set(checkbox.checked);
+    if (!checkbox.checked) {
+      this.consentAccepted.set(false);
+      this.consentStatus.set('Consentimento revogado — gravação bloqueada.');
+    }
+  }
+
+  async onAcceptConsent(): Promise<void> {
+    this.studioError.set(null);
+    this.deleteStatus.set(null);
+
+    if (!this.consentChecked() || !this.participantId().trim()) {
+      this.studioError.set('Informe o identificador do participante e marque a caixa LGPD.');
+      return;
+    }
+
+    this.consentAccepted.set(true);
+    this.consentStatus.set(
+      `Consentimento LGPD ativo para '${this.participantId().trim()}' (somente landmarks).`,
+    );
+    await this.refreshSamplesList();
+  }
+
+  onConceptChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.selectedConceptId.set(select.value);
+    void this.loadTutorReference();
+  }
+
+  onLocaleChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.selectedLocale.set(select.value);
+  }
+
+  async startRecording(): Promise<void> {
+    if (!this.consentAccepted() || this.isRecording() || this.isUploading()) {
+      return;
+    }
+
+    this.studioError.set(null);
+    this.deleteStatus.set(null);
+    this.isRecording.set(true);
+
+    try {
+      for (const step of [3, 2, 1]) {
+        this.countdownLabel.set(`Contagem regressiva: ${step}`);
+        await this.sleep(this.timingOptions.countdownStepMs);
+        if (this.destroyed) {
+          return;
+        }
+      }
+
+      this.countdownLabel.set('Gravando landmarks (3s @ 30 FPS)...');
+      await this.sleep(this.timingOptions.recordingDurationMs);
+      if (this.destroyed) {
+        return;
+      }
+
+      this.isRecording.set(false);
+      this.isUploading.set(true);
+      this.countdownLabel.set('Gerando dataset e .glb validado...');
+
+      const frames = buildSyntheticStudioFrames(90, this.referenceLandmarks());
+      const created = await this.studioService.uploadSample(this.apiBaseUrl(), {
+        participantId: this.participantId().trim(),
+        conceptId: this.selectedConceptId(),
+        locale: this.selectedLocale(),
+        consentAccepted: true,
+        consentVersion: 'lgpd-v1',
+        frames,
+      });
+
+      this.recordedSamples.update((current) => [
+        {
+          sampleId: created.sampleId,
+          participantId: created.participantId,
+          conceptId: created.conceptId,
+          locale: created.locale,
+          frameCount: created.frameCount,
+          durationSeconds: created.durationSeconds,
+          clipUrl: created.clipUrl,
+          recordedAtUtc: created.recordedAtUtc,
+        },
+        ...current,
+      ]);
+
+      this.countdownLabel.set(`Amostra salva e clipe '${created.sampleId}.glb' validado!`);
+      this.playStudioClip(created.sampleId, created.conceptId, created.locale, created.clipUrl);
+    } catch (err: unknown) {
+      this.studioError.set(err instanceof Error ? err.message : String(err));
+      this.countdownLabel.set('Erro na gravação.');
+    } finally {
+      this.isRecording.set(false);
+      this.isUploading.set(false);
+    }
+  }
+
+  playStudioClip(sampleId: string, conceptId: string, locale: string, clipUrl: string): void {
+    this.studioPlayedCount.set(0);
+    this.avatarViewer()?.playSequence([
+      {
+        id: sampleId,
+        label: `${conceptId} (${locale})`,
+        conceptId,
+        clipUrl: buildAbsoluteClipUrl(this.apiBaseUrl(), clipUrl),
+        isFingerspelling: false,
+        letter: null,
+        directionalVector: 'NONE',
+        facialExpressionHint: null,
+        crossFadeSeconds: 0.22,
+      },
+    ]);
+  }
+
+  async deleteParticipantData(): Promise<void> {
+    const pid = this.participantId().trim();
+    if (!pid) {
+      return;
+    }
+
+    this.studioError.set(null);
+    try {
+      const result = await this.studioService.deleteParticipantData(this.apiBaseUrl(), pid);
+      this.recordedSamples.set([]);
+      this.avatarViewer()?.stopSequence();
+      this.studioPlayedCount.set(0);
+      this.studioActiveClip.set('Dados excluídos');
+      this.deleteStatus.set(
+        `Excluídos ${result.deletedSamples} registro(s) JSON e ${result.deletedClips} clipe(s) .glb de '${result.participantId}'.`,
+      );
+    } catch (err: unknown) {
+      this.studioError.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  async onToggleLeftHanded(): Promise<void> {
+    this.isLeftHanded.update((v) => !v);
+    await this.loadTutorReference();
+  }
+
+  async evaluateMatchedPose(): Promise<void> {
+    await this.ensureReferenceLoaded();
+    await this.evaluateStudentPose(this.referenceLandmarks());
+  }
+
+  async evaluateAmberPose(): Promise<void> {
+    await this.ensureReferenceLoaded();
+    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 25));
+  }
+
+  async evaluateDisplacedIndexPose(): Promise<void> {
+    await this.ensureReferenceLoaded();
+    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 65));
+  }
+
+  onStudioActiveClipChanged(label: string | null): void {
+    this.studioActiveClip.set(label ?? 'Pré-visualização concluída');
+  }
+
+  onStudioPlayedCountChanged(count: number): void {
+    this.studioPlayedCount.set(count);
+  }
+
+  async loadCatalogAndReference(): Promise<void> {
+    try {
+      const catalog = await this.studioService.getCatalog(this.apiBaseUrl());
+      if (catalog.concepts.length > 0) {
+        this.concepts.set(catalog.concepts);
+      }
+      if (catalog.locales.length > 0) {
+        this.locales.set(catalog.locales);
+      }
+    } catch {
+      // Retain default MVP fallback concepts when API is temporarily offline.
+    }
+
+    await this.loadTutorReference();
+  }
+
+  private async refreshSamplesList(): Promise<void> {
+    const pid = this.participantId().trim();
+    if (!pid) {
+      return;
+    }
+
+    try {
+      const list = await this.studioService.listSamples(this.apiBaseUrl(), pid);
+      this.recordedSamples.set(list);
+    } catch {
+      // Non-fatal in offline preview
+    }
+  }
+
+  private async ensureReferenceLoaded(): Promise<void> {
+    if (this.referenceLandmarks().length < 63) {
+      await this.loadTutorReference();
+    }
+  }
+
+  private async loadTutorReference(): Promise<void> {
+    try {
+      const ref = await this.studioService.getTutorReference(
+        this.apiBaseUrl(),
+        this.selectedConceptId(),
+        this.isLeftHanded(),
+      );
+      this.referenceLandmarks.set(ref.handWorldLandmarks);
+      this.studentLandmarks.set(ref.handWorldLandmarks);
+    } catch (err: unknown) {
+      this.studioError.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private async evaluateStudentPose(landmarks63: readonly number[]): Promise<void> {
+    if (landmarks63.length < 63) {
+      return;
+    }
+
+    const t0 = performance.now();
+    try {
+      const result = await this.studioService.evaluateTutorPose(this.apiBaseUrl(), {
+        conceptId: this.selectedConceptId(),
+        studentHandWorldLandmarks: landmarks63,
+        isLeftHand: this.isLeftHanded(),
+        mirrorTargetForLeftHanded: this.isLeftHanded(),
+      });
+
+      this.studentLandmarks.set(landmarks63);
+      this.tutorEvaluation.set(result);
+      this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
+    } catch (err: unknown) {
+      this.studioError.set(err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      const timerId = window.setTimeout(() => {
+        this.pendingTimers.delete(timerId);
+        resolve();
+      }, ms);
+      this.pendingTimers.add(timerId);
+    });
+  }
+
+  private resolveApiBaseUrl(): string {
+    if (typeof window === 'undefined') {
+      return 'http://127.0.0.1:5050';
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    return params.get('api') ?? 'http://127.0.0.1:5050';
+  }
+}

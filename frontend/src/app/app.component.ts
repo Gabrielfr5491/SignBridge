@@ -9,6 +9,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { filter, Subscription } from 'rxjs';
 import { expandPlaybackItemsToQueue } from './avatar/animation-queue.controller';
 import { AvatarViewerComponent } from './avatar/avatar-viewer.component';
 import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
@@ -27,12 +29,13 @@ import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 @Component({
   selector: 'sb-root',
   standalone: true,
-  imports: [AvatarViewerComponent, Via1PanelComponent],
+  imports: [AvatarViewerComponent, Via1PanelComponent, RouterOutlet],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AppComponent implements OnInit, OnDestroy {
+  private readonly router = inject(Router, { optional: true });
   private readonly signHub = inject(SignHubService);
   private readonly createWorker = inject(VISION_WORKER_FACTORY);
   private readonly textToSign = inject(TextToSignService);
@@ -43,6 +46,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
   readonly title = signal('SignBridge 3D');
+  readonly isTrainingRoute = signal(this.detectTrainingRoute());
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly latestVia1Update = this.signHub.latestTranslation;
   readonly connectionStatus = this.signHub.connectionStatus;
@@ -88,9 +92,18 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly e2eSamples: number[] = [];
   private readonly workerIntervals: number[] = [];
   private totalWorkerResults = 0;
+  private routerSubscription: Subscription | null = null;
   private readonly sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
 
   ngOnInit(): void {
+    if (this.router) {
+      this.routerSubscription = this.router.events
+        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+        .subscribe((event) => {
+          this.isTrainingRoute.set(event.urlAfterRedirects.startsWith('/training'));
+        });
+    }
+
     const params =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     if (params?.get('autostart') === '1') {
@@ -99,9 +112,29 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.routerSubscription?.unsubscribe();
+    this.routerSubscription = null;
     this.speechRecognition.stop();
     this.stopPipeline();
     void this.signHub.disconnect();
+  }
+
+  navigateTo(path: '/' | '/training'): void {
+    this.isTrainingRoute.set(path === '/training');
+    if (!this.router) {
+      return;
+    }
+
+    const query = typeof window !== 'undefined' ? window.location.search : '';
+    void this.router.navigateByUrl(`${path}${query}`);
+  }
+
+  private detectTrainingRoute(): boolean {
+    if (this.router?.url.startsWith('/training')) {
+      return true;
+    }
+
+    return typeof window !== 'undefined' && window.location.pathname.startsWith('/training');
   }
 
   toggleMirror(): void {

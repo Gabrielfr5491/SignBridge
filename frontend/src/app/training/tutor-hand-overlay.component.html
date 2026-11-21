@@ -1,0 +1,54 @@
+<div class="sb-tutor-card">
+  <div class="sb-tutor-canvas-wrap">
+    <canvas
+      #overlayCanvas
+      width="420"
+      height="320"
+      class="sb-tutor-canvas"
+      data-testid="tutor-canvas"
+      aria-label="Overlay biomecânico da mão do aluno"
+    ></canvas>
+  </div>
+
+  <dl class="sb-tutor-metrics">
+    <div>
+      <dt>Faixa Biomecânica</dt>
+      <dd>
+        <span
+          class="sb-band-pill"
+          [style.borderColor]="overallColor()"
+          [style.color]="overallColor()"
+          data-testid="tutor-overall-band"
+          >{{ overallBand() }}</span
+        >
+        <span class="sb-color-code" data-testid="tutor-overall-color">{{ overallColor() }}</span>
+      </dd>
+    </div>
+    <div>
+      <dt>Maior Desvio Angular</dt>
+      <dd data-testid="tutor-max-error">{{ maxErrorLabel() }}</dd>
+    </div>
+    <div>
+      <dt>Latência do Tutor (ms)</dt>
+      <dd data-testid="tutor-latency-ms">{{ latencyMs() }}</dd>
+    </div>
+  </dl>
+
+  <ul class="sb-legend" aria-label="Paleta de correção angular">
+    <li class="sb-legend-green">&lt; 15°: Verde (#10B981)</li>
+    <li class="sb-legend-amber">15°–25°: Âmbar (#F59E0B)</li>
+    <li class="sb-legend-red">&gt; 25°: Vermelho (#EF4444)</li>
+  </ul>
+
+  <div role="status" aria-live="polite" class="sb-hints-box" data-testid="tutor-red-hints">
+    @if (redHints().length > 0) {
+      <ul class="sb-hints-list">
+        @for (hint of redHints(); track $index) {
+          <li>{{ hint }}</li>
+        }
+      </ul>
+    } @else {
+      <p class="sb-hints-empty">Nenhuma articulação acima de 25° detectada.</p>
+    }
+  </div>
+</div>
