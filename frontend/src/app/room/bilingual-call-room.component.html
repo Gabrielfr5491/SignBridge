@@ -218,4 +218,9 @@
       {{ statusMessage() }}
     </p>
   </section>
+
+  <sb-medical-triage-panel
+    [apiBaseUrl]="apiBaseUrl()"
+    [liveAlert]="roomService.latestTriageAlert()"
+  />
 </main>

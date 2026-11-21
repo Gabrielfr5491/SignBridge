@@ -166,7 +166,7 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
         await receivedIce.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         float[] blendshapes = new float[52];
-        blendshapes[45] = 0.85f; // browInnerUp
+        blendshapes[43] = 0.85f; // browInnerUp
 
         var sw = Stopwatch.StartNew();
         await peerA.InvokeAsync(
@@ -191,7 +191,7 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
         cmd.AnimationClipUrl.Should().Be("/api/clips/concepts/verb_help.glb");
         cmd.DirectionalVector.Should().Be(DirectionalVerbCodes.FirstToSecond);
         cmd.FaceBlendshapes.Should().HaveCount(52);
-        cmd.FaceBlendshapes[45].Should().BeApproximately(0.85f, 1e-4f);
+        cmd.FaceBlendshapes[43].Should().BeApproximately(0.85f, 1e-4f);
     }
 
     [Fact]
@@ -269,7 +269,7 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
         RoomTriageAlertDto triageAlert = await receivedTriage.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         liveBlendshapes.FaceBlendshapes.Should().HaveCount(52);
-        liveBlendshapes.FaceBlendshapes[43].Should().BeApproximately(0.85f, 1e-4f);
+        liveBlendshapes.FaceBlendshapes[41].Should().BeApproximately(0.85f, 1e-4f);
 
         avatarCommand.TargetLanguage.Should().Be(SignLocale.AslUs);
         avatarCommand.FaceBlendshapes.Should().HaveCount(52);
@@ -298,12 +298,12 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
     private static float[] BuildPainBlendshapes()
     {
         float[] blendshapes = new float[52];
-        blendshapes[12] = 0.80f; // eyeSquintLeft
-        blendshapes[13] = 0.80f; // eyeSquintRight
-        blendshapes[31] = 0.70f; // mouthStretchLeft
-        blendshapes[32] = 0.70f; // mouthStretchRight
-        blendshapes[43] = 0.85f; // browDownLeft
-        blendshapes[44] = 0.85f; // browDownRight
+        blendshapes[10] = 0.80f; // eyeSquintLeft
+        blendshapes[11] = 0.80f; // eyeSquintRight
+        blendshapes[29] = 0.70f; // mouthStretchLeft
+        blendshapes[30] = 0.70f; // mouthStretchRight
+        blendshapes[41] = 0.85f; // browDownLeft
+        blendshapes[42] = 0.85f; // browDownRight
         return blendshapes;
     }
 

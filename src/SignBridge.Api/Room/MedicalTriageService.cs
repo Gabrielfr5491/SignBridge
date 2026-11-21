@@ -55,14 +55,14 @@ public sealed class MedicalTriageService
             return default;
         }
 
-        // Exact indices matching frontend/src/app/contracts/arkit-blendshapes.ts
+        // Exact 0-based indices matching frontend/src/app/contracts/arkit-blendshapes.ts
         return new FacialPainBlendshapes(
-            BrowDownLeft: ReadSafeChannel(blendshapes52, 43),
-            BrowDownRight: ReadSafeChannel(blendshapes52, 44),
-            EyeSquintLeft: ReadSafeChannel(blendshapes52, 12),
-            EyeSquintRight: ReadSafeChannel(blendshapes52, 13),
-            MouthStretchLeft: ReadSafeChannel(blendshapes52, 31),
-            MouthStretchRight: ReadSafeChannel(blendshapes52, 32));
+            BrowDownLeft: ReadSafeChannel(blendshapes52, 41),
+            BrowDownRight: ReadSafeChannel(blendshapes52, 42),
+            EyeSquintLeft: ReadSafeChannel(blendshapes52, 10),
+            EyeSquintRight: ReadSafeChannel(blendshapes52, 11),
+            MouthStretchLeft: ReadSafeChannel(blendshapes52, 29),
+            MouthStretchRight: ReadSafeChannel(blendshapes52, 30));
     }
 
     private static void ValidatePrivacy(MedicalTriageHttpRequest request)

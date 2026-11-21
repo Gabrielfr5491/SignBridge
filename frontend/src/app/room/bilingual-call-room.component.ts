@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
+import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
 import { BilingualRoomService } from './bilingual-room.service';
@@ -39,7 +40,7 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
 @Component({
   selector: 'sb-bilingual-call-room',
   standalone: true,
-  imports: [AvatarViewerComponent],
+  imports: [AvatarViewerComponent, MedicalTriagePanelComponent],
   templateUrl: './bilingual-call-room.component.html',
   styleUrl: './bilingual-call-room.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
