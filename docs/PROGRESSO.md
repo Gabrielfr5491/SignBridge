@@ -1,6 +1,6 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-20** · Branch atual: **`feat/etapa-5-avatar`**
+Última atualização: **2026-11-20** · Branch atual: **`feat/etapa-6-ia`**
 
 ## Quadro Geral das Etapas
 
@@ -11,8 +11,8 @@
 | **2. Walking skeleton ponta a ponta** | `feat/etapa-2-esqueleto` → `main` (`v0.3.0`) | MVP | **Concluída** | Webcam → Worker MediaPipe → SignalR MessagePack (`SignHub`) → Avatar 3D (`brunette-t.glb`) + E2E Playwright · tag `v0.3.0` |
 | **3. Motor matemático espacial em TDD** | `feat/etapa-3-matematica` → `main` (`v0.4.0`) | MVP | **Concluída** | 5 módulos em [`SignBridge.Core/Geometry/`](../src/SignBridge.Core/Geometry/), `65/65` testes (incl. FsCheck) e `98,68%` linhas em `Core` · tag `v0.4.0` |
 | **4. Pivô Semântico, regionalismos e datilologia** | `feat/etapa-4-pivo` → `main` (`v0.5.0`) | MVP/V1 | **Concluída** | PostgreSQL/EF Core + migration `InitialSemanticPivot`, cache `FrozenDictionary`, `CrossSignTranslationService`, `89/89` testes e `96,15%` linhas em `Core` · tag `v0.5.0` |
-| **5. Avatar 3D, rigging e Via 2** | `feat/etapa-5-avatar` | MVP | **Concluída** (aguardando confirmação do usuário) | `BoneKinematicsCalculator`, `AvatarAnimationBuilder` (`66/66` clipes no `gltf-validator` com `0` erros), `SignBridge.Nlp`, `AvatarViewerComponent` (`crossFadeTo(0.22)`), `110/110` .NET, `18/18` Jest, `3/3` Playwright E2E e `96,15%` em `Core` |
-| 6. IA e Via 1 (sinal → voz e texto) | `feat/etapa-6-ia` | MVP/V1 | Pendente | — |
+| **5. Avatar 3D, rigging e Via 2** | `feat/etapa-5-avatar` → `main` (`v0.6.0`) | MVP | **Concluída** | `BoneKinematicsCalculator`, `AvatarAnimationBuilder` (`66/66` clipes no `gltf-validator` com `0` erros), `SignBridge.Nlp`, `AvatarViewerComponent`, `110/110` .NET, `18/18` Jest e `3/3` Playwright E2E · tag `v0.6.0` |
+| **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` | MVP/V1 | **Concluída** (aguardando confirmação do usuário) | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, Via 1 + Web Speech TTS, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E |
 | 7. Estúdio `/training` e tutor biomecânico | `feat/etapa-7-estudio` | V1 | Pendente | — |
 | 8. Via 3, sala WebRTC e triagem médica | `feat/etapa-8-sala` | V1/V2 | Pendente | — |
 | 9. Qualidade, desempenho, acessibilidade e validação | `feat/etapa-9-qualidade` | Todas | Pendente | — |
@@ -20,7 +20,27 @@
 
 ---
 
-## Resumo da Etapa 5 (Avatar 3D, Rigging e Via 2)
+## Resumo da Etapa 6 (IA, Inferência Zero-Alocação e Via 1)
+
+- **Pipeline Offline Python 3.12 + `uv` (`tools/`):**
+  - [`tools/mvp_catalog.py`](../tools/mvp_catalog.py), [`tools/dataset_miner.py`](../tools/dataset_miner.py) (tensor `(T=30, F=162)` em espaço glTF normalizado pelos ombros, aumento SO(3) `±10°` sem inversão especular e split estrito por indivíduo `8/2/2`) e [`tools/train_export_onnx.py`](../tools/train_export_onnx.py) (BiGRU exportado para `models/libras.onnx` e `models/asl.onnx` com `827.567` bytes cada, mais fixture [`tiny-sign-classifier.onnx`](../tests/SignBridge.Tests/Fixtures/tiny-sign-classifier.onnx) para CI).
+  - Testes Python (`pytest`): **`6/6` aprovados** ([`test_ml_pipeline.py`](../tools/tests/test_ml_pipeline.py)); métricas em [`docs/ml/libras_metrics.json`](ml/libras_metrics.json) e [`docs/ml/asl_metrics.json`](ml/asl_metrics.json): acurácia em sinalizantes não vistos `1.0` (`onnxruntime` `1.0`, discrepância máxima PyTorch vs ONNX `5,72 × 10⁻⁶`). Origem documentada em [`docs/ML_REPORT.md`](ML_REPORT.md) como `bootstrap-synthetic` até o estúdio `/training` (Etapa 7).
+- **Motor .NET Zero-Alocação & Benchmarks (`SignBridge.ML/` + `SignBridge.Benchmarks/`):**
+  - [`SignFeatureLayout.cs`](../src/SignBridge.ML/SignFeatureLayout.cs), [`KineticActionSpotter.cs`](../src/SignBridge.ML/KineticActionSpotter.cs) (histerese `0.35 / 0.18`, mínimo `6` frames, concordância direcional e pistas faciais ARKit) e [`OnnxSignClassifier.cs`](../src/SignBridge.ML/OnnxSignClassifier.cs) (`InferenceSession` singleton com buffers fixos, `OrtValue.CreateTensorValueWithData`, `OrtIoBinding` e `ArrayPool<float>`).
+  - **`BenchmarkDotNet v0.15.8` (`.NET 10.0.14` Release):** `Naive_Before_Allocating` = `455,1 μs` / `21.288 B` (Gen0 `9,7656`) → `Optimized_After_ZeroAlloc` = **`377,5 μs` / `0 B` gerenciados** (`Alloc Ratio = 0,00`, `Mean Ratio = 0,83`).
+- **Síntese Glosa → Frase & Via 1 Assíncrona (`SignBridge.Nlp/` + `SignBridge.Api/Via1/` + Angular 19):**
+  - [`DeterministicGlossToSentenceService.cs`](../src/SignBridge.Nlp/DeterministicGlossToSentenceService.cs) (`Temperature = 0.1`, `Seed = 42`, JSON Schema estrito, cache e fallback para [`RuleBasedGlossToSentenceSynthesizer.cs`](../src/SignBridge.Nlp/RuleBasedGlossToSentenceSynthesizer.cs)) e endpoint `POST /api/translate/gloss-to-sentence`.
+  - [`Via1ClassifierRegistry.cs`](../src/SignBridge.Api/Via1/Via1ClassifierRegistry.cs), [`Via1SessionCoordinator.cs`](../src/SignBridge.Api/Via1/Via1SessionCoordinator.cs) e `SignHub.StreamHolisticFrame` emitindo `"TranslationUpdate"` em duas etapas via MessagePack (`IsFinal = false` imediato + `IsFinal = true` assíncrono via `IHubContext`).
+  - Frontend Angular 19 com [`GlossToSentenceService`](../frontend/src/app/translation/gloss-to-sentence.service.ts), [`SpeechSynthesisService`](../frontend/src/app/translation/speech-synthesis.service.ts) (`pt-BR`/`en-US` com degradação segura), [`Via1PanelComponent`](../frontend/src/app/translation/via1-panel.component.ts) e [`SignHubService.streamHolisticFrame`](../frontend/src/app/transport/sign-hub.service.ts).
+- **Evidências Coletadas (`Release` + Frontend + E2E):**
+  - **Build `.NET Release`:** `0` avisos, `0` erros; **`124/124` testes aprovados** (incluindo [`KineticActionSpotterTests.cs`](../tests/SignBridge.Tests/ML/KineticActionSpotterTests.cs), [`OnnxSignClassifierTests.cs`](../tests/SignBridge.Tests/ML/OnnxSignClassifierTests.cs), [`GlossToSentenceServiceTests.cs`](../tests/SignBridge.Tests/Nlp/GlossToSentenceServiceTests.cs) e [`Via1EndpointsIntegrationTests.cs`](../tests/SignBridge.Tests/Api/Via1EndpointsIntegrationTests.cs)).
+  - **Cobertura Coverlet (`Release`):** `SignBridge.Core` **`96,15%`** linhas (`1275/1326`) / **`85,71%`** branches; `SignBridge.Rigging3D` **`91,15%`** linhas (`680/746`) / **`80,93%`** branches; `SignBridge.Nlp` **`87,07%`** linhas (`781/897`) / **`60,77%`** branches; `SignBridge.ML` **`82,99%`** linhas (`327/394`) / **`68,18%`** branches; `SignBridge.Api` `12,48%` total (**`76,67%`** excl. migrations EF Core).
+  - **Frontend Angular 19:** `eslint` (`0` erros), `prettier --check` OK, Jest **`10/10` suítes / `24/24` testes aprovados**, `ng build --configuration production` (`1,02 MB` initial / `231,84 kB` est.).
+  - **Playwright E2E (`chromium` headless + `SignBridge.Api`):** **`4/4` aprovados em `25,8 s`**, `0` `pageErrors`: [`via1-sign-to-speech.spec.ts`](../frontend/e2e/via1-sign-to-speech.spec.ts) (`3,5 s`), [`via2-text-to-avatar.spec.ts`](../frontend/e2e/via2-text-to-avatar.spec.ts) (`5,9 s` + `6,8 s`) e [`walking-skeleton.spec.ts`](../frontend/e2e/walking-skeleton.spec.ts) (`7,8 s`, `17` quadros, `Hub RTT p50 = 2,7 ms`, `Pipeline E2E p50 = 130,5 ms / p95 = 179 ms`, `avatarFps = 21,2` sob SwiftShader).
+
+---
+
+## Resumo da Etapa 5 (Avatar 3D, Rigging e Via 2) — `v0.6.0`
 
 - **Cinemática & Exportação `.glb` (`SignBridge.Rigging3D/` + `SignBridge.Api/Clips/`):**
   - [`HumanoidBoneNames.cs`](../src/SignBridge.Rigging3D/Kinematics/HumanoidBoneNames.cs), [`JointAngleLimits.cs`](../src/SignBridge.Rigging3D/Kinematics/JointAngleLimits.cs) (limites anatômicos por articulação e unwrap de Euler `> ±90°`) e [`BoneKinematicsCalculator.cs`](../src/SignBridge.Rigging3D/Kinematics/BoneKinematicsCalculator.cs) calculando quaternions de braços e `15` ossos por mão.
@@ -71,11 +91,13 @@
 - [`0007-signalr-messagepack-walking-skeleton.md`](adr/0007-signalr-messagepack-walking-skeleton.md)
 - [`0008-semantic-pivot-schema-and-validation-policy.md`](adr/0008-semantic-pivot-schema-and-validation-policy.md)
 - [`0009-rigging-glb-pipeline-and-nlp-fallback.md`](adr/0009-rigging-glb-pipeline-and-nlp-fallback.md)
+- [`0010-ml-onnx-zero-alloc-and-via1-async-refinement.md`](adr/0010-ml-onnx-zero-alloc-and-via1-async-refinement.md)
 
 ---
 
 ## Decisões / Pendências Abertas
 - Escopo integral confirmado pelo usuário (**sem cortes** — MVP + V1 + V2 completos).
+- **Modelos ONNX iniciais (`libras.onnx`, `asl.onnx`):** treinados inicialmente sobre dados `bootstrap-synthetic` estruturados em espaço glTF para validar o pipeline completo end-to-end da Etapa 6; serão re-treinados na Etapa 7 (`/training`) e avaliados em vídeos reais (MINDS-Libras / ASL Citizen) na Etapa 9; ver [`docs/ML_REPORT.md`](ML_REPORT.md).
 - **Clipes 3D iniciais (`66` `.glb`):** os movimentos gerados em `MvpClipLibraryGenerator` são procedurais autorais para validação técnica da Etapa 5; serão refinados/substituídos por capturas próprias gravadas no estúdio `/training` (Etapa 7) e auditados com pessoas surdas (Etapa 9).
 - **Validação linguística humana:** `86` variantes lexicais, `52` mapeamentos de datilologia e `false_cognates` (vazia por rigor) dependem de citação no SignBank/Corpus Libras UFSC e sessão com revisor surdo (Etapa 9); ver [`docs/PENDENTE_VALIDACAO.md`](PENDENTE_VALIDACAO.md).
 - **Desempenho e LLM em ambiente real:** Playwright headless sob SwiftShader operou a `20,5 FPS` (meta `60 FPS` em GPU física a confirmar na Etapa 9) e `DeterministicTextToGlossService` operou via fallback por regras quando `SIGNBRIDGE_OLLAMA_URL` não está configurada.

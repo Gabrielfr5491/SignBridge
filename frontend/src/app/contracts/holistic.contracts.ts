@@ -19,6 +19,19 @@ export interface HolisticEchoDto {
   faceBlendshapes: number[];
 }
 
+export interface UnifiedTranslationResult {
+  sessionId: string;
+  timestampMs: number;
+  conceptId: string;
+  provisionalGloss: string;
+  refinedSentence: string | null;
+  sourceLanguage: string;
+  targetLanguage: string;
+  directionalVector: string | null;
+  confidence: number;
+  isFinal: boolean;
+}
+
 export type WorkerOutboundMessage =
   | {
       type: 'READY';

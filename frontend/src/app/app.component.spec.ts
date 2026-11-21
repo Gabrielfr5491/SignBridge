@@ -25,6 +25,8 @@ describe('AppComponent', () => {
     );
     expect(compiled.querySelector('[data-testid="via2-text-input"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="via2-translate-btn"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="via1-target-lang"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="via1-demo-help-1s2s"]')).not.toBeNull();
   });
 
   it('updates avatar frame counter when pulsing left hand manually', async () => {

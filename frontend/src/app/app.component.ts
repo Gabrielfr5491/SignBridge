@@ -20,13 +20,14 @@ import {
   Via2TargetSignLocale,
 } from './translation/text-to-sign.contracts';
 import { TextToSignService } from './translation/text-to-sign.service';
+import { Via1PanelComponent } from './translation/via1-panel.component';
 import { SignHubService } from './transport/sign-hub.service';
 import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 
 @Component({
   selector: 'sb-root',
   standalone: true,
-  imports: [AvatarViewerComponent],
+  imports: [AvatarViewerComponent, Via1PanelComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +43,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
   readonly title = signal('SignBridge 3D');
+  readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
+  readonly latestVia1Update = this.signHub.latestTranslation;
   readonly connectionStatus = this.signHub.connectionStatus;
   readonly workerStatus = signal('Aguardando inicialização');
   readonly workerFps = signal(0);
@@ -210,6 +213,10 @@ export class AppComponent implements OnInit, OnDestroy {
 
   onPlayedCountChanged(count: number): void {
     this.via2PlayedCount.set(count);
+  }
+
+  onVia1Subtitle(text: string): void {
+    this.subtitleText.set(text);
   }
 
   async startPipeline(): Promise<void> {
@@ -423,6 +430,8 @@ export class AppComponent implements OnInit, OnDestroy {
           this.framesReceivedByAvatar.set(viewer.framesReceived());
         }
       });
+
+      this.signHub.sendHolisticFrame(payload, 'pt-BR');
     } catch {
       // Keep pipeline resilient if a single frame drops during reconnect
     } finally {

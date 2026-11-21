@@ -248,6 +248,12 @@
     }
   </section>
 
+  <sb-via1-panel
+    [apiBaseUrl]="apiBaseUrl()"
+    [liveUpdate]="latestVia1Update()"
+    (subtitleEmitted)="onVia1Subtitle($event)"
+  />
+
   <section class="sb-captions" aria-label="Legendas acessíveis">
     <p role="status" aria-live="polite" class="sb-caption-text">
       {{ subtitleText() }}

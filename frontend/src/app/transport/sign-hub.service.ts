@@ -6,7 +6,11 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
-import { HolisticEchoDto, HolisticFramePayload } from '../contracts/holistic.contracts';
+import {
+  HolisticEchoDto,
+  HolisticFramePayload,
+  UnifiedTranslationResult,
+} from '../contracts/holistic.contracts';
 
 export type SignConnectionStatus =
   'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
@@ -16,9 +20,11 @@ export class SignHubService {
   private connection: HubConnection | null = null;
   private readonly statusSignal = signal<SignConnectionStatus>('disconnected');
   private readonly errorMessageSignal = signal<string | null>(null);
+  private readonly latestTranslationSignal = signal<UnifiedTranslationResult | null>(null);
 
   readonly connectionStatus = this.statusSignal.asReadonly();
   readonly lastError = this.errorMessageSignal.asReadonly();
+  readonly latestTranslation = this.latestTranslationSignal.asReadonly();
 
   async connect(apiBaseUrl: string): Promise<void> {
     if (this.connection?.state === HubConnectionState.Connected) {
@@ -47,6 +53,10 @@ export class SignHubService {
       this.statusSignal.set('connected');
     });
 
+    conn.on('TranslationUpdate', (update: UnifiedTranslationResult) => {
+      this.latestTranslationSignal.set(update);
+    });
+
     conn.onclose((err) => {
       if (err) {
         this.statusSignal.set('error');
@@ -73,6 +83,31 @@ export class SignHubService {
     }
 
     return this.connection.invoke<HolisticEchoDto>('EchoFrame', payload);
+  }
+
+  sendHolisticFrame(payload: HolisticFramePayload, targetLanguage = 'pt-BR'): void {
+    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
+      return;
+    }
+
+    void this.connection.send('StreamHolisticFrame', payload, targetLanguage).catch(() => {
+      // Keep real-time streaming resilient if a transient reconnect occurs.
+    });
+  }
+
+  async streamHolisticFrame(
+    payload: HolisticFramePayload,
+    targetLanguage = 'pt-BR',
+  ): Promise<UnifiedTranslationResult | null> {
+    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
+      throw new Error('SignalR connection is not active.');
+    }
+
+    return this.connection.invoke<UnifiedTranslationResult | null>(
+      'StreamHolisticFrame',
+      payload,
+      targetLanguage,
+    );
   }
 
   async disconnect(): Promise<void> {
