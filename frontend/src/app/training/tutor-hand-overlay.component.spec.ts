@@ -3,6 +3,18 @@ import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
 import { buildSyntheticStudioFrames } from './training.contracts';
 
 describe('TutorHandOverlayComponent', () => {
+  let getContextSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    getContextSpy = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    getContextSpy.mockRestore();
+  });
+
   it('renders band, hex color, and red joint hints accurately', async () => {
     await TestBed.configureTestingModule({
       imports: [TutorHandOverlayComponent],

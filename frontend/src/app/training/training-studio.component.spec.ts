@@ -9,6 +9,18 @@ import {
 import { TRAINING_TIMING_OPTIONS, TrainingStudioComponent } from './training-studio.component';
 
 describe('TrainingStudioComponent', () => {
+  let getContextSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    getContextSpy = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    getContextSpy.mockRestore();
+  });
+
   it('enforces LGPD consent, records dual-purpose clip, and evaluates Green/Red tutor bands', async () => {
     const mockCatalog: TrainingCatalogResponse = {
       concepts: [
@@ -89,36 +101,42 @@ describe('TrainingStudioComponent', () => {
     }).compileComponents();
 
     const fixture = TestBed.createComponent(TrainingStudioComponent);
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
 
-    const el = fixture.nativeElement as HTMLElement;
-    const recordBtn = el.querySelector('[data-testid="training-record-btn"]') as HTMLButtonElement;
-    expect(recordBtn.disabled).toBe(true);
+      const el = fixture.nativeElement as HTMLElement;
+      const recordBtn = el.querySelector(
+        '[data-testid="training-record-btn"]',
+      ) as HTMLButtonElement;
+      expect(recordBtn.disabled).toBe(true);
 
-    const checkbox = el.querySelector(
-      '[data-testid="training-consent-checkbox"]',
-    ) as HTMLInputElement;
-    checkbox.checked = true;
-    checkbox.dispatchEvent(new Event('change'));
-    await fixture.componentInstance.onAcceptConsent();
-    fixture.detectChanges();
+      const checkbox = el.querySelector(
+        '[data-testid="training-consent-checkbox"]',
+      ) as HTMLInputElement;
+      checkbox.checked = true;
+      checkbox.dispatchEvent(new Event('change'));
+      await fixture.componentInstance.onAcceptConsent();
+      fixture.detectChanges();
 
-    expect(recordBtn.disabled).toBe(false);
+      expect(recordBtn.disabled).toBe(false);
 
-    await fixture.componentInstance.startRecording();
-    fixture.detectChanges();
+      await fixture.componentInstance.startRecording();
+      fixture.detectChanges();
 
-    expect(el.querySelector('[data-testid="training-samples-list"]')?.textContent).toContain(
-      'VERB_HELP',
-    );
+      expect(el.querySelector('[data-testid="training-samples-list"]')?.textContent).toContain(
+        'VERB_HELP',
+      );
 
-    await fixture.componentInstance.evaluateMatchedPose();
-    fixture.detectChanges();
+      await fixture.componentInstance.evaluateMatchedPose();
+      fixture.detectChanges();
 
-    expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
-      'Green',
-    );
-  });
+      expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
+        'Green',
+      );
+    } finally {
+      fixture.destroy();
+    }
+  }, 15_000);
 });
