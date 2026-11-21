@@ -1,0 +1,175 @@
+using Microsoft.AspNetCore.SignalR;
+using SignBridge.Api.Room;
+using SignBridge.Core.Contracts;
+
+namespace SignBridge.Api.Hubs;
+
+/// <summary>
+/// SignalR + MessagePack bilingual call room hub (Via 3): WebRTC signaling (Offer/Answer/ICE),
+/// 30 FPS holistic streaming (<see cref="BilingualRoomCoordinator"/>), zero-LLM LIBRAS ↔ ASL translation,
+/// live 52 facial blendshape relay, and clinical communication-support alerts.
+/// </summary>
+public sealed class BilingualSignRoomHub : Hub
+{
+    private readonly BilingualRoomCoordinator _coordinator;
+
+    public BilingualSignRoomHub(BilingualRoomCoordinator coordinator)
+    {
+        _coordinator = coordinator;
+    }
+
+    public async Task<RoomJoinedDto> JoinRoom(string roomId, string displayName, string locale)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+
+        string safeRoomId = roomId.Trim();
+        await Groups.AddToGroupAsync(Context.ConnectionId, safeRoomId, Context.ConnectionAborted).ConfigureAwait(false);
+        RoomJoinedDto joined = _coordinator.JoinRoom(safeRoomId, Context.ConnectionId, displayName, locale);
+
+        await Clients.Group(safeRoomId)
+            .SendAsync("RoomParticipantsChanged", joined.Participants, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        return joined;
+    }
+
+    public async Task UpdateLocale(string roomId, string locale)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        string safeRoomId = roomId.Trim();
+        IReadOnlyList<RoomParticipantDto> participants = _coordinator.UpdateLocale(safeRoomId, Context.ConnectionId, locale);
+
+        await Clients.Group(safeRoomId)
+            .SendAsync("RoomParticipantsChanged", participants, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+    }
+
+    public Task SendOffer(string roomId, string? targetConnectionId, string payloadJson)
+    {
+        return RelayWebRtcSignalAsync(roomId, targetConnectionId, "offer", payloadJson);
+    }
+
+    public Task SendAnswer(string roomId, string? targetConnectionId, string payloadJson)
+    {
+        return RelayWebRtcSignalAsync(roomId, targetConnectionId, "answer", payloadJson);
+    }
+
+    public Task SendIceCandidate(string roomId, string? targetConnectionId, string payloadJson)
+    {
+        return RelayWebRtcSignalAsync(roomId, targetConnectionId, "ice-candidate", payloadJson);
+    }
+
+    /// <summary>
+    /// Relays only 52 numerical ARKit blendshape coefficients to peers in the room (ADR 0005: never face video).
+    /// </summary>
+    public Task SendLiveBlendshapes(string roomId, IReadOnlyList<float> faceBlendshapes)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        string safeRoomId = roomId.Trim();
+
+        var dto = new LiveBlendshapesRelayDto
+        {
+            RoomId = safeRoomId,
+            SenderId = Context.ConnectionId,
+            TimestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+            FaceBlendshapes = BilingualRoomCoordinator.SanitizeBlendshapes(faceBlendshapes),
+        };
+
+        return Clients.OthersInGroup(safeRoomId)
+            .SendAsync("ReceiveLiveBlendshapes", dto, Context.ConnectionAborted);
+    }
+
+    /// <summary>
+    /// Translates an explicit signed concept directly through the Semantic Pivot (no LLM) and dispatches avatar commands.
+    /// </summary>
+    public async Task SendConceptSign(DirectConceptSignRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        IReadOnlyList<RoomPeerCommandDispatch> dispatches = await _coordinator
+            .TranslateDirectConceptAsync(Context.ConnectionId, request, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        foreach (RoomPeerCommandDispatch dispatch in dispatches)
+        {
+            await Clients.Client(dispatch.TargetConnectionId)
+                .SendAsync("ReceiveAvatarCommand", dispatch.Command, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// Processes a 30 FPS holistic stream frame: relays live blendshapes, emits translated avatar commands per peer,
+    /// and broadcasts clinical communication-support alerts when hand-to-body pain collision is detected.
+    /// </summary>
+    public async Task StreamRoomFrame(string roomId, HolisticFramePayload frame)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        ArgumentNullException.ThrowIfNull(frame);
+
+        string safeRoomId = roomId.Trim();
+        RoomFrameDispatch? result = await _coordinator
+            .ProcessHolisticFrameAsync(safeRoomId, Context.ConnectionId, frame, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        if (result is null)
+        {
+            return;
+        }
+
+        await Clients.OthersInGroup(safeRoomId)
+            .SendAsync("ReceiveLiveBlendshapes", result.LiveBlendshapes, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+
+        foreach (RoomPeerCommandDispatch cmd in result.AvatarCommands)
+        {
+            await Clients.Client(cmd.TargetConnectionId)
+                .SendAsync("ReceiveAvatarCommand", cmd.Command, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        if (result.TriageAlert is not null)
+        {
+            await Clients.Group(safeRoomId)
+                .SendAsync("ReceiveTriageAlert", result.TriageAlert, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        (string? roomId, IReadOnlyList<RoomParticipantDto> remaining) = _coordinator.RemoveConnection(Context.ConnectionId);
+        if (!string.IsNullOrWhiteSpace(roomId))
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId, CancellationToken.None).ConfigureAwait(false);
+            await Clients.Group(roomId)
+                .SendAsync("RoomParticipantsChanged", remaining, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+
+        await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
+    }
+
+    private Task RelayWebRtcSignalAsync(string roomId, string? targetConnectionId, string signalType, string payloadJson)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(payloadJson);
+
+        string safeRoomId = roomId.Trim();
+        var signal = new WebRtcSignalDto
+        {
+            RoomId = safeRoomId,
+            FromConnectionId = Context.ConnectionId,
+            TargetConnectionId = string.IsNullOrWhiteSpace(targetConnectionId) ? null : targetConnectionId.Trim(),
+            SignalType = signalType,
+            PayloadJson = payloadJson,
+        };
+
+        IClientProxy target = string.IsNullOrWhiteSpace(signal.TargetConnectionId)
+            ? Clients.OthersInGroup(safeRoomId)
+            : Clients.Client(signal.TargetConnectionId);
+
+        return target.SendAsync("ReceiveWebRtcSignal", signal, Context.ConnectionAborted);
+    }
+}
+

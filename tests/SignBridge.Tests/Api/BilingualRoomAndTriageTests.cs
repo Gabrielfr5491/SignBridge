@@ -1,0 +1,350 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Json;
+using System.Numerics;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.Extensions.DependencyInjection;
+using SignBridge.Api.Room;
+using SignBridge.Core.Contracts;
+using SignBridge.Core.Geometry;
+using SignBridge.Core.Pivot;
+
+namespace SignBridge.Tests.Api;
+
+public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private static readonly float[] LeftChestHandPosition = [-0.22f, -0.35f, 0.10f];
+    private static readonly float[] AwayHandPosition = [0.65f, 0.10f, 0.50f];
+    private static readonly float[] ZeroBlendshapes = new float[52];
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public BilingualRoomAndTriageTests(WebApplicationFactory<Program> factory)
+    {
+        _factory = factory;
+    }
+
+    [Fact]
+    public async Task GetIceConfig_ShouldReturnConfiguredStunServers()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage response = await client.GetAsync("/api/room/ice-config");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement iceServers = doc.RootElement.GetProperty("iceServers");
+        iceServers.GetArrayLength().Should().BeGreaterThanOrEqualTo(1);
+
+        string[] urls = iceServers.EnumerateArray()
+            .SelectMany(static s => s.GetProperty("urls").EnumerateArray())
+            .Select(static u => u.GetString() ?? string.Empty)
+            .ToArray();
+
+        urls.Should().Contain(static u => u.StartsWith("stun:", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task PostTriageEvaluate_ShouldRequireConsentRejectRawMediaAndDetectLeftChestPain()
+    {
+        using HttpClient client = _factory.CreateClient();
+        float[] painBlendshapes = BuildPainBlendshapes();
+
+        using HttpResponseMessage noConsent = await client.PostAsJsonAsync(
+            "/api/triage/evaluate",
+            new
+            {
+                consentAccepted = false,
+                handPositionGltf = LeftChestHandPosition,
+                faceBlendshapes = painBlendshapes,
+            });
+        noConsent.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        using HttpResponseMessage rawMedia = await client.PostAsJsonAsync(
+            "/api/triage/evaluate",
+            new
+            {
+                consentAccepted = true,
+                videoBase64 = "ZmFrZS12aWRlbw==",
+                handPositionGltf = LeftChestHandPosition,
+                faceBlendshapes = painBlendshapes,
+            });
+        rawMedia.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await rawMedia.Content.ReadAsStringAsync()).Should().Contain("LGPD");
+
+        using HttpResponseMessage chestPainResp = await client.PostAsJsonAsync(
+            "/api/triage/evaluate",
+            new
+            {
+                consentAccepted = true,
+                handPositionGltf = LeftChestHandPosition,
+                faceBlendshapes = painBlendshapes,
+            });
+        chestPainResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument chestDoc = JsonDocument.Parse(await chestPainResp.Content.ReadAsStringAsync());
+        JsonElement root = chestDoc.RootElement;
+        root.GetProperty("shouldAlert").GetBoolean().Should().BeTrue();
+        root.GetProperty("region").GetString().Should().Be("LeftChest");
+        root.GetProperty("requiresHumanConfirmation").GetBoolean().Should().BeTrue();
+        root.GetProperty("disclaimer").GetString().Should().Contain("não realiza diagnóstico");
+        root.GetProperty("suggestedPrompt").GetString().Should().Contain("dor torácica esquerda");
+
+        using HttpResponseMessage neutralResp = await client.PostAsJsonAsync(
+            "/api/triage/evaluate",
+            new
+            {
+                consentAccepted = true,
+                handPositionGltf = AwayHandPosition,
+                faceBlendshapes = ZeroBlendshapes,
+            });
+        neutralResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument neutralDoc = JsonDocument.Parse(await neutralResp.Content.ReadAsStringAsync());
+        neutralDoc.RootElement.GetProperty("shouldAlert").GetBoolean().Should().BeFalse();
+        neutralDoc.RootElement.GetProperty("requiresHumanConfirmation").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task BilingualRoomHub_WebRtcSignalingAndLibrasToAslPivot_ShouldDeliverUnder250MsWithLiveBlendshapes()
+    {
+        string roomId = $"room-{Guid.NewGuid():N}";
+        await using HubConnection peerA = CreateRoomConnection();
+        await using HubConnection peerB = CreateRoomConnection();
+
+        ConcurrentQueue<WebRtcSignalDto> peerASignals = new();
+        ConcurrentQueue<WebRtcSignalDto> peerBSignals = new();
+        ConcurrentQueue<TargetAvatarCommandDto> peerBCommands = new();
+
+        TaskCompletionSource<bool> receivedOffer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> receivedAnswer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> receivedIce = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<bool> receivedAvatar = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using IDisposable subASignal = peerA.On<WebRtcSignalDto>("ReceiveWebRtcSignal", s =>
+        {
+            peerASignals.Enqueue(s);
+            if (string.Equals(s.SignalType, "answer", StringComparison.Ordinal))
+            {
+                receivedAnswer.TrySetResult(true);
+            }
+        });
+
+        using IDisposable subBSignal = peerB.On<WebRtcSignalDto>("ReceiveWebRtcSignal", s =>
+        {
+            peerBSignals.Enqueue(s);
+            if (string.Equals(s.SignalType, "offer", StringComparison.Ordinal))
+            {
+                receivedOffer.TrySetResult(true);
+            }
+            if (string.Equals(s.SignalType, "ice-candidate", StringComparison.Ordinal))
+            {
+                receivedIce.TrySetResult(true);
+            }
+        });
+
+        using IDisposable subBCommand = peerB.On<TargetAvatarCommandDto>("ReceiveAvatarCommand", cmd =>
+        {
+            peerBCommands.Enqueue(cmd);
+            receivedAvatar.TrySetResult(true);
+        });
+
+        await peerA.StartAsync();
+        await peerB.StartAsync();
+
+        RoomJoinedDto joinA = await peerA.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "Sinalizante BR", SignLocale.LibrasBr);
+        RoomJoinedDto joinB = await peerB.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "Deaf US", SignLocale.AslUs);
+
+        await peerA.InvokeAsync("SendOffer", roomId, joinB.SelfConnectionId, "{\"type\":\"offer\",\"sdp\":\"v=0\"}");
+        await receivedOffer.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await peerB.InvokeAsync("SendAnswer", roomId, joinA.SelfConnectionId, "{\"type\":\"answer\",\"sdp\":\"v=0\"}");
+        await receivedAnswer.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        await peerA.InvokeAsync("SendIceCandidate", roomId, joinB.SelfConnectionId, "{\"candidate\":\"candidate:1\"}");
+        await receivedIce.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        float[] blendshapes = new float[52];
+        blendshapes[45] = 0.85f; // browInnerUp
+
+        var sw = Stopwatch.StartNew();
+        await peerA.InvokeAsync(
+            "SendConceptSign",
+            new DirectConceptSignRequest
+            {
+                RoomId = roomId,
+                ConceptId = "VERB_HELP",
+                SourceLocale = SignLocale.LibrasBr,
+                DirectionalVector = DirectionalVerbCodes.FirstToSecond,
+                FaceBlendshapes = blendshapes,
+            });
+        await receivedAvatar.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        sw.Stop();
+
+        sw.ElapsedMilliseconds.Should().BeLessThan(250L);
+
+        peerBCommands.TryDequeue(out TargetAvatarCommandDto? cmd).Should().BeTrue();
+        cmd!.TargetLanguage.Should().Be(SignLocale.AslUs);
+        cmd.ConceptId.Should().Be("VERB_HELP");
+        cmd.SubtitleText.Should().Be("HELP");
+        cmd.AnimationClipUrl.Should().Be("/api/clips/concepts/verb_help.glb");
+        cmd.DirectionalVector.Should().Be(DirectionalVerbCodes.FirstToSecond);
+        cmd.FaceBlendshapes.Should().HaveCount(52);
+        cmd.FaceBlendshapes[45].Should().BeApproximately(0.85f, 1e-4f);
+    }
+
+    [Fact]
+    public async Task BilingualRoomHub_StreamRoomFrame_ShouldRelayLiveBlendshapesTranslateSignAndEmitTriageAlert()
+    {
+        string roomId = $"room-stream-{Guid.NewGuid():N}";
+        await using HubConnection peerA = CreateRoomConnection();
+        await using HubConnection peerB = CreateRoomConnection();
+
+        TaskCompletionSource<LiveBlendshapesRelayDto> receivedBlendshapes =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<TargetAvatarCommandDto> receivedCommand =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<RoomTriageAlertDto> receivedTriage =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using IDisposable subBlend = peerB.On<LiveBlendshapesRelayDto>("ReceiveLiveBlendshapes", dto =>
+        {
+            receivedBlendshapes.TrySetResult(dto);
+        });
+        using IDisposable subCmd = peerB.On<TargetAvatarCommandDto>("ReceiveAvatarCommand", cmd =>
+        {
+            receivedCommand.TrySetResult(cmd);
+        });
+        using IDisposable subTriage = peerB.On<RoomTriageAlertDto>("ReceiveTriageAlert", alert =>
+        {
+            if (alert.ShouldAlert)
+            {
+                receivedTriage.TrySetResult(alert);
+            }
+        });
+
+        await peerA.StartAsync();
+        await peerB.StartAsync();
+
+        await peerA.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "Paciente BR", SignLocale.LibrasBr);
+        await peerB.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "Médico US", SignLocale.AslUs);
+
+        float[] painBlendshapes = BuildPainBlendshapes();
+        long ts = 0;
+
+        // Rest away from chest first
+        for (int f = 0; f < 8; f++)
+        {
+            ts += 33;
+            await peerA.InvokeAsync(
+                "StreamRoomFrame",
+                roomId,
+                BuildFrame("s-room", ts, new Vector3(-0.088f, 0.140f, -0.44f), painBlendshapes));
+        }
+
+        // Fast active gesture ending directly on normalized glTF LeftChestCenter (-0.22, -0.35, 0.10) => MP (-0.088, +0.140, -0.040)
+        for (int f = 1; f <= 16; f++)
+        {
+            ts += 33;
+            float zMp = -0.44f + (f * 0.025f);
+            await peerA.InvokeAsync(
+                "StreamRoomFrame",
+                roomId,
+                BuildFrame("s-room", ts, new Vector3(-0.088f, 0.140f, zMp), painBlendshapes));
+        }
+
+        // Quiet settling right on left chest anchor (allow OneEuroFilter3D + QuietFramesToComplete=5 to finalize)
+        for (int f = 0; f < 25; f++)
+        {
+            ts += 33;
+            await peerA.InvokeAsync(
+                "StreamRoomFrame",
+                roomId,
+                BuildFrame("s-room", ts, new Vector3(-0.088f, 0.140f, -0.040f), painBlendshapes));
+        }
+
+        LiveBlendshapesRelayDto liveBlendshapes = await receivedBlendshapes.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        TargetAvatarCommandDto avatarCommand = await receivedCommand.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RoomTriageAlertDto triageAlert = await receivedTriage.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        liveBlendshapes.FaceBlendshapes.Should().HaveCount(52);
+        liveBlendshapes.FaceBlendshapes[43].Should().BeApproximately(0.85f, 1e-4f);
+
+        avatarCommand.TargetLanguage.Should().Be(SignLocale.AslUs);
+        avatarCommand.FaceBlendshapes.Should().HaveCount(52);
+        avatarCommand.SubtitleText.Should().NotBeNullOrWhiteSpace();
+
+        triageAlert.ShouldAlert.Should().BeTrue();
+        triageAlert.Region.Should().Be("LeftChest");
+        triageAlert.RequiresHumanConfirmation.Should().BeTrue();
+        triageAlert.Disclaimer.Should().Contain("não realiza diagnóstico");
+        triageAlert.SuggestedPrompt.Should().Contain("dor torácica esquerda");
+    }
+
+    private HubConnection CreateRoomConnection()
+    {
+        return new HubConnectionBuilder()
+            .WithUrl(
+                new Uri(_factory.Server.BaseAddress, "/hubs/room"),
+                options =>
+                {
+                    options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                })
+            .AddMessagePackProtocol()
+            .Build();
+    }
+
+    private static float[] BuildPainBlendshapes()
+    {
+        float[] blendshapes = new float[52];
+        blendshapes[12] = 0.80f; // eyeSquintLeft
+        blendshapes[13] = 0.80f; // eyeSquintRight
+        blendshapes[31] = 0.70f; // mouthStretchLeft
+        blendshapes[32] = 0.70f; // mouthStretchRight
+        blendshapes[43] = 0.85f; // browDownLeft
+        blendshapes[44] = 0.85f; // browDownRight
+        return blendshapes;
+    }
+
+    private static HolisticFramePayload BuildFrame(
+        string sessionId,
+        long timestampMs,
+        Vector3 rightWristMp,
+        float[] blendshapes)
+    {
+        float[] pose = new float[33 * 3];
+        pose[(11 * 3) + 0] = -0.2f;
+        pose[(12 * 3) + 0] = 0.2f;
+        pose[(13 * 3) + 0] = -0.3f;
+        pose[(13 * 3) + 1] = 0.25f;
+        pose[(14 * 3) + 0] = 0.3f;
+        pose[(14 * 3) + 1] = 0.25f;
+        pose[(15 * 3) + 0] = -0.2f;
+        pose[(15 * 3) + 1] = 0.3f;
+        pose[(16 * 3) + 0] = rightWristMp.X;
+        pose[(16 * 3) + 1] = rightWristMp.Y;
+        pose[(16 * 3) + 2] = rightWristMp.Z;
+
+        float[] rightHand = new float[21 * 3];
+        for (int i = 0; i < 21; i++)
+        {
+            rightHand[(i * 3) + 0] = rightWristMp.X;
+            rightHand[(i * 3) + 1] = rightWristMp.Y - (i * 0.005f);
+            rightHand[(i * 3) + 2] = rightWristMp.Z;
+        }
+
+        return new HolisticFramePayload
+        {
+            SessionId = sessionId,
+            TimestampMs = timestampMs,
+            SourceLanguage = SignLocale.LibrasBr,
+            IsMirrored = false,
+            PoseWorldLandmarks = pose,
+            LeftHandWorldLandmarks = [],
+            RightHandWorldLandmarks = rightHand,
+            FaceBlendshapes = blendshapes,
+        };
+    }
+}
+
