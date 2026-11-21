@@ -1,0 +1,116 @@
+.sb-triage-panel {
+  background-color: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-subtle);
+  border-radius: var(--sb-radius-md);
+  padding: var(--sb-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sb-space-md);
+}
+
+.sb-triage-title {
+  margin: 0;
+  color: var(--sb-text-primary);
+}
+
+.sb-disclaimer {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-accent);
+  background-color: rgba(56, 189, 248, 0.12);
+  color: var(--sb-text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sb-consent-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--sb-text-secondary);
+}
+
+.sb-preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sb-space-sm);
+}
+
+.sb-btn {
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-subtle);
+  background-color: var(--sb-bg-elevated);
+  color: var(--sb-text-primary);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.sb-btn-warn {
+  border-color: var(--sb-tutor-warn);
+}
+
+.sb-btn-primary {
+  background-color: var(--sb-accent);
+  color: var(--sb-bg-canvas);
+  border-color: var(--sb-accent);
+}
+
+.sb-triage-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--sb-space-sm);
+  margin: 0;
+
+  dt {
+    font-size: 0.75rem;
+    color: var(--sb-text-secondary);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    color: var(--sb-text-primary);
+  }
+}
+
+.sb-alert-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-tutor-warn);
+  background-color: rgba(245, 158, 11, 0.16);
+  color: var(--sb-text-primary);
+}
+
+.sb-neutral-card {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-border-subtle);
+  background-color: var(--sb-bg-elevated);
+  color: var(--sb-text-secondary);
+}
+
+.sb-error-box {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--sb-tutor-error);
+  background-color: rgba(239, 68, 68, 0.16);
+  color: var(--sb-text-primary);
+}
+
+.sb-confirm-row {
+  display: flex;
+  justify-content: flex-start;
+}

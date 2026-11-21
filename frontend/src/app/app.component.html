@@ -3,13 +3,15 @@
 <header class="sb-header">
   <div>
     <h1 class="sb-title">{{ title() }}</h1>
-    <p class="sb-subtitle">Walking Skeleton + Via 1 + Via 2 + Estúdio /training</p>
+    <p class="sb-subtitle">
+      Walking Skeleton + Via 1 + Via 2 + Estúdio /training + Sala Bilíngue /room
+    </p>
   </div>
   <nav class="sb-nav" aria-label="Navegação principal">
     <button
       type="button"
       class="sb-nav-btn"
-      [class.sb-nav-active]="!isTrainingRoute()"
+      [class.sb-nav-active]="activeRoute() === 'translator'"
       data-testid="nav-translator-link"
       (click)="navigateTo('/')"
     >
@@ -18,11 +20,20 @@
     <button
       type="button"
       class="sb-nav-btn"
-      [class.sb-nav-active]="isTrainingRoute()"
+      [class.sb-nav-active]="activeRoute() === 'training'"
       data-testid="nav-training-link"
       (click)="navigateTo('/training')"
     >
       Estúdio &amp; Tutor
+    </button>
+    <button
+      type="button"
+      class="sb-nav-btn"
+      [class.sb-nav-active]="activeRoute() === 'room'"
+      data-testid="nav-room-link"
+      (click)="navigateTo('/room')"
+    >
+      Sala Bilíngue
     </button>
   </nav>
   <span class="sb-badge" data-testid="connection-status">
@@ -46,7 +57,7 @@
   </span>
 </header>
 
-@if (isTrainingRoute()) {
+@if (activeRoute() !== 'translator') {
   <router-outlet />
 } @else {
   <main id="main-content" class="sb-main">

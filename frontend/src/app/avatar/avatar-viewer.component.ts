@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   inject,
+  input,
   NgZone,
   OnDestroy,
   output,
@@ -32,8 +33,10 @@ import {
   template: `
     <div
       class="sb-avatar-host"
+      [class.sb-avatar-compact]="compact()"
       data-testid="avatar-ready"
       [attr.data-ready]="isReady() ? 'true' : 'false'"
+      [attr.data-blendshape-peak]="activeBlendshapePeak()"
     >
       <div #canvasHost class="sb-canvas-host" aria-label="Renderização 3D do avatar"></div>
       @if (activeClipLabel(); as activeLabel) {
@@ -53,6 +56,10 @@ import {
         background-color: var(--sb-bg-surface);
         border-radius: var(--sb-radius-md);
         overflow: hidden;
+      }
+
+      .sb-avatar-compact {
+        height: 210px;
       }
 
       .sb-canvas-host {
@@ -91,6 +98,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly canvasHost = viewChild<ElementRef<HTMLDivElement>>('canvasHost');
 
+  readonly compact = input(false);
   readonly isReady = signal(false);
   readonly framesReceived = signal(0);
   readonly avatarFps = signal(0);
@@ -99,6 +107,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly totalQueuedClips = signal(0);
   readonly isPlayingQueue = signal(false);
   readonly playbackError = signal<string | null>(null);
+  readonly activeBlendshapePeak = signal(0);
 
   readonly fpsChanged = output<number>();
   readonly activeClipChanged = output<string | null>();
@@ -333,7 +342,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       this.currentClipCounted = false;
       this.transitionInFlight = false;
 
-      this.applyBlendshapes(mapFacialExpressionHintToBlendshapes(nextItem.facialExpressionHint));
+      const cueBlendshapes =
+        nextItem.liveBlendshapes && nextItem.liveBlendshapes.length > 0
+          ? nextItem.liveBlendshapes
+          : mapFacialExpressionHintToBlendshapes(nextItem.facialExpressionHint);
+      this.applyBlendshapes(cueBlendshapes);
 
       this.runInZone(() => {
         if (epoch !== this.playbackEpoch) {
@@ -631,7 +644,26 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  applyLiveBlendshapes(blendshapes: readonly number[]): void {
+    this.applyBlendshapes(blendshapes);
+  }
+
   private applyBlendshapes(blendshapes: readonly number[]): void {
+    let peak = 0;
+    for (let i = 0; i < ARKIT_52_BLENDSHAPES.length && i < blendshapes.length; i++) {
+      const value = blendshapes[i] ?? 0;
+      const clamped = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
+      if (clamped > peak) {
+        peak = clamped;
+      }
+    }
+    const roundedPeak = Number(peak.toFixed(3));
+    if (this.activeBlendshapePeak() !== roundedPeak) {
+      this.runInZone(() => {
+        this.activeBlendshapePeak.set(roundedPeak);
+      });
+    }
+
     for (const mesh of this.morphMeshes) {
       const dict = mesh.morphTargetDictionary;
       const influences = mesh.morphTargetInfluences;
@@ -643,7 +675,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         const name = ARKIT_52_BLENDSHAPES[i];
         const targetIndex = dict[name];
         if (targetIndex !== undefined) {
-          influences[targetIndex] = THREE.MathUtils.clamp(blendshapes[i] ?? 0, 0, 1);
+          const value = blendshapes[i] ?? 0;
+          influences[targetIndex] = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;
         }
       }
     }

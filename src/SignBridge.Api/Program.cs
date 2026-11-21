@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
+using SignBridge.Api.Room;
 using SignBridge.Api.Training;
 using SignBridge.Api.Via1;
 using SignBridge.Api.Via2;
@@ -63,6 +64,9 @@ builder.Services.AddSingleton<CrossSignTranslationService>();
 builder.Services.AddSingleton<ValidatedClipStore>();
 builder.Services.AddSingleton<TrainingStudioService>();
 builder.Services.AddSingleton<BiomechanicalTutorService>();
+builder.Services.AddSingleton<IceServerConfigurationProvider>();
+builder.Services.AddSingleton<MedicalTriageService>();
+builder.Services.AddSingleton<BilingualRoomCoordinator>();
 builder.Services.AddSingleton<Via1ClassifierRegistry>();
 builder.Services.AddSingleton<Via1SessionCoordinator>();
 builder.Services.AddSingleton<ITextToGlossService>(_ =>
@@ -334,7 +338,23 @@ app.MapPost("/api/tutor/evaluate", (TutorEvaluateRequest request, BiomechanicalT
     }
 });
 
+app.MapGet("/api/room/ice-config", () => Results.Ok(IceServerConfigurationProvider.GetIceConfig()));
+
+app.MapPost("/api/triage/evaluate", (MedicalTriageHttpRequest request, MedicalTriageService triage) =>
+{
+    try
+    {
+        MedicalTriageHttpResponse result = triage.Evaluate(request);
+        return Results.Ok(result);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.MapHub<SignHub>("/hubs/sign");
+app.MapHub<BilingualSignRoomHub>("/hubs/room");
 
 if (args.Length >= 2 && string.Equals(args[0], "--export-clips", StringComparison.Ordinal))
 {

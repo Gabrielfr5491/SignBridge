@@ -1,0 +1,105 @@
+<section class="sb-triage-panel" aria-label="Assistência à triagem médica sem diagnóstico">
+  <h3 class="sb-triage-title">Assistência Clínica à Comunicação (Não Diagnóstica · ADR 0005)</h3>
+
+  <p class="sb-disclaimer" role="note" data-testid="triage-disclaimer">
+    {{ disclaimerText() }}
+  </p>
+
+  <label class="sb-consent-box">
+    <input
+      type="checkbox"
+      data-testid="triage-consent-checkbox"
+      [checked]="consentAccepted()"
+      (change)="onConsentToggle($event)"
+    />
+    <span>
+      Consentimento LGPD: autorizo avaliar apenas coordenadas anatômicas normalizadas e 52
+      coeficientes faciais numéricos (sem vídeo/áudio armazenado).
+    </span>
+  </label>
+
+  <div class="sb-preset-actions">
+    <button
+      type="button"
+      class="sb-btn sb-btn-warn"
+      data-testid="triage-demo-left-chest"
+      [disabled]="!consentAccepted() || isEvaluating()"
+      (click)="evaluatePreset('left-chest')"
+    >
+      Simular Dor Torácica Esquerda
+    </button>
+    <button
+      type="button"
+      class="sb-btn"
+      data-testid="triage-demo-head"
+      [disabled]="!consentAccepted() || isEvaluating()"
+      (click)="evaluatePreset('head')"
+    >
+      Simular Dor de Cabeça
+    </button>
+    <button
+      type="button"
+      class="sb-btn"
+      data-testid="triage-demo-abdomen"
+      [disabled]="!consentAccepted() || isEvaluating()"
+      (click)="evaluatePreset('abdomen')"
+    >
+      Simular Dor Abdominal
+    </button>
+    <button
+      type="button"
+      class="sb-btn"
+      data-testid="triage-demo-clear"
+      [disabled]="!consentAccepted() || isEvaluating()"
+      (click)="evaluatePreset('clear')"
+    >
+      Estado Neutro (Sem Alerta)
+    </button>
+  </div>
+
+  @if (errorMessage(); as error) {
+    <p class="sb-error-box" role="alert" data-testid="triage-error">{{ error }}</p>
+  }
+
+  @if (evaluation(); as current) {
+    <dl class="sb-triage-metrics">
+      <div>
+        <dt>Região Anatômica</dt>
+        <dd data-testid="triage-region">{{ current.region }}</dd>
+      </div>
+      <div>
+        <dt>Índice de Expressão de Dor</dt>
+        <dd data-testid="triage-pain-score">{{ current.painScore.toFixed(2) }}</dd>
+      </div>
+      <div>
+        <dt>Confirmação Profissional</dt>
+        <dd data-testid="triage-confirmation-status">
+          {{ humanConfirmed() ? 'Confirmado com o paciente' : 'Pendente de confirmação humana' }}
+        </dd>
+      </div>
+    </dl>
+
+    @if (current.shouldAlert && current.suggestedPrompt) {
+      <div class="sb-alert-card" role="alert" data-testid="triage-alert-banner">
+        <strong>Atenção sugerida para confirmação:</strong>
+        <span>{{ current.suggestedPrompt }}</span>
+      </div>
+    } @else {
+      <p class="sb-neutral-card" role="status" data-testid="triage-alert-banner">
+        Nenhum sinal combinado de dor + colisão anatômica detectado no quadro atual.
+      </p>
+    }
+
+    <div class="sb-confirm-row">
+      <button
+        type="button"
+        class="sb-btn sb-btn-primary"
+        data-testid="triage-confirm-btn"
+        [disabled]="humanConfirmed()"
+        (click)="confirmWithPatient()"
+      >
+        {{ humanConfirmed() ? 'Confirmação Registrada' : 'Confirmar Pergunta com o Paciente' }}
+      </button>
+    </div>
+  }
+</section>
