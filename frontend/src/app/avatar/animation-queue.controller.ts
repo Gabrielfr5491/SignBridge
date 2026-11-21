@@ -11,6 +11,7 @@ export interface QueuedClipItem {
   directionalVector: string;
   facialExpressionHint: string | null;
   crossFadeSeconds: number;
+  liveBlendshapes?: readonly number[];
 }
 
 export function normalizeAsciiUpperLetters(word: string): string {

@@ -1,0 +1,168 @@
+import { TestBed } from '@angular/core/testing';
+import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
+import { BilingualRoomService, SIGNBRIDGE_RTC_FACTORY } from './bilingual-room.service';
+import { buildLiveFacialBlendshapes, IceConfigResponse } from './room.contracts';
+
+interface MockPeerConnectionStub {
+  connectionState: RTCPeerConnectionState;
+  onicecandidate: ((ev: RTCPeerConnectionIceEvent) => void) | null;
+  ontrack: ((ev: RTCTrackEvent) => void) | null;
+  onconnectionstatechange: (() => void) | null;
+  addTrack: jest.Mock;
+  createOffer: jest.Mock<Promise<RTCSessionDescriptionInit>>;
+  createAnswer: jest.Mock<Promise<RTCSessionDescriptionInit>>;
+  setLocalDescription: jest.Mock<Promise<void>>;
+  setRemoteDescription: jest.Mock<Promise<void>>;
+  addIceCandidate: jest.Mock<Promise<void>>;
+  close: jest.Mock;
+}
+
+function createFakeHubConnection(initialSelfId = 'conn-a') {
+  const handlers = new Map<string, (...args: unknown[]) => void>();
+  return {
+    state: 'Connected',
+    handlers,
+    on: jest.fn((event: string, cb: (...args: unknown[]) => void) => {
+      handlers.set(event, cb);
+    }),
+    onreconnecting: jest.fn(),
+    onreconnected: jest.fn(),
+    onclose: jest.fn(),
+    start: jest.fn(async () => undefined),
+    stop: jest.fn(async () => undefined),
+    send: jest.fn(async () => undefined),
+    invoke: jest.fn(async (method: string) => {
+      if (method === 'JoinRoom') {
+        return {
+          roomId: 'room-1',
+          selfConnectionId: initialSelfId,
+          participants: [
+            { connectionId: initialSelfId, displayName: 'Ana', locale: 'LIBRAS-BR' },
+            { connectionId: 'conn-b', displayName: 'John', locale: 'ASL-US' },
+          ],
+        };
+      }
+      return undefined;
+    }),
+  };
+}
+
+describe('BilingualRoomService', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('fetches ICE server config including STUN/TURN status', async () => {
+    const mockConfig: IceConfigResponse = {
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+      turnConfigured: false,
+    };
+
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockConfig,
+    })) as unknown as typeof fetch;
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    });
+
+    const service = TestBed.inject(BilingualRoomService);
+    const config = await service.fetchIceConfig('http://127.0.0.1:5050/');
+
+    expect(config.iceServers[0].urls[0]).toContain('stun:');
+    expect(service.turnConfigured()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledWith('http://127.0.0.1:5050/api/room/ice-config', {
+      method: 'GET',
+    });
+  });
+
+  it('negotiates WebRTC offer and degrades gracefully when TURN/ICE fails', async () => {
+    const mockConfig: IceConfigResponse = {
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+      turnConfigured: true,
+    };
+
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockConfig,
+    })) as unknown as typeof fetch;
+
+    const fakePc: MockPeerConnectionStub = {
+      connectionState: 'new',
+      onicecandidate: null,
+      ontrack: null,
+      onconnectionstatechange: null,
+      addTrack: jest.fn(),
+      createOffer: jest.fn(async () => ({ type: 'offer' as const, sdp: 'v=0' })),
+      createAnswer: jest.fn(async () => ({ type: 'answer' as const, sdp: 'v=0' })),
+      setLocalDescription: jest.fn(async () => undefined),
+      setRemoteDescription: jest.fn(async () => undefined),
+      addIceCandidate: jest.fn(async () => undefined),
+      close: jest.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock },
+        { provide: SIGNBRIDGE_RTC_FACTORY, useValue: () => fakePc as unknown as RTCPeerConnection },
+      ],
+    });
+
+    const service = TestBed.inject(BilingualRoomService);
+    const fakeHub = createFakeHubConnection();
+    const internal = service as unknown as {
+      connection: unknown;
+      activeApiBaseUrl: string;
+      roomIdSignal: { set: (v: string) => void };
+      connectionStatusSignal: { set: (v: string) => void };
+      bindHubHandlers: (conn: unknown, roomId: string) => void;
+    };
+
+    internal.connection = fakeHub;
+    internal.activeApiBaseUrl = 'http://127.0.0.1:5050';
+    internal.roomIdSignal.set('room-1');
+    internal.connectionStatusSignal.set('connected');
+    internal.bindHubHandlers(fakeHub, 'room-1');
+
+    await service.startWebRtcCall('conn-b', null, null);
+    expect(service.webrtcState()).toBe('negotiating');
+    expect(fakeHub.invoke).toHaveBeenCalledWith(
+      'SendOffer',
+      'room-1',
+      'conn-b',
+      JSON.stringify({ type: 'offer', sdp: 'v=0' }),
+    );
+
+    // Simulate TURN/ICE connection failure -> must degrade to subtitles-only while keeping hub connected
+    fakePc.connectionState = 'failed';
+    fakePc.onconnectionstatechange?.();
+
+    expect(service.webrtcState()).toBe('degraded-subtitles-only');
+    expect(service.connectionStatus()).toBe('connected');
+    expect(service.degradationReason()).toContain('legendas');
+    expect(fakePc.close).toHaveBeenCalled();
+
+    // Receive translated command with live blendshapes after degradation
+    const receiveCmd = fakeHub.handlers.get('ReceiveAvatarCommand');
+    const questionWeights = buildLiveFacialBlendshapes('question');
+    receiveCmd?.({
+      commandId: 'cmd-1',
+      timestampMs: Date.now() - 40,
+      targetLanguage: 'ASL-US',
+      conceptId: 'VERB_HELP',
+      animationClipUrl: '/api/clips/concepts/verb_help.glb',
+      fingerspellingFallback: null,
+      directionalVector: '1S_TO_2S',
+      crossFadeSeconds: 0.22,
+      faceBlendshapes: questionWeights,
+      subtitleText: 'HELP',
+    });
+
+    expect(service.latestAvatarCommand()?.subtitleText).toBe('HELP');
+    expect(service.liveBlendshapePeak()).toBeCloseTo(0.85, 2);
+    expect(service.lastPivotLatencyMs()).toBeLessThan(250);
+  });
+});

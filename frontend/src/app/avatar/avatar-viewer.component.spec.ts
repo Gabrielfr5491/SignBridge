@@ -56,12 +56,38 @@ describe('AvatarViewerComponent', () => {
 
   it('increments framesReceived on manual left hand pulse', () => {
     const fixture = TestBed.createComponent(AvatarViewerComponent);
-    fixture.detectChanges();
+    try {
+      fixture.detectChanges();
 
-    const viewer = fixture.componentInstance;
-    expect(viewer.framesReceived()).toBe(0);
+      const viewer = fixture.componentInstance;
+      expect(viewer.framesReceived()).toBe(0);
 
-    viewer.pulseTestLeftHand();
-    expect(viewer.framesReceived()).toBe(1);
+      viewer.pulseTestLeftHand();
+      expect(viewer.framesReceived()).toBe(1);
+    } finally {
+      fixture.destroy();
+    }
+  });
+
+  it('updates activeBlendshapePeak and host attribute when applying live blendshapes', () => {
+    const fixture = TestBed.createComponent(AvatarViewerComponent);
+    try {
+      fixture.detectChanges();
+
+      const viewer = fixture.componentInstance;
+      const weights = new Array<number>(52).fill(0);
+      weights[45] = 0.85;
+
+      viewer.applyLiveBlendshapes(weights);
+      fixture.detectChanges();
+
+      expect(viewer.activeBlendshapePeak()).toBe(0.85);
+      const hostEl = fixture.nativeElement.querySelector(
+        '[data-testid="avatar-ready"]',
+      ) as HTMLElement;
+      expect(hostEl.getAttribute('data-blendshape-peak')).toBe('0.85');
+    } finally {
+      fixture.destroy();
+    }
   });
 });

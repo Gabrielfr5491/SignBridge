@@ -46,7 +46,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
   readonly title = signal('SignBridge 3D');
-  readonly isTrainingRoute = signal(this.detectTrainingRoute());
+  readonly activeRoute = signal<'translator' | 'training' | 'room'>(this.detectActiveRoute());
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly latestVia1Update = this.signHub.latestTranslation;
   readonly connectionStatus = this.signHub.connectionStatus;
@@ -100,7 +100,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.routerSubscription = this.router.events
         .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
         .subscribe((event) => {
-          this.isTrainingRoute.set(event.urlAfterRedirects.startsWith('/training'));
+          this.activeRoute.set(this.classifyUrl(event.urlAfterRedirects));
         });
     }
 
@@ -119,8 +119,8 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.signHub.disconnect();
   }
 
-  navigateTo(path: '/' | '/training'): void {
-    this.isTrainingRoute.set(path === '/training');
+  navigateTo(path: '/' | '/training' | '/room'): void {
+    this.activeRoute.set(this.classifyUrl(path));
     if (!this.router) {
       return;
     }
@@ -129,12 +129,24 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.router.navigateByUrl(`${path}${query}`);
   }
 
-  private detectTrainingRoute(): boolean {
-    if (this.router?.url.startsWith('/training')) {
-      return true;
+  private detectActiveRoute(): 'translator' | 'training' | 'room' {
+    if (this.router?.url) {
+      return this.classifyUrl(this.router.url);
     }
 
-    return typeof window !== 'undefined' && window.location.pathname.startsWith('/training');
+    return typeof window !== 'undefined'
+      ? this.classifyUrl(window.location.pathname)
+      : 'translator';
+  }
+
+  private classifyUrl(url: string): 'translator' | 'training' | 'room' {
+    if (url.startsWith('/training')) {
+      return 'training';
+    }
+    if (url.startsWith('/room')) {
+      return 'room';
+    }
+    return 'translator';
   }
 
   toggleMirror(): void {
