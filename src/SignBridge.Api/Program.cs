@@ -3,7 +3,9 @@ using Microsoft.Extensions.AI;
 using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
+using SignBridge.Api.Via1;
 using SignBridge.Api.Via2;
+using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
 using SignBridge.Nlp;
 using SignBridge.Rigging3D.Export;
@@ -58,10 +60,17 @@ else
 
 builder.Services.AddSingleton<CrossSignTranslationService>();
 builder.Services.AddSingleton<ValidatedClipStore>();
+builder.Services.AddSingleton<Via1ClassifierRegistry>();
+builder.Services.AddSingleton<Via1SessionCoordinator>();
 builder.Services.AddSingleton<ITextToGlossService>(_ =>
 {
     IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
     return new DeterministicTextToGlossService(ollamaClient, DeterministicTextToGlossOptions.Default);
+});
+builder.Services.AddSingleton<IGlossToSentenceService>(_ =>
+{
+    IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
+    return new DeterministicGlossToSentenceService(ollamaClient, DeterministicTextToGlossOptions.Default);
 });
 
 var app = builder.Build();
@@ -160,6 +169,67 @@ app.MapPost("/api/translate/text-to-sign", async (
         Items: playbackItems);
 
     return Results.Ok(response);
+});
+
+app.MapPost("/api/translate/gloss-to-sentence", async (
+    GlossToSentenceHttpRequest request,
+    IGlossToSentenceService glossToSentence,
+    CancellationToken ct) =>
+{
+    if (request is null || request.Tokens is null || request.Tokens.Count == 0)
+    {
+        return Results.BadRequest(new { error = "Field 'tokens' must contain at least one classified gloss token." });
+    }
+
+    string sourceLocaleCode = string.IsNullOrWhiteSpace(request.SourceSignLocale)
+        ? SignLocale.LibrasBr
+        : request.SourceSignLocale.Trim();
+
+    SignLocale sourceLocale;
+    try
+    {
+        sourceLocale = SignLocale.Parse(sourceLocaleCode);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+
+    List<GlossTokenInput> tokens = new(request.Tokens.Count);
+    foreach (GlossToSentenceTokenDto dto in request.Tokens)
+    {
+        if (dto is null || string.IsNullOrWhiteSpace(dto.ConceptId))
+        {
+            return Results.BadRequest(new { error = "Every token must specify a non-empty 'conceptId'." });
+        }
+
+        string conceptId = dto.ConceptId.Trim().ToUpperInvariant();
+        string gloss = string.IsNullOrWhiteSpace(dto.Gloss)
+            ? RuleBasedTextToGlossSynthesizer.ResolveTargetGloss(conceptId, sourceLocale)
+            : dto.Gloss.Trim().ToUpperInvariant();
+        string directional = string.IsNullOrWhiteSpace(dto.DirectionalVector)
+            ? DirectionalVerbCodes.None
+            : dto.DirectionalVector.Trim().ToUpperInvariant();
+
+        tokens.Add(new GlossTokenInput(conceptId, gloss, directional, dto.FacialExpressionHint));
+    }
+
+    string targetLang = string.IsNullOrWhiteSpace(request.TargetLanguage)
+        ? "pt-BR"
+        : request.TargetLanguage.Trim();
+
+    GlossToSentenceResult result = await glossToSentence
+        .SynthesizeAsync(new GlossToSentenceRequest(tokens, sourceLocale.Code, targetLang), ct)
+        .ConfigureAwait(false);
+
+    return Results.Ok(new GlossToSentenceHttpResponse(
+        Sentence: result.Sentence,
+        TargetLanguage: result.TargetLanguage,
+        SourceSignLocale: result.SourceSignLocale,
+        Engine: result.Engine,
+        UsedFallback: result.UsedFallback,
+        CacheHit: result.CacheHit,
+        FallbackReason: result.FallbackReason));
 });
 
 app.MapGet("/api/clips/concepts/{conceptId}", (string conceptId, ValidatedClipStore clipStore) =>

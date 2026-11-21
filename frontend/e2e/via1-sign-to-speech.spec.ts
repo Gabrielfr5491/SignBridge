@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('Via 1: Sinais para Texto e Voz', () => {
+  test('traduz AJUDAR direcional (1S->2S e 2S->1S) em pt-BR e en-US com glosa provisória e legenda acessível', async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => {
+      pageErrors.push(err.message);
+    });
+
+    const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
+    const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
+
+    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+
+    await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
+      timeout: 20_000,
+    });
+
+    await page.getByTestId('via1-demo-help-1s2s').click();
+
+    await expect(page.getByTestId('via1-provisional-gloss')).toHaveText('AJUDAR', {
+      timeout: 5_000,
+    });
+    await expect(page.getByTestId('via1-directional-vector')).toHaveText('1S_TO_2S');
+    await expect(page.getByTestId('via1-refined-sentence')).toHaveText('Eu te ajudo.', {
+      timeout: 10_000,
+    });
+    await expect(page.locator('[role="status"]')).toContainText('Eu te ajudo.');
+
+    await page.getByTestId('via1-demo-help-2s1s').click();
+    await expect(page.getByTestId('via1-directional-vector')).toHaveText('2S_TO_1S');
+    await expect(page.getByTestId('via1-refined-sentence')).toHaveText('Você me ajuda.', {
+      timeout: 10_000,
+    });
+    await expect(page.locator('[role="status"]')).toContainText('Você me ajuda.');
+
+    await page.getByTestId('via1-target-lang').selectOption('en-US');
+    await page.getByTestId('via1-demo-help-1s2s').click();
+    await expect(page.getByTestId('via1-refined-sentence')).toHaveText('I help you.', {
+      timeout: 10_000,
+    });
+    await expect(page.locator('[role="status"]')).toContainText('I help you.');
+
+    expect(pageErrors).toEqual([]);
+  });
+});

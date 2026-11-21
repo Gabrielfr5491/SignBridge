@@ -1,0 +1,82 @@
+<section class="sb-via1-panel" aria-label="Via 1: Sinais para texto e voz">
+  <div class="sb-via1-header">
+    <h2 class="sb-section-title">Via 1 — Sinais (LIBRAS/ASL) → Texto e Voz</h2>
+    <span class="sb-stage-badge" data-testid="via1-stage-status">{{ stageStatus() }}</span>
+  </div>
+
+  <div class="sb-via1-controls">
+    <div class="sb-field">
+      <label class="sb-label" for="via1-source-locale">Sinais de entrada</label>
+      <select
+        id="via1-source-locale"
+        class="sb-select"
+        data-testid="via1-source-locale"
+        [value]="sourceLocale()"
+        (change)="onSourceLocaleChange($event)"
+      >
+        <option value="LIBRAS-BR">LIBRAS (BR)</option>
+        <option value="ASL-US">ASL (US)</option>
+      </select>
+    </div>
+
+    <div class="sb-field">
+      <label class="sb-label" for="via1-target-lang">Idioma da voz e legenda</label>
+      <select
+        id="via1-target-lang"
+        class="sb-select"
+        data-testid="via1-target-lang"
+        [value]="targetLanguage()"
+        (change)="onTargetLanguageChange($event)"
+      >
+        <option value="pt-BR">Português (PT-BR)</option>
+        <option value="en-US">Inglês (EN-US)</option>
+      </select>
+    </div>
+
+    <button
+      type="button"
+      class="sb-btn"
+      data-testid="via1-speech-toggle"
+      [attr.aria-pressed]="speechSynthesis.isEnabled()"
+      (click)="onToggleSpeech()"
+    >
+      {{ speechSynthesis.isEnabled() ? 'Síntese de Voz: Ativa' : 'Síntese de Voz: Silenciada' }}
+    </button>
+  </div>
+
+  <div class="sb-via1-presets" role="group" aria-label="Cenários de sinal reconhecido na Via 1">
+    @for (preset of presets; track preset.id) {
+      <button
+        type="button"
+        class="sb-btn"
+        [attr.data-testid]="preset.testId"
+        (click)="runPreset(preset)"
+      >
+        {{ preset.label }}
+      </button>
+    }
+  </div>
+
+  @if (errorMessage(); as err) {
+    <p role="alert" class="sb-alert-error" data-testid="via1-error">{{ err }}</p>
+  }
+
+  <dl class="sb-via1-telemetry">
+    <div>
+      <dt>Glosa Provisória (&le; 250 ms)</dt>
+      <dd data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</dd>
+    </div>
+    <div>
+      <dt>Frase Refinada (Final)</dt>
+      <dd data-testid="via1-refined-sentence">{{ refinedSentence() }}</dd>
+    </div>
+    <div>
+      <dt>Concordância Espacial</dt>
+      <dd data-testid="via1-directional-vector">{{ directionalVector() }}</dd>
+    </div>
+    <div>
+      <dt>Motor Via 1</dt>
+      <dd data-testid="via1-engine">{{ engine() }}</dd>
+    </div>
+  </dl>
+</section>
