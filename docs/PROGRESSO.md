@@ -1,6 +1,6 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-20** · Branch atual: **`feat/etapa-7-estudio`**
+Última atualização: **2026-11-21** · Branch atual: **`feat/etapa-8-sala`**
 
 ## Quadro Geral das Etapas
 
@@ -13,14 +13,33 @@
 | **4. Pivô Semântico, regionalismos e datilologia** | `feat/etapa-4-pivo` → `main` (`v0.5.0`) | MVP/V1 | **Concluída** | PostgreSQL/EF Core + migration `InitialSemanticPivot`, cache `FrozenDictionary`, `CrossSignTranslationService`, `89/89` testes e `96,15%` linhas em `Core` · tag `v0.5.0` |
 | **5. Avatar 3D, rigging e Via 2** | `feat/etapa-5-avatar` → `main` (`v0.6.0`) | MVP | **Concluída** | `BoneKinematicsCalculator`, `AvatarAnimationBuilder` (`66/66` clipes no `gltf-validator` com `0` erros), `SignBridge.Nlp`, `AvatarViewerComponent`, `110/110` .NET, `18/18` Jest e `3/3` Playwright E2E · tag `v0.6.0` |
 | **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` → `main` (`v0.7.0`) | MVP/V1 | **Concluída** | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E · tag `v0.7.0` |
-| **7. Estúdio `/training` e tutor biomecânico** | `feat/etapa-7-estudio` | V1 | **Concluída** (aguardando confirmação do usuário) | Endpoints LGPD `/api/training` (landmarks-only, `.glb` validado, exclusão por participante) e `/api/tutor` (`BiomechanicalTutorEvaluator`), tela `/training` Angular lazy + overlay `<canvas>` Verde/Âmbar/Vermelho + modo canhoto, `128/128` .NET, `28/28` Jest e `5/5` Playwright E2E |
-| 8. Via 3, sala WebRTC e triagem médica | `feat/etapa-8-sala` | V1/V2 | Pendente | — |
+| **7. Estúdio `/training` e tutor biomecânico** | `feat/etapa-7-estudio` → `main` (`v0.8.0`) | V1 | **Concluída** | Endpoints LGPD `/api/training` e `/api/tutor`, rota lazy `/training`, overlay 3 faixas + modo canhoto, `128/128` .NET, `28/28` Jest e `5/5` Playwright E2E · tag `v0.8.0` |
+| **8. Via 3, sala WebRTC e triagem médica** | `feat/etapa-8-sala` | V1/V2 | **Concluída** (aguardando confirmação do usuário) | Hub `/hubs/room` (WebRTC + 30 FPS + Pivô Semântico Zero-LLM + relé 52 blendshapes), `GET /api/room/ice-config`, `POST /api/triage/evaluate` (LGPD + não-diagnóstico), tela `/room` com avatar PiP + degradação TURN e `<sb-medical-triage-panel>`, `132/132` .NET, `35/35` Jest e `6/6` Playwright E2E |
 | 9. Qualidade, desempenho, acessibilidade e validação | `feat/etapa-9-qualidade` | Todas | Pendente | — |
 | 10. Deploy, documentação e material da banca | `feat/etapa-10-entrega` | Todas | Pendente | — |
 
 ---
 
-## Resumo da Etapa 7 (Estúdio `/training`, Privacidade LGPD e Tutor Biomecânico)
+## Resumo da Etapa 8 (Via 3 LIBRAS ↔ ASL, Sala WebRTC PiP e Triagem Médica)
+
+- **Backend Sala Bilíngue, Sinalização WebRTC & Triagem (`src/SignBridge.Api/Hubs/`, `src/SignBridge.Api/Room/`):**
+  - [`BilingualSignRoomHub.cs`](../src/SignBridge.Api/Hubs/BilingualSignRoomHub.cs) em `/hubs/room` (SignalR + MessagePack): entrada em sala com idioma regional (`JoinRoom`/`UpdateLocale`), relé P2P WebRTC (`SendOffer`, `SendAnswer`, `SendIceCandidate` → `ReceiveWebRtcSignal`), streaming a 30 FPS (`StreamRoomFrame`) e envio direto no Pivô (`SendConceptSign` → `ReceiveAvatarCommand`), além do canal numérico exclusivo para os `52` blendshapes faciais (`SendLiveBlendshapes` → `ReceiveLiveBlendshapes`).
+  - [`BilingualRoomCoordinator.cs`](../src/SignBridge.Api/Room/BilingualRoomCoordinator.cs): mantém filtros [`OneEuroFilter3D`](../src/SignBridge.Core/Geometry/OneEuroFilter3D.cs), detector de movimento [`KineticActionSpotter`](../src/SignBridge.ML/KineticActionSpotter.cs) e classificadores ONNX por participante, traduzindo `LIBRAS ↔ ASL` diretamente pelo [`CrossSignTranslationService`](../src/SignBridge.Core/Pivot/CrossSignTranslationService.cs) (sem LLM) com preservação de vetores direcionais e das `52` expressões faciais.
+  - [`IceServerConfigurationProvider.cs`](../src/SignBridge.Api/Room/IceServerConfigurationProvider.cs) (`GET /api/room/ice-config`) com STUN padrão e suporte a TURN configurável via `Turn:Urls`/`SIGNBRIDGE_TURN_URLS`.
+  - [`MedicalTriageService.cs`](../src/SignBridge.Api/Room/MedicalTriageService.cs) (`POST /api/triage/evaluate`): aplica [`AnatomicalCollisionDetector`](../src/SignBridge.Core/Geometry/AnatomicalCollisionDetector.cs) + escore ponderado de dor nos `52` blendshapes alinhados aos índices base-0 de [`arkit-blendshapes.ts`](../frontend/src/app/contracts/arkit-blendshapes.ts) (`10, 11, 29, 30, 41, 42`), exigindo `consentAccepted = true`, rejeitando mídia bruta (`400 BadRequest`) e emitindo aviso não-diagnóstico com `requiresHumanConfirmation = true`.
+- **Frontend Angular 19 `/room`, Avatar PiP & Painel Médico (`frontend/src/app/room/`, `frontend/src/app/medical/`):**
+  - Rota lazy `/room` em [`app.routes.ts`](../frontend/src/app/app.routes.ts) e barra de navegação atualizada no [`AppComponent`](../frontend/src/app/app.component.ts).
+  - [`BilingualRoomService`](../frontend/src/app/room/bilingual-room.service.ts) e [`BilingualCallRoomComponent`](../frontend/src/app/room/bilingual-call-room.component.ts): vídeo P2P WebRTC com [`AvatarViewerComponent`](../frontend/src/app/avatar/avatar-viewer.component.ts) em modo Picture-in-Picture (`[compact]="true"` e `[attr.data-blendshape-peak]`), seletor regional (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`, `ASL-US`), legendas acessíveis, TTS opcional e degradação automática para `degraded-subtitles-only` quando TURN/ICE falha.
+  - [`MedicalTriageService`](../frontend/src/app/medical/medical-triage.service.ts) e [`MedicalTriagePanelComponent`](../frontend/src/app/medical/medical-triage-panel.component.ts): aviso permanente não-diagnóstico (`role="note"`), portão explícito de consentimento LGPD antes de avaliar alertas e confirmação humana obrigatória em cada ocorrência.
+- **Evidências Coletadas (`Release` + Frontend + E2E):**
+  - **Build `.NET Release`:** `0` avisos, `0` erros; **`132/132` testes aprovados** (inclui [`BilingualRoomAndTriageTests.cs`](../tests/SignBridge.Tests/Api/BilingualRoomAndTriageTests.cs) testando ICE config, bloqueio LGPD, signaling P2P, pivô `LIBRAS-BR → ASL-US` `< 250 ms` e `StreamRoomFrame` com alerta de dor torácica esquerda).
+  - **Cobertura Coverlet (`Release`):** `SignBridge.Core` **`96,22%`** linhas (`1276/1326`) / **`85,71%`** branches; `SignBridge.Rigging3D` **`91,15%`** linhas (`680/746`) / **`80,93%`** branches; `SignBridge.Nlp` **`87,06%`** linhas (`781/897`) / **`60,77%`** branches; `SignBridge.ML` **`83,24%`** linhas (`328/394`) / **`68,83%`** branches; `SignBridge.Api` `24,58%` total (**`83,65%`** excl. migrations EF Core).
+  - **Frontend Angular 19:** `eslint` (`0` erros), `prettier --check` OK, Jest **`17/17` suítes / `35/35` testes aprovados**, `ng build --configuration production` (`1,02 MB` initial / `236,19 kB` est. + chunk `bilingual-call-room-component` `36,81 kB`).
+  - **Playwright E2E (`chromium` headless + `SignBridge.Api`):** **`6/6` aprovados em `52,1 s`**, `0` `pageErrors`: [`bilingual-room-triage.spec.ts`](../frontend/e2e/bilingual-room-triage.spec.ts) (`11,1 s`, 2 abas `LIBRAS-BR → ASL-US` `<= 250 ms`, `verb_help.glb` HTTP `200`, relé facial `> 0.5`, falha TURN preservando legenda `WATER`, consentimento + alerta torácico + confirmação humana), [`training-studio-tutor.spec.ts`](../frontend/e2e/training-studio-tutor.spec.ts) (`19,1 s`), [`via1-sign-to-speech.spec.ts`](../frontend/e2e/via1-sign-to-speech.spec.ts) (`2,4 s`), [`via2-text-to-avatar.spec.ts`](../frontend/e2e/via2-text-to-avatar.spec.ts) (`3,7 s` + `6,4 s`) e [`walking-skeleton.spec.ts`](../frontend/e2e/walking-skeleton.spec.ts) (`7,4 s`, `15` quadros, `Hub RTT p50 = 2,5 ms`, `Pipeline E2E p50 = 145,9 ms / p95 = 175,6 ms`, `avatarFps = 20,2`).
+
+---
+
+## Resumo da Etapa 7 (Estúdio `/training`, Privacidade LGPD e Tutor Biomecânico) — `v0.8.0`
 
 - **Backend Dual-Purpose & LGPD (`src/SignBridge.Api/Training/`):**
   - [`TrainingStudioModels.cs`](../src/SignBridge.Api/Training/TrainingStudioModels.cs) e [`TrainingStudioService.cs`](../src/SignBridge.Api/Training/TrainingStudioService.cs): exigem `consentAccepted = true` e `consentVersion`, rejeitam (`400`) qualquer propriedade de mídia bruta (`videoBase64`, `rawVideo`, `audio`, `image`, etc.), convertem landmarks para glTF, geram `.glb` com filtro One-Euro validado por `AvatarAnimationBuilder.ValidateGlb` e gravam JSON compatível com [`tools/dataset_miner.py`](../tools/dataset_miner.py) (`--mode studio`) e exclusão completa via `DELETE /api/training/participants/{participantId}`.
@@ -110,6 +129,7 @@
 - [`0009-rigging-glb-pipeline-and-nlp-fallback.md`](adr/0009-rigging-glb-pipeline-and-nlp-fallback.md)
 - [`0010-ml-onnx-zero-alloc-and-via1-async-refinement.md`](adr/0010-ml-onnx-zero-alloc-and-via1-async-refinement.md)
 - [`0011-training-studio-lgpd-and-biomechanical-tutor.md`](adr/0011-training-studio-lgpd-and-biomechanical-tutor.md)
+- [`0012-bilingual-room-webrtc-pip-and-triage-assist.md`](adr/0012-bilingual-room-webrtc-pip-and-triage-assist.md)
 
 ---
 
@@ -118,5 +138,6 @@
 - **Modelos ONNX iniciais (`libras.onnx`, `asl.onnx`):** treinados inicialmente sobre dados `bootstrap-synthetic` estruturados em espaço glTF para validar o pipeline completo end-to-end da Etapa 6; serão re-treinados na Etapa 7 (`/training`) e avaliados em vídeos reais (MINDS-Libras / ASL Citizen) na Etapa 9; ver [`docs/ML_REPORT.md`](ML_REPORT.md).
 - **Clipes 3D iniciais (`66` `.glb`):** os movimentos gerados em `MvpClipLibraryGenerator` são procedurais autorais para validação técnica da Etapa 5; serão refinados/substituídos por capturas próprias gravadas no estúdio `/training` (Etapa 7) e auditados com pessoas surdas (Etapa 9).
 - **Validação linguística humana:** `86` variantes lexicais, `52` mapeamentos de datilologia e `false_cognates` (vazia por rigor) dependem de citação no SignBank/Corpus Libras UFSC e sessão com revisor surdo (Etapa 9); ver [`docs/PENDENTE_VALIDACAO.md`](PENDENTE_VALIDACAO.md).
-- **Desempenho e LLM em ambiente real:** Playwright headless sob SwiftShader operou a `20,5 FPS` (meta `60 FPS` em GPU física a confirmar na Etapa 9) e `DeterministicTextToGlossService` operou via fallback por regras quando `SIGNBRIDGE_OLLAMA_URL` não está configurada.
+- **Desempenho e LLM em ambiente real:** Playwright headless sob SwiftShader operou a `20,2 FPS` na Etapa 8 (`21,4 FPS` na Etapa 7; meta `60 FPS` em GPU física a confirmar na Etapa 9) e `DeterministicTextToGlossService` operou via fallback por regras quando `SIGNBRIDGE_OLLAMA_URL` não está configurada.
 - **Serviço PostgreSQL local:** serviço Postgres 18 local `down` nas Etapas 4–5; migration validada via `IDesignTimeModel` (`UseNpgsql`) e pronta para execução ao vivo quando subir banco/Supabase.
+- **Auditoria ARKit 52 e TURN em NAT real (Etapa 9):** [`MedicalTriageService.cs`](../src/SignBridge.Api/Room/MedicalTriageService.cs) foi corrigido para os índices base-0 exatos de [`arkit-blendshapes.ts`](../frontend/src/app/contracts/arkit-blendshapes.ts) (`10, 11, 29, 30, 41, 42`); alinhar [`KineticActionSpotter.InferFacialExpressionHint`](../src/SignBridge.ML/KineticActionSpotter.cs) (Etapa 6) e validar traversal WebRTC em servidor TURN/coturn real na Etapa 9.
