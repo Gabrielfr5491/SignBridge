@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
+using SignBridge.Api.Training;
 using SignBridge.Api.Via1;
 using SignBridge.Api.Via2;
 using SignBridge.Core.Geometry;
@@ -60,6 +61,8 @@ else
 
 builder.Services.AddSingleton<CrossSignTranslationService>();
 builder.Services.AddSingleton<ValidatedClipStore>();
+builder.Services.AddSingleton<TrainingStudioService>();
+builder.Services.AddSingleton<BiomechanicalTutorService>();
 builder.Services.AddSingleton<Via1ClassifierRegistry>();
 builder.Services.AddSingleton<Via1SessionCoordinator>();
 builder.Services.AddSingleton<ITextToGlossService>(_ =>
@@ -250,6 +253,85 @@ app.MapGet("/api/clips/letters/{letter}", (string letter, ValidatedClipStore cli
     }
 
     return Results.Bytes(clip.GlbBytes, "model/gltf-binary");
+});
+
+app.MapGet("/api/training/catalog", () => Results.Ok(TrainingStudioService.GetCatalog()));
+
+app.MapPost("/api/training/samples", async (
+    TrainingSampleUploadRequest request,
+    TrainingStudioService studio,
+    CancellationToken ct) =>
+{
+    try
+    {
+        TrainingSampleResponse saved = await studio.SaveDualPurposeSampleAsync(request, ct).ConfigureAwait(false);
+        return Results.Created(saved.ClipUrl, saved);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/api/training/samples", (string? participantId, TrainingStudioService studio) =>
+{
+    try
+    {
+        return Results.Ok(studio.ListSamples(participantId));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/api/training/clips/{sampleId}", (string sampleId, TrainingStudioService studio) =>
+{
+    if (!studio.TryGetClipBytes(sampleId, out byte[]? glbBytes) || glbBytes is null)
+    {
+        return Results.NotFound(new { error = $"Training clip '{sampleId}' not found." });
+    }
+
+    return Results.Bytes(glbBytes, "model/gltf-binary");
+});
+
+app.MapDelete("/api/training/participants/{participantId}", (string participantId, TrainingStudioService studio) =>
+{
+    try
+    {
+        DeleteParticipantDataResponse deleted = studio.DeleteParticipantData(participantId);
+        return Results.Ok(deleted);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
+app.MapGet("/api/tutor/reference/{conceptId}", (string conceptId, bool leftHanded = false) =>
+{
+    try
+    {
+        float[] landmarks = TutorReferencePoseCatalog.GetReferenceHandMediaPipe(conceptId, leftHanded);
+        return Results.Ok(new TutorReferenceResponse(conceptId.Trim().ToUpperInvariant(), leftHanded, landmarks));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.NotFound(new { error = ex.Message });
+    }
+});
+
+app.MapPost("/api/tutor/evaluate", (TutorEvaluateRequest request, BiomechanicalTutorService tutor) =>
+{
+    try
+    {
+        TutorEvaluateResponse evaluated = tutor.Evaluate(request);
+        return Results.Ok(evaluated);
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
 });
 
 app.MapHub<SignHub>("/hubs/sign");
