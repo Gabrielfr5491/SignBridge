@@ -1,0 +1,238 @@
+using SignBridge.Core.Contracts;
+using SignBridge.Core.Geometry;
+using SignBridge.ML;
+
+namespace SignBridge.Tests.ML;
+
+public sealed class KineticActionSpotterTests
+{
+    [Fact]
+    public void TryProcessFrame_RestThenMotionThenRest_ShouldEmitWindowWithDirectionalVerb()
+    {
+        var spotter = new KineticActionSpotter(new KineticSpotterOptions(
+            StartSpeedThreshold: 0.35f,
+            EndSpeedThreshold: 0.18f,
+            MinActiveFrames: 6,
+            MaxWindowFrames: 60,
+            QuietFramesToComplete: 4));
+
+        Span<float> sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        bool emitted = false;
+        KineticSegmentMetadata metadata = default;
+
+        long timestampMs = 0;
+
+        // 8 rest frames
+        for (int f = 0; f < 8; f++)
+        {
+            timestampMs += 33;
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                sessionId: "sess-1",
+                timestampMs: timestampMs,
+                rightWristMp: new(0.2f, 0.3f, 0.0f));
+            spotter.TryProcessFrame(frame, sequence, out _).Should().BeFalse();
+        }
+
+        // 16 active frames moving physically forward (-Z in MediaPipe => +Z in glTF => 1S_TO_2S)
+        for (int f = 0; f < 16; f++)
+        {
+            timestampMs += 33;
+            float zMp = -0.05f * f;
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                sessionId: "sess-1",
+                timestampMs: timestampMs,
+                rightWristMp: new(0.2f, 0.0f, zMp),
+                browInnerUp: 0.8f,
+                browOuterUp: 0.75f);
+            spotter.TryProcessFrame(frame, sequence, out _).Should().BeFalse();
+        }
+
+        // 6 quiet frames to finish segment cleanly
+        for (int f = 0; f < 6; f++)
+        {
+            timestampMs += 33;
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                sessionId: "sess-1",
+                timestampMs: timestampMs,
+                rightWristMp: new(0.2f, 0.0f, -0.75f),
+                browInnerUp: 0.8f,
+                browOuterUp: 0.75f);
+            if (spotter.TryProcessFrame(frame, sequence, out KineticSegmentMetadata candidate))
+            {
+                emitted = true;
+                metadata = candidate;
+            }
+        }
+
+        emitted.Should().BeTrue();
+        metadata.SessionId.Should().Be("sess-1");
+        metadata.ActiveFrameCount.Should().BeGreaterThanOrEqualTo(10);
+        metadata.DirectionalVerb.WireCode.Should().Be(DirectionalVerbCodes.FirstToSecond);
+        metadata.FacialExpressionHint.Should().Be("QUESTION_RAISED_BROWS");
+
+        // Verify normalized glTF buffer contains finite landmarks
+        float maxAbs = 0f;
+        for (int i = 0; i < sequence.Length; i++)
+        {
+            float abs = MathF.Abs(sequence[i]);
+            float.IsFinite(abs).Should().BeTrue();
+            if (abs > maxAbs)
+            {
+                maxAbs = abs;
+            }
+        }
+        maxAbs.Should().BeGreaterThan(0.1f);
+    }
+
+    [Fact]
+    public void TryProcessFrame_ShortMicroJitterBelowMinActiveFrames_ShouldNotEmitFalsePositive()
+    {
+        var spotter = new KineticActionSpotter();
+        Span<float> sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        long timestampMs = 0;
+
+        // 4 rest frames, 2 jitter frames, 10 rest frames
+        for (int f = 0; f < 16; f++)
+        {
+            timestampMs += 33;
+            float zMp = f is 5 or 6 ? -0.25f : 0.0f;
+            HolisticFramePayload frame = BuildSyntheticFrame("sess-jitter", timestampMs, new(0.2f, 0.2f, zMp));
+            spotter.TryProcessFrame(frame, sequence, out _).Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public void TryProcessFrame_InwardMotionAndPainBlendshapes_ShouldDetectSecondToFirstAndPainHint()
+    {
+        var spotter = new KineticActionSpotter(new KineticSpotterOptions(
+            StartSpeedThreshold: 0.35f,
+            EndSpeedThreshold: 0.18f,
+            MinActiveFrames: 6,
+            MaxWindowFrames: 60,
+            QuietFramesToComplete: 3));
+
+        Span<float> sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        long timestampMs = 0;
+        bool emitted = false;
+        KineticSegmentMetadata metadata = default;
+
+        // Moving inward (+Z in MediaPipe => -Z in glTF => 2S_TO_1S)
+        for (int f = 0; f < 14; f++)
+        {
+            timestampMs += 33;
+            float zMp = -0.8f + (0.06f * f);
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                "sess-inward",
+                timestampMs,
+                new(0.2f, 0.0f, zMp),
+                browDown: 0.85f,
+                eyeSquint: 0.7f);
+            spotter.TryProcessFrame(frame, sequence, out _);
+        }
+
+        for (int f = 0; f < 6; f++)
+        {
+            timestampMs += 33;
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                "sess-inward",
+                timestampMs,
+                new(0.2f, 0.0f, -0.02f),
+                browDown: 0.85f,
+                eyeSquint: 0.7f);
+            if (spotter.TryProcessFrame(frame, sequence, out KineticSegmentMetadata candidate))
+            {
+                emitted = true;
+                metadata = candidate;
+            }
+        }
+
+        emitted.Should().BeTrue();
+        metadata.DirectionalVerb.WireCode.Should().Be(DirectionalVerbCodes.SecondToFirst);
+        metadata.FacialExpressionHint.Should().Be("PAIN_BROW_FURROW");
+    }
+
+    [Fact]
+    public void TryProcessFrame_ContinuousLongMotion_ShouldFlushAtMaxWindowFrames()
+    {
+        var spotter = new KineticActionSpotter(new KineticSpotterOptions(
+            StartSpeedThreshold: 0.35f,
+            EndSpeedThreshold: 0.18f,
+            MinActiveFrames: 6,
+            MaxWindowFrames: 12,
+            QuietFramesToComplete: 4));
+
+        Span<float> sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        bool flushed = false;
+        KineticSegmentMetadata metadata = default;
+
+        for (int f = 0; f < 16; f++)
+        {
+            HolisticFramePayload frame = BuildSyntheticFrame(
+                "sess-flush",
+                timestampMs: (f + 1) * 33L,
+                rightWristMp: new(0.2f, 0.0f, -0.05f * f));
+            if (spotter.TryProcessFrame(frame, sequence, out KineticSegmentMetadata candidate))
+            {
+                flushed = true;
+                metadata = candidate;
+                break;
+            }
+        }
+
+        flushed.Should().BeTrue();
+        metadata.ActiveFrameCount.Should().Be(12);
+    }
+
+    private static HolisticFramePayload BuildSyntheticFrame(
+        string sessionId,
+        long timestampMs,
+        System.Numerics.Vector3 rightWristMp,
+        float browInnerUp = 0f,
+        float browOuterUp = 0f,
+        float browDown = 0f,
+        float eyeSquint = 0f)
+    {
+        float[] pose = new float[33 * 3];
+        // Left shoulder (11) at (-0.2, 0, 0), Right shoulder (12) at (0.2, 0, 0) -> span = 0.4m
+        pose[(11 * 3) + 0] = -0.2f;
+        pose[(12 * 3) + 0] = 0.2f;
+        pose[(13 * 3) + 0] = -0.3f;
+        pose[(13 * 3) + 1] = 0.25f;
+        pose[(14 * 3) + 0] = 0.3f;
+        pose[(14 * 3) + 1] = 0.25f;
+        pose[(15 * 3) + 0] = -0.2f;
+        pose[(15 * 3) + 1] = 0.3f;
+        pose[(16 * 3) + 0] = rightWristMp.X;
+        pose[(16 * 3) + 1] = rightWristMp.Y;
+        pose[(16 * 3) + 2] = rightWristMp.Z;
+
+        float[] rightHand = new float[21 * 3];
+        for (int i = 0; i < 21; i++)
+        {
+            rightHand[(i * 3) + 0] = rightWristMp.X;
+            rightHand[(i * 3) + 1] = rightWristMp.Y - (i * 0.005f);
+            rightHand[(i * 3) + 2] = rightWristMp.Z;
+        }
+
+        float[] blendshapes = new float[52];
+        blendshapes[12] = eyeSquint;
+        blendshapes[13] = eyeSquint;
+        blendshapes[43] = browDown;
+        blendshapes[44] = browDown;
+        blendshapes[45] = browInnerUp;
+        blendshapes[46] = browOuterUp;
+        blendshapes[47] = browOuterUp;
+
+        return new HolisticFramePayload
+        {
+            SessionId = sessionId,
+            TimestampMs = timestampMs,
+            SourceLanguage = "LIBRAS-BR",
+            IsMirrored = false,
+            PoseWorldLandmarks = pose,
+            LeftHandWorldLandmarks = [],
+            RightHandWorldLandmarks = rightHand,
+            FaceBlendshapes = blendshapes,
+        };
+    }
+}
