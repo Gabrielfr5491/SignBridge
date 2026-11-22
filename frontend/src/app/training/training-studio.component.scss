@@ -1,6 +1,6 @@
 .sb-studio-layout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
   gap: var(--sb-space-md);
   padding: var(--sb-space-lg);
   max-width: 1280px;
@@ -113,7 +113,7 @@
 
 .sb-btn-danger {
   border-color: var(--sb-tutor-error);
-  color: var(--sb-tutor-error);
+  color: var(--sb-tutor-error-text);
 }
 
 .sb-status-line {

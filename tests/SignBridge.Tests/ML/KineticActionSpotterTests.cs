@@ -183,6 +183,60 @@ public sealed class KineticActionSpotterTests
         metadata.ActiveFrameCount.Should().Be(12);
     }
 
+    [Fact]
+    public void TryProcessFrame_SmileAndNegationBlendshapes_ShouldUseCanonicalZeroBasedArkitIndices()
+    {
+        string smileHint = RunWindowWithBlendshapes(blendshapes =>
+        {
+            blendshapes[23] = 0.70f; // mouthSmileLeft
+            blendshapes[24] = 0.70f; // mouthSmileRight
+        });
+        smileHint.Should().Be("POLITE_SMILE");
+
+        string negationHint = RunWindowWithBlendshapes(blendshapes =>
+        {
+            blendshapes[25] = 0.60f; // mouthFrownLeft
+            blendshapes[26] = 0.60f; // mouthFrownRight
+            blendshapes[41] = 0.35f; // browDownLeft
+            blendshapes[42] = 0.35f; // browDownRight
+        });
+        negationHint.Should().Be("NEGATION_HEAD_SHAKE");
+    }
+
+    private static string RunWindowWithBlendshapes(Action<float[]> configureBlendshapes)
+    {
+        var spotter = new KineticActionSpotter(new KineticSpotterOptions(
+            StartSpeedThreshold: 0.35f,
+            EndSpeedThreshold: 0.18f,
+            MinActiveFrames: 6,
+            MaxWindowFrames: 60,
+            QuietFramesToComplete: 3));
+
+        Span<float> sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        long ts = 0;
+
+        for (int f = 0; f < 10; f++)
+        {
+            ts += 33;
+            HolisticFramePayload frame = BuildSyntheticFrame("sess-expr", ts, new(0.2f, 0.0f, -0.05f * f));
+            configureBlendshapes((float[])frame.FaceBlendshapes);
+            spotter.TryProcessFrame(frame, sequence, out _);
+        }
+
+        for (int f = 0; f < 5; f++)
+        {
+            ts += 33;
+            HolisticFramePayload frame = BuildSyntheticFrame("sess-expr", ts, new(0.2f, 0.0f, -0.45f));
+            configureBlendshapes((float[])frame.FaceBlendshapes);
+            if (spotter.TryProcessFrame(frame, sequence, out KineticSegmentMetadata candidate))
+            {
+                return candidate.FacialExpressionHint;
+            }
+        }
+
+        throw new InvalidOperationException("Expected kinetic segment to emit for synthetic expression test.");
+    }
+
     private static HolisticFramePayload BuildSyntheticFrame(
         string sessionId,
         long timestampMs,
@@ -215,13 +269,13 @@ public sealed class KineticActionSpotterTests
         }
 
         float[] blendshapes = new float[52];
-        blendshapes[12] = eyeSquint;
-        blendshapes[13] = eyeSquint;
-        blendshapes[43] = browDown;
-        blendshapes[44] = browDown;
-        blendshapes[45] = browInnerUp;
-        blendshapes[46] = browOuterUp;
-        blendshapes[47] = browOuterUp;
+        blendshapes[10] = eyeSquint;
+        blendshapes[11] = eyeSquint;
+        blendshapes[41] = browDown;
+        blendshapes[42] = browDown;
+        blendshapes[43] = browInnerUp;
+        blendshapes[44] = browOuterUp;
+        blendshapes[45] = browOuterUp;
 
         return new HolisticFramePayload
         {

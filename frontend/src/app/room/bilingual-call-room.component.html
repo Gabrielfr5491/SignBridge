@@ -135,7 +135,11 @@
         aria-label="Prévia da câmera local"
       ></video>
 
-      <div class="sb-pip-frame" aria-label="Avatar 3D intérprete em Picture-in-Picture">
+      <div
+        class="sb-pip-frame"
+        role="region"
+        aria-label="Avatar 3D intérprete em Picture-in-Picture"
+      >
         <span class="sb-pip-badge">Avatar PiP · Expressões ARKit 52</span>
         <sb-avatar-viewer [compact]="true" (playedCountChanged)="onPipPlayedCountChanged($event)" />
       </div>

@@ -242,35 +242,35 @@ public sealed class KineticActionSpotter
 
     private static string InferFacialExpressionHint(ReadOnlySpan<float> b)
     {
-        // Canonical ARKit 52 indices matching frontend/src/app/contracts/arkit-blendshapes.ts
+        // Canonical 0-based ARKit 52 indices matching frontend/src/app/contracts/arkit-blendshapes.ts
         float painScore = AnatomicalCollisionDetector.ComputePainScore(new FacialPainBlendshapes(
-            BrowDownLeft: b[43],
-            BrowDownRight: b[44],
-            EyeSquintLeft: b[12],
-            EyeSquintRight: b[13],
-            MouthStretchLeft: b[31],
-            MouthStretchRight: b[32]));
+            BrowDownLeft: b[41],
+            BrowDownRight: b[42],
+            EyeSquintLeft: b[10],
+            EyeSquintRight: b[11],
+            MouthStretchLeft: b[29],
+            MouthStretchRight: b[30]));
 
         if (painScore >= 0.35f)
         {
             return "PAIN_BROW_FURROW";
         }
 
-        float browInnerUp = b[45];
-        float browOuterUp = (b[46] + b[47]) * 0.5f;
+        float browInnerUp = b[43];
+        float browOuterUp = (b[44] + b[45]) * 0.5f;
         if (browInnerUp >= 0.45f || browOuterUp >= 0.45f)
         {
             return "QUESTION_RAISED_BROWS";
         }
 
-        float smileAvg = (b[25] + b[26]) * 0.5f;
+        float smileAvg = (b[23] + b[24]) * 0.5f;
         if (smileAvg >= 0.40f)
         {
             return "POLITE_SMILE";
         }
 
-        float frownAvg = (b[27] + b[28]) * 0.5f;
-        float browDownAvg = (b[43] + b[44]) * 0.5f;
+        float frownAvg = (b[25] + b[26]) * 0.5f;
+        float browDownAvg = (b[41] + b[42]) * 0.5f;
         if (frownAvg >= 0.35f && browDownAvg >= 0.25f)
         {
             return "NEGATION_HEAD_SHAKE";
