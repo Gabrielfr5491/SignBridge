@@ -179,3 +179,13 @@
   font-size: 0.875rem;
   color: var(--sb-text-secondary);
 }
+
+@media (max-width: 720px) {
+  .sb-local-video,
+  .sb-pip-frame {
+    position: static;
+    width: 100%;
+    height: auto;
+    margin-top: var(--sb-space-sm);
+  }
+}

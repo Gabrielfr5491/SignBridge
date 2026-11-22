@@ -38,7 +38,12 @@ import {
       [attr.data-ready]="isReady() ? 'true' : 'false'"
       [attr.data-blendshape-peak]="activeBlendshapePeak()"
     >
-      <div #canvasHost class="sb-canvas-host" aria-label="Renderização 3D do avatar"></div>
+      <div
+        #canvasHost
+        class="sb-canvas-host"
+        role="img"
+        aria-label="Renderização 3D do avatar"
+      ></div>
       @if (activeClipLabel(); as activeLabel) {
         <div class="sb-clip-pill" aria-hidden="true">Sinalizando: {{ activeLabel }}</div>
       }
