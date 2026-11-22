@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
+import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
@@ -53,7 +54,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
-  readonly apiBaseUrl = signal(this.resolveQueryParam('api', 'http://127.0.0.1:5050'));
+  readonly apiBaseUrl = signal(resolveSignBridgeApiBaseUrl());
   readonly roomIdInput = signal(this.resolveQueryParam('room', 'sala-bilíngue-01'));
   readonly displayNameInput = signal(this.resolveQueryParam('name', 'Participante'));
   readonly selectedLocale = signal<RoomSignLocale>(this.resolveInitialLocale());

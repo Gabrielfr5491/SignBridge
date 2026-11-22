@@ -1,4 +1,4 @@
-import { inject, Injectable, InjectionToken, signal } from '@angular/core';
+import { inject, Injectable, InjectionToken, NgZone, signal } from '@angular/core';
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -40,11 +40,13 @@ export const SIGNBRIDGE_RTC_FACTORY = new InjectionToken<RtcPeerConnectionFactor
 
 @Injectable({ providedIn: 'root' })
 export class BilingualRoomService {
+  private readonly ngZone = inject(NgZone);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly createPeerConnection = inject(SIGNBRIDGE_RTC_FACTORY);
 
   private connection: HubConnection | null = null;
   private peerConnection: RTCPeerConnection | null = null;
+  private participantsEventSeq = 0;
   private activeApiBaseUrl = '';
   private activeDisplayName = 'Participante';
   private activeLocale: RoomSignLocale = 'LIBRAS-BR';
@@ -127,6 +129,7 @@ export class BilingualRoomService {
       this.connection = conn;
       this.connectionStatusSignal.set('connected');
 
+      const seqBeforeJoin = this.participantsEventSeq;
       const joined = await conn.invoke<RoomJoined>(
         'JoinRoom',
         trimmedRoom,
@@ -136,7 +139,9 @@ export class BilingualRoomService {
 
       this.roomIdSignal.set(joined.roomId);
       this.selfConnectionIdSignal.set(joined.selfConnectionId);
-      this.participantsSignal.set(joined.participants);
+      if (this.participantsEventSeq === seqBeforeJoin) {
+        this.participantsSignal.set(joined.participants);
+      }
       return joined;
     } catch (err: unknown) {
       this.connectionStatusSignal.set('error');
@@ -254,31 +259,45 @@ export class BilingualRoomService {
 
   private bindHubHandlers(conn: HubConnection, roomId: string): void {
     conn.onreconnecting(() => {
-      this.connectionStatusSignal.set('reconnecting');
+      this.ngZone.run(() => {
+        this.connectionStatusSignal.set('reconnecting');
+      });
     });
 
     conn.onreconnected(() => {
-      this.connectionStatusSignal.set('connected');
+      this.ngZone.run(() => {
+        this.connectionStatusSignal.set('connected');
+      });
+      const seqBeforeRejoin = this.participantsEventSeq;
       void conn
         .invoke<RoomJoined>('JoinRoom', roomId, this.activeDisplayName, this.activeLocale)
         .then((joined) => {
-          this.selfConnectionIdSignal.set(joined.selfConnectionId);
-          this.participantsSignal.set(joined.participants);
+          this.ngZone.run(() => {
+            this.selfConnectionIdSignal.set(joined.selfConnectionId);
+            if (this.participantsEventSeq === seqBeforeRejoin) {
+              this.participantsSignal.set(joined.participants);
+            }
+          });
         })
         .catch(() => undefined);
     });
 
     conn.onclose((err) => {
-      if (err) {
-        this.connectionStatusSignal.set('error');
-        this.lastErrorSignal.set(err.message);
-      } else {
-        this.connectionStatusSignal.set('disconnected');
-      }
+      this.ngZone.run(() => {
+        if (err) {
+          this.connectionStatusSignal.set('error');
+          this.lastErrorSignal.set(err.message);
+        } else {
+          this.connectionStatusSignal.set('disconnected');
+        }
+      });
     });
 
     conn.on('RoomParticipantsChanged', (participants: readonly RoomParticipant[]) => {
-      this.participantsSignal.set(participants);
+      this.ngZone.run(() => {
+        this.participantsEventSeq++;
+        this.participantsSignal.set(participants);
+      });
     });
 
     conn.on('ReceiveWebRtcSignal', (signalDto: WebRtcSignal) => {
@@ -286,22 +305,28 @@ export class BilingualRoomService {
     });
 
     conn.on('ReceiveAvatarCommand', (command: TargetAvatarCommand) => {
-      this.latestAvatarCommandSignal.set(command);
-      if (command.faceBlendshapes.length > 0) {
-        this.liveBlendshapePeakSignal.set(computeBlendshapePeak(command.faceBlendshapes));
-      }
-      if (command.timestampMs > 0) {
-        this.lastPivotLatencyMsSignal.set(Math.max(0, Date.now() - command.timestampMs));
-      }
+      this.ngZone.run(() => {
+        this.latestAvatarCommandSignal.set(command);
+        if (command.faceBlendshapes.length > 0) {
+          this.liveBlendshapePeakSignal.set(computeBlendshapePeak(command.faceBlendshapes));
+        }
+        if (command.timestampMs > 0) {
+          this.lastPivotLatencyMsSignal.set(Math.max(0, Date.now() - command.timestampMs));
+        }
+      });
     });
 
     conn.on('ReceiveLiveBlendshapes', (relay: LiveBlendshapesRelay) => {
-      this.latestLiveBlendshapesSignal.set(relay);
-      this.liveBlendshapePeakSignal.set(computeBlendshapePeak(relay.faceBlendshapes));
+      this.ngZone.run(() => {
+        this.latestLiveBlendshapesSignal.set(relay);
+        this.liveBlendshapePeakSignal.set(computeBlendshapePeak(relay.faceBlendshapes));
+      });
     });
 
     conn.on('ReceiveTriageAlert', (alert: RoomTriageAlert) => {
-      this.latestTriageAlertSignal.set(alert);
+      this.ngZone.run(() => {
+        this.latestTriageAlertSignal.set(alert);
+      });
     });
   }
 

@@ -1,0 +1,67 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: signbridge
+      POSTGRES_USER: signbridge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-signbridge-dev}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U signbridge -d signbridge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "5050:5050"
+    environment:
+      PORT: 5050
+      SIGNBRIDGE_DB_CONNECTION: ${SIGNBRIDGE_DB_CONNECTION:-Host=postgres;Port=5432;Database=signbridge;Username=signbridge;Password=signbridge-dev}
+      SIGNBRIDGE_AUTO_MIGRATE: ${SIGNBRIDGE_AUTO_MIGRATE:-true}
+      SIGNBRIDGE_ALLOWED_ORIGINS: ${SIGNBRIDGE_ALLOWED_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
+      SIGNBRIDGE_OLLAMA_URL: ${SIGNBRIDGE_OLLAMA_URL:-}
+      SIGNBRIDGE_OLLAMA_MODEL: ${SIGNBRIDGE_OLLAMA_MODEL:-qwen2.5:7b-instruct}
+      SIGNBRIDGE_STUN_URLS: ${SIGNBRIDGE_STUN_URLS:-stun:stun.l.google.com:19302}
+      SIGNBRIDGE_TURN_URL: ${SIGNBRIDGE_TURN_URL:-}
+      SIGNBRIDGE_TURN_USERNAME: ${SIGNBRIDGE_TURN_USERNAME:-}
+      SIGNBRIDGE_TURN_CREDENTIAL: ${SIGNBRIDGE_TURN_CREDENTIAL:-}
+    volumes:
+      - ./models:/app/models:ro
+      - training_data:/app/training-data
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "4200:80"
+    environment:
+      SIGNBRIDGE_PUBLIC_API_URL: ${SIGNBRIDGE_PUBLIC_API_URL:-}
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+
+volumes:
+  postgres_data:
+  training_data:
+  ollama_data:
+

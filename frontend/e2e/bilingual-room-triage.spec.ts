@@ -33,6 +33,13 @@ test.describe('Etapa 8: Via 3 LIBRAS <-> ASL, Sala WebRTC PiP e Assistência à 
       `${frontendUrl}/room?api=${encodeURIComponent(apiUrl)}&room=${encodeURIComponent(roomId)}&locale=ASL-US&name=MedicoUS`,
     );
 
+    await expect(pageA.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
+      timeout: 20_000,
+    });
+    await expect(pageB.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
+      timeout: 20_000,
+    });
+
     await pageA.getByTestId('room-join-btn').click();
     await pageB.getByTestId('room-join-btn').click();
 

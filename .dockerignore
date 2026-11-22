@@ -1,0 +1,16 @@
+.git/
+**/bin/
+**/obj/
+**/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+TestResults/
+BenchmarkDotNet.Artifacts/
+training-data/
+tools/.venv/
+tools/data/
+*.user
+*.suo
+
