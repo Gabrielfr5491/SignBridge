@@ -82,6 +82,15 @@ builder.Services.AddSingleton<IGlossToSentenceService>(_ =>
 
 var app = builder.Build();
 
+if (!string.IsNullOrWhiteSpace(connectionString)
+    && string.Equals(Environment.GetEnvironmentVariable("SIGNBRIDGE_AUTO_MIGRATE"), "true", StringComparison.OrdinalIgnoreCase))
+{
+    await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+    IDbContextFactory<SignBridgeDbContext> dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<SignBridgeDbContext>>();
+    await using SignBridgeDbContext dbContext = await dbFactory.CreateDbContextAsync().ConfigureAwait(false);
+    await dbContext.Database.MigrateAsync().ConfigureAwait(false);
+}
+
 app.UseCors();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "SignBridge.Api" }));

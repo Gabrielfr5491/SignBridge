@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
+import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import {
   buildSyntheticStudioFrames,
   displaceIndexFinger,
@@ -352,11 +353,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   }
 
   private resolveApiBaseUrl(): string {
-    if (typeof window === 'undefined') {
-      return 'http://127.0.0.1:5050';
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    return params.get('api') ?? 'http://127.0.0.1:5050';
+    return resolveSignBridgeApiBaseUrl();
   }
 }

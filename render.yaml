@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: signbridge-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile.api
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: 5050
+      - key: SIGNBRIDGE_DB_CONNECTION
+        sync: false
+      - key: SIGNBRIDGE_AUTO_MIGRATE
+        value: "true"
+      - key: SIGNBRIDGE_ALLOWED_ORIGINS
+        sync: false
+      - key: SIGNBRIDGE_OLLAMA_URL
+        sync: false
+      - key: SIGNBRIDGE_STUN_URLS
+        value: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
+      - key: SIGNBRIDGE_TURN_URL
+        sync: false
+      - key: SIGNBRIDGE_TURN_USERNAME
+        sync: false
+      - key: SIGNBRIDGE_TURN_CREDENTIAL
+        sync: false
+

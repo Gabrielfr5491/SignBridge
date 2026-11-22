@@ -1,6 +1,6 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-21** · Branch atual: **`feat/etapa-9-qualidade`**
+Última atualização: **2026-11-21** · Branch atual: **`feat/etapa-10-entrega`**
 
 ## Quadro Geral das Etapas
 
@@ -15,12 +15,26 @@
 | **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` → `main` (`v0.7.0`) | MVP/V1 | **Concluída** | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E · tag `v0.7.0` |
 | **7. Estúdio `/training` e tutor biomecânico** | `feat/etapa-7-estudio` → `main` (`v0.8.0`) | V1 | **Concluída** | Endpoints LGPD `/api/training` e `/api/tutor`, rota lazy `/training`, overlay 3 faixas + modo canhoto, `128/128` .NET, `28/28` Jest e `5/5` Playwright E2E · tag `v0.8.0` |
 | **8. Via 3, sala WebRTC e triagem médica** | `feat/etapa-8-sala` → `main` (`v0.9.0`) | V1/V2 | **Concluída** | Hub `/hubs/room` (WebRTC + PiP + Zero-LLM `LIBRAS ↔ ASL`), `/api/room/ice-config`, `/api/triage/evaluate`, `132/132` .NET, `35/35` Jest e `6/6` Playwright E2E · tag `v0.9.0` |
-| **9. Qualidade, desempenho, acessibilidade e validação** | `feat/etapa-9-qualidade` | Todas | **Concluída** (aguardando confirmação do usuário) | [`docs/QUALIDADE.md`](QUALIDADE.md), [`docs/validacao/`](validacao/), carga `20` salas (`p95 = 112,75 ms`), auditoria LGPD, `@axe-core/playwright` (`0` violações WCAG 2.2 AA em `/`, `/training`, `/room`), `138/138` .NET (`96,30%` `Core`), `35/35` Jest e `8/8` Playwright E2E |
-| 10. Deploy, documentação e material da banca | `feat/etapa-10-entrega` | Todas | Pendente | — |
+| **9. Qualidade, desempenho, acessibilidade e validação** | `feat/etapa-9-qualidade` → `main` (`v0.10.0-rc1`) | Todas | **Concluída** | [`docs/QUALIDADE.md`](QUALIDADE.md), [`docs/validacao/`](validacao/), carga `20` salas (`p95 = 112,75 ms`), auditoria LGPD, `@axe-core/playwright` (`0` violações WCAG 2.2 AA), `138/138` .NET (`96,30%` `Core`), `35/35` Jest e `8/8` Playwright E2E · tag `v0.10.0-rc1` |
+| **10. Deploy, documentação e material da banca** | `feat/etapa-10-entrega` | Todas | **Concluída** (aguardando confirmação do usuário para merge final e `v1.0.0`) | `docker-compose.yml` (`api` + `frontend` Nginx + `postgres` auto-migrate + profile `ollama`), `render.yaml`, `frontend/vercel.json`, `config.js`, [`docs/DEPLOY.md`](DEPLOY.md), [`docs/TCC.md`](TCC.md), [`docs/banca/slides.html`](banca/slides.html), [`ROTEIRO_APRESENTACAO.md`](banca/ROTEIRO_APRESENTACAO.md) e [`README.md`](../README.md) |
 
 ---
 
-## Resumo da Etapa 9 (Qualidade, Desempenho, Acessibilidade WCAG 2.2 AA e Auditoria LGPD)
+## Resumo da Etapa 10 (Deploy, Empacotamento, Manuscrito do TCC e Material da Banca)
+
+- **Execução em Um Comando & Nuvem (`docker-compose.yml`, `render.yaml`, `frontend/vercel.json`):**
+  - [`Dockerfile.api`](../Dockerfile.api) (multi-stage `.NET 10`, usuário não-root `app`, endpoint `/health`) e [`Program.cs`](../src/SignBridge.Api/Program.cs) com suporte opcional a `SIGNBRIDGE_AUTO_MIGRATE=true`.
+  - [`Dockerfile.frontend`](../Dockerfile.frontend), [`docker/nginx.conf`](../docker/nginx.conf) (proxy reverso `/api/` e WebSocket `/hubs/`) e [`docker/frontend-entrypoint.sh`](../docker/frontend-entrypoint.sh) injetando `config.js` em runtime; resolvedor centralizado [`api-base-url.ts`](../frontend/src/app/config/api-base-url.ts) (`?api=` → `__SIGNBRIDGE_CONFIG__` → fallback local) coberto por testes unitários.
+  - [`docker-compose.yml`](../docker-compose.yml) sobe `postgres:16-alpine` + `api` + `frontend` (`http://localhost:4200`) em `docker compose up --build`, além de perfil opcional `--profile ollama` e variáveis padronizadas em [`.env.example`](../.env.example).
+  - Manifestos de produção em nuvem: [`render.yaml`](../render.yaml) (API Render), [`frontend/vercel.json`](../frontend/vercel.json) (SPA Angular na Vercel) e documentação Supabase em [`docs/DEPLOY.md`](DEPLOY.md).
+- **Documentação Final & Material da Banca (`docs/` + `README.md`):**
+  - [`docs/TCC.md`](TCC.md): manuscrito completo em Português (Problema, Objetivos, Revisão de Literatura, Método Spec-Driven TDD + Pivô Semântico, Resultados Empíricos verificados da Etapa 9, Limitações Honestas e Referências).
+  - [`docs/banca/slides.html`](banca/slides.html): apresentação HTML5 autônoma (11 slides com gráficos SVG de cobertura/latência, tema de alto contraste e navegação por teclado sem dependências CDN externas) acompanhada de [`docs/banca/ROTEIRO_APRESENTACAO.md`](banca/ROTEIRO_APRESENTACAO.md) (`8–10 min` conforme Seção 8 + Plano B).
+  - [`README.md`](../README.md) atualizado com diagrama Mermaid da arquitetura, comandos de inicialização rápida, métricas consolidadas e aviso explícito sobre LGPD/limitações.
+
+---
+
+## Resumo da Etapa 9 (Qualidade, Desempenho, Acessibilidade WCAG 2.2 AA e Auditoria LGPD) — `v0.10.0-rc1`
 
 - **Auditoria & Relatório Oficial (`docs/QUALIDADE.md` e `docs/validacao/`):**
   - Consolidado [`docs/QUALIDADE.md`](QUALIDADE.md) com medições reais de latência, FPS em dois perfis de dispositivo, acurácia/memória, cobertura Coverlet/Jest, auditoria `axe-core` WCAG 2.2 AA e auditoria LGPD.

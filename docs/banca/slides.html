@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SignBridge 3D — Apresentação de Banca (TCC)</title>
+    <style>
+      :root {
+        --bg: #0f111a;
+        --surface: #181b28;
+        --elevated: #1f2437;
+        --border: #2d334d;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --ok: #34d399;
+        --warn: #f59e0b;
+        --err: #fca5a5;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family:
+          system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        overflow: hidden;
+      }
+
+      .deck {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .slides {
+        flex: 1;
+        position: relative;
+      }
+
+      .slide {
+        position: absolute;
+        inset: 0;
+        padding: 44px 64px 72px;
+        display: none;
+        flex-direction: column;
+        justify-content: center;
+        gap: 20px;
+      }
+
+      .slide.active {
+        display: flex;
+      }
+
+      .kicker {
+        font-size: 0.9rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(2rem, 3.6vw, 3.2rem);
+        line-height: 1.15;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: clamp(1.5rem, 2.5vw, 2.2rem);
+        line-height: 1.2;
+      }
+
+      p,
+      li {
+        font-size: clamp(1rem, 1.35vw, 1.25rem);
+        line-height: 1.5;
+        color: var(--text);
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px 22px;
+      }
+
+      .card h3 {
+        margin: 0 0 10px;
+        font-size: 1.15rem;
+        color: var(--accent);
+      }
+
+      .kpi {
+        font-size: clamp(1.7rem, 2.8vw, 2.5rem);
+        font-weight: 800;
+        color: var(--ok);
+        margin: 4px 0;
+      }
+
+      .kpi-warn {
+        color: var(--warn);
+      }
+
+      .pill {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--elevated);
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--accent);
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--surface);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+
+      th,
+      td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        text-align: left;
+        font-size: 0.98rem;
+      }
+
+      th {
+        background: var(--elevated);
+        color: var(--accent);
+      }
+
+      .controls {
+        height: 52px;
+        padding: 0 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: var(--surface);
+        border-top: 1px solid var(--border);
+      }
+
+      .btn {
+        padding: 7px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--elevated);
+        color: var(--text);
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .btn:hover,
+      .btn:focus-visible {
+        border-color: var(--accent);
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .bar-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 8px 0;
+      }
+
+      .bar-track {
+        flex: 1;
+        height: 14px;
+        background: var(--bg);
+        border-radius: 999px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: linear-gradient(90deg, var(--accent), var(--ok));
+      }
+
+      @media (max-width: 900px) {
+        .slide {
+          padding: 24px;
+        }
+        .grid-2,
+        .grid-3 {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="deck" aria-label="Slides da apresentação SignBridge 3D">
+      <div class="slides">
+        <!-- Slide 1 -->
+        <section class="slide active" aria-label="Slide 1: Capa">
+          <span class="kicker">Trabalho de Conclusão de Curso · Defesa (v1.0.0)</span>
+          <h1>SignBridge 3D</h1>
+          <p class="muted">
+            Plataforma Web em Tempo Real para Tradução Bidirecional entre
+            <strong>LIBRAS, ASL, Português (PT-BR) e Inglês (EN-US)</strong> Baseada em Pivô Semântico,
+            Visão Computacional em Navegador e Avatar 3D Anatômico.
+          </p>
+          <div style="display: flex; flex-wrap: wrap; gap: 10px">
+            <span class="pill">.NET 10 + SignalR MessagePack</span>
+            <span class="pill">Angular 19 + MediaPipe Worker</span>
+            <span class="pill">Three.js + SharpGLTF Validado</span>
+            <span class="pill">WebRTC + Triagem LGPD</span>
+          </div>
+        </section>
+
+        <!-- Slide 2 -->
+        <section class="slide" aria-label="Slide 2: Problema e Motivação">
+          <span class="kicker">1. Problema (1 min)</span>
+          <h2>Barreira Comunicacional em Saúde e Entre Línguas de Sinais</h2>
+          <div class="grid-3">
+            <div class="card">
+              <h3>Surdo ↔ Ouvinte</h3>
+              <p>
+                Falta de intérpretes disponíveis em pronto-atendimentos gera insegurança clínica,
+                erros de anamnese e perda de autonomia.
+              </p>
+            </div>
+            <div class="card">
+              <h3>LIBRAS ↔ ASL</h3>
+              <p>
+                Não existe língua de sinais universal: sintaxe espacial, verbos direcionais e sinais
+                regionais diferem entre LIBRAS e ASL.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Privacidade Biométrica</h3>
+              <p>
+                Enviar vídeo contínuo para a nuvem viola minimização da LGPD; processamos visão
+                localmente e trafegamos apenas vetores numéricos.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 3 -->
+        <section class="slide" aria-label="Slide 3: Arquitetura Clean & Pivô Semântico">
+          <span class="kicker">2. Arquitetura</span>
+          <h2>Clean Architecture + Pivô Semântico em Três Vias</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Frontend (Navegador)</h3>
+              <ul>
+                <li><strong>MediaPipe em Web Worker:</strong> 33 pontos de pose + 2×21 mãos + 52 blendshapes ARKit.</li>
+                <li><strong>Espelhamento visual estrito:</strong> CSS <code>scaleX(-1)</code>, preservando quiralidade nos dados.</li>
+                <li><strong>Avatar 3D (Three.js):</strong> <code>brunette-t.glb</code>, crossfade <code>0,22 s</code> e modo PiP.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Backend (.NET 10)</h3>
+              <ul>
+                <li><strong>Core:</strong> matemática glTF 2.0, filtro 1€, colisão anatômica e <code>FrozenDictionary</code> O(1).</li>
+                <li><strong>ML &amp; Rigging3D:</strong> ONNX zero-alocação + gerador SharpGLTF validado.</li>
+                <li><strong>NLP &amp; Hub:</strong> <code>Microsoft.Extensions.AI</code> + regras determinísticas de reserva.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 4 -->
+        <section class="slide" aria-label="Slide 4: Via 2 Texto e Voz para Avatar">
+          <span class="kicker">3. Via 2 (Demo 2 min)</span>
+          <h2>Texto ou Voz (PT-BR / EN-US) → Avatar 3D Validado</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Síntese Determinística &amp; Reserva</h3>
+              <p>
+                <code>DeterministicTextToGlossService</code> usa <code>IChatClient</code>
+                (<code>Temperature = 0.1</code>, <code>Seed = 42</code>, JSON Schema) com cache e
+                fallback instantâneo baseado em regras quando Ollama está ausente.
+              </p>
+            </div>
+            <div class="card">
+              <h3>66 Clipes Validados glTF 2.0 + Datilologia</h3>
+              <p>
+                <code>40</code> conceitos MVP + <code>26</code> letras (<code>A–Z</code>) para
+                nomes próprios OOV (ex.: <em>"quero água Gabriel"</em>), aprovados com
+                <strong><code>0</code> erros</strong> no Khronos <code>gltf-validator</code>.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 5 -->
+        <section class="slide" aria-label="Slide 5: Via 1 e Inferência Zero-Alocação">
+          <span class="kicker">4. Via 1 &amp; Desempenho ML (Demo 2 min)</span>
+          <h2>Sinais → Voz e Texto em Duas Etapas Assíncronas</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Streaming Binário Zero-Alocação</h3>
+              <p>
+                <code>KineticActionSpotter</code> (histerese <code>0.35 / 0.18</code>) segmenta o
+                gesto e invoca o modelo BiGRU ONNX usando memória fixada (<code>OrtIoBinding</code>).
+              </p>
+              <div class="kpi">21.288 B → 0 B</div>
+              <p class="muted">Alocação gerenciada zerada no BenchmarkDotNet (<code>377,5 μs</code>).</p>
+            </div>
+            <div class="card">
+              <h3>Refinamento Não-Bloqueante</h3>
+              <ul>
+                <li><strong>Etapa 1 (&le; 250 ms):</strong> glosa provisória imediata via MessagePack.</li>
+                <li><strong>Etapa 2 (assíncrona):</strong> frase refinada via <code>IHubContext</code> + Web Speech TTS.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 6 -->
+        <section class="slide" aria-label="Slide 6: Verbos Direcionais">
+          <span class="kicker">5. Geometria Espacial (Demo 1 min)</span>
+          <h2>Concordância Espacial e Verbos Direcionais em glTF 2.0</h2>
+          <div class="card">
+            <p>
+              A normalização pela largura dos ombros (<code>AnatomicalNormalizer</code>) garante
+              invariância de escala e posição. O vetor dominante no eixo anteroposterior altera o
+              sujeito e objeto sem alterar o sinal-conceito base:
+            </p>
+            <div class="grid-2" style="margin-top: 14px">
+              <div class="card" style="background: var(--elevated)">
+                <h3><code>VERB_HELP</code> + <code>1S_TO_2S</code> (+Z glTF)</h3>
+                <p><strong>PT-BR:</strong> "Eu te ajudo." &nbsp;|&nbsp; <strong>EN-US:</strong> "I help you."</p>
+              </div>
+              <div class="card" style="background: var(--elevated)">
+                <h3><code>VERB_HELP</code> + <code>2S_TO_1S</code> (-Z glTF)</h3>
+                <p><strong>PT-BR:</strong> "Você me ajuda." &nbsp;|&nbsp; <strong>EN-US:</strong> "You help me."</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 7 -->
+        <section class="slide" aria-label="Slide 7: Via 3 e Triagem Clínica">
+          <span class="kicker">6. Via 3 WebRTC PiP &amp; Triagem (Demo 2 min)</span>
+          <h2>LIBRAS ↔ ASL Zero-LLM, Expressão Facial e Ética Clínica</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Sala WebRTC <code>/room</code> (/hubs/room)</h3>
+              <ul>
+                <li>Vídeo P2P WebRTC (STUN + TURN configurável) com Avatar 3D em Picture-in-Picture.</li>
+                <li>Fallback automático para <code>degraded-subtitles-only</code> se o TURN falhar.</li>
+                <li>Relé numérico das <code>52</code> expressões ARKit: <strong>nunca trafega vídeo facial ao servidor</strong>.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Apoio à Triagem Médica (ADR 0005)</h3>
+              <ul>
+                <li>Colisão anatômica + escore ponderado de dor facial → alerta (ex.: <em>dor torácica esquerda</em>).</li>
+                <li>Consentimento explícito LGPD + rejeição HTTP <code>400</code> de mídia bruta.</li>
+                <li><strong>Aviso permanente:</strong> apoio não-diagnóstico, com confirmação profissional obrigatória.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 8 -->
+        <section class="slide" aria-label="Slide 8: Estúdio e Tutor Biomecânico">
+          <span class="kicker">7. Estúdio /training &amp; Tutor (Demo 1 min)</span>
+          <h2>Captura Dupla LGPD e Correção Angular em 15 Articulações</h2>
+          <div class="grid-3">
+            <div class="card">
+              <h3>Faixa Verde</h3>
+              <div class="kpi">&lt; 15°</div>
+              <p class="muted"><code>#10B981</code> · Execução alinhada ao gabarito anatômico.</p>
+            </div>
+            <div class="card">
+              <h3>Faixa Âmbar</h3>
+              <div class="kpi kpi-warn">15°–25°</div>
+              <p class="muted"><code>#F59E0B</code> · Desvio moderado para ajuste fino.</p>
+            </div>
+            <div class="card">
+              <h3>Faixa Vermelha</h3>
+              <div class="kpi" style="color: var(--err)">&gt; 25°</div>
+              <p class="muted"><code>#EF4444</code> · Dica textual direta (ex.: dobrar indicador) + modo canhoto.</p>
+            </div>
+          </div>
+          <p class="muted">
+            Gravação de 3 s salva somente JSON de landmarks + <code>.glb</code> validado; exclusão completa retorna <code>404</code> imediato.
+          </p>
+        </section>
+
+        <!-- Slide 9 -->
+        <section class="slide" aria-label="Slide 9: Evidências Quantitativas e Carga">
+          <span class="kicker">8. Rigor de Engenharia (1 min)</span>
+          <h2>Resultados Verificados — Cobertura, Carga e Acessibilidade</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Cobertura Coverlet (Release · 138/138 .NET)</h3>
+              <div class="bar-wrap">
+                <span style="width: 140px">SignBridge.Core</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 96.3%"></div></div>
+                <strong>96,30%</strong>
+              </div>
+              <div class="bar-wrap">
+                <span style="width: 140px">Rigging3D</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 91.15%"></div></div>
+                <strong>91,15%</strong>
+              </div>
+              <div class="bar-wrap">
+                <span style="width: 140px">Nlp</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 87.06%"></div></div>
+                <strong>87,06%</strong>
+              </div>
+              <div class="bar-wrap">
+                <span style="width: 140px">ML</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 83.75%"></div></div>
+                <strong>83,75%</strong>
+              </div>
+              <div class="bar-wrap">
+                <span style="width: 140px">Api (excl. mig.)</span>
+                <div class="bar-track"><div class="bar-fill" style="width: 84.23%"></div></div>
+                <strong>84,23%</strong>
+              </div>
+            </div>
+            <div class="card">
+              <h3>Carga, E2E &amp; WCAG 2.2 AA</h3>
+              <table>
+                <tr><th>Teste</th><th>Valor Real Medido</th></tr>
+                <tr><td>Carga 20 salas / 40 clientes</td><td><code>p50 = 9,61 ms</code> · <strong><code>p95 = 112,75 ms</code></strong></td></tr>
+                <tr><td>Playwright E2E</td><td><strong><code>8/8</code> aprovados</strong> · <code>0</code> <code>pageErrors</code></td></tr>
+                <tr><td><code>@axe-core/playwright</code></td><td><strong><code>0</code> violações</strong> em <code>/</code>, <code>/training</code>, <code>/room</code></td></tr>
+                <tr><td>Jest Angular</td><td><code>17/17</code> suítes · <code>35/35</code> testes</td></tr>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Slide 10 -->
+        <section class="slide" aria-label="Slide 10: Limitações Honestas">
+          <span class="kicker">9. Transparência Científica</span>
+          <h2>Limitações Assumidas e Trabalhos Futuros</h2>
+          <div class="card">
+            <ul>
+              <li>
+                <strong>Modelos ONNX e clipes iniciais:</strong> treinados com base sintética inicial
+                (<code>bootstrap-synthetic</code>) e animações procedurais validadas; re-treino com
+                capturas reais está habilitado em <code>/training</code>.
+              </li>
+              <li>
+                <strong>Validação linguística humana:</strong> <code>86</code> variantes e
+                <code>52</code> letras seguem marcadas como <code>PENDENTE_VALIDACAO</code>, com
+                roteiros prontos em <code>docs/validacao/</code> para aplicação com pessoas surdas e
+                escala SUS (3–5 participantes).
+              </li>
+              <li>
+                <strong>Software WebGL vs. GPU física:</strong> o ambiente headless executou em
+                SwiftShader CPU (<code>20,2–26,1 FPS</code>, latência E2E <code>&lt; 250 ms</code>);
+                <code>60 FPS</code> nominais dependem de GPU física na máquina de demonstração.
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <!-- Slide 11 -->
+        <section class="slide" aria-label="Slide 11: Entrega Reproduzível">
+          <span class="kicker">10. Implantação &amp; Reprodutibilidade</span>
+          <h2>Execução em Um Comando e Stack em Produção</h2>
+          <div class="grid-2">
+            <div class="card">
+              <h3>Execução Local</h3>
+              <p><code>docker compose up --build</code></p>
+              <ul>
+                <li><strong>PostgreSQL 16:</strong> migration automática no boot.</li>
+                <li><strong>SignBridge API:</strong> porta <code>5050</code> + healthcheck <code>/health</code>.</li>
+                <li><strong>Frontend Nginx:</strong> porta <code>4200</code> + proxy WebSocket.</li>
+                <li><strong>Ollama opcional:</strong> profile <code>--profile ollama</code>.</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h3>Nuvem (Vercel + Render + Supabase)</h3>
+              <ul>
+                <li><code>frontend/vercel.json</code> · <code>config.js</code> em runtime.</li>
+                <li><code>render.yaml</code> + <code>Dockerfile.api</code>.</li>
+                <li>PostgreSQL gerenciado no Supabase + servidor TURN configurável.</li>
+              </ul>
+            </div>
+          </div>
+          <p class="muted" style="margin-top: 8px">
+            SignBridge 3D (`v1.0.0`) · Obrigado! Perguntas da banca são bem-vindas.
+          </p>
+        </section>
+      </div>
+
+      <footer class="controls">
+        <div>
+          <button type="button" class="btn" id="prevBtn">← Anterior</button>
+          <button type="button" class="btn" id="nextBtn">Próximo →</button>
+        </div>
+        <span id="counter" class="muted">Slide 1 / 11</span>
+      </footer>
+    </main>
+
+    <script>
+      (function () {
+        const slides = Array.from(document.querySelectorAll('.slide'));
+        const counter = document.getElementById('counter');
+        let idx = 0;
+
+        function render(next) {
+          idx = Math.max(0, Math.min(slides.length - 1, next));
+          slides.forEach((el, i) => el.classList.toggle('active', i === idx));
+          counter.textContent = `Slide ${idx + 1} / ${slides.length}`;
+        }
+
+        document.getElementById('prevBtn').addEventListener('click', () => render(idx - 1));
+        document.getElementById('nextBtn').addEventListener('click', () => render(idx + 1));
+
+        window.addEventListener('keydown', (ev) => {
+          if (ev.key === 'ArrowRight' || ev.key === ' ') {
+            ev.preventDefault();
+            render(idx + 1);
+          } else if (ev.key === 'ArrowLeft') {
+            ev.preventDefault();
+            render(idx - 1);
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>
+

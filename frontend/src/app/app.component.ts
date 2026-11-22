@@ -13,6 +13,7 @@ import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { expandPlaybackItemsToQueue } from './avatar/animation-queue.controller';
 import { AvatarViewerComponent } from './avatar/avatar-viewer.component';
+import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
 import { computeAverageFps, computePercentile } from './telemetry/telemetry.utils';
 import { SpeechRecognitionService } from './translation/speech-recognition.service';
@@ -340,12 +341,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private resolveApiBaseUrl(): string {
-    if (typeof window === 'undefined') {
-      return 'http://127.0.0.1:5050';
-    }
-
-    const params = new URLSearchParams(window.location.search);
-    return params.get('api') ?? 'http://127.0.0.1:5050';
+    return resolveSignBridgeApiBaseUrl();
   }
 
   private initWorker(): void {
