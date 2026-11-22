@@ -1,6 +1,6 @@
 # Progresso do Projeto — SignBridge 3D
 
-Última atualização: **2026-11-21** · Branch atual: **`feat/etapa-8-sala`**
+Última atualização: **2026-11-21** · Branch atual: **`feat/etapa-9-qualidade`**
 
 ## Quadro Geral das Etapas
 
@@ -14,13 +14,32 @@
 | **5. Avatar 3D, rigging e Via 2** | `feat/etapa-5-avatar` → `main` (`v0.6.0`) | MVP | **Concluída** | `BoneKinematicsCalculator`, `AvatarAnimationBuilder` (`66/66` clipes no `gltf-validator` com `0` erros), `SignBridge.Nlp`, `AvatarViewerComponent`, `110/110` .NET, `18/18` Jest e `3/3` Playwright E2E · tag `v0.6.0` |
 | **6. IA e Via 1 (sinal → voz e texto)** | `feat/etapa-6-ia` → `main` (`v0.7.0`) | MVP/V1 | **Concluída** | Pipeline Python 3.12 (`uv`) + ONNX BiGRU (`libras.onnx`/`asl.onnx` `bootstrap-synthetic`), `OnnxSignClassifier` (`0 B` alocados no `BenchmarkDotNet`), `KineticActionSpotter`, `DeterministicGlossToSentenceService`, `SignHub.StreamHolisticFrame`, `124/124` .NET, `24/24` Jest e `4/4` Playwright E2E · tag `v0.7.0` |
 | **7. Estúdio `/training` e tutor biomecânico** | `feat/etapa-7-estudio` → `main` (`v0.8.0`) | V1 | **Concluída** | Endpoints LGPD `/api/training` e `/api/tutor`, rota lazy `/training`, overlay 3 faixas + modo canhoto, `128/128` .NET, `28/28` Jest e `5/5` Playwright E2E · tag `v0.8.0` |
-| **8. Via 3, sala WebRTC e triagem médica** | `feat/etapa-8-sala` | V1/V2 | **Concluída** (aguardando confirmação do usuário) | Hub `/hubs/room` (WebRTC + 30 FPS + Pivô Semântico Zero-LLM + relé 52 blendshapes), `GET /api/room/ice-config`, `POST /api/triage/evaluate` (LGPD + não-diagnóstico), tela `/room` com avatar PiP + degradação TURN e `<sb-medical-triage-panel>`, `132/132` .NET, `35/35` Jest e `6/6` Playwright E2E |
-| 9. Qualidade, desempenho, acessibilidade e validação | `feat/etapa-9-qualidade` | Todas | Pendente | — |
+| **8. Via 3, sala WebRTC e triagem médica** | `feat/etapa-8-sala` → `main` (`v0.9.0`) | V1/V2 | **Concluída** | Hub `/hubs/room` (WebRTC + PiP + Zero-LLM `LIBRAS ↔ ASL`), `/api/room/ice-config`, `/api/triage/evaluate`, `132/132` .NET, `35/35` Jest e `6/6` Playwright E2E · tag `v0.9.0` |
+| **9. Qualidade, desempenho, acessibilidade e validação** | `feat/etapa-9-qualidade` | Todas | **Concluída** (aguardando confirmação do usuário) | [`docs/QUALIDADE.md`](QUALIDADE.md), [`docs/validacao/`](validacao/), carga `20` salas (`p95 = 112,75 ms`), auditoria LGPD, `@axe-core/playwright` (`0` violações WCAG 2.2 AA em `/`, `/training`, `/room`), `138/138` .NET (`96,30%` `Core`), `35/35` Jest e `8/8` Playwright E2E |
 | 10. Deploy, documentação e material da banca | `feat/etapa-10-entrega` | Todas | Pendente | — |
 
 ---
 
-## Resumo da Etapa 8 (Via 3 LIBRAS ↔ ASL, Sala WebRTC PiP e Triagem Médica)
+## Resumo da Etapa 9 (Qualidade, Desempenho, Acessibilidade WCAG 2.2 AA e Auditoria LGPD)
+
+- **Auditoria & Relatório Oficial (`docs/QUALIDADE.md` e `docs/validacao/`):**
+  - Consolidado [`docs/QUALIDADE.md`](QUALIDADE.md) com medições reais de latência, FPS em dois perfis de dispositivo, acurácia/memória, cobertura Coverlet/Jest, auditoria `axe-core` WCAG 2.2 AA e auditoria LGPD.
+  - Estruturados os protocolos de validação humana em campo (mantendo status `PENDENTE_VALIDACAO` sem inventar dados): [`PROTOCOLO_REVISOR_SURDO.md`](validacao/PROTOCOLO_REVISOR_SURDO.md) e [`ROTEIRO_USABILIDADE_SUS.md`](validacao/ROTEIRO_USABILIDADE_SUS.md).
+- **Hardening Backend, Carga em 20 Salas, LGPD & ARKit (`src/SignBridge.ML/`, `tests/SignBridge.Tests/`):**
+  - Alinhados os índices base-0 ARKit 52 de [`KineticActionSpotter.cs`](../src/SignBridge.ML/KineticActionSpotter.cs) (`10, 11, 23..26, 29, 30, 41..45`) com [`arkit-blendshapes.ts`](../frontend/src/app/contracts/arkit-blendshapes.ts) e ampliados os testes em [`KineticActionSpotterTests.cs`](../tests/SignBridge.Tests/ML/KineticActionSpotterTests.cs).
+  - [`BilingualRoomLoadTests.cs`](../tests/SignBridge.Tests/Api/BilingualRoomLoadTests.cs): `20` salas simultâneas (`40` clientes WebSocket/MessagePack), `100` traduções `LIBRAS-BR → ASL-US` concorrentes + `20` relés blendshape, com **`p50 = 9,61 ms`**, **`p95 = 112,75 ms`**, **`p99 = 113,54 ms`** e **`max = 152,00 ms`** (`0` perdas/vazamentos).
+  - [`LgpdPrivacyAuditTests.cs`](../tests/SignBridge.Tests/Api/LgpdPrivacyAuditTests.cs): validados portão `400` sem consentimento, rejeição de todas as variantes de mídia bruta (`videoBase64`, `rawVideo`, `audioBase64`, `imageBase64`, `frameDataUrl`), retenção estritamente landmarks-only com exclusão (`404` após `DELETE`) e obrigatoriedade de `requiresHumanConfirmation` + aviso não-diagnóstico.
+- **Acessibilidade WCAG 2.2 AA & Perfilamento em 2 Perfis (`frontend/`):**
+  - Corrigida violação `aria-prohibited-attr` apontada pelo `axe-core` adicionando `role="img"` em [`avatar-viewer.component.ts`](../frontend/src/app/avatar/avatar-viewer.component.ts) e `role="region"` no PiP de [`bilingual-call-room.component.html`](../frontend/src/app/room/bilingual-call-room.component.html).
+  - Ajustados contrastes com `--sb-tutor-error-text: #fca5a5` em [`_tokens.scss`](../frontend/src/styles/_tokens.scss), fundo escuro em `.sb-band-pill` em [`tutor-hand-overlay.component.scss`](../frontend/src/app/training/tutor-hand-overlay.component.scss), botões `.sb-btn-danger` em [`training-studio.component.scss`](../frontend/src/app/training/training-studio.component.scss), reflow mobile `390×844` em [`app.component.scss`](../frontend/src/app/app.component.scss) / [`bilingual-call-room.component.scss`](../frontend/src/app/room/bilingual-call-room.component.scss) e `aria-current="page"` em [`app.component.html`](../frontend/src/app/app.component.html).
+  - [`quality-perf-a11y.spec.ts`](../frontend/e2e/quality-perf-a11y.spec.ts): `0` violações no `@axe-core/playwright` (`wcag2a..wcag22aa`), `0` violações de contraste (`>= 4,5:1`), navegação `Tab`/`Enter` completa e reflow `<= 1 px` em `/`, `/training` e `/room`; perfil Desktop (`1280×720`, `avatarFps = 20,2`, `e2eP95 = 149,4 ms`) e Mobile (`390×844`, `avatarFps = 26,1`, `e2eP95 = 247,1 ms`) sob SwiftShader CPU.
+- **Evidências Coletadas (`Release` + Coverlet + Jest + Playwright):**
+  - **`.NET Release`:** `0` avisos, `0` erros, **`138/138` testes aprovados**; Coverlet: `SignBridge.Core` **`96,30%`** linhas (`1277/1326`) / **`85,96%`** branches, `Rigging3D` **`91,15%`**, `Nlp` **`87,06%`**, `ML` **`83,75%`**, `Api` `24,75%` (`84,23%` excl. migrations).
+  - **Frontend:** `eslint` `0` erros, Prettier OK, Jest **`17/17` (`35/35`)**, `ng build` OK; Playwright E2E: **`8/8` aprovados em `1,3 m`**, `0` `pageErrors`.
+
+---
+
+## Resumo da Etapa 8 (Via 3 LIBRAS ↔ ASL, Sala WebRTC PiP e Triagem Médica) — `v0.9.0`
 
 - **Backend Sala Bilíngue, Sinalização WebRTC & Triagem (`src/SignBridge.Api/Hubs/`, `src/SignBridge.Api/Room/`):**
   - [`BilingualSignRoomHub.cs`](../src/SignBridge.Api/Hubs/BilingualSignRoomHub.cs) em `/hubs/room` (SignalR + MessagePack): entrada em sala com idioma regional (`JoinRoom`/`UpdateLocale`), relé P2P WebRTC (`SendOffer`, `SendAnswer`, `SendIceCandidate` → `ReceiveWebRtcSignal`), streaming a 30 FPS (`StreamRoomFrame`) e envio direto no Pivô (`SendConceptSign` → `ReceiveAvatarCommand`), além do canal numérico exclusivo para os `52` blendshapes faciais (`SendLiveBlendshapes` → `ReceiveLiveBlendshapes`).
@@ -137,7 +156,7 @@
 - Escopo integral confirmado pelo usuário (**sem cortes** — MVP + V1 + V2 completos).
 - **Modelos ONNX iniciais (`libras.onnx`, `asl.onnx`):** treinados inicialmente sobre dados `bootstrap-synthetic` estruturados em espaço glTF para validar o pipeline completo end-to-end da Etapa 6; serão re-treinados na Etapa 7 (`/training`) e avaliados em vídeos reais (MINDS-Libras / ASL Citizen) na Etapa 9; ver [`docs/ML_REPORT.md`](ML_REPORT.md).
 - **Clipes 3D iniciais (`66` `.glb`):** os movimentos gerados em `MvpClipLibraryGenerator` são procedurais autorais para validação técnica da Etapa 5; serão refinados/substituídos por capturas próprias gravadas no estúdio `/training` (Etapa 7) e auditados com pessoas surdas (Etapa 9).
-- **Validação linguística humana:** `86` variantes lexicais, `52` mapeamentos de datilologia e `false_cognates` (vazia por rigor) dependem de citação no SignBank/Corpus Libras UFSC e sessão com revisor surdo (Etapa 9); ver [`docs/PENDENTE_VALIDACAO.md`](PENDENTE_VALIDACAO.md).
-- **Desempenho e LLM em ambiente real:** Playwright headless sob SwiftShader operou a `20,2 FPS` na Etapa 8 (`21,4 FPS` na Etapa 7; meta `60 FPS` em GPU física a confirmar na Etapa 9) e `DeterministicTextToGlossService` operou via fallback por regras quando `SIGNBRIDGE_OLLAMA_URL` não está configurada.
+- **Validação linguística humana:** `86` variantes lexicais, `52` mapeamentos de datilologia e `false_cognates` (vazia por rigor) dependem de citação no SignBank/Corpus Libras UFSC e sessão com revisor surdo (protocolos prontos em [`docs/validacao/PROTOCOLO_REVISOR_SURDO.md`](validacao/PROTOCOLO_REVISOR_SURDO.md) e [`ROTEIRO_USABILIDADE_SUS.md`](validacao/ROTEIRO_USABILIDADE_SUS.md)); ver [`docs/PENDENTE_VALIDACAO.md`](PENDENTE_VALIDACAO.md).
+- **Desempenho e LLM em ambiente real:** Playwright headless sob SwiftShader operou a `20,2 FPS` (Desktop) / `26,1 FPS` (Mobile) na Etapa 9 (`e2eP95 = 149,4 / 247,1 ms`; meta `60 FPS` em GPU física a confirmar em hardware real) e `DeterministicTextToGlossService` operou via fallback por regras quando `SIGNBRIDGE_OLLAMA_URL` não está configurada.
 - **Serviço PostgreSQL local:** serviço Postgres 18 local `down` nas Etapas 4–5; migration validada via `IDesignTimeModel` (`UseNpgsql`) e pronta para execução ao vivo quando subir banco/Supabase.
-- **Auditoria ARKit 52 e TURN em NAT real (Etapa 9):** [`MedicalTriageService.cs`](../src/SignBridge.Api/Room/MedicalTriageService.cs) foi corrigido para os índices base-0 exatos de [`arkit-blendshapes.ts`](../frontend/src/app/contracts/arkit-blendshapes.ts) (`10, 11, 29, 30, 41, 42`); alinhar [`KineticActionSpotter.InferFacialExpressionHint`](../src/SignBridge.ML/KineticActionSpotter.cs) (Etapa 6) e validar traversal WebRTC em servidor TURN/coturn real na Etapa 9.
+- **ARKit 52 & TURN em NAT real:** [`MedicalTriageService.cs`](../src/SignBridge.Api/Room/MedicalTriageService.cs) (Etapa 8) e [`KineticActionSpotter.cs`](../src/SignBridge.ML/KineticActionSpotter.cs) (Etapa 9) agora estão 100% alinhados aos índices base-0 de [`arkit-blendshapes.ts`](../frontend/src/app/contracts/arkit-blendshapes.ts); validação WebRTC sob TURN/coturn em NAT real segue para ambiente de implantação na Etapa 10.
