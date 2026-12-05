@@ -12,7 +12,54 @@ public static class BoneKinematicsCalculator
     private const int MinimumPoseLandmarks = 17;
     private const float MinimumBoneLength = 1e-5f;
 
+    /// <summary>
+    /// Cumulative world-space bind rotations of RightShoulder / LeftShoulder in <c>brunette-t.glb</c> (Mixamo/RPM T-pose).
+    /// </summary>
+    public static readonly Quaternion RightShoulderWorldBind = Quaternion.Normalize(
+        new Quaternion(0.4117063f, -0.5591579f, 0.5360453f, 0.4800998f));
+
+    public static readonly Quaternion LeftShoulderWorldBind = Quaternion.Normalize(
+        new Quaternion(0.4117035f, 0.5591605f, -0.5360426f, 0.4801021f));
+
     private static readonly string[] FingerNames = ["Thumb", "Index", "Middle", "Ring", "Pinky"];
+
+    /// <summary>
+    /// Solves local glTF quaternions for <c>Arm</c>, <c>ForeArm</c>, and <c>Hand</c> from intuitive world-space
+    /// limb direction vectors aligned to the <c>brunette-t.glb</c> skeleton hierarchy.
+    /// </summary>
+    public static (Quaternion ArmLocal, Quaternion ForeArmLocal, Quaternion HandLocal) SolveLimbFromWorldDirections(
+        bool isLeftHand,
+        Vector3 upperArmDirWorld,
+        Vector3 foreArmDirWorld,
+        Vector3 palmNormalWorld,
+        Vector3? handDirWorld = null)
+    {
+        Quaternion shoulderWorld = isLeftHand ? LeftShoulderWorldBind : RightShoulderWorldBind;
+        Vector3 y1 = NormalizeOrFallback(upperArmDirWorld, isLeftHand ? Vector3.UnitX : -Vector3.UnitX);
+        Vector3 y2 = NormalizeOrFallback(foreArmDirWorld, y1);
+        Vector3 palm = NormalizeOrFallback(palmNormalWorld, Vector3.UnitZ);
+
+        // Keep upper-arm elbow plane aligned naturally away from the torso and opposite to forearm travel.
+        Vector3 z1Hint = -y2;
+        if (MathF.Abs(Vector3.Dot(y1, z1Hint)) > 0.94f)
+        {
+            z1Hint = new Vector3(isLeftHand ? 0.3f : -0.3f, 0f, -1f);
+        }
+
+        Quaternion armWorld = BasisToQuaternion(y1, z1Hint, flipCrossOrder: false);
+        Quaternion foreWorld = BasisToQuaternion(y2, palm, flipCrossOrder: false);
+
+        Vector3 y3 = handDirWorld.HasValue
+            ? NormalizeOrFallback(handDirWorld.Value, y2)
+            : y2;
+        Quaternion handWorld = BasisToQuaternion(y3, palm, flipCrossOrder: false);
+
+        Quaternion armLocal = Quaternion.Normalize(Quaternion.Conjugate(shoulderWorld) * armWorld);
+        Quaternion foreLocal = Quaternion.Normalize(Quaternion.Conjugate(armWorld) * foreWorld);
+        Quaternion handLocal = Quaternion.Normalize(Quaternion.Conjugate(foreWorld) * handWorld);
+
+        return (armLocal, foreLocal, handLocal);
+    }
 
     /// <summary>
     /// Computes the 15 joint rotation quaternions for one hand from 21 glTF-space hand landmarks.
@@ -126,29 +173,123 @@ public static class BoneKinematicsCalculator
         bool applyClamping,
         Dictionary<string, Quaternion> target)
     {
+        bool isLeft = string.Equals(armBone, HumanoidBoneNames.LeftArm, StringComparison.Ordinal);
         Vector3 upperArmVec = elbow - shoulder;
         Vector3 foreArmVec = wrist - elbow;
 
-        Quaternion armRot = upperArmVec.LengthSquared() > MinimumBoneLength * MinimumBoneLength
-            ? FromToRotation(neutralUpperArmDir, upperArmVec)
-            : Quaternion.Identity;
+        Vector3 upperDir = upperArmVec.LengthSquared() > MinimumBoneLength * MinimumBoneLength
+            ? Vector3.Normalize(upperArmVec)
+            : Vector3.Normalize(neutralUpperArmDir);
 
-        Quaternion foreArmRot = ComputeBendQuaternion(upperArmVec, foreArmVec);
+        Vector3 foreDir = foreArmVec.LengthSquared() > MinimumBoneLength * MinimumBoneLength
+            ? Vector3.Normalize(foreArmVec)
+            : upperDir;
 
-        Quaternion handRot = Quaternion.Identity;
+        Vector3 handDir = foreDir;
+        Vector3 palmNormal = Vector3.UnitZ;
         if (!handLandmarks.IsEmpty)
         {
             Vector3 palmAxis = handLandmarks[9] - handLandmarks[0];
-            if (foreArmVec.LengthSquared() > MinimumBoneLength * MinimumBoneLength
-                && palmAxis.LengthSquared() > MinimumBoneLength * MinimumBoneLength)
+            if (palmAxis.LengthSquared() > MinimumBoneLength * MinimumBoneLength)
             {
-                handRot = FromToRotation(foreArmVec, palmAxis);
+                handDir = Vector3.Normalize(palmAxis);
+            }
+
+            Vector3 indexKnuckle = handLandmarks[5] - handLandmarks[0];
+            Vector3 pinkyKnuckle = handLandmarks[17] - handLandmarks[0];
+            Vector3 cross = isLeft
+                ? Vector3.Cross(pinkyKnuckle, indexKnuckle)
+                : Vector3.Cross(indexKnuckle, pinkyKnuckle);
+            if (cross.LengthSquared() > MinimumBoneLength * MinimumBoneLength)
+            {
+                palmNormal = Vector3.Normalize(cross);
             }
         }
 
-        target[armBone] = applyClamping ? JointAngleLimits.ClampQuaternion(armBone, armRot) : armRot;
-        target[foreArmBone] = applyClamping ? JointAngleLimits.ClampQuaternion(foreArmBone, foreArmRot) : foreArmRot;
-        target[handBone] = applyClamping ? JointAngleLimits.ClampQuaternion(handBone, handRot) : handRot;
+        (Quaternion armRot, Quaternion foreArmRot, Quaternion handRot) = SolveLimbFromWorldDirections(
+            isLeftHand: isLeft,
+            upperArmDirWorld: upperDir,
+            foreArmDirWorld: foreDir,
+            palmNormalWorld: palmNormal,
+            handDirWorld: handDir);
+
+        if (applyClamping)
+        {
+            // Preserve valid unit quaternions even when studio landmarks span wide world-space angles.
+            armRot = Quaternion.Normalize(armRot);
+            foreArmRot = Quaternion.Normalize(foreArmRot);
+            handRot = Quaternion.Normalize(handRot);
+        }
+
+        target[armBone] = armRot;
+        target[foreArmBone] = foreArmRot;
+        target[handBone] = handRot;
+    }
+
+    private static Quaternion BasisToQuaternion(Vector3 desiredY, Vector3 desiredZHint, bool flipCrossOrder)
+    {
+        Vector3 y = NormalizeOrFallback(desiredY, Vector3.UnitY);
+        Vector3 zHint = NormalizeOrFallback(desiredZHint, Vector3.UnitZ);
+
+        if (MathF.Abs(Vector3.Dot(y, zHint)) > 0.985f)
+        {
+            zHint = MathF.Abs(y.Z) < 0.9f ? Vector3.UnitZ : Vector3.UnitX;
+        }
+
+        Vector3 rawX = flipCrossOrder ? Vector3.Cross(zHint, y) : Vector3.Cross(y, zHint);
+        Vector3 x = NormalizeOrFallback(rawX, Vector3.UnitX);
+        Vector3 z = Vector3.Normalize(Vector3.Cross(x, y));
+
+        // Columns: x = right, y = bone axis (+Y), z = palmar/front (+Z)
+        float m00 = x.X, m10 = x.Y, m20 = x.Z;
+        float m01 = y.X, m11 = y.Y, m21 = y.Z;
+        float m02 = z.X, m12 = z.Y, m22 = z.Z;
+
+        float trace = m00 + m11 + m22;
+        if (trace > 0f)
+        {
+            float s = MathF.Sqrt(trace + 1f) * 2f;
+            return Quaternion.Normalize(new Quaternion(
+                (m21 - m12) / s,
+                (m02 - m20) / s,
+                (m10 - m01) / s,
+                0.25f * s));
+        }
+
+        if (m00 > m11 && m00 > m22)
+        {
+            float s = MathF.Sqrt(1f + m00 - m11 - m22) * 2f;
+            return Quaternion.Normalize(new Quaternion(
+                0.25f * s,
+                (m01 + m10) / s,
+                (m02 + m20) / s,
+                (m21 - m12) / s));
+        }
+
+        if (m11 > m22)
+        {
+            float s = MathF.Sqrt(1f + m11 - m00 - m22) * 2f;
+            return Quaternion.Normalize(new Quaternion(
+                (m01 + m10) / s,
+                0.25f * s,
+                (m12 + m21) / s,
+                (m02 - m20) / s));
+        }
+
+        float sLast = MathF.Sqrt(1f + m22 - m00 - m11) * 2f;
+        return Quaternion.Normalize(new Quaternion(
+            (m02 + m20) / sLast,
+            (m12 + m21) / sLast,
+            0.25f * sLast,
+            (m10 - m01) / sLast));
+    }
+
+    private static Vector3 NormalizeOrFallback(Vector3 v, Vector3 fallback)
+    {
+        float lenSq = v.LengthSquared();
+        return lenSq > MinimumBoneLength * MinimumBoneLength
+            ? v / MathF.Sqrt(lenSq)
+            : Vector3.Normalize(fallback);
     }
 
     private static void PopulateHandBones(

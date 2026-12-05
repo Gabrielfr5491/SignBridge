@@ -160,6 +160,25 @@ public sealed class TextToGlossServiceTests
         result.Items.Select(static i => i.ConceptId).Should().Equal("GREETING_HELLO", "COURTESY_THANK_YOU");
     }
 
+    [Fact]
+    public async Task SynthesizeAsync_NaturalGreetingsAndClinicalPhrases_ShouldResolveWithoutFingerspelling()
+    {
+        var service = new DeterministicTextToGlossService(chatClient: null);
+
+        TextToGlossResult greeting = await service.SynthesizeAsync(
+            new TextToGlossRequest("Bom dia, preciso de médico e remédio por favor", "pt-BR", SignLocale.LibrasBr));
+        TextToGlossResult emergency = await service.SynthesizeAsync(
+            new TextToGlossRequest("Socorro estou passando mal no peito", "pt-BR", SignLocale.LibrasBr));
+
+        greeting.Items.Should().OnlyContain(static i => !i.IsFingerspelling);
+        greeting.Items.Select(static i => i.ConceptId).Should().Equal(
+            "GREETING_HELLO", "VERB_NEED", "NOUN_DOCTOR", "NOUN_MEDICINE", "COURTESY_PLEASE");
+
+        emergency.Items.Should().OnlyContain(static i => !i.IsFingerspelling);
+        emergency.Items.Select(static i => i.ConceptId).Should().Equal(
+            "URGENCY_EMERGENCY", "ADJ_BAD", "NOUN_CHEST");
+    }
+
     private sealed class RecordingStubChatClient(Func<CancellationToken, Task<ChatResponse>> handler) : IChatClient
     {
         public int CallCount { get; private set; }

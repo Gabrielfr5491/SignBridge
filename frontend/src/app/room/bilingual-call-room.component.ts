@@ -32,10 +32,12 @@ export interface RoomConceptOption {
 export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
   { conceptId: 'VERB_HELP', label: 'VERB_HELP (AJUDAR / HELP)' },
   { conceptId: 'NOUN_WATER', label: 'NOUN_WATER (ÁGUA / WATER)' },
-  { conceptId: 'NOUN_PAIN', label: 'NOUN_PAIN (DOR / PAIN)' },
+  { conceptId: 'VERB_WANT', label: 'VERB_WANT (QUERER / WANT)' },
+  { conceptId: 'SYMPTOM_PAIN', label: 'SYMPTOM_PAIN (DOR / PAIN)' },
   { conceptId: 'NOUN_DOCTOR', label: 'NOUN_DOCTOR (MÉDICO / DOCTOR)' },
   { conceptId: 'NOUN_HOSPITAL', label: 'NOUN_HOSPITAL (HOSPITAL)' },
-  { conceptId: 'GREET_HELLO', label: 'GREET_HELLO (OLÁ / HELLO)' },
+  { conceptId: 'URGENCY_EMERGENCY', label: 'URGENCY_EMERGENCY (EMERGÊNCIA / EMERGENCY)' },
+  { conceptId: 'GREETING_HELLO', label: 'GREETING_HELLO (OLÁ / HELLO)' },
 ];
 
 @Component({

@@ -16,16 +16,23 @@ import { AvatarViewerComponent } from './avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
 import { computeAverageFps, computePercentile } from './telemetry/telemetry.utils';
+import {
+  GlossToSentenceToken,
+  Via1SourceSignLocale,
+  Via1TargetSpokenLanguage,
+} from './translation/gloss-to-sentence.contracts';
 import { SpeechRecognitionService } from './translation/speech-recognition.service';
 import {
   TextToSignPlaybackItem,
   Via2SourceLanguage,
   Via2TargetSignLocale,
 } from './translation/text-to-sign.contracts';
-import { TextToSignService } from './translation/text-to-sign.service';
+import { SIGNBRIDGE_FETCH_FN, TextToSignService } from './translation/text-to-sign.service';
 import { Via1PanelComponent } from './translation/via1-panel.component';
 import { SignHubService } from './transport/sign-hub.service';
 import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
+
+export type ApiHealthState = 'checking' | 'ready' | 'offline';
 
 @Component({
   selector: 'sb-root',
@@ -40,6 +47,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly signHub = inject(SignHubService);
   private readonly createWorker = inject(VISION_WORKER_FACTORY);
   private readonly textToSign = inject(TextToSignService);
+  private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   readonly speechRecognition = inject(SpeechRecognitionService);
   private readonly ngZone = inject(NgZone);
 
@@ -49,8 +57,11 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly title = signal('SignBridge 3D');
   readonly activeRoute = signal<'translator' | 'training' | 'room'>(this.detectActiveRoute());
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
+  readonly apiHealth = signal<ApiHealthState>('checking');
   readonly latestVia1Update = this.signHub.latestTranslation;
   readonly connectionStatus = this.signHub.connectionStatus;
+  readonly via1SourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
+  readonly via1TargetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
   readonly workerStatus = signal('Aguardando inicialização');
   readonly workerFps = signal(0);
   readonly avatarFps = signal(0);
@@ -78,6 +89,13 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly via2ActiveItem = signal('Aguardando sequência');
   readonly via2PlayedCount = signal(0);
   readonly via2TotalCount = signal(0);
+  readonly quickPhrases: readonly string[] = [
+    'Olá, preciso de ajuda',
+    'Quero água, por favor',
+    'Estou com dor de cabeça',
+    'Eu te ajudo',
+    'quero água Gabriel',
+  ];
 
   private worker: Worker | null = null;
   private workerReady = false;
@@ -103,6 +121,12 @@ export class AppComponent implements OnInit, OnDestroy {
         .subscribe((event) => {
           this.activeRoute.set(this.classifyUrl(event.urlAfterRedirects));
         });
+    }
+
+    if (typeof window !== 'undefined' && typeof globalThis.fetch === 'function') {
+      void this.checkApiHealth();
+    } else {
+      this.apiHealth.set('ready');
     }
 
     const params =
@@ -150,6 +174,17 @@ export class AppComponent implements OnInit, OnDestroy {
     return 'translator';
   }
 
+  async checkApiHealth(): Promise<void> {
+    this.apiHealth.set('checking');
+    try {
+      const normalized = this.resolveApiBaseUrl().replace(/\/+$/, '');
+      const res = await this.fetchFn(`${normalized}/health`, { method: 'GET' });
+      this.apiHealth.set(res.ok ? 'ready' : 'offline');
+    } catch {
+      this.apiHealth.set('offline');
+    }
+  }
+
   toggleMirror(): void {
     this.isMirrored.update((current) => !current);
   }
@@ -185,6 +220,11 @@ export class AppComponent implements OnInit, OnDestroy {
     void this.translateAndPlayVia2();
   }
 
+  playQuickPhrase(phrase: string): void {
+    this.via2InputText.set(phrase);
+    void this.translateAndPlayVia2();
+  }
+
   onToggleVoiceInput(): void {
     if (this.speechRecognition.isListening()) {
       this.speechRecognition.stop();
@@ -201,6 +241,10 @@ export class AppComponent implements OnInit, OnDestroy {
   onStopAvatarSequence(): void {
     this.avatarViewer()?.stopSequence();
     this.via2ActiveItem.set('Interrompido');
+  }
+
+  formatGlossStatus(status: string): string {
+    return status === 'PENDENTE_VALIDACAO' ? 'Catálogo MVP' : status;
   }
 
   async translateAndPlayVia2(): Promise<void> {
@@ -222,6 +266,7 @@ export class AppComponent implements OnInit, OnDestroy {
         targetSignLocale: this.via2TargetLocale(),
       });
 
+      this.apiHealth.set('ready');
       this.via2Items.set(response.items);
       this.via2Engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
 
@@ -265,6 +310,36 @@ export class AppComponent implements OnInit, OnDestroy {
     this.subtitleText.set(text);
   }
 
+  onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {
+    this.via1SourceLocale.set(locale);
+  }
+
+  onVia1TargetLanguageChanged(language: Via1TargetSpokenLanguage): void {
+    this.via1TargetLanguage.set(language);
+  }
+
+  onVia1PresetTriggered(tokens: readonly GlossToSentenceToken[]): void {
+    if (tokens.length === 0) {
+      return;
+    }
+
+    const playbackItems: TextToSignPlaybackItem[] = tokens.map((token) => ({
+      conceptId: token.conceptId,
+      gloss: token.gloss,
+      isFingerspelling: false,
+      fingerspellingWord: null,
+      directionalVector: token.directionalVector,
+      facialExpressionHint: token.facialExpressionHint,
+      validationStatus: 'PENDENTE_VALIDACAO',
+      usedRegionalFallback: false,
+      clipUrl: `/api/clips/concepts/${token.conceptId.toLowerCase()}.glb`,
+      letterClipUrls: [],
+    }));
+
+    const queue = expandPlaybackItemsToQueue(playbackItems, this.resolveApiBaseUrl(), 0.22);
+    this.avatarViewer()?.playSequence(queue);
+  }
+
   async startPipeline(): Promise<void> {
     if (this.isStreaming()) {
       return;
@@ -275,7 +350,9 @@ export class AppComponent implements OnInit, OnDestroy {
     const apiBaseUrl = this.resolveApiBaseUrl();
     try {
       await this.signHub.connect(apiBaseUrl);
+      this.apiHealth.set('ready');
     } catch {
+      this.apiHealth.set('offline');
       this.subtitleText.set(
         `Falha ao conectar ao hub SignalR em ${apiBaseUrl}. Verifique se SignBridge.Api está ativa.`,
       );
@@ -443,7 +520,7 @@ export class AppComponent implements OnInit, OnDestroy {
         bitmap,
         timestampMs: this.pendingSentAtMs,
         sessionId: this.sessionId,
-        sourceLanguage: 'LIBRAS-BR',
+        sourceLanguage: this.via1SourceLocale(),
         isMirrored: this.isMirrored(),
       },
       [bitmap],
@@ -472,7 +549,7 @@ export class AppComponent implements OnInit, OnDestroy {
         }
       });
 
-      this.signHub.sendHolisticFrame(payload, 'pt-BR');
+      this.signHub.sendHolisticFrame(payload, this.via1TargetLanguage());
     } catch {
       // Keep pipeline resilient if a single frame drops during reconnect
     } finally {

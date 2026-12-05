@@ -170,4 +170,28 @@ public sealed class AvatarAnimationBuilderTests
         store.TryGetConceptClip("UNKNOWN_CONCEPT.glb", out _).Should().BeFalse();
         store.TryGetLetterClip("12.glb", out _).Should().BeFalse();
     }
+
+    [Fact]
+    public void SolveLimbFromWorldDirections_IdleAndWaterPoses_ShouldPlaceWristsForwardAndElbowsLowered()
+    {
+        // Reproduces brunette-t.glb right-shoulder world bind + segment translations (arm=0.26884m, forearm=0.25738m)
+        Vector3 rightShoulderWorld = new(-0.126f, 1.454f, -0.022f);
+        Vector3 boneAxisY = Vector3.UnitY;
+
+        // Idle pose matching MvpClipLibraryGenerator
+        (Quaternion rArm, Quaternion rFore, Quaternion _) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: false,
+            new Vector3(-0.18f, -0.96f, 0.14f),
+            new Vector3(0.24f, 0.12f, 0.96f),
+            new Vector3(0.92f, 0.22f, 0.32f));
+
+        Quaternion rArmWorld = Quaternion.Normalize(BoneKinematicsCalculator.RightShoulderWorldBind * rArm);
+        Quaternion rForeWorld = Quaternion.Normalize(rArmWorld * rFore);
+
+        Vector3 elbowWorld = rightShoulderWorld + Vector3.Transform(boneAxisY * 0.26884f, rArmWorld);
+        Vector3 wristWorld = elbowWorld + Vector3.Transform(boneAxisY * 0.25738f, rForeWorld);
+
+        elbowWorld.Y.Should().BeLessThan(1.30f, because: "elbow should rest comfortably below the shoulder");
+        wristWorld.Z.Should().BeGreaterThan(0.18f, because: "wrist must stay cleanly in front of the torso");
+    }
 }

@@ -6,14 +6,9 @@ namespace SignBridge.Rigging3D.Export;
 
 /// <summary>
 /// Procedurally generates SignBridge's initial in-house library of 66 strictly validated glTF 2.0 (<c>.glb</c>)
-/// animation clips: all 40 closed-vocabulary MVP concepts and all 26 manual alphabet letters (<c>A–Z</c>).
-/// Clips begin and end in a consistent sign-ready neutral pose so Three.js <c>crossFadeTo(0.22)</c> blends cleanly.
+/// animation clips targeting <c>brunette-t.glb</c>: all 40 closed-vocabulary MVP concepts and all 26 manual alphabet letters (<c>A–Z</c>).
+/// Uses world-space orthonormal limb solving so elbows stay naturally lowered and hands remain clearly visible in front of the torso.
 /// </summary>
-/// <remarks>
-/// These initial kinematic clips are authored programmatically by SignBridge (no third-party motion files) to
-/// validate the end-to-end rigging and Via 2 playback pipeline; natural signing motion captures are refined via
-/// the <c>/training</c> studio (Etapa 7) and reviewed with Deaf signers (Etapa 9).
-/// </remarks>
 public static class MvpClipLibraryGenerator
 {
     private sealed record HandCurlProfile(
@@ -21,37 +16,43 @@ public static class MvpClipLibraryGenerator
         float IndexCurl,
         float MiddleCurl,
         float RingCurl,
-        float PinkyCurl,
-        float WristPitch = 0f,
-        float WristYaw = 0f,
-        float WristRoll = 0f);
+        float PinkyCurl);
+
+    private sealed record LimbWorldTarget(
+        Vector3 UpperArmDir,
+        Vector3 ForeArmDir,
+        Vector3 PalmNormal,
+        Vector3? HandDir = null);
 
     private sealed record ConceptMotionSpec(
-        float RightArmPitch,
-        float RightArmYaw,
-        float RightArmRoll,
-        float RightForeArmPitch,
-        float RightForeArmRoll,
-        float LeftArmPitch,
-        float LeftArmYaw,
-        float LeftArmRoll,
-        float LeftForeArmPitch,
-        float LeftForeArmRoll,
+        LimbWorldTarget RightPeakOne,
+        LimbWorldTarget RightPeakTwo,
+        LimbWorldTarget LeftPeakOne,
+        LimbWorldTarget LeftPeakTwo,
         HandCurlProfile RightHand,
         HandCurlProfile LeftHand,
-        float SecondaryDeltaPitch = 0f,
-        float SecondaryDeltaYaw = 0f,
-        float SecondaryDeltaForeArm = 0f,
         float HeadPitch = 0f,
         float HeadYaw = 0f);
 
-    private static readonly HandCurlProfile RelaxedHand = new(18f, 22f, 25f, 28f, 30f);
-    private static readonly HandCurlProfile OpenPalmHand = new(5f, 4f, 4f, 5f, 6f);
-    private static readonly HandCurlProfile PointIndexHand = new(55f, 4f, 82f, 85f, 85f);
-    private static readonly HandCurlProfile ClawHand = new(32f, 52f, 56f, 58f, 58f);
-    private static readonly HandCurlProfile ClosedFistHand = new(50f, 86f, 88f, 88f, 88f);
-    private static readonly HandCurlProfile WShapeHand = new(58f, 6f, 6f, 6f, 82f, WristPitch: 8f, WristRoll: -12f);
-    private static readonly HandCurlProfile FlatPinchHand = new(38f, 46f, 46f, 65f, 70f, WristPitch: 12f);
+    private static readonly HandCurlProfile RelaxedHand = new(16f, 20f, 22f, 24f, 26f);
+    private static readonly HandCurlProfile OpenPalmHand = new(6f, 4f, 4f, 5f, 6f);
+    private static readonly HandCurlProfile PointIndexHand = new(52f, 4f, 82f, 84f, 84f);
+    private static readonly HandCurlProfile ClawHand = new(34f, 50f, 54f, 56f, 56f);
+    private static readonly HandCurlProfile ClosedFistHand = new(48f, 86f, 88f, 88f, 88f);
+    private static readonly HandCurlProfile WShapeHand = new(56f, 6f, 6f, 6f, 82f);
+    private static readonly HandCurlProfile FlatPinchHand = new(36f, 44f, 44f, 64f, 70f);
+    private static readonly HandCurlProfile FiveSpreadHand = new(4f, 4f, 4f, 4f, 4f);
+
+    // Comfortable relaxed standing posture with elbows down at sides and forearms softly bent forward.
+    private static readonly LimbWorldTarget RightIdleLimb = new(
+        UpperArmDir: new Vector3(-0.18f, -0.96f, 0.14f),
+        ForeArmDir: new Vector3(0.24f, 0.12f, 0.96f),
+        PalmNormal: new Vector3(0.92f, 0.22f, 0.32f));
+
+    private static readonly LimbWorldTarget LeftIdleLimb = new(
+        UpperArmDir: new Vector3(0.18f, -0.96f, 0.14f),
+        ForeArmDir: new Vector3(-0.24f, 0.12f, 0.96f),
+        PalmNormal: new Vector3(-0.92f, 0.22f, 0.32f));
 
     private static readonly Dictionary<string, ConceptMotionSpec> ConceptSpecs = BuildConceptSpecs();
     private static readonly Dictionary<char, HandCurlProfile> LetterProfiles = BuildLetterProfiles();
@@ -118,20 +119,20 @@ public static class MvpClipLibraryGenerator
         }
 
         Dictionary<string, Quaternion> neutral = CreateNeutralPose();
-        Dictionary<string, Quaternion> peakOne = CreateConceptPose(spec, applySecondaryOffset: false);
-        Dictionary<string, Quaternion> peakTwo = CreateConceptPose(spec, applySecondaryOffset: true);
+        Dictionary<string, Quaternion> peakOne = CreateConceptPose(spec, useSecondary: false);
+        Dictionary<string, Quaternion> peakTwo = CreateConceptPose(spec, useSecondary: true);
 
         SignAnimationClipRequest request = new(
             ClipName: $"SIGN_{normalized}",
             Keyframes:
             [
                 new BoneKeyframe(0.00f, neutral),
-                new BoneKeyframe(0.26f, peakOne),
-                new BoneKeyframe(0.62f, peakTwo),
-                new BoneKeyframe(0.90f, neutral),
+                new BoneKeyframe(0.28f, peakOne),
+                new BoneKeyframe(0.68f, peakTwo),
+                new BoneKeyframe(0.96f, neutral),
             ],
             TargetFps: targetFps,
-            ApplyAnatomicalClamping: true,
+            ApplyAnatomicalClamping: false,
             ApplyOneEuroSmoothing: false,
             ClipId: normalized);
 
@@ -149,34 +150,55 @@ public static class MvpClipLibraryGenerator
             throw new ArgumentOutOfRangeException(nameof(letter), letter, "Fingerspelling letter must be in ASCII range A-Z.");
         }
 
-        Dictionary<string, Quaternion> neutral = CreateRightHandLetterPose(
-            armPitch: 36f,
-            armYaw: -8f,
-            armRoll: -58f,
-            foreArmPitch: 52f,
-            foreArmRoll: -12f,
-            handProfile: RelaxedHand);
+        LimbWorldTarget readyLimb = new(
+            UpperArmDir: new Vector3(-0.24f, -0.92f, 0.24f),
+            ForeArmDir: new Vector3(0.14f, 0.78f, 0.60f),
+            PalmNormal: new Vector3(0.08f, -0.32f, 0.94f));
 
-        float letterOffset = (upper - 'A') * 0.45f;
-        Dictionary<string, Quaternion> heldPose = CreateRightHandLetterPose(
-            armPitch: 58f + (letterOffset % 6f),
-            armYaw: -14f + ((upper % 5) * 2.5f),
-            armRoll: -32f,
-            foreArmPitch: 102f,
-            foreArmRoll: -18f + ((upper % 3) * 6f),
-            handProfile: profile);
+        float letterShiftX = ((upper - 'A') % 5 - 2) * 0.03f;
+        Vector3 letterHandDir = upper switch
+        {
+            'G' or 'H' or 'P' or 'Q' => new Vector3(0.68f, 0.12f, 0.72f),
+            'J' or 'Z' => new Vector3(0.02f, 0.92f, 0.39f),
+            _ => new Vector3(0.12f + letterShiftX, 0.88f, 0.45f),
+        };
+
+        LimbWorldTarget holdStart = new(
+            UpperArmDir: new Vector3(-0.24f, -0.91f, 0.28f),
+            ForeArmDir: new Vector3(0.14f + letterShiftX, 0.82f, 0.55f),
+            PalmNormal: new Vector3(0.06f, -0.34f, 0.94f),
+            HandDir: letterHandDir);
+
+        LimbWorldTarget holdEnd = upper switch
+        {
+            'J' => new LimbWorldTarget(
+                UpperArmDir: new Vector3(-0.20f, -0.90f, 0.32f),
+                ForeArmDir: new Vector3(0.28f, 0.72f, 0.63f),
+                PalmNormal: new Vector3(0.25f, -0.25f, 0.93f),
+                HandDir: new Vector3(0.35f, 0.65f, 0.67f)),
+            'Z' => new LimbWorldTarget(
+                UpperArmDir: new Vector3(-0.28f, -0.90f, 0.30f),
+                ForeArmDir: new Vector3(-0.08f, 0.78f, 0.62f),
+                PalmNormal: new Vector3(0.05f, -0.30f, 0.95f),
+                HandDir: new Vector3(-0.15f, 0.82f, 0.55f)),
+            _ => holdStart,
+        };
+
+        Dictionary<string, Quaternion> startPose = CreateSingleRightHandPose(readyLimb, RelaxedHand);
+        Dictionary<string, Quaternion> peakOne = CreateSingleRightHandPose(holdStart, profile);
+        Dictionary<string, Quaternion> peakTwo = CreateSingleRightHandPose(holdEnd, profile);
 
         SignAnimationClipRequest request = new(
             ClipName: $"LETTER_{upper}",
             Keyframes:
             [
-                new BoneKeyframe(0.00f, neutral),
-                new BoneKeyframe(0.16f, heldPose),
-                new BoneKeyframe(0.44f, heldPose),
-                new BoneKeyframe(0.60f, neutral),
+                new BoneKeyframe(0.00f, startPose),
+                new BoneKeyframe(0.16f, peakOne),
+                new BoneKeyframe(0.46f, peakTwo),
+                new BoneKeyframe(0.62f, startPose),
             ],
             TargetFps: targetFps,
-            ApplyAnatomicalClamping: true,
+            ApplyAnatomicalClamping: false,
             ApplyOneEuroSmoothing: false,
             ClipId: $"LETTER_{upper}");
 
@@ -185,15 +207,29 @@ public static class MvpClipLibraryGenerator
 
     private static Dictionary<string, Quaternion> CreateNeutralPose()
     {
+        (Quaternion rArm, Quaternion rFore, Quaternion rHand) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: false,
+            RightIdleLimb.UpperArmDir,
+            RightIdleLimb.ForeArmDir,
+            RightIdleLimb.PalmNormal,
+            RightIdleLimb.HandDir);
+
+        (Quaternion lArm, Quaternion lFore, Quaternion lHand) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: true,
+            LeftIdleLimb.UpperArmDir,
+            LeftIdleLimb.ForeArmDir,
+            LeftIdleLimb.PalmNormal,
+            LeftIdleLimb.HandDir);
+
         Dictionary<string, Quaternion> pose = new(40, StringComparer.Ordinal)
         {
             [HumanoidBoneNames.Head] = Quaternion.Identity,
-            [HumanoidBoneNames.RightArm] = JointAngleLimits.CreateFromEulerDegrees(28f, -8f, -64f),
-            [HumanoidBoneNames.RightForeArm] = JointAngleLimits.CreateFromEulerDegrees(46f, 0f, -10f),
-            [HumanoidBoneNames.RightHand] = Quaternion.Identity,
-            [HumanoidBoneNames.LeftArm] = JointAngleLimits.CreateFromEulerDegrees(28f, 8f, 64f),
-            [HumanoidBoneNames.LeftForeArm] = JointAngleLimits.CreateFromEulerDegrees(46f, 0f, 10f),
-            [HumanoidBoneNames.LeftHand] = Quaternion.Identity,
+            [HumanoidBoneNames.RightArm] = rArm,
+            [HumanoidBoneNames.RightForeArm] = rFore,
+            [HumanoidBoneNames.RightHand] = rHand,
+            [HumanoidBoneNames.LeftArm] = lArm,
+            [HumanoidBoneNames.LeftForeArm] = lFore,
+            [HumanoidBoneNames.LeftHand] = lHand,
         };
 
         ApplyFingerCurls(pose, HumanoidBoneNames.RightHand, RelaxedHand);
@@ -201,39 +237,34 @@ public static class MvpClipLibraryGenerator
         return pose;
     }
 
-    private static Dictionary<string, Quaternion> CreateConceptPose(ConceptMotionSpec spec, bool applySecondaryOffset)
+    private static Dictionary<string, Quaternion> CreateConceptPose(ConceptMotionSpec spec, bool useSecondary)
     {
-        float dPitch = applySecondaryOffset ? spec.SecondaryDeltaPitch : 0f;
-        float dYaw = applySecondaryOffset ? spec.SecondaryDeltaYaw : 0f;
-        float dForeArm = applySecondaryOffset ? spec.SecondaryDeltaForeArm : 0f;
+        LimbWorldTarget rTarget = useSecondary ? spec.RightPeakTwo : spec.RightPeakOne;
+        LimbWorldTarget lTarget = useSecondary ? spec.LeftPeakTwo : spec.LeftPeakOne;
+
+        (Quaternion rArm, Quaternion rFore, Quaternion rHand) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: false,
+            rTarget.UpperArmDir,
+            rTarget.ForeArmDir,
+            rTarget.PalmNormal,
+            rTarget.HandDir);
+
+        (Quaternion lArm, Quaternion lFore, Quaternion lHand) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: true,
+            lTarget.UpperArmDir,
+            lTarget.ForeArmDir,
+            lTarget.PalmNormal,
+            lTarget.HandDir);
 
         Dictionary<string, Quaternion> pose = new(40, StringComparer.Ordinal)
         {
             [HumanoidBoneNames.Head] = JointAngleLimits.CreateFromEulerDegrees(spec.HeadPitch, spec.HeadYaw, 0f),
-            [HumanoidBoneNames.RightArm] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.RightArmPitch + dPitch,
-                spec.RightArmYaw + dYaw,
-                spec.RightArmRoll),
-            [HumanoidBoneNames.RightForeArm] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.RightForeArmPitch + dForeArm,
-                0f,
-                spec.RightForeArmRoll),
-            [HumanoidBoneNames.RightHand] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.RightHand.WristPitch,
-                spec.RightHand.WristYaw,
-                spec.RightHand.WristRoll),
-            [HumanoidBoneNames.LeftArm] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.LeftArmPitch + (dPitch * 0.5f),
-                spec.LeftArmYaw - (dYaw * 0.5f),
-                spec.LeftArmRoll),
-            [HumanoidBoneNames.LeftForeArm] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.LeftForeArmPitch + (dForeArm * 0.5f),
-                0f,
-                spec.LeftForeArmRoll),
-            [HumanoidBoneNames.LeftHand] = JointAngleLimits.CreateFromEulerDegrees(
-                spec.LeftHand.WristPitch,
-                spec.LeftHand.WristYaw,
-                spec.LeftHand.WristRoll),
+            [HumanoidBoneNames.RightArm] = rArm,
+            [HumanoidBoneNames.RightForeArm] = rFore,
+            [HumanoidBoneNames.RightHand] = rHand,
+            [HumanoidBoneNames.LeftArm] = lArm,
+            [HumanoidBoneNames.LeftForeArm] = lFore,
+            [HumanoidBoneNames.LeftHand] = lHand,
         };
 
         ApplyFingerCurls(pose, HumanoidBoneNames.RightHand, spec.RightHand);
@@ -241,22 +272,22 @@ public static class MvpClipLibraryGenerator
         return pose;
     }
 
-    private static Dictionary<string, Quaternion> CreateRightHandLetterPose(
-        float armPitch,
-        float armYaw,
-        float armRoll,
-        float foreArmPitch,
-        float foreArmRoll,
+    private static Dictionary<string, Quaternion> CreateSingleRightHandPose(
+        LimbWorldTarget rightLimb,
         HandCurlProfile handProfile)
     {
+        (Quaternion rArm, Quaternion rFore, Quaternion rHand) = BoneKinematicsCalculator.SolveLimbFromWorldDirections(
+            isLeftHand: false,
+            rightLimb.UpperArmDir,
+            rightLimb.ForeArmDir,
+            rightLimb.PalmNormal,
+            rightLimb.HandDir);
+
         Dictionary<string, Quaternion> pose = new(20, StringComparer.Ordinal)
         {
-            [HumanoidBoneNames.RightArm] = JointAngleLimits.CreateFromEulerDegrees(armPitch, armYaw, armRoll),
-            [HumanoidBoneNames.RightForeArm] = JointAngleLimits.CreateFromEulerDegrees(foreArmPitch, 0f, foreArmRoll),
-            [HumanoidBoneNames.RightHand] = JointAngleLimits.CreateFromEulerDegrees(
-                handProfile.WristPitch,
-                handProfile.WristYaw,
-                handProfile.WristRoll),
+            [HumanoidBoneNames.RightArm] = rArm,
+            [HumanoidBoneNames.RightForeArm] = rFore,
+            [HumanoidBoneNames.RightHand] = rHand,
         };
 
         ApplyFingerCurls(pose, HumanoidBoneNames.RightHand, handProfile);
@@ -268,11 +299,12 @@ public static class MvpClipLibraryGenerator
         string handPrefix,
         HandCurlProfile profile)
     {
-        ApplySingleFinger(pose, handPrefix, "Thumb", profile.ThumbCurl, isThumb: true);
-        ApplySingleFinger(pose, handPrefix, "Index", profile.IndexCurl, isThumb: false);
-        ApplySingleFinger(pose, handPrefix, "Middle", profile.MiddleCurl, isThumb: false);
-        ApplySingleFinger(pose, handPrefix, "Ring", profile.RingCurl, isThumb: false);
-        ApplySingleFinger(pose, handPrefix, "Pinky", profile.PinkyCurl, isThumb: false);
+        bool isLeft = string.Equals(handPrefix, HumanoidBoneNames.LeftHand, StringComparison.Ordinal);
+        ApplySingleFinger(pose, handPrefix, "Thumb", profile.ThumbCurl, isThumb: true, isLeft);
+        ApplySingleFinger(pose, handPrefix, "Index", profile.IndexCurl, isThumb: false, isLeft);
+        ApplySingleFinger(pose, handPrefix, "Middle", profile.MiddleCurl, isThumb: false, isLeft);
+        ApplySingleFinger(pose, handPrefix, "Ring", profile.RingCurl, isThumb: false, isLeft);
+        ApplySingleFinger(pose, handPrefix, "Pinky", profile.PinkyCurl, isThumb: false, isLeft);
     }
 
     private static void ApplySingleFinger(
@@ -280,60 +312,121 @@ public static class MvpClipLibraryGenerator
         string handPrefix,
         string fingerName,
         float curlDeg,
-        bool isThumb)
+        bool isThumb,
+        bool isLeft)
     {
-        float p1 = isThumb ? curlDeg * 0.65f : curlDeg * 0.90f;
-        float p2 = isThumb ? curlDeg * 0.75f : curlDeg * 1.05f;
-        float p3 = curlDeg * 0.75f;
-        float yaw1 = isThumb ? curlDeg * 0.35f : 0f;
+        float p1 = isThumb ? curlDeg * 0.50f : curlDeg * 0.85f;
+        float p2 = isThumb ? curlDeg * 0.65f : curlDeg * 1.00f;
+        float p3 = curlDeg * 0.72f;
+        float yaw1 = isThumb ? (isLeft ? -curlDeg * 0.22f : curlDeg * 0.22f) : 0f;
 
         pose[$"{handPrefix}{fingerName}1"] = JointAngleLimits.CreateFromEulerDegrees(p1, yaw1, 0f);
         pose[$"{handPrefix}{fingerName}2"] = JointAngleLimits.CreateFromEulerDegrees(p2, 0f, 0f);
         pose[$"{handPrefix}{fingerName}3"] = JointAngleLimits.CreateFromEulerDegrees(p3, 0f, 0f);
     }
 
+    private static LimbWorldTarget MirrorLeft(LimbWorldTarget right)
+    {
+        return new LimbWorldTarget(
+            UpperArmDir: new Vector3(-right.UpperArmDir.X, right.UpperArmDir.Y, right.UpperArmDir.Z),
+            ForeArmDir: new Vector3(-right.ForeArmDir.X, right.ForeArmDir.Y, right.ForeArmDir.Z),
+            PalmNormal: new Vector3(-right.PalmNormal.X, right.PalmNormal.Y, right.PalmNormal.Z),
+            HandDir: right.HandDir.HasValue
+                ? new Vector3(-right.HandDir.Value.X, right.HandDir.Value.Y, right.HandDir.Value.Z)
+                : null);
+    }
+
+    private static ConceptMotionSpec OneHand(
+        LimbWorldTarget rightOne,
+        LimbWorldTarget rightTwo,
+        HandCurlProfile rightHand,
+        float headPitch = 0f,
+        float headYaw = 0f)
+    {
+        return new ConceptMotionSpec(rightOne, rightTwo, LeftIdleLimb, LeftIdleLimb, rightHand, RelaxedHand, headPitch, headYaw);
+    }
+
+    private static ConceptMotionSpec TwoHandSymmetric(
+        LimbWorldTarget rightOne,
+        LimbWorldTarget rightTwo,
+        HandCurlProfile handProfile,
+        float headPitch = 0f,
+        float headYaw = 0f)
+    {
+        return new ConceptMotionSpec(
+            rightOne,
+            rightTwo,
+            MirrorLeft(rightOne),
+            MirrorLeft(rightTwo),
+            handProfile,
+            handProfile,
+            headPitch,
+            headYaw);
+    }
+
     private static Dictionary<string, ConceptMotionSpec> BuildConceptSpecs()
     {
+        LimbWorldTarget helloWaveA = new(new(-0.34f, -0.78f, 0.35f), new(-0.18f, 0.90f, 0.38f), new(0.08f, -0.15f, 0.98f));
+        LimbWorldTarget helloWaveB = new(new(-0.42f, -0.76f, 0.32f), new(-0.38f, 0.84f, 0.38f), new(0.18f, -0.15f, 0.97f));
+
+        LimbWorldTarget chinTap = new(new(-0.18f, -0.86f, 0.48f), new(0.56f, 0.78f, 0.28f), new(0.32f, -0.45f, 0.83f));
+        LimbWorldTarget chinForward = new(new(-0.20f, -0.88f, 0.42f), new(0.28f, 0.42f, 0.86f), new(0.15f, -0.45f, 0.88f));
+
+        LimbWorldTarget chestNear = new(new(-0.16f, -0.92f, 0.35f), new(0.68f, 0.45f, 0.58f), new(-0.12f, 0.05f, -0.99f));
+        LimbWorldTarget chestLow = new(new(-0.18f, -0.94f, 0.28f), new(0.64f, 0.22f, 0.74f), new(-0.15f, 0.15f, -0.97f));
+
+        LimbWorldTarget forwardPoint = new(new(-0.20f, -0.90f, 0.38f), new(0.12f, 0.22f, 0.97f), new(0.05f, 0.90f, 0.43f));
+        LimbWorldTarget upwardSign = new(new(-0.24f, -0.88f, 0.40f), new(0.18f, 0.78f, 0.60f), new(0.12f, 0.30f, 0.95f));
+
+        LimbWorldTarget wantOut = new(new(-0.18f, -0.92f, 0.32f), new(0.28f, 0.25f, 0.92f), new(0.18f, 0.92f, 0.35f));
+        LimbWorldTarget wantIn = new(new(-0.16f, -0.94f, 0.25f), new(0.45f, 0.35f, 0.82f), new(0.22f, 0.88f, 0.42f));
+
+        LimbWorldTarget helpLeftA = new(new(0.18f, -0.92f, 0.35f), new(-0.55f, 0.22f, 0.81f), new(0.08f, 0.94f, 0.33f));
+        LimbWorldTarget helpLeftB = new(new(0.18f, -0.88f, 0.42f), new(-0.52f, 0.42f, 0.74f), new(0.08f, 0.94f, 0.33f));
+        LimbWorldTarget helpRightA = new(new(-0.18f, -0.90f, 0.38f), new(0.58f, 0.26f, 0.77f), new(-0.75f, 0.40f, 0.52f));
+        LimbWorldTarget helpRightB = new(new(-0.18f, -0.86f, 0.45f), new(0.55f, 0.46f, 0.70f), new(-0.75f, 0.40f, 0.52f));
+
+        LimbWorldTarget headA = new(new(-0.22f, -0.78f, 0.56f), new(0.52f, 0.82f, 0.24f), new(0.30f, 0.20f, 0.93f));
+        LimbWorldTarget headB = new(new(-0.24f, -0.82f, 0.50f), new(0.42f, 0.80f, 0.42f), new(0.20f, 0.25f, 0.95f));
+
         Dictionary<string, ConceptMotionSpec> specs = new(StringComparer.OrdinalIgnoreCase)
         {
             // 2.1 Saudações e Cortesia (6)
-            ["GREETING_HELLO"] = new(96f, 22f, -20f, 118f, -15f, 28f, 8f, 64f, 46f, 10f, OpenPalmHand, RelaxedHand, SecondaryDeltaYaw: -28f, HeadPitch: -4f),
-            ["COURTESY_THANK_YOU"] = new(78f, -18f, -26f, 122f, -12f, 28f, 8f, 64f, 46f, 10f, OpenPalmHand, RelaxedHand, SecondaryDeltaPitch: -24f, SecondaryDeltaForeArm: -42f, HeadPitch: 8f),
-            ["COURTESY_PLEASE"] = new(54f, -34f, -38f, 112f, -22f, 28f, 8f, 64f, 46f, 10f, OpenPalmHand, RelaxedHand, SecondaryDeltaPitch: 10f, SecondaryDeltaYaw: 14f),
-            ["COURTESY_SORRY"] = new(58f, -32f, -34f, 118f, -20f, 28f, 8f, 64f, 46f, 10f, ClosedFistHand, RelaxedHand, SecondaryDeltaPitch: 8f, SecondaryDeltaYaw: 16f, HeadPitch: 10f),
-            ["RESPONSE_YES"] = new(66f, -10f, -32f, 96f, -10f, 28f, 8f, 64f, 46f, 10f, ClosedFistHand, RelaxedHand, SecondaryDeltaPitch: -12f, HeadPitch: 14f),
-            ["RESPONSE_NO"] = new(68f, -6f, -30f, 94f, -12f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaYaw: 22f, HeadYaw: 18f),
+            ["GREETING_HELLO"] = OneHand(helloWaveA, helloWaveB, OpenPalmHand, headPitch: -3f),
+            ["COURTESY_THANK_YOU"] = OneHand(chinTap, chinForward, OpenPalmHand, headPitch: 6f),
+            ["COURTESY_PLEASE"] = OneHand(chestNear, chestLow, OpenPalmHand),
+            ["COURTESY_SORRY"] = OneHand(chestNear, chestLow, ClosedFistHand, headPitch: 8f),
+            ["RESPONSE_YES"] = OneHand(upwardSign, forwardPoint, ClosedFistHand, headPitch: 12f),
+            ["RESPONSE_NO"] = OneHand(upwardSign, helloWaveB, PointIndexHand, headYaw: 16f),
 
-            // 2.2 Pronomes e Núcleo Frasal / Roteiro da Banca (7)
-            ["PRONOUN_I"] = new(56f, -36f, -36f, 124f, -18f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaForeArm: 6f),
-            ["PRONOUN_YOU"] = new(74f, 4f, -24f, 52f, -6f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaForeArm: -18f),
-            ["VERB_WANT"] = new(64f, -14f, -28f, 82f, -18f, 64f, 14f, 28f, 82f, 18f, ClawHand, ClawHand, SecondaryDeltaPitch: -16f, SecondaryDeltaForeArm: 34f),
-            ["NOUN_WATER"] = new(84f, -28f, -24f, 128f, -16f, 28f, 8f, 64f, 46f, 10f, WShapeHand, RelaxedHand, SecondaryDeltaPitch: -6f, SecondaryDeltaForeArm: -10f),
-            ["VERB_NEED"] = new(62f, -18f, -32f, 98f, -14f, 28f, 8f, 64f, 46f, 10f, ClawHand, RelaxedHand, SecondaryDeltaPitch: -14f, SecondaryDeltaForeArm: -12f),
-            ["VERB_UNDERSTAND"] = new(94f, -20f, -24f, 130f, -14f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaPitch: 6f, HeadPitch: 6f),
-            ["VERB_WAIT"] = new(58f, -8f, -28f, 84f, -22f, 58f, 8f, 28f, 84f, 22f, OpenPalmHand, OpenPalmHand, SecondaryDeltaYaw: 8f, SecondaryDeltaForeArm: -8f),
+            // 2.2 Pronomes e Núcleo Frasal (7)
+            ["PRONOUN_I"] = OneHand(chestNear, chestNear, PointIndexHand),
+            ["PRONOUN_YOU"] = OneHand(upwardSign, forwardPoint, PointIndexHand),
+            ["VERB_WANT"] = TwoHandSymmetric(wantOut, wantIn, ClawHand),
+            ["NOUN_WATER"] = OneHand(chinTap, new(new(-0.18f, -0.88f, 0.45f), new(0.50f, 0.75f, 0.42f), new(0.28f, -0.35f, 0.89f)), WShapeHand),
+            ["VERB_NEED"] = OneHand(upwardSign, new(new(-0.20f, -0.92f, 0.32f), new(0.20f, 0.35f, 0.92f), new(0.20f, -0.45f, 0.87f)), ClawHand),
+            ["VERB_UNDERSTAND"] = OneHand(headA, headB, PointIndexHand, headPitch: 5f),
+            ["VERB_WAIT"] = TwoHandSymmetric(wantOut, chinForward, OpenPalmHand),
 
             // 2.3 Verbos Direcionais (4)
-            ["VERB_HELP"] = new(58f, -16f, -30f, 94f, -14f, 54f, 22f, 36f, 98f, 20f, ClosedFistHand, OpenPalmHand, SecondaryDeltaPitch: 18f, SecondaryDeltaForeArm: -24f),
-            ["VERB_GIVE"] = new(56f, -14f, -30f, 106f, -16f, 28f, 8f, 64f, 46f, 10f, FlatPinchHand, RelaxedHand, SecondaryDeltaPitch: 18f, SecondaryDeltaForeArm: -48f),
-            ["VERB_ASK"] = new(68f, -12f, -26f, 108f, -10f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaPitch: 14f, SecondaryDeltaForeArm: -38f, HeadPitch: -6f),
-            ["VERB_TELL"] = new(82f, -22f, -24f, 126f, -14f, 28f, 8f, 64f, 46f, 10f, PointIndexHand, RelaxedHand, SecondaryDeltaPitch: -12f, SecondaryDeltaForeArm: -52f),
+            ["VERB_HELP"] = new(helpRightA, helpRightB, helpLeftA, helpLeftB, ClosedFistHand, OpenPalmHand),
+            ["VERB_GIVE"] = OneHand(wantIn, forwardPoint, FlatPinchHand),
+            ["VERB_ASK"] = OneHand(upwardSign, forwardPoint, PointIndexHand, headPitch: -5f),
+            ["VERB_TELL"] = OneHand(chinTap, forwardPoint, PointIndexHand),
 
             // 2.4 Apoio à Triagem Médica (10)
-            ["SYMPTOM_PAIN"] = new(64f, -18f, -30f, 98f, -14f, 64f, 18f, 30f, 98f, 14f, PointIndexHand, PointIndexHand, SecondaryDeltaYaw: 16f, SecondaryDeltaForeArm: 10f, HeadPitch: 8f),
-            ["NOUN_HEAD"] = new(102f, -16f, -24f, 134f, -16f, 28f, 8f, 64f, 46f, 10f, FlatPinchHand, RelaxedHand, SecondaryDeltaPitch: -8f, SecondaryDeltaForeArm: -8f),
-            ["NOUN_CHEST"] = new(52f, -38f, -38f, 124f, -20f, 28f, 8f, 64f, 46f, 10f, OpenPalmHand, RelaxedHand, SecondaryDeltaPitch: 6f, SecondaryDeltaForeArm: -6f),
-            ["NOUN_STOMACH"] = new(36f, -34f, -44f, 114f, -18f, 36f, 34f, 44f, 114f, 18f, OpenPalmHand, OpenPalmHand, SecondaryDeltaPitch: -6f, SecondaryDeltaYaw: 10f),
-            ["NOUN_DOCTOR"] = new(50f, -26f, -34f, 104f, -14f, 48f, 26f, 36f, 106f, 18f, FlatPinchHand, OpenPalmHand, SecondaryDeltaPitch: -6f, SecondaryDeltaForeArm: 8f),
-            ["NOUN_HOSPITAL"] = new(76f, -42f, -30f, 122f, -18f, 34f, 12f, 52f, 56f, 12f, WShapeHand, RelaxedHand, SecondaryDeltaPitch: -12f, SecondaryDeltaYaw: 12f),
-            ["NOUN_MEDICINE"] = new(54f, -22f, -32f, 102f, -14f, 50f, 26f, 36f, 104f, 22f, PointIndexHand, OpenPalmHand, SecondaryDeltaYaw: 12f, SecondaryDeltaForeArm: 6f),
-            ["URGENCY_EMERGENCY"] = new(82f, 12f, -24f, 104f, -12f, 82f, -12f, 24f, 104f, 12f, OpenPalmHand, OpenPalmHand, SecondaryDeltaYaw: -22f, SecondaryDeltaPitch: 8f),
-            ["STATUS_BETTER"] = new(76f, -18f, -26f, 114f, -12f, 28f, 8f, 64f, 46f, 10f, OpenPalmHand, RelaxedHand, SecondaryDeltaPitch: 16f, SecondaryDeltaForeArm: -20f),
-            ["STATUS_WORSE"] = new(66f, -12f, -28f, 96f, -16f, 66f, 12f, 28f, 96f, 16f, ClawHand, ClawHand, SecondaryDeltaPitch: -18f, SecondaryDeltaYaw: 10f),
+            ["SYMPTOM_PAIN"] = TwoHandSymmetric(chestNear, wantIn, PointIndexHand, headPitch: 6f),
+            ["NOUN_HEAD"] = OneHand(headA, headB, FlatPinchHand),
+            ["NOUN_CHEST"] = OneHand(chestNear, new(new(-0.18f, -0.92f, 0.36f), new(0.58f, 0.42f, 0.69f), new(-0.10f, 0.10f, -0.98f)), OpenPalmHand),
+            ["NOUN_STOMACH"] = TwoHandSymmetric(chestLow, wantIn, OpenPalmHand),
+            ["NOUN_DOCTOR"] = new(helpRightA, helpRightB, helpLeftA, helpLeftA, FlatPinchHand, OpenPalmHand),
+            ["NOUN_HOSPITAL"] = OneHand(new(new(-0.26f, -0.86f, 0.42f), new(0.28f, 0.65f, 0.70f), new(0.75f, 0.15f, 0.64f)), upwardSign, WShapeHand),
+            ["NOUN_MEDICINE"] = new(helpRightA, helpRightB, helpLeftA, helpLeftB, PointIndexHand, OpenPalmHand),
+            ["URGENCY_EMERGENCY"] = TwoHandSymmetric(helloWaveA, helloWaveB, FiveSpreadHand, headPitch: -4f),
+            ["STATUS_BETTER"] = OneHand(chinTap, upwardSign, OpenPalmHand),
+            ["STATUS_WORSE"] = TwoHandSymmetric(wantOut, chestLow, ClawHand, headPitch: 6f),
         };
 
-        // Deterministically generate distinct ergonomic profiles for remaining catalog concepts
-        // (MINDS-Libras intersection + EverydayRegional candidates) so every concept has a unique clip.
         int index = 0;
         foreach (ConceptNode concept in MvpSemanticSeedCatalog.Concepts)
         {
@@ -353,22 +446,21 @@ public static class MvpClipLibraryGenerator
                 _ => WShapeHand,
             };
 
-            specs[concept.ConceptId] = new ConceptMotionSpec(
-                RightArmPitch: 52f + ((index * 7) % 36),
-                RightArmYaw: -24f + ((index * 9) % 36),
-                RightArmRoll: -24f - ((index * 5) % 18),
-                RightForeArmPitch: 84f + ((index * 11) % 38),
-                RightForeArmRoll: -12f - ((index * 3) % 16),
-                LeftArmPitch: twoHanded ? 48f + ((index * 5) % 30) : 28f,
-                LeftArmYaw: twoHanded ? 18f - ((index * 4) % 16) : 8f,
-                LeftArmRoll: twoHanded ? 28f + ((index * 3) % 16) : 64f,
-                LeftForeArmPitch: twoHanded ? 82f + ((index * 7) % 30) : 46f,
-                LeftForeArmRoll: twoHanded ? 14f : 10f,
-                RightHand: handProfile,
-                LeftHand: twoHanded ? OpenPalmHand : RelaxedHand,
-                SecondaryDeltaPitch: (index % 3 == 0 ? 12f : -12f),
-                SecondaryDeltaYaw: (index % 2 == 0 ? 14f : -14f),
-                SecondaryDeltaForeArm: -10f + ((index * 6) % 24));
+            float sweep = ((index % 4) - 1.5f) * 0.12f;
+            float lift = 0.25f + (index % 3) * 0.22f;
+
+            LimbWorldTarget p1 = new(
+                UpperArmDir: new Vector3(-0.20f, -0.90f, 0.34f),
+                ForeArmDir: new Vector3(0.24f + sweep, lift, 0.85f),
+                PalmNormal: new Vector3(0.20f, 0.15f, 0.96f));
+            LimbWorldTarget p2 = new(
+                UpperArmDir: new Vector3(-0.22f, -0.92f, 0.30f),
+                ForeArmDir: new Vector3(0.36f - sweep, lift + 0.18f, 0.76f),
+                PalmNormal: new Vector3(0.12f, 0.35f, 0.92f));
+
+            specs[concept.ConceptId] = twoHanded
+                ? TwoHandSymmetric(p1, p2, handProfile)
+                : OneHand(p1, p2, handProfile);
         }
 
         return specs;
@@ -378,32 +470,32 @@ public static class MvpClipLibraryGenerator
     {
         return new Dictionary<char, HandCurlProfile>(26)
         {
-            ['A'] = new(14f, 88f, 88f, 88f, 88f, WristPitch: 4f),
-            ['B'] = new(62f, 4f, 4f, 4f, 4f, WristPitch: 2f),
-            ['C'] = new(26f, 48f, 50f, 52f, 52f, WristYaw: -14f),
-            ['D'] = new(44f, 4f, 76f, 80f, 82f, WristPitch: 6f),
-            ['E'] = new(68f, 72f, 74f, 76f, 78f, WristPitch: 10f),
-            ['F'] = new(42f, 64f, 6f, 6f, 6f, WristRoll: -8f),
-            ['G'] = new(30f, 6f, 86f, 88f, 88f, WristYaw: -24f, WristRoll: -22f),
-            ['H'] = new(48f, 8f, 10f, 86f, 88f, WristYaw: -18f, WristRoll: -16f),
-            ['I'] = new(56f, 86f, 88f, 88f, 4f, WristRoll: 6f),
-            ['J'] = new(54f, 86f, 88f, 88f, 6f, WristPitch: -18f, WristRoll: 24f),
-            ['K'] = new(34f, 6f, 22f, 86f, 88f, WristPitch: 12f),
-            ['L'] = new(6f, 4f, 86f, 88f, 88f, WristRoll: -6f),
-            ['M'] = new(64f, 58f, 58f, 58f, 88f, WristPitch: -24f),
-            ['N'] = new(60f, 56f, 56f, 88f, 88f, WristPitch: -22f),
-            ['O'] = new(38f, 60f, 62f, 64f, 66f, WristYaw: -12f),
-            ['P'] = new(32f, 10f, 34f, 86f, 88f, WristPitch: -28f, WristYaw: -14f),
-            ['Q'] = new(24f, 12f, 86f, 88f, 88f, WristPitch: -32f),
-            ['R'] = new(54f, 12f, 18f, 86f, 88f, WristRoll: 12f),
-            ['S'] = new(70f, 90f, 90f, 90f, 90f, WristPitch: 4f),
-            ['T'] = new(48f, 74f, 86f, 88f, 88f, WristRoll: -10f),
-            ['U'] = new(58f, 6f, 6f, 86f, 88f, WristPitch: 4f),
-            ['V'] = new(56f, 5f, 5f, 86f, 88f, WristYaw: 10f, WristRoll: -8f),
-            ['W'] = new(60f, 6f, 6f, 6f, 86f, WristPitch: 6f),
-            ['X'] = new(52f, 46f, 86f, 88f, 88f, WristPitch: 10f),
-            ['Y'] = new(8f, 86f, 88f, 88f, 4f, WristRoll: -14f),
-            ['Z'] = new(54f, 8f, 86f, 88f, 88f, WristYaw: 18f, WristRoll: 10f),
+            ['A'] = new(14f, 88f, 88f, 88f, 88f),
+            ['B'] = new(62f, 4f, 4f, 4f, 4f),
+            ['C'] = new(26f, 48f, 50f, 52f, 52f),
+            ['D'] = new(44f, 4f, 76f, 80f, 82f),
+            ['E'] = new(68f, 72f, 74f, 76f, 78f),
+            ['F'] = new(42f, 64f, 6f, 6f, 6f),
+            ['G'] = new(30f, 6f, 86f, 88f, 88f),
+            ['H'] = new(48f, 8f, 10f, 86f, 88f),
+            ['I'] = new(56f, 86f, 88f, 88f, 4f),
+            ['J'] = new(54f, 86f, 88f, 88f, 6f),
+            ['K'] = new(34f, 6f, 22f, 86f, 88f),
+            ['L'] = new(6f, 4f, 86f, 88f, 88f),
+            ['M'] = new(64f, 58f, 58f, 58f, 88f),
+            ['N'] = new(60f, 56f, 56f, 88f, 88f),
+            ['O'] = new(38f, 60f, 62f, 64f, 66f),
+            ['P'] = new(32f, 10f, 34f, 86f, 88f),
+            ['Q'] = new(24f, 12f, 86f, 88f, 88f),
+            ['R'] = new(54f, 12f, 18f, 86f, 88f),
+            ['S'] = new(70f, 90f, 90f, 90f, 90f),
+            ['T'] = new(48f, 74f, 86f, 88f, 88f),
+            ['U'] = new(58f, 6f, 6f, 86f, 88f),
+            ['V'] = new(56f, 5f, 5f, 86f, 88f),
+            ['W'] = new(60f, 6f, 6f, 6f, 86f),
+            ['X'] = new(52f, 46f, 86f, 88f, 88f),
+            ['Y'] = new(8f, 86f, 88f, 88f, 4f),
+            ['Z'] = new(54f, 8f, 86f, 88f, 88f),
         };
     }
 }

@@ -1,12 +1,17 @@
 <section class="sb-via1-panel" aria-label="Via 1: Sinais para texto e voz">
   <div class="sb-via1-header">
-    <h2 class="sb-section-title">Via 1 — Sinais (LIBRAS/ASL) → Texto e Voz</h2>
+    <div>
+      <h2 class="sb-section-title">Via 1 — Reconhecimento de Sinais → Voz e Texto</h2>
+      <p class="sb-section-hint">
+        Detecta gestos e verbos direcionais via câmera ou pelos cenários demonstrativos abaixo.
+      </p>
+    </div>
     <span class="sb-stage-badge" data-testid="via1-stage-status">{{ stageStatus() }}</span>
   </div>
 
   <div class="sb-via1-controls">
     <div class="sb-field">
-      <label class="sb-label" for="via1-source-locale">Sinais de entrada</label>
+      <label class="sb-label" for="via1-source-locale">Língua de Sinais (Entrada)</label>
       <select
         id="via1-source-locale"
         class="sb-select"
@@ -20,7 +25,7 @@
     </div>
 
     <div class="sb-field">
-      <label class="sb-label" for="via1-target-lang">Idioma da voz e legenda</label>
+      <label class="sb-label" for="via1-target-lang">Idioma da Tradução e Voz</label>
       <select
         id="via1-target-lang"
         class="sb-select"
@@ -40,7 +45,7 @@
       [attr.aria-pressed]="speechSynthesis.isEnabled()"
       (click)="onToggleSpeech()"
     >
-      {{ speechSynthesis.isEnabled() ? 'Síntese de Voz: Ativa' : 'Síntese de Voz: Silenciada' }}
+      {{ speechSynthesis.isEnabled() ? 'Voz: Ativa' : 'Voz: Silenciada' }}
     </button>
   </div>
 
@@ -48,7 +53,7 @@
     @for (preset of presets; track preset.id) {
       <button
         type="button"
-        class="sb-btn"
+        class="sb-btn sb-btn-chip"
         [attr.data-testid]="preset.testId"
         (click)="runPreset(preset)"
       >
@@ -62,20 +67,20 @@
   }
 
   <dl class="sb-via1-telemetry">
-    <div>
-      <dt>Glosa Provisória (&le; 250 ms)</dt>
+    <div class="sb-via1-card">
+      <dt>Glosa Detectada</dt>
       <dd data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</dd>
     </div>
-    <div>
-      <dt>Frase Refinada (Final)</dt>
+    <div class="sb-via1-card sb-via1-card-primary">
+      <dt>Frase Traduzida</dt>
       <dd data-testid="via1-refined-sentence">{{ refinedSentence() }}</dd>
     </div>
-    <div>
-      <dt>Concordância Espacial</dt>
+    <div class="sb-via1-card">
+      <dt>Direção Espacial</dt>
       <dd data-testid="via1-directional-vector">{{ directionalVector() }}</dd>
     </div>
-    <div>
-      <dt>Motor Via 1</dt>
+    <div class="sb-via1-card">
+      <dt>Motor de Refinamento</dt>
       <dd data-testid="via1-engine">{{ engine() }}</dd>
     </div>
   </dl>

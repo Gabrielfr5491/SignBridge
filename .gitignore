@@ -29,6 +29,7 @@ tools/data/
 # Heavy ML / 3D / Video assets (downloaded or generated locally)
 *.onnx
 !tests/SignBridge.Tests/Fixtures/*.onnx
+!models/*.onnx
 *.task
 spikes/**/assets/*.glb
 spikes/**/models/

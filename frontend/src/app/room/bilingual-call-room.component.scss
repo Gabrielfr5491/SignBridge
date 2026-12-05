@@ -1,6 +1,6 @@
 .sb-room-layout {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--sb-space-md);
   max-width: 1280px;
   margin: 0 auto;
@@ -10,6 +10,8 @@
 .sb-room-controls,
 .sb-call-stage-card,
 .sb-sign-dispatch-card {
+  min-width: 0;
+  box-sizing: border-box;
   background-color: var(--sb-bg-surface);
   border: 1px solid var(--sb-border-subtle);
   border-radius: var(--sb-radius-md);
@@ -32,6 +34,9 @@
 
 .sb-field {
   display: flex;
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 100%;
   flex-direction: column;
   gap: 6px;
 }
@@ -44,6 +49,10 @@
 
 .sb-input,
 .sb-select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 8px 12px;
   border-radius: 8px;
   border: 1px solid var(--sb-border-subtle);
@@ -110,7 +119,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--sb-tutor-warn);
-  background-color: rgba(245, 158, 11, 0.14);
+  background-color: #2b2112;
   color: var(--sb-text-primary);
 }
 
@@ -122,6 +131,31 @@
   overflow: hidden;
   background-color: var(--sb-bg-canvas);
   border: 1px solid var(--sb-border-subtle);
+}
+
+.sb-call-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 24px;
+  padding-right: 300px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.sb-call-placeholder-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--sb-text-primary);
+}
+
+.sb-call-placeholder-sub {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--sb-text-secondary);
 }
 
 .sb-remote-video {
@@ -150,7 +184,7 @@
   width: 280px;
   border-radius: 10px;
   border: 1px solid var(--sb-accent);
-  background-color: rgba(15, 17, 26, 0.94);
+  background-color: #0d111a;
   overflow: hidden;
 }
 
@@ -181,6 +215,15 @@
 }
 
 @media (max-width: 720px) {
+  .sb-room-layout {
+    padding: var(--sb-space-md);
+  }
+
+  .sb-call-placeholder {
+    position: static;
+    padding: 16px;
+  }
+
   .sb-local-video,
   .sb-pip-frame {
     position: static;

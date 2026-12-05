@@ -119,6 +119,23 @@
 
   <section class="sb-call-stage-card" aria-label="Chamada WebRTC e Avatar PiP">
     <div class="sb-call-stage">
+      @if (
+        roomService.webrtcState() === 'idle' ||
+        roomService.webrtcState() === 'degraded-subtitles-only'
+      ) {
+        <div class="sb-call-placeholder">
+          <p class="sb-call-placeholder-title">
+            {{
+              roomService.webrtcState() === 'degraded-subtitles-only'
+                ? 'Modo legendas + Avatar 3D PiP ativo'
+                : 'Sala bilíngue pronta para sinais e chamada de vídeo P2P'
+            }}
+          </p>
+          <p class="sb-call-placeholder-sub">
+            Entre na sala acima e envie sinais pelo Pivô Semântico ou inicie o vídeo WebRTC.
+          </p>
+        </div>
+      }
       <video
         #remoteVideo
         autoplay

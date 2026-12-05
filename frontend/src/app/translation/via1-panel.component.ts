@@ -29,7 +29,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
     id: 'help-1s2s',
     testId: 'via1-demo-help-1s2s',
-    label: 'Sinal: AJUDAR (1S→2S)',
+    label: 'AJUDAR (Eu → Você)',
     provisionalGloss: 'AJUDAR',
     directionalVector: '1S_TO_2S',
     tokens: [
@@ -44,7 +44,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
     id: 'help-2s1s',
     testId: 'via1-demo-help-2s1s',
-    label: 'Sinal: AJUDAR (2S→1S)',
+    label: 'AJUDAR (Você → Eu)',
     provisionalGloss: 'AJUDAR',
     directionalVector: '2S_TO_1S',
     tokens: [
@@ -59,7 +59,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
     id: 'want-water',
     testId: 'via1-demo-want-water',
-    label: 'Sinal: QUERER + ÁGUA',
+    label: 'QUERER + ÁGUA',
     provisionalGloss: 'QUERER AGUA',
     directionalVector: 'NONE',
     tokens: [
@@ -80,7 +80,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
     id: 'pain-head',
     testId: 'via1-demo-pain-head',
-    label: 'Sinal: DOR + CABEÇA',
+    label: 'DOR + CABEÇA',
     provisionalGloss: 'DOR CABECA',
     directionalVector: 'NONE',
     tokens: [
@@ -114,6 +114,9 @@ export class Via1PanelComponent {
   readonly apiBaseUrl = input.required<string>();
   readonly liveUpdate = input<UnifiedTranslationResult | null>(null);
   readonly subtitleEmitted = output<string>();
+  readonly sourceLocaleChanged = output<Via1SourceSignLocale>();
+  readonly targetLanguageChanged = output<Via1TargetSpokenLanguage>();
+  readonly presetTriggered = output<readonly GlossToSentenceToken[]>();
 
   readonly sourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly targetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
@@ -156,12 +159,16 @@ export class Via1PanelComponent {
 
   onSourceLocaleChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.sourceLocale.set(select.value === 'ASL-US' ? 'ASL-US' : 'LIBRAS-BR');
+    const next: Via1SourceSignLocale = select.value === 'ASL-US' ? 'ASL-US' : 'LIBRAS-BR';
+    this.sourceLocale.set(next);
+    this.sourceLocaleChanged.emit(next);
   }
 
   onTargetLanguageChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    this.targetLanguage.set(select.value === 'en-US' ? 'en-US' : 'pt-BR');
+    const next: Via1TargetSpokenLanguage = select.value === 'en-US' ? 'en-US' : 'pt-BR';
+    this.targetLanguage.set(next);
+    this.targetLanguageChanged.emit(next);
   }
 
   onToggleSpeech(): void {
@@ -175,6 +182,7 @@ export class Via1PanelComponent {
     this.stageStatus.set('Provisório');
     this.refinedSentence.set('Refinando frase...');
     this.subtitleEmitted.emit(`Via 1 (provisório): ${scenario.provisionalGloss}`);
+    this.presetTriggered.emit(scenario.tokens);
 
     try {
       const response = await this.glossToSentence.synthesize(this.apiBaseUrl(), {

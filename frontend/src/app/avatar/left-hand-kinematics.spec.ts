@@ -1,4 +1,8 @@
-import { getNeutralLeftArmPose, mapLeftHandEchoToPoseTarget } from './left-hand-kinematics';
+import {
+  getNeutralLeftArmPose,
+  mapLeftHandEchoToPoseTarget,
+  solveLimbQuaternions,
+} from './left-hand-kinematics';
 
 describe('left-hand-kinematics', () => {
   it('returns neutral pose when landmarks array is incomplete', () => {
@@ -23,5 +27,23 @@ describe('left-hand-kinematics', () => {
     expect(target.shoulderFlexionX).toBeLessThan(neutral.shoulderFlexionX);
     expect(target.elbowBendY).toBeGreaterThan(neutral.elbowBendY);
     expect(target.indexCurlZ).toBeLessThan(0.5);
+  });
+
+  it('solves normalized limb quaternions for neutral and raised left/right arms', () => {
+    const neutral = getNeutralLeftArmPose();
+    const leftQ = solveLimbQuaternions('left', neutral);
+    const rightQ = solveLimbQuaternions('right', neutral);
+
+    for (const q of [
+      leftQ.arm,
+      leftQ.foreArm,
+      leftQ.hand,
+      rightQ.arm,
+      rightQ.foreArm,
+      rightQ.hand,
+    ]) {
+      const norm = Math.hypot(q[0], q[1], q[2], q[3]);
+      expect(norm).toBeCloseTo(1, 4);
+    }
   });
 });

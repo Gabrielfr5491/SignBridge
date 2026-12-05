@@ -18,7 +18,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--sb-accent);
-  background-color: rgba(56, 189, 248, 0.12);
+  background-color: var(--sb-bg-subtle-accent);
   color: var(--sb-text-primary);
   font-size: 0.875rem;
   font-weight: 600;
@@ -88,7 +88,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--sb-tutor-warn);
-  background-color: rgba(245, 158, 11, 0.16);
+  background-color: #2b2112;
   color: var(--sb-text-primary);
 }
 
@@ -106,7 +106,7 @@
   padding: 10px 12px;
   border-radius: 8px;
   border: 1px solid var(--sb-tutor-error);
-  background-color: rgba(239, 68, 68, 0.16);
+  background-color: #2c151b;
   color: var(--sb-text-primary);
 }
 

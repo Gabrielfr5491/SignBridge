@@ -12,6 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARKIT_52_BLENDSHAPES } from '../contracts/arkit-blendshapes';
 import { HolisticEchoDto } from '../contracts/holistic.contracts';
@@ -25,6 +26,7 @@ import {
   getNeutralLeftArmPose,
   LeftArmPoseTarget,
   mapLeftHandEchoToPoseTarget,
+  solveLimbQuaternions,
 } from './left-hand-kinematics';
 
 @Component({
@@ -47,6 +49,24 @@ import {
       @if (activeClipLabel(); as activeLabel) {
         <div class="sb-clip-pill" aria-hidden="true">Sinalizando: {{ activeLabel }}</div>
       }
+      @if (!compact()) {
+        <button
+          type="button"
+          class="sb-camera-reset-btn"
+          aria-label="Centralizar câmera 3D"
+          (click)="resetCamera()"
+        >
+          Centralizar câmera
+        </button>
+      }
+      @if (playbackError(); as errMsg) {
+        <div class="sb-playback-error" role="alert">
+          <span>{{ errMsg }}</span>
+          <button type="button" class="sb-error-dismiss" (click)="clearPlaybackError()">
+            Fechar
+          </button>
+        </div>
+      }
       @if (!isReady()) {
         <p class="sb-loading-overlay">Carregando avatar 3D...</p>
       }
@@ -58,7 +78,7 @@ import {
         position: relative;
         width: 100%;
         height: 460px;
-        background-color: var(--sb-bg-surface);
+        background-color: #111522;
         border-radius: var(--sb-radius-md);
         overflow: hidden;
       }
@@ -70,6 +90,7 @@ import {
       .sb-canvas-host {
         width: 100%;
         height: 100%;
+        overflow: hidden;
       }
 
       .sb-clip-pill {
@@ -79,11 +100,62 @@ import {
         padding: 6px 12px;
         border-radius: 999px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: rgba(15, 17, 26, 0.88);
+        background-color: #0f111a;
         color: var(--sb-accent);
         font-size: 0.8125rem;
         font-weight: 600;
         pointer-events: none;
+      }
+
+      .sb-camera-reset-btn {
+        position: absolute;
+        right: 12px;
+        bottom: 12px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--sb-border-subtle);
+        background-color: #181b28;
+        color: var(--sb-text-primary);
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
+
+        &:hover {
+          border-color: var(--sb-accent);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--sb-accent);
+          outline-offset: 2px;
+        }
+      }
+
+      .sb-playback-error {
+        position: absolute;
+        left: 12px;
+        right: 12px;
+        top: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--sb-tutor-error);
+        background-color: #2c151b;
+        color: var(--sb-text-primary);
+        font-size: 0.8125rem;
+      }
+
+      .sb-error-dismiss {
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid var(--sb-border-subtle);
+        background-color: #181b28;
+        color: var(--sb-text-primary);
+        font-size: 0.75rem;
+        font-weight: 600;
+        cursor: pointer;
       }
 
       .sb-loading-overlay {
@@ -93,7 +165,7 @@ import {
         place-items: center;
         margin: 0;
         color: var(--sb-text-secondary);
-        background-color: rgba(24, 27, 40, 0.85);
+        background-color: #151927;
       }
     `,
   ],
@@ -126,6 +198,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
+  private controls: OrbitControls | null = null;
   private avatarRoot: THREE.Object3D | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private rafId: number | null = null;
@@ -146,6 +219,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private currentTarget: LeftArmPoseTarget = getNeutralLeftArmPose();
   private readonly frameIntervals: number[] = [];
   private lastFrameTimestamp = 0;
+
+  private readonly targetQuatTmp = new THREE.Quaternion();
+  private readonly fingerEulerTmp = new THREE.Euler();
 
   ngAfterViewInit(): void {
     const hostEl = this.canvasHost()?.nativeElement;
@@ -184,9 +260,31 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.controls?.dispose();
+    this.controls = null;
     this.resizeObserver?.disconnect();
     this.renderer?.dispose();
     this.renderer = null;
+  }
+
+  resetCamera(): void {
+    if (!this.camera) {
+      return;
+    }
+
+    if (this.compact()) {
+      this.camera.position.set(0, 1.34, 1.5);
+      this.controls?.target.set(0, 1.28, 0.04);
+    } else {
+      this.camera.position.set(0, 1.32, 1.68);
+      this.controls?.target.set(0, 1.24, 0.04);
+    }
+    this.camera.lookAt(this.controls ? this.controls.target : new THREE.Vector3(0, 1.24, 0.04));
+    this.controls?.update();
+  }
+
+  clearPlaybackError(): void {
+    this.playbackError.set(null);
   }
 
   applyEcho(echo: HolisticEchoDto): void {
@@ -269,6 +367,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.hasPendingModelStart = false;
     this.queueController.clear();
     this.resetActivePlaybackState();
+    this.currentTarget = getNeutralLeftArmPose();
     this.isPlayingQueue.set(false);
     this.activeClipLabel.set(null);
     this.activeClipChanged.emit(null);
@@ -380,6 +479,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.markCurrentClipPlayed();
     this.transitionInFlight = false;
     this.hasCompletedClipSequence = true;
+    this.currentTarget = getNeutralLeftArmPose();
     this.isPlayingQueue.set(false);
     this.activeClipLabel.set(null);
     this.activeClipChanged.emit(null);
@@ -433,41 +533,88 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#181B28');
+    scene.background = new THREE.Color('#111522');
     this.scene = scene;
 
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 20);
-    camera.position.set(0, 1.35, 1.8);
-    camera.lookAt(0, 1.25, 0);
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);
+    if (this.compact()) {
+      camera.position.set(0, 1.34, 1.5);
+      camera.lookAt(0, 1.28, 0.04);
+    } else {
+      camera.position.set(0, 1.32, 1.68);
+      camera.lookAt(0, 1.24, 0.04);
+    }
     this.camera = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(width, height);
+    renderer.setSize(width, height, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.04;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
     hostEl.appendChild(renderer.domElement);
     this.renderer = renderer;
 
-    // Three-point lighting
-    const keyLight = new THREE.DirectionalLight(0xffffff, 2.2);
-    keyLight.position.set(1.5, 2.5, 2.0);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 1.05;
+    controls.maxDistance = 2.6;
+    controls.minPolarAngle = Math.PI * 0.28;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    controls.target.set(0, this.compact() ? 1.28 : 1.24, 0.04);
+    controls.update();
+    this.controls = controls;
+
+    // Balanced studio lighting + ground stage disc
+    scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.15));
+
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    keyLight.position.set(1.4, 2.2, 2.1);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xa5b4fc, 1.0);
-    fillLight.position.set(-2.0, 1.5, 1.5);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    fillLight.position.set(-1.8, 1.4, 1.5);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
-    rimLight.position.set(0.0, 2.2, -2.0);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+    rimLight.position.set(0.0, 2.0, -2.0);
     scene.add(rimLight);
-    scene.add(new THREE.AmbientLight(0xffffff, 0.45));
+
+    if (!this.compact()) {
+      const stageDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.85, 48),
+        new THREE.MeshBasicMaterial({ color: 0x192033, transparent: true, opacity: 0.75 }),
+      );
+      stageDisc.rotation.x = -Math.PI / 2;
+      stageDisc.position.y = 0.01;
+      scene.add(stageDisc);
+
+      const stageRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.54, 0.56, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.35,
+        }),
+      );
+      stageRing.rotation.x = -Math.PI / 2;
+      stageRing.position.y = 0.015;
+      scene.add(stageRing);
+    }
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        const w = Math.max(320, hostEl.clientWidth);
-        const h = Math.max(320, hostEl.clientHeight);
+        const w = Math.max(200, hostEl.clientWidth);
+        const h = Math.max(180, hostEl.clientHeight);
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        renderer.setSize(w, h);
+        renderer.setSize(w, h, false);
       });
       this.resizeObserver.observe(hostEl);
     }
@@ -520,6 +667,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       () => {
         this.runInZone(() => {
           this.isReady.set(true);
+          this.playbackError.set('Não foi possível carregar o modelo 3D brunette-t.glb.');
         });
       },
     );
@@ -574,9 +722,12 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
           !this.isPlayingQueue() &&
           (!this.hasCompletedClipSequence || this.framesReceived() > 0)
         ) {
-          this.smoothStepLeftArm();
+          this.smoothStepLimbs(0.24);
+        } else if (!this.isPlayingQueue() && this.hasCompletedClipSequence) {
+          this.smoothStepLimbs(0.14);
         }
 
+        controls.update();
         renderer.render(scene, camera);
         this.rafId = requestAnimationFrame(renderLoop);
       };
@@ -591,61 +742,80 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   private applyNeutralSignReadyPose(): void {
     const neutral = getNeutralLeftArmPose();
-    const leftArm = this.findBone('LeftArm');
-    const leftForeArm = this.findBone('LeftForeArm');
-    const rightArm = this.findBone('RightArm');
-    const rightForeArm = this.findBone('RightForeArm');
+    const leftQ = solveLimbQuaternions('left', neutral);
+    const rightQ = solveLimbQuaternions('right', neutral);
 
-    if (leftArm) {
-      leftArm.rotation.x = neutral.shoulderFlexionX;
-      leftArm.rotation.z = neutral.shoulderAbductionZ;
+    this.findBone('LeftArm')?.quaternion.set(...leftQ.arm);
+    this.findBone('LeftForeArm')?.quaternion.set(...leftQ.foreArm);
+    this.findBone('LeftHand')?.quaternion.set(...leftQ.hand);
+
+    this.findBone('RightArm')?.quaternion.set(...rightQ.arm);
+    this.findBone('RightForeArm')?.quaternion.set(...rightQ.foreArm);
+    this.findBone('RightHand')?.quaternion.set(...rightQ.hand);
+
+    this.applyFingerFlexion('LeftHand', neutral.indexCurlZ, 1);
+    this.applyFingerFlexion('RightHand', neutral.indexCurlZ, 1);
+  }
+
+  private smoothStepLimbs(alpha: number): void {
+    const leftQ = solveLimbQuaternions('left', this.currentTarget);
+    const rightQ = solveLimbQuaternions('right', getNeutralLeftArmPose());
+
+    this.slerpBone('LeftArm', leftQ.arm, alpha);
+    this.slerpBone('LeftForeArm', leftQ.foreArm, alpha);
+    this.slerpBone('LeftHand', leftQ.hand, alpha);
+
+    this.slerpBone('RightArm', rightQ.arm, alpha);
+    this.slerpBone('RightForeArm', rightQ.foreArm, alpha);
+    this.slerpBone('RightHand', rightQ.hand, alpha);
+
+    this.applyFingerFlexion('LeftHand', this.currentTarget.indexCurlZ, alpha);
+  }
+
+  private slerpBone(
+    boneSuffix: string,
+    q: readonly [number, number, number, number],
+    alpha: number,
+  ): void {
+    const bone = this.findBone(boneSuffix);
+    if (!bone) {
+      return;
     }
-    if (leftForeArm) {
-      leftForeArm.rotation.y = neutral.elbowBendY;
+
+    this.targetQuatTmp.set(q[0], q[1], q[2], q[3]);
+    bone.quaternion.slerp(this.targetQuatTmp, alpha);
+  }
+
+  private applyFingerFlexion(handPrefix: string, indexCurlRad: number, alpha: number): void {
+    const index1 = this.findBone(`${handPrefix}Index1`);
+    const index2 = this.findBone(`${handPrefix}Index2`);
+    const index3 = this.findBone(`${handPrefix}Index3`);
+
+    if (index1 && index2 && index3) {
+      this.slerpEulerX(index1, indexCurlRad * 0.85, alpha);
+      this.slerpEulerX(index2, indexCurlRad * 1.0, alpha);
+      this.slerpEulerX(index3, indexCurlRad * 0.72, alpha);
     }
-    if (rightArm) {
-      rightArm.rotation.x = neutral.shoulderFlexionX;
-      rightArm.rotation.z = -neutral.shoulderAbductionZ;
-    }
-    if (rightForeArm) {
-      rightForeArm.rotation.y = -neutral.elbowBendY;
+
+    for (const finger of ['Middle', 'Ring', 'Pinky']) {
+      const f1 = this.findBone(`${handPrefix}${finger}1`);
+      const f2 = this.findBone(`${handPrefix}${finger}2`);
+      const f3 = this.findBone(`${handPrefix}${finger}3`);
+      if (f1 && f2 && f3) {
+        this.slerpEulerX(f1, 0.34, alpha);
+        this.slerpEulerX(f2, 0.4, alpha);
+        this.slerpEulerX(f3, 0.28, alpha);
+      }
     }
   }
 
-  private smoothStepLeftArm(): void {
-    const alpha = 0.25;
-    const leftArm = this.findBone('LeftArm');
-    const leftForeArm = this.findBone('LeftForeArm');
-    const index1 = this.findBone('LeftHandIndex1');
-    const index2 = this.findBone('LeftHandIndex2');
-    const index3 = this.findBone('LeftHandIndex3');
-
-    if (leftArm) {
-      leftArm.rotation.x = THREE.MathUtils.lerp(
-        leftArm.rotation.x,
-        this.currentTarget.shoulderFlexionX,
-        alpha,
-      );
-      leftArm.rotation.z = THREE.MathUtils.lerp(
-        leftArm.rotation.z,
-        this.currentTarget.shoulderAbductionZ,
-        alpha,
-      );
-    }
-
-    if (leftForeArm) {
-      leftForeArm.rotation.y = THREE.MathUtils.lerp(
-        leftForeArm.rotation.y,
-        this.currentTarget.elbowBendY,
-        alpha,
-      );
-    }
-
-    if (index1 && index2 && index3) {
-      const targetCurl = this.currentTarget.indexCurlZ;
-      index1.rotation.z = THREE.MathUtils.lerp(index1.rotation.z, targetCurl, alpha);
-      index2.rotation.z = THREE.MathUtils.lerp(index2.rotation.z, targetCurl * 1.1, alpha);
-      index3.rotation.z = THREE.MathUtils.lerp(index3.rotation.z, targetCurl * 0.8, alpha);
+  private slerpEulerX(bone: THREE.Bone, angleX: number, alpha: number): void {
+    this.fingerEulerTmp.set(angleX, 0, 0, 'XYZ');
+    this.targetQuatTmp.setFromEuler(this.fingerEulerTmp);
+    if (alpha >= 1) {
+      bone.quaternion.copy(this.targetQuatTmp);
+    } else {
+      bone.quaternion.slerp(this.targetQuatTmp, alpha);
     }
   }
 
