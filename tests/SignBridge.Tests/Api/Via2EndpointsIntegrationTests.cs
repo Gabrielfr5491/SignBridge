@@ -40,18 +40,54 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
 
         items[0].GetProperty("conceptId").GetString().Should().Be("VERB_WANT");
         items[0].GetProperty("gloss").GetString().Should().Be("QUERER");
-        items[0].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/verb_want.glb");
+        items[0].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/verb_want.glb?locale=LIBRAS-BR");
 
         items[1].GetProperty("conceptId").GetString().Should().Be("NOUN_WATER");
         items[1].GetProperty("gloss").GetString().Should().Be("AGUA");
-        items[1].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/noun_water.glb");
+        items[1].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/noun_water.glb?locale=LIBRAS-BR");
 
         items[2].GetProperty("isFingerspelling").GetBoolean().Should().BeTrue();
         items[2].GetProperty("fingerspellingWord").GetString().Should().Be("GABRIEL");
         JsonElement letterUrls = items[2].GetProperty("letterClipUrls");
         letterUrls.GetArrayLength().Should().Be(7);
-        letterUrls[0].GetString().Should().Be("/api/clips/letters/g.glb");
-        letterUrls[6].GetString().Should().Be("/api/clips/letters/l.glb");
+        letterUrls[0].GetString().Should().Be("/api/clips/letters/g.glb?locale=LIBRAS-BR");
+        letterUrls[6].GetString().Should().Be("/api/clips/letters/l.glb?locale=LIBRAS-BR");
+    }
+
+    [Fact]
+    public async Task GetClipEndpoints_ShouldDifferentiateLibrasAndAslAndReturnCacheControlAnd304ForETag()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage librasResp = await client.GetAsync("/api/clips/concepts/verb_want.glb?locale=LIBRAS-BR");
+        using HttpResponseMessage aslResp = await client.GetAsync("/api/clips/concepts/verb_want.glb?locale=ASL-US");
+        librasResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        aslResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        librasResp.Headers.CacheControl?.Public.Should().BeTrue();
+        librasResp.Headers.CacheControl?.MaxAge.Should().Be(TimeSpan.FromDays(365));
+        string? librasEtag = librasResp.Headers.ETag?.Tag;
+        librasEtag.Should().NotBeNullOrWhiteSpace();
+
+        byte[] librasBytes = await librasResp.Content.ReadAsByteArrayAsync();
+        byte[] aslBytes = await aslResp.Content.ReadAsByteArrayAsync();
+        AvatarAnimationBuilder.ValidateGlb(librasBytes).IsValid.Should().BeTrue();
+        AvatarAnimationBuilder.ValidateGlb(aslBytes).IsValid.Should().BeTrue();
+        librasBytes.SequenceEqual(aslBytes).Should().BeFalse();
+
+        using HttpResponseMessage letterLibras = await client.GetAsync("/api/clips/letters/g.glb?locale=LIBRAS-BR");
+        using HttpResponseMessage letterAsl = await client.GetAsync("/api/clips/letters/g.glb?locale=ASL-US");
+        byte[] letterLibrasBytes = await letterLibras.Content.ReadAsByteArrayAsync();
+        byte[] letterAslBytes = await letterAsl.Content.ReadAsByteArrayAsync();
+        letterLibrasBytes.SequenceEqual(letterAslBytes).Should().BeFalse();
+
+        using var conditionalReq = new HttpRequestMessage(HttpMethod.Get, "/api/clips/concepts/verb_want.glb?locale=LIBRAS-BR");
+        conditionalReq.Headers.IfNoneMatch.ParseAdd(librasEtag!);
+        using HttpResponseMessage notModifiedResp = await client.SendAsync(conditionalReq);
+        notModifiedResp.StatusCode.Should().Be(HttpStatusCode.NotModified);
+
+        using HttpResponseMessage fallbackResp = await client.GetAsync("/api/clips/concepts/noun_home.glb?locale=LIBRAS-BA");
+        fallbackResp.StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

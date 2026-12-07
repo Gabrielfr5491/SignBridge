@@ -5,26 +5,75 @@ namespace SignBridge.Api.Via1;
 
 /// <summary>
 /// Process-wide singleton registry owning ONNX Runtime sign classifiers for LIBRAS and ASL,
-/// falling back cleanly when optional exported model files are absent on disk.
+/// falling back cleanly when optional exported model files are absent on disk while exposing load status.
 /// </summary>
 public sealed class Via1ClassifierRegistry : IDisposable
 {
+    private static readonly Action<ILogger, string, string, Exception?> LogModelFallback =
+        LoggerMessage.Define<string, string>(
+            LogLevel.Warning,
+            new EventId(1101, nameof(LogModelFallback)),
+            "ONNX model '{ModelFile}' not found; Via 1 ({Language}) is using deterministic FallbackSignClassifier.");
+
     private readonly ISignClassifier _librasClassifier;
     private readonly ISignClassifier _aslClassifier;
 
-    public Via1ClassifierRegistry()
+    public Via1ClassifierRegistry(ILogger<Via1ClassifierRegistry>? logger = null)
     {
         string? librasPath = ResolveModelPath("libras.onnx");
         string? aslPath = ResolveModelPath("asl.onnx");
 
-        _librasClassifier = librasPath is not null
-            ? new OnnxSignClassifier(librasPath)
-            : new FallbackSignClassifier("VERB_HELP", 13);
+        if (librasPath is not null)
+        {
+            _librasClassifier = new OnnxSignClassifier(librasPath);
+            IsLibrasModelLoaded = true;
+        }
+        else
+        {
+            _librasClassifier = new FallbackSignClassifier("VERB_HELP", 13);
+            IsLibrasModelLoaded = false;
+            if (logger is not null)
+            {
+                LogModelFallback(logger, "libras.onnx", "LIBRAS", null);
+            }
+        }
 
-        _aslClassifier = aslPath is not null
-            ? new OnnxSignClassifier(aslPath)
-            : new FallbackSignClassifier("VERB_HELP", 13);
+        if (aslPath is not null)
+        {
+            _aslClassifier = new OnnxSignClassifier(aslPath);
+            IsAslModelLoaded = true;
+        }
+        else
+        {
+            _aslClassifier = new FallbackSignClassifier("VERB_HELP", 13);
+            IsAslModelLoaded = false;
+            if (logger is not null)
+            {
+                LogModelFallback(logger, "asl.onnx", "ASL", null);
+            }
+        }
     }
+
+    public Via1ClassifierRegistry(
+        ISignClassifier librasClassifier,
+        ISignClassifier aslClassifier,
+        bool isLibrasModelLoaded = true,
+        bool isAslModelLoaded = true)
+    {
+        ArgumentNullException.ThrowIfNull(librasClassifier);
+        ArgumentNullException.ThrowIfNull(aslClassifier);
+
+        _librasClassifier = librasClassifier;
+        _aslClassifier = aslClassifier;
+        IsLibrasModelLoaded = isLibrasModelLoaded;
+        IsAslModelLoaded = isAslModelLoaded;
+    }
+
+    public bool IsLibrasModelLoaded { get; }
+
+    public bool IsAslModelLoaded { get; }
+
+    public bool IsUsingFallback => !IsLibrasModelLoaded || !IsAslModelLoaded;
 
     public ISignClassifier ResolveClassifier(SignLocale sourceLocale)
     {
@@ -75,4 +124,3 @@ public sealed class Via1ClassifierRegistry : IDisposable
         }
     }
 }
-

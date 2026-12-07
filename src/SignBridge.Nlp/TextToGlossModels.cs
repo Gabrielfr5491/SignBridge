@@ -52,7 +52,8 @@ public sealed record DeterministicTextToGlossOptions(
     float Temperature = 0.1f,
     long Seed = 42L,
     int LlmTimeoutMs = 4000,
-    string? ModelId = null)
+    string? ModelId = null,
+    int MaxCacheEntries = 2048)
 {
     public static DeterministicTextToGlossOptions Default { get; } = new();
 
@@ -66,6 +67,11 @@ public sealed record DeterministicTextToGlossOptions(
         if (LlmTimeoutMs <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(LlmTimeoutMs), LlmTimeoutMs, "LlmTimeoutMs must be strictly positive.");
+        }
+
+        if (MaxCacheEntries <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(MaxCacheEntries), MaxCacheEntries, "MaxCacheEntries must be strictly positive.");
         }
 
         return this;

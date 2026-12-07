@@ -1,6 +1,9 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
+using System.Globalization;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
@@ -9,13 +12,27 @@ using SignBridge.Rigging3D.Kinematics;
 
 namespace SignBridge.Api.Training;
 
+public enum ParticipantAccessStatus
+{
+    Allowed,
+    Unauthorized,
+    Forbidden,
+}
+
 /// <summary>
 /// Dual-purpose training capture store and strict glTF clip generator adhering to LGPD privacy rules:
-/// accepts landmarks only, mandates explicit participant consent, and supports complete per-participant deletion.
+/// accepts landmarks only, mandates explicit participant consent, reloads persisted samples on restart,
+/// supports token-based participant ownership, and supports complete per-participant deletion.
 /// </summary>
 public sealed class TrainingStudioService
 {
     public const string StorageDirEnvVar = "SIGNBRIDGE_TRAINING_DATA_DIR";
+    public const string RequireAuthEnvVar = "SIGNBRIDGE_REQUIRE_AUTH";
+    public const string ApiKeyEnvVar = "SIGNBRIDGE_API_KEY";
+    public const int MaxFramesPerSample = 300;
+    public const int MinParticipantTokenLength = 16;
+
+    private const string OwnerHashFileName = ".owner.sha256";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
@@ -59,6 +76,80 @@ public sealed class TrainingStudioService
 
         _samplesRoot = Path.Combine(baseRoot, "samples");
         _clipsRoot = Path.Combine(baseRoot, "clips");
+
+        ReloadSamplesFromDisk();
+    }
+
+    public int CachedSampleCount => _samples.Count;
+
+    public static bool IsAuthRequired()
+    {
+        return string.Equals(
+            Environment.GetEnvironmentVariable(RequireAuthEnvVar),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsValidAdminApiKey(string? providedApiKey)
+    {
+        string? configuredKey = Environment.GetEnvironmentVariable(ApiKeyEnvVar);
+        if (string.IsNullOrWhiteSpace(configuredKey) || string.IsNullOrWhiteSpace(providedApiKey))
+        {
+            return false;
+        }
+
+        byte[] expected = SHA256.HashData(Encoding.UTF8.GetBytes(configuredKey.Trim()));
+        byte[] actual = SHA256.HashData(Encoding.UTF8.GetBytes(providedApiKey.Trim()));
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+
+    public ParticipantAccessStatus AuthorizeParticipantOperation(
+        string participantId,
+        string? participantToken,
+        string? apiKey,
+        bool bindOwnerIfPresent)
+    {
+        if (IsValidAdminApiKey(apiKey))
+        {
+            return ParticipantAccessStatus.Allowed;
+        }
+
+        string safeParticipantId = SanitizeParticipantId(participantId);
+        string ownerFilePath = Path.Combine(_samplesRoot, safeParticipantId, OwnerHashFileName);
+
+        bool hasValidToken = !string.IsNullOrWhiteSpace(participantToken)
+            && participantToken.Trim().Length >= MinParticipantTokenLength;
+
+        if (IsAuthRequired() && !hasValidToken)
+        {
+            return ParticipantAccessStatus.Unauthorized;
+        }
+
+        if (File.Exists(ownerFilePath))
+        {
+            if (!hasValidToken)
+            {
+                return ParticipantAccessStatus.Forbidden;
+            }
+
+            string storedHex = File.ReadAllText(ownerFilePath).Trim();
+            string providedHex = ComputeTokenHashHex(participantToken!.Trim());
+            byte[] storedBytes = Encoding.ASCII.GetBytes(storedHex);
+            byte[] providedBytes = Encoding.ASCII.GetBytes(providedHex);
+            if (storedBytes.Length != providedBytes.Length
+                || !CryptographicOperations.FixedTimeEquals(storedBytes, providedBytes))
+            {
+                return ParticipantAccessStatus.Forbidden;
+            }
+        }
+        else if (bindOwnerIfPresent && hasValidToken)
+        {
+            string participantDir = Path.Combine(_samplesRoot, safeParticipantId);
+            Directory.CreateDirectory(participantDir);
+            File.WriteAllText(ownerFilePath, ComputeTokenHashHex(participantToken!.Trim()));
+        }
+
+        return ParticipantAccessStatus.Allowed;
     }
 
     public static TrainingCatalogResponse GetCatalog()
@@ -100,6 +191,13 @@ public sealed class TrainingStudioService
             throw new ArgumentException("At least 2 holistic landmark frames are required.", nameof(request));
         }
 
+        if (request.Frames.Count > MaxFramesPerSample)
+        {
+            throw new ArgumentException(
+                $"Sample exceeds maximum allowed frame count ({MaxFramesPerSample}).",
+                nameof(request));
+        }
+
         IReadOnlyList<BoneKeyframe> keyframes = ExtractKeyframesFromLandmarks(request.Frames);
         string sampleId = $"trn_{DateTimeOffset.UtcNow:yyyyMMddHHmmss}_{Guid.NewGuid():N}"[..32];
 
@@ -138,11 +236,14 @@ public sealed class TrainingStudioService
             consentAccepted = true,
             consentVersion = request.ConsentVersion.Trim(),
             landmarksOnly = true,
+            durationSeconds = clip.DurationSeconds,
             recordedAtUtc,
             frames = request.Frames,
         };
 
-        await File.WriteAllBytesAsync(clipFilePath, clip.GlbBytes.ToArray(), cancellationToken).ConfigureAwait(false);
+        byte[] glbArray = clip.GlbBytes.ToArray();
+        string etag = ComputeStrongETag(glbArray);
+        await File.WriteAllBytesAsync(clipFilePath, glbArray, cancellationToken).ConfigureAwait(false);
         string serializedJson = JsonSerializer.Serialize(persistedDatasetRecord, JsonOptions);
         await File.WriteAllTextAsync(datasetFilePath, serializedJson, cancellationToken).ConfigureAwait(false);
 
@@ -157,7 +258,7 @@ public sealed class TrainingStudioService
             ClipUrl: clipUrl,
             RecordedAtUtc: recordedAtUtc);
 
-        _samples[sampleId] = new StoredSampleRecord(summary, datasetFilePath, clipFilePath);
+        _samples[sampleId] = new StoredSampleRecord(summary, datasetFilePath, clipFilePath, etag);
 
         return new TrainingSampleResponse(
             SampleId: sampleId,
@@ -191,10 +292,18 @@ public sealed class TrainingStudioService
 
     public bool TryGetClipBytes(string rawSampleId, out byte[]? glbBytes)
     {
-        glbBytes = null;
+        (byte[]? bytes, _) = TryGetClipBytesAsync(rawSampleId, CancellationToken.None).GetAwaiter().GetResult();
+        glbBytes = bytes;
+        return bytes is not null;
+    }
+
+    public async Task<(byte[]? Bytes, string? ETag)> TryGetClipBytesAsync(
+        string rawSampleId,
+        CancellationToken cancellationToken = default)
+    {
         if (string.IsNullOrWhiteSpace(rawSampleId))
         {
-            return false;
+            return (null, null);
         }
 
         string sampleId = rawSampleId.Trim();
@@ -205,17 +314,11 @@ public sealed class TrainingStudioService
 
         if (!_samples.TryGetValue(sampleId, out StoredSampleRecord? record) || !File.Exists(record.ClipFilePath))
         {
-            return false;
+            return (null, null);
         }
 
-        byte[] bytes = File.ReadAllBytes(record.ClipFilePath);
-        if (!AvatarAnimationBuilder.ValidateGlb(bytes).IsValid)
-        {
-            return false;
-        }
-
-        glbBytes = bytes;
-        return true;
+        byte[] bytes = await File.ReadAllBytesAsync(record.ClipFilePath, cancellationToken).ConfigureAwait(false);
+        return (bytes, record.ETag);
     }
 
     public DeleteParticipantDataResponse DeleteParticipantData(string participantId)
@@ -261,6 +364,109 @@ public sealed class TrainingStudioService
         }
 
         return new DeleteParticipantDataResponse(safeParticipantId, deletedSamples, deletedClips);
+    }
+
+    private void ReloadSamplesFromDisk()
+    {
+        if (!Directory.Exists(_samplesRoot))
+        {
+            return;
+        }
+
+        foreach (string participantDir in Directory.EnumerateDirectories(_samplesRoot))
+        {
+            string fallbackParticipant = Path.GetFileName(participantDir);
+            foreach (string jsonPath in Directory.EnumerateFiles(participantDir, "*.json"))
+            {
+                try
+                {
+                    using FileStream stream = File.OpenRead(jsonPath);
+                    using JsonDocument doc = JsonDocument.Parse(stream);
+                    JsonElement root = doc.RootElement;
+
+                    string sampleId = root.TryGetProperty("sampleId", out JsonElement idEl)
+                        ? idEl.GetString() ?? Path.GetFileNameWithoutExtension(jsonPath)
+                        : Path.GetFileNameWithoutExtension(jsonPath);
+
+                    string participantId = root.TryGetProperty("participantId", out JsonElement pEl)
+                        ? pEl.GetString() ?? fallbackParticipant
+                        : fallbackParticipant;
+
+                    string conceptId = root.TryGetProperty("conceptId", out JsonElement cEl)
+                        ? cEl.GetString() ?? string.Empty
+                        : string.Empty;
+
+                    string locale = root.TryGetProperty("locale", out JsonElement lEl)
+                        ? lEl.GetString() ?? SignLocale.LibrasBr
+                        : SignLocale.LibrasBr;
+
+                    if (string.IsNullOrWhiteSpace(sampleId) || string.IsNullOrWhiteSpace(conceptId))
+                    {
+                        continue;
+                    }
+
+                    string safeParticipantId = SanitizeParticipantId(participantId);
+                    string clipPath = Path.Combine(_clipsRoot, safeParticipantId, $"{sampleId}.glb");
+                    if (!File.Exists(clipPath))
+                    {
+                        continue;
+                    }
+
+                    byte[] glbBytes = File.ReadAllBytes(clipPath);
+                    if (!AvatarAnimationBuilder.ValidateGlb(glbBytes).IsValid)
+                    {
+                        continue;
+                    }
+
+                    int frameCount = root.TryGetProperty("frames", out JsonElement framesEl)
+                        && framesEl.ValueKind == JsonValueKind.Array
+                        ? framesEl.GetArrayLength()
+                        : 0;
+
+                    float durationSeconds = root.TryGetProperty("durationSeconds", out JsonElement durEl)
+                        && durEl.TryGetSingle(out float parsedDuration)
+                        ? parsedDuration
+                        : frameCount / 30f;
+
+                    DateTimeOffset recordedAt = root.TryGetProperty("recordedAtUtc", out JsonElement recEl)
+                        && DateTimeOffset.TryParse(recEl.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTimeOffset parsedDate)
+                        ? parsedDate
+                        : File.GetLastWriteTimeUtc(jsonPath);
+
+                    var summary = new TrainingSampleSummaryDto(
+                        SampleId: sampleId,
+                        ParticipantId: safeParticipantId,
+                        ConceptId: conceptId.Trim().ToUpperInvariant(),
+                        Locale: SignLocale.Parse(locale).Code,
+                        FrameCount: frameCount,
+                        DurationSeconds: durationSeconds,
+                        ClipUrl: $"/api/training/clips/{sampleId}.glb",
+                        RecordedAtUtc: recordedAt);
+
+                    _samples[sampleId] = new StoredSampleRecord(
+                        summary,
+                        jsonPath,
+                        clipPath,
+                        ComputeStrongETag(glbBytes));
+                }
+                catch (Exception ex) when (ex is JsonException or ArgumentException or IOException)
+                {
+                    // Skip corrupted/partial disk entry without blocking API startup.
+                }
+            }
+        }
+    }
+
+    private static string ComputeTokenHashHex(string rawToken)
+    {
+        byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(rawToken));
+        return Convert.ToHexStringLower(hash);
+    }
+
+    private static string ComputeStrongETag(ReadOnlySpan<byte> bytes)
+    {
+        byte[] hash = SHA256.HashData(bytes);
+        return $"\"{Convert.ToHexStringLower(hash[..16])}\"";
     }
 
     private static void ValidatePrivacyAndMediaConstraints(TrainingSampleUploadRequest request)
@@ -376,5 +582,6 @@ public sealed class TrainingStudioService
     private sealed record StoredSampleRecord(
         TrainingSampleSummaryDto Summary,
         string DatasetFilePath,
-        string ClipFilePath);
+        string ClipFilePath,
+        string ETag);
 }

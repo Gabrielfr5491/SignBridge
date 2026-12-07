@@ -1,0 +1,259 @@
+import { inject, Injectable, NgZone, signal } from '@angular/core';
+import { HolisticFramePayload, WorkerOutboundMessage } from '../contracts/holistic.contracts';
+import { computeAverageFps } from '../telemetry/telemetry.utils';
+import { VISION_WORKER_FACTORY, VisionWorkerFactory } from './vision-worker.factory';
+
+export interface HolisticCaptureStartOptions {
+  videoElement?: HTMLVideoElement | null;
+  existingStream?: MediaStream | null;
+  audio?: boolean;
+  sessionId: string;
+  getSourceLanguage: () => string;
+  getIsMirrored: () => boolean;
+  onFrame: (payload: HolisticFramePayload, capturedAtMs: number) => void;
+  onStatusChange?: (status: string) => void;
+}
+
+export class HolisticCaptureSession {
+  readonly isStreaming = signal(false);
+  readonly workerReady = signal(false);
+  readonly workerStatus = signal('Aguardando inicialização');
+  readonly workerFps = signal(0);
+
+  private worker: Worker | null = null;
+  private workerBusy = false;
+  private ownsMediaStream = false;
+  private mediaStream: MediaStream | null = null;
+  private captureCanvas: OffscreenCanvas | null = null;
+  private captureCtx: OffscreenCanvasRenderingContext2D | null = null;
+  private captureTimerId: number | null = null;
+  private lastWorkerTickMs = 0;
+  private lastDispatchedAtMs = 0;
+  private readonly workerIntervals: number[] = [];
+  private activeOptions: HolisticCaptureStartOptions | null = null;
+
+  constructor(
+    private readonly createWorker: VisionWorkerFactory,
+    private readonly ngZone: NgZone,
+  ) {}
+
+  async start(options: HolisticCaptureStartOptions): Promise<boolean> {
+    if (this.isStreaming()) {
+      return true;
+    }
+
+    this.activeOptions = options;
+    this.initWorker(options);
+
+    if (options.existingStream) {
+      this.mediaStream = options.existingStream;
+      this.ownsMediaStream = false;
+      this.attachStreamToVideo(options.videoElement ?? null, this.mediaStream);
+      this.isStreaming.set(true);
+      this.scheduleCaptureLoop();
+      return true;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.updateStatus('Este navegador não oferece suporte à captura de câmera.', options);
+      return false;
+    }
+
+    try {
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        audio: options.audio ?? false,
+      });
+      this.ownsMediaStream = true;
+
+      if (options.videoElement) {
+        options.videoElement.srcObject = this.mediaStream;
+        await options.videoElement.play().catch(() => undefined);
+      }
+
+      this.isStreaming.set(true);
+      this.scheduleCaptureLoop();
+      return true;
+    } catch (err: unknown) {
+      const reason = err instanceof Error ? err.message : String(err);
+      this.updateStatus(`Não foi possível acessar a câmera: ${reason}`, options);
+      this.stop(true);
+      return false;
+    }
+  }
+
+  stop(stopOwnedMediaTracks = true): void {
+    if (this.captureTimerId !== null) {
+      window.clearInterval(this.captureTimerId);
+      this.captureTimerId = null;
+    }
+
+    if (stopOwnedMediaTracks && this.ownsMediaStream && this.mediaStream) {
+      for (const track of this.mediaStream.getTracks()) {
+        track.stop();
+      }
+    }
+
+    if (this.ownsMediaStream && this.activeOptions?.videoElement) {
+      this.activeOptions.videoElement.srcObject = null;
+    }
+
+    this.mediaStream = null;
+    this.ownsMediaStream = false;
+    this.worker?.terminate();
+    this.worker = null;
+    this.workerReady.set(false);
+    this.workerBusy = false;
+    this.isStreaming.set(false);
+    this.workerFps.set(0);
+    this.workerIntervals.length = 0;
+    this.lastWorkerTickMs = 0;
+    this.activeOptions = null;
+  }
+
+  private attachStreamToVideo(video: HTMLVideoElement | null, stream: MediaStream): void {
+    if (!video) {
+      return;
+    }
+    if (video.srcObject !== stream) {
+      video.srcObject = stream;
+    }
+    void video.play().catch(() => undefined);
+  }
+
+  private initWorker(options: HolisticCaptureStartOptions): void {
+    if (this.worker) {
+      return;
+    }
+
+    const created = this.createWorker();
+    if (!created) {
+      this.updateStatus('Worker MediaPipe indisponível neste ambiente', options);
+      return;
+    }
+
+    this.worker = created;
+    this.updateStatus('Inicializando MediaPipe...', options);
+
+    this.worker.onerror = (ev: ErrorEvent) => {
+      this.ngZone.run(() => {
+        this.workerBusy = false;
+        this.updateStatus(`Erro no Worker: ${ev.message || 'falha de carregamento'}`, options);
+      });
+    };
+
+    this.worker.onmessage = (event: MessageEvent<WorkerOutboundMessage>) => {
+      this.ngZone.run(() => {
+        const msg = event.data;
+        if (msg.type === 'READY') {
+          this.workerReady.set(true);
+          this.updateStatus(`Pronto (${msg.delegate})`, options);
+          return;
+        }
+
+        if (msg.type === 'INIT_ERROR') {
+          this.workerBusy = false;
+          this.updateStatus(`Erro na inicialização: ${msg.error}`, options);
+          return;
+        }
+
+        if (msg.type === 'DETECT_ERROR') {
+          this.workerBusy = false;
+          return;
+        }
+
+        if (msg.type === 'RESULT') {
+          // Immediately free the worker for the next 30 FPS frame without waiting on network RTT.
+          this.workerBusy = false;
+          this.recordWorkerFps();
+          options.onFrame(msg.payload, this.lastDispatchedAtMs);
+        }
+      });
+    };
+
+    this.worker.postMessage({ type: 'INIT' });
+  }
+
+  private scheduleCaptureLoop(): void {
+    if (this.captureTimerId !== null) {
+      return;
+    }
+
+    this.captureTimerId = window.setInterval(() => {
+      this.captureAndDispatchFrame();
+    }, 33);
+  }
+
+  private captureAndDispatchFrame(): void {
+    const options = this.activeOptions;
+    if (!options || !this.worker || !this.workerReady() || this.workerBusy) {
+      return;
+    }
+
+    const video = options.videoElement;
+    if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
+      return;
+    }
+
+    if (typeof OffscreenCanvas === 'undefined') {
+      return;
+    }
+
+    if (
+      !this.captureCanvas ||
+      this.captureCanvas.width !== video.videoWidth ||
+      this.captureCanvas.height !== video.videoHeight
+    ) {
+      this.captureCanvas = new OffscreenCanvas(video.videoWidth, video.videoHeight);
+      this.captureCtx = this.captureCanvas.getContext('2d');
+    }
+
+    if (!this.captureCtx || !this.captureCanvas) {
+      return;
+    }
+
+    this.captureCtx.drawImage(video, 0, 0, this.captureCanvas.width, this.captureCanvas.height);
+    const bitmap = this.captureCanvas.transferToImageBitmap();
+
+    this.workerBusy = true;
+    this.lastDispatchedAtMs = performance.now();
+    this.worker.postMessage(
+      {
+        type: 'FRAME',
+        bitmap,
+        timestampMs: this.lastDispatchedAtMs,
+        sessionId: options.sessionId,
+        sourceLanguage: options.getSourceLanguage(),
+        isMirrored: options.getIsMirrored(),
+      },
+      [bitmap],
+    );
+  }
+
+  private recordWorkerFps(): void {
+    const now = performance.now();
+    if (this.lastWorkerTickMs > 0) {
+      this.workerIntervals.push(now - this.lastWorkerTickMs);
+      if (this.workerIntervals.length > 30) {
+        this.workerIntervals.shift();
+      }
+      this.workerFps.set(computeAverageFps(this.workerIntervals));
+    }
+    this.lastWorkerTickMs = now;
+  }
+
+  private updateStatus(status: string, options: HolisticCaptureStartOptions): void {
+    this.workerStatus.set(status);
+    options.onStatusChange?.(status);
+  }
+}
+
+@Injectable({ providedIn: 'root' })
+export class HolisticCaptureService {
+  private readonly createWorker = inject(VISION_WORKER_FACTORY);
+  private readonly ngZone = inject(NgZone);
+
+  createSession(): HolisticCaptureSession {
+    return new HolisticCaptureSession(this.createWorker, this.ngZone);
+  }
+}

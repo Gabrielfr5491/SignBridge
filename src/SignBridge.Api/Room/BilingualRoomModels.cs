@@ -15,7 +15,9 @@ public sealed record IceServerConfigDto(
 
 public sealed record IceConfigResponseDto(
     IReadOnlyList<IceServerConfigDto> IceServers,
-    bool TurnConfigured);
+    bool TurnConfigured,
+    bool EphemeralCredentials = false,
+    int? TtlSeconds = null);
 
 /// <summary>
 /// HTTP request for medical communication-support triage evaluation (LGPD: landmarks and 52 numerical blendshapes only).

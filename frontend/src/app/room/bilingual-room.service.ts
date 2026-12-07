@@ -45,7 +45,9 @@ export class BilingualRoomService {
   private readonly createPeerConnection = inject(SIGNBRIDGE_RTC_FACTORY);
 
   private connection: HubConnection | null = null;
-  private peerConnection: RTCPeerConnection | null = null;
+  private readonly peerConnections = new Map<string, RTCPeerConnection>();
+  private readonly makingOfferByPeer = new Map<string, boolean>();
+  private readonly ignoreOfferByPeer = new Map<string, boolean>();
   private participantsEventSeq = 0;
   private activeApiBaseUrl = '';
   private activeDisplayName = 'Participante';
@@ -59,6 +61,7 @@ export class BilingualRoomService {
   private readonly selfConnectionIdSignal = signal<string | null>(null);
   private readonly participantsSignal = signal<readonly RoomParticipant[]>([]);
   private readonly turnConfiguredSignal = signal(false);
+  private readonly lgpdPrivacyModeSignal = signal(false);
   private readonly latestAvatarCommandSignal = signal<TargetAvatarCommand | null>(null);
   private readonly latestLiveBlendshapesSignal = signal<LiveBlendshapesRelay | null>(null);
   private readonly liveBlendshapePeakSignal = signal(0);
@@ -73,6 +76,7 @@ export class BilingualRoomService {
   readonly selfConnectionId = this.selfConnectionIdSignal.asReadonly();
   readonly participants = this.participantsSignal.asReadonly();
   readonly turnConfigured = this.turnConfiguredSignal.asReadonly();
+  readonly lgpdPrivacyMode = this.lgpdPrivacyModeSignal.asReadonly();
   readonly latestAvatarCommand = this.latestAvatarCommandSignal.asReadonly();
   readonly latestLiveBlendshapes = this.latestLiveBlendshapesSignal.asReadonly();
   readonly liveBlendshapePeak = this.liveBlendshapePeakSignal.asReadonly();
@@ -80,6 +84,16 @@ export class BilingualRoomService {
   readonly lastPivotLatencyMs = this.lastPivotLatencyMsSignal.asReadonly();
   readonly degradationReason = this.degradationReasonSignal.asReadonly();
   readonly lastError = this.lastErrorSignal.asReadonly();
+
+  setLgpdPrivacyMode(enabled: boolean): void {
+    this.lgpdPrivacyModeSignal.set(enabled);
+    if (enabled) {
+      this.closeAllPeerConnections();
+      if (this.webrtcStateSignal() !== 'degraded-subtitles-only') {
+        this.webrtcStateSignal.set('idle');
+      }
+    }
+  }
 
   async fetchIceConfig(apiBaseUrl: string): Promise<IceConfigResponse> {
     const baseUrl = apiBaseUrl.replace(/\/+$/, '');
@@ -173,22 +187,45 @@ export class BilingualRoomService {
 
     this.remoteVideoEl = remoteVideoEl;
     this.localStream = localStream;
+
+    if (this.lgpdPrivacyModeSignal()) {
+      this.closeAllPeerConnections();
+      this.webrtcStateSignal.set('idle');
+      return;
+    }
+
     this.webrtcStateSignal.set('negotiating');
     this.degradationReasonSignal.set(null);
 
     try {
       const iceConfig = await this.fetchIceConfig(this.activeApiBaseUrl);
-      const pc = this.ensurePeerConnection(roomId, targetConnectionId, iceConfig);
-      if (!pc) {
-        this.markWebRtcDegraded(
-          'RTCPeerConnection indisponível neste navegador; legendas e avatar 3D mantidos.',
-        );
-        return;
-      }
+      const selfId = this.selfConnectionIdSignal();
+      const targetIds = targetConnectionId
+        ? [targetConnectionId]
+        : this.participantsSignal()
+            .filter((p) => p.connectionId !== selfId)
+            .map((p) => p.connectionId);
 
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await this.connection.invoke('SendOffer', roomId, targetConnectionId, JSON.stringify(offer));
+      const effectiveTargets = targetIds.length > 0 ? targetIds : [null];
+      for (const peerTarget of effectiveTargets) {
+        const peerKey = peerTarget ?? '__broadcast__';
+        const pc = this.ensurePeerConnection(roomId, peerTarget, iceConfig);
+        if (!pc) {
+          this.markWebRtcDegraded(
+            'RTCPeerConnection indisponível neste navegador; legendas e avatar 3D mantidos.',
+          );
+          return;
+        }
+
+        this.makingOfferByPeer.set(peerKey, true);
+        try {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await this.connection.invoke('SendOffer', roomId, peerTarget, JSON.stringify(offer));
+        } finally {
+          this.makingOfferByPeer.set(peerKey, false);
+        }
+      }
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
       this.markWebRtcDegraded(
@@ -200,7 +237,7 @@ export class BilingualRoomService {
   markWebRtcDegraded(
     reason = 'Conexão P2P/TURN indisponível; mantendo legendas em tempo real e avatar 3D.',
   ): void {
-    this.closePeerConnection();
+    this.closeAllPeerConnections();
     this.webrtcStateSignal.set('degraded-subtitles-only');
     this.degradationReasonSignal.set(reason);
   }
@@ -241,7 +278,7 @@ export class BilingualRoomService {
   }
 
   async disconnect(): Promise<void> {
-    this.closePeerConnection();
+    this.closeAllPeerConnections();
 
     if (this.connection) {
       const existing = this.connection;
@@ -255,6 +292,11 @@ export class BilingualRoomService {
     this.selfConnectionIdSignal.set(null);
     this.participantsSignal.set([]);
     this.degradationReasonSignal.set(null);
+  }
+
+  private isPolitePeer(remotePeerId: string): boolean {
+    const selfId = this.selfConnectionIdSignal() ?? '';
+    return selfId < remotePeerId;
   }
 
   private bindHubHandlers(conn: HubConnection, roomId: string): void {
@@ -297,6 +339,12 @@ export class BilingualRoomService {
       this.ngZone.run(() => {
         this.participantsEventSeq++;
         this.participantsSignal.set(participants);
+        const activeIds = new Set(participants.map((p) => p.connectionId));
+        for (const peerId of [...this.peerConnections.keys()]) {
+          if (peerId !== '__broadcast__' && !activeIds.has(peerId)) {
+            this.closePeerConnection(peerId);
+          }
+        }
       });
     });
 
@@ -331,18 +379,24 @@ export class BilingualRoomService {
   }
 
   private async handleIncomingWebRtcSignal(signalDto: WebRtcSignal): Promise<void> {
+    if (this.lgpdPrivacyModeSignal()) {
+      return;
+    }
+
+    const peerId = signalDto.fromConnectionId;
     try {
       const roomId = signalDto.roomId;
       if (signalDto.signalType === 'offer') {
+        const existingPc = this.peerConnections.get(peerId) ?? null;
         const iceConfig =
-          this.peerConnection === null
+          existingPc === null
             ? await this.fetchIceConfig(this.activeApiBaseUrl).catch(() => ({
                 iceServers: [],
                 turnConfigured: false,
               }))
             : { iceServers: [], turnConfigured: this.turnConfiguredSignal() };
 
-        const pc = this.ensurePeerConnection(roomId, signalDto.fromConnectionId, iceConfig);
+        const pc = this.ensurePeerConnection(roomId, peerId, iceConfig);
         if (!pc) {
           this.markWebRtcDegraded(
             'RTCPeerConnection indisponível ao receber oferta; legendas ativas.',
@@ -350,28 +404,47 @@ export class BilingualRoomService {
           return;
         }
 
+        const makingOffer = this.makingOfferByPeer.get(peerId) ?? false;
+        const signalingState = pc.signalingState ?? 'stable';
+        const offerCollision = makingOffer || signalingState !== 'stable';
+        const polite = this.isPolitePeer(peerId);
+
+        if (offerCollision && !polite) {
+          // Impolite peer drops colliding incoming offer to break glare deterministically.
+          this.ignoreOfferByPeer.set(peerId, true);
+          return;
+        }
+
+        this.ignoreOfferByPeer.set(peerId, false);
+        if (offerCollision && polite && signalingState !== 'stable') {
+          await pc.setLocalDescription({ type: 'rollback' }).catch(() => undefined);
+        }
+
         const remoteDesc = JSON.parse(signalDto.payloadJson) as RTCSessionDescriptionInit;
         await pc.setRemoteDescription(remoteDesc);
         const answer = await pc.createAnswer();
         await pc.setLocalDescription(answer);
-        await this.connection?.invoke(
-          'SendAnswer',
-          roomId,
-          signalDto.fromConnectionId,
-          JSON.stringify(answer),
-        );
+        await this.connection?.invoke('SendAnswer', roomId, peerId, JSON.stringify(answer));
         return;
       }
 
-      if (signalDto.signalType === 'answer' && this.peerConnection) {
+      const pc = this.peerConnections.get(peerId);
+      if (!pc) {
+        return;
+      }
+
+      if (signalDto.signalType === 'answer') {
         const remoteDesc = JSON.parse(signalDto.payloadJson) as RTCSessionDescriptionInit;
-        await this.peerConnection.setRemoteDescription(remoteDesc);
+        await pc.setRemoteDescription(remoteDesc);
         return;
       }
 
-      if (signalDto.signalType === 'ice-candidate' && this.peerConnection) {
+      if (signalDto.signalType === 'ice-candidate') {
+        if (this.ignoreOfferByPeer.get(peerId)) {
+          return;
+        }
         const candidate = JSON.parse(signalDto.payloadJson) as RTCIceCandidateInit;
-        await this.peerConnection.addIceCandidate(candidate);
+        await pc.addIceCandidate(candidate);
       }
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
@@ -386,8 +459,10 @@ export class BilingualRoomService {
     targetConnectionId: string | null,
     iceConfig: IceConfigResponse,
   ): RTCPeerConnection | null {
-    if (this.peerConnection) {
-      return this.peerConnection;
+    const peerKey = targetConnectionId ?? '__broadcast__';
+    const existing = this.peerConnections.get(peerKey);
+    if (existing) {
+      return existing;
     }
 
     const rtcServers: RTCIceServer[] = iceConfig.iceServers.map((s) => ({
@@ -436,17 +511,26 @@ export class BilingualRoomService {
       }
     };
 
-    this.peerConnection = pc;
+    this.peerConnections.set(peerKey, pc);
     return pc;
   }
 
-  private closePeerConnection(): void {
-    if (this.peerConnection) {
-      this.peerConnection.onicecandidate = null;
-      this.peerConnection.ontrack = null;
-      this.peerConnection.onconnectionstatechange = null;
-      this.peerConnection.close();
-      this.peerConnection = null;
+  private closePeerConnection(peerKey: string): void {
+    const pc = this.peerConnections.get(peerKey);
+    if (pc) {
+      pc.onicecandidate = null;
+      pc.ontrack = null;
+      pc.onconnectionstatechange = null;
+      pc.close();
+      this.peerConnections.delete(peerKey);
+    }
+    this.makingOfferByPeer.delete(peerKey);
+    this.ignoreOfferByPeer.delete(peerKey);
+  }
+
+  private closeAllPeerConnections(): void {
+    for (const peerKey of [...this.peerConnections.keys()]) {
+      this.closePeerConnection(peerKey);
     }
   }
 }

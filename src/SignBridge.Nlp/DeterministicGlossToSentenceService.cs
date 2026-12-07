@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Memory;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
 
@@ -32,14 +32,16 @@ public sealed class DeterministicGlossToSentenceService : IGlossToSentenceServic
 
     private readonly IChatClient? _chatClient;
     private readonly DeterministicTextToGlossOptions _options;
-    private readonly ConcurrentDictionary<string, GlossToSentenceResult> _cache = new(StringComparer.Ordinal);
+    private readonly BoundedPhraseCache<GlossToSentenceResult> _cache;
 
     public DeterministicGlossToSentenceService(
         IChatClient? chatClient = null,
-        DeterministicTextToGlossOptions? options = null)
+        DeterministicTextToGlossOptions? options = null,
+        IMemoryCache? memoryCache = null)
     {
         _chatClient = chatClient;
         _options = (options ?? DeterministicTextToGlossOptions.Default).Validate();
+        _cache = new BoundedPhraseCache<GlossToSentenceResult>(memoryCache, "g2s:", _options.MaxCacheEntries);
     }
 
     /// <inheritdoc />
@@ -57,7 +59,7 @@ public sealed class DeterministicGlossToSentenceService : IGlossToSentenceServic
         string targetLanguage = RuleBasedGlossToSentenceSynthesizer.NormalizeTargetLanguage(request.TargetLanguage);
         string cacheKey = BuildCacheKey(request.Tokens, sourceLocale.Code, targetLanguage);
 
-        if (_cache.TryGetValue(cacheKey, out GlossToSentenceResult? cached))
+        if (_cache.TryGetValue(cacheKey, out GlossToSentenceResult? cached) && cached is not null)
         {
             return cached with { CacheHit = true };
         }
@@ -67,7 +69,7 @@ public sealed class DeterministicGlossToSentenceService : IGlossToSentenceServic
                 .ConfigureAwait(false)
             : RuleBasedGlossToSentenceSynthesizer.Synthesize(request, fallbackReason: "Ollama chat client not configured.");
 
-        _cache.TryAdd(cacheKey, computed);
+        _cache.Set(cacheKey, computed);
         return computed;
     }
 

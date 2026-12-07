@@ -102,6 +102,32 @@ describe('TrainingStudioService', () => {
 
     const deleted = await service.deleteParticipantData('http://127.0.0.1:5050', 'user-1');
     expect(deleted.deletedSamples).toBe(1);
+
+    const deleteCall = fetchMock.mock.calls.find((c) =>
+      String(c[0]).includes('/api/training/participants/user-1'),
+    );
+    const deleteHeaders = (deleteCall?.[1]?.headers ?? {}) as Record<string, string>;
+    expect(deleteHeaders['X-SignBridge-Participant-Token']?.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it('surfaces Retry-After hint when API returns 429 Too Many Requests', async () => {
+    const fetchMock = jest.fn(async () => {
+      return {
+        ok: false,
+        status: 429,
+        headers: {
+          get: (name: string) => (name === 'Retry-After' ? '15' : null),
+        },
+        text: async () => 'Too Many Requests',
+      } as unknown as Response;
+    });
+
+    TestBed.configureTestingModule({
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    });
+
+    const service = TestBed.inject(TrainingStudioService);
+    await expect(service.getCatalog('http://127.0.0.1:5050')).rejects.toThrow('Aguarde 15s');
   });
 
   it('throws clear HTTP error when upload fails privacy check', async () => {

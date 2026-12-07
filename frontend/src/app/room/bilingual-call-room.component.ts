@@ -16,6 +16,7 @@ import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
+import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { BilingualRoomService } from './bilingual-room.service';
 import {
   buildLiveFacialBlendshapes,
@@ -51,10 +52,12 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
 export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly roomService = inject(BilingualRoomService);
   private readonly speechSynthesis = inject(SpeechSynthesisService);
+  private readonly captureService = inject(HolisticCaptureService);
 
   private readonly localVideoRef = viewChild<ElementRef<HTMLVideoElement>>('localVideo');
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
+  private readonly captureSession = this.captureService.createSession();
 
   readonly apiBaseUrl = signal(resolveSignBridgeApiBaseUrl());
   readonly roomIdInput = signal(this.resolveQueryParam('room', 'sala-bilíngue-01'));
@@ -65,6 +68,9 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly selectedDirection = signal('1S_TO_2S');
   readonly selectedExpression = signal<RoomFacialPreset>('question');
   readonly ttsEnabled = signal(false);
+  readonly lgpdPrivacyMode = signal(false);
+  readonly isHolisticActive = this.captureSession.isStreaming;
+  readonly holisticWorkerFps = this.captureSession.workerFps;
 
   readonly subtitleText = signal(
     'Entre na sala bilíngue para traduzir sinais LIBRAS ↔ ASL em tempo real com avatar 3D.',
@@ -169,6 +175,24 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     this.speechSynthesis.setEnabled(next);
   }
 
+  toggleLgpdPrivacyMode(): void {
+    const next = !this.lgpdPrivacyMode();
+    this.lgpdPrivacyMode.set(next);
+    this.roomService.setLgpdPrivacyMode(next);
+
+    if (next) {
+      const remoteEl = this.remoteVideoRef()?.nativeElement;
+      if (remoteEl) {
+        remoteEl.srcObject = null;
+      }
+      this.statusMessage.set(
+        'Modo Privacidade LGPD ativo: nenhum vídeo facial P2P é transmitido (somente avatar 3D e 52 blendshapes).',
+      );
+    } else {
+      this.statusMessage.set('Modo Privacidade LGPD desativado (chamada WebRTC P2P permitida).');
+    }
+  }
+
   toggleAvatarExpanded(): void {
     this.isAvatarExpanded.update((current) => !current);
     this.scheduleAvatarResize();
@@ -207,26 +231,46 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
 
   async startWebRtcVideo(): Promise<void> {
     if (!this.isJoined()) {
-      this.statusMessage.set('Ingresse na sala antes de iniciar o vídeo WebRTC.');
+      this.statusMessage.set('Ingresse na sala antes de iniciar o vídeo.');
       return;
     }
 
     if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
       try {
         this.localStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: true,
+          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+          audio: !this.lgpdPrivacyMode(),
         });
         const localEl = this.localVideoRef()?.nativeElement;
         if (localEl) {
           localEl.srcObject = this.localStream;
           await localEl.play().catch(() => undefined);
         }
+
+        await this.captureSession.start({
+          videoElement: localEl ?? null,
+          existingStream: this.localStream,
+          audio: false,
+          sessionId: this.roomService.selfConnectionId() ?? 'room-local',
+          getSourceLanguage: () => this.selectedLocale(),
+          getIsMirrored: () => true,
+          onFrame: (payload) => {
+            this.roomService.sendRoomFrame(payload);
+          },
+        });
       } catch {
         this.statusMessage.set(
           'Câmera/microfone indisponível; negociando canal de dados/legendas sem mídia local.',
         );
       }
+    }
+
+    if (this.lgpdPrivacyMode()) {
+      this.roomService.setLgpdPrivacyMode(true);
+      this.statusMessage.set(
+        'Modo Privacidade LGPD ativo: câmera processada localmente e apenas landmarks + 52 blendshapes transmitidos.',
+      );
+      return;
     }
 
     const firstPeer = this.peerTargets()[0]?.connectionId ?? null;
@@ -299,6 +343,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
       [playbackItem],
       this.apiBaseUrl(),
       cmd.crossFadeSeconds || 0.22,
+      cmd.targetLanguage,
     ).map((item) => ({
       ...item,
       liveBlendshapes: cmd.faceBlendshapes,
@@ -319,6 +364,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   }
 
   private stopLocalMedia(): void {
+    this.captureSession.stop(false);
     if (this.localStream) {
       for (const track of this.localStream.getTracks()) {
         track.stop();

@@ -79,6 +79,16 @@
   font-size: 0.875rem;
 }
 
+.sb-privacy-banner {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-accent);
+  background-color: var(--sb-bg-subtle-accent);
+  color: var(--sb-text-primary);
+  font-size: 0.875rem;
+}
+
 .sb-call-stage-card {
   display: flex;
   flex-direction: column;

@@ -1,4 +1,8 @@
+import fs from 'node:fs';
 import { defineConfig } from '@playwright/test';
+
+const detectedChromium = fs.existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined;
+const executablePath = process.env['CHROMIUM_PATH'] || detectedChromium;
 
 export default defineConfig({
   testDir: './e2e',
@@ -10,7 +14,7 @@ export default defineConfig({
   use: {
     headless: true,
     launchOptions: {
-      executablePath: process.env['CHROMIUM_PATH'] || '/usr/bin/chromium',
+      ...(executablePath ? { executablePath } : {}),
       args: [
         '--no-sandbox',
         '--use-fake-device-for-media-stream',

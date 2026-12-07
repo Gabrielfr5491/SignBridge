@@ -20,6 +20,11 @@
         Direção:
         <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
       </span>
+      @if (lowConfidenceWarning()) {
+        <span class="sb-result-chip sb-result-chip-warn" data-testid="via1-low-confidence">
+          Baixa confiança — repita o sinal mais devagar
+        </span>
+      }
     </div>
   </div>
 

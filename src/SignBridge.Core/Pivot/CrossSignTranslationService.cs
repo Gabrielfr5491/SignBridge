@@ -198,11 +198,14 @@ public sealed class CrossSignTranslationService
             string targetPoseKey = map?.TargetPoseKey
                 ?? $"{targetLocale.LanguageCode.ToLowerInvariant()}_letter_{char.ToLowerInvariant(letter)}";
             string validationStatus = map?.ValidationStatus ?? LinguisticValidationStatus.PendingValidation;
+            string clipUrl = !string.IsNullOrWhiteSpace(map?.AnimationClipUrl)
+                ? map.AnimationClipUrl!
+                : $"/api/clips/letters/{char.ToLowerInvariant(letter)}.glb?locale={Uri.EscapeDataString(targetLocale.Code)}";
 
             steps.Add(new FingerspellingStep(
                 Letter: letter,
                 TargetPoseKey: targetPoseKey,
-                AnimationClipUrl: map?.AnimationClipUrl,
+                AnimationClipUrl: clipUrl,
                 ValidationStatus: validationStatus));
         }
 

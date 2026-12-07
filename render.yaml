@@ -5,6 +5,10 @@ services:
     dockerfilePath: ./Dockerfile.api
     plan: starter
     healthCheckPath: /health
+    disk:
+      name: signbridge-training-data
+      mountPath: /app/training-data
+      sizeGB: 1
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
@@ -16,14 +20,23 @@ services:
         value: "true"
       - key: SIGNBRIDGE_ALLOWED_ORIGINS
         sync: false
+      - key: SIGNBRIDGE_TRAINING_DATA_DIR
+        value: /app/training-data
       - key: SIGNBRIDGE_OLLAMA_URL
+        sync: false
+      - key: SIGNBRIDGE_OLLAMA_MODEL
+        value: qwen2.5:7b-instruct
+      - key: SIGNBRIDGE_API_KEY
         sync: false
       - key: SIGNBRIDGE_STUN_URLS
         value: stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302
       - key: SIGNBRIDGE_TURN_URL
         sync: false
+      - key: SIGNBRIDGE_TURN_SHARED_SECRET
+        sync: false
+      - key: SIGNBRIDGE_TURN_TTL_SECONDS
+        value: "600"
       - key: SIGNBRIDGE_TURN_USERNAME
         sync: false
       - key: SIGNBRIDGE_TURN_CREDENTIAL
         sync: false
-

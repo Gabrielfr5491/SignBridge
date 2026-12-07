@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.Numerics;
 using SignBridge.Api.Via1;
 using SignBridge.Core.Contracts;
@@ -18,26 +19,36 @@ public sealed record RoomFrameDispatch(
     RoomTriageAlertDto? TriageAlert);
 
 /// <summary>
-/// Coordinates multi-party LIBRAS ↔ ASL bilingual rooms: per-participant 30 FPS filtering (<see cref="OneEuroFilter3D"/>),
+/// Coordinates bounded-capacity (2-peer default) LIBRAS ↔ ASL bilingual rooms: per-participant 30 FPS filtering (<see cref="OneEuroFilter3D"/>),
 /// gesture spotting (<see cref="KineticActionSpotter"/>), zero-allocation ONNX inference (<see cref="Via1ClassifierRegistry"/>),
 /// zero-LLM semantic pivot translation (<see cref="CrossSignTranslationService"/>), live 52 blendshape relay, and medical triage support.
 /// </summary>
 public sealed class BilingualRoomCoordinator
 {
+    public const string MaxParticipantsEnvVar = "SIGNBRIDGE_ROOM_MAX_PARTICIPANTS";
+    public const int DefaultMaxParticipantsPerRoom = 2;
     private const int BlendshapeCount = 52;
 
     private readonly ConcurrentDictionary<string, RoomState> _rooms = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, ParticipantSession> _participantsByConnection = new(StringComparer.Ordinal);
     private readonly Via1ClassifierRegistry _classifierRegistry;
     private readonly CrossSignTranslationService _crossSignTranslator;
+    private readonly int _maxParticipantsPerRoom;
+    private readonly float _minConfidenceThreshold;
 
     public BilingualRoomCoordinator(
         Via1ClassifierRegistry classifierRegistry,
-        CrossSignTranslationService crossSignTranslator)
+        CrossSignTranslationService crossSignTranslator,
+        Via1SessionOptions? sessionOptions = null,
+        int? maxParticipantsPerRoom = null)
     {
         _classifierRegistry = classifierRegistry;
         _crossSignTranslator = crossSignTranslator;
+        _maxParticipantsPerRoom = maxParticipantsPerRoom ?? ResolveMaxParticipantsFromEnv();
+        _minConfidenceThreshold = (sessionOptions ?? Via1SessionOptions.Default).MinConfidenceThreshold;
     }
+
+    public int MaxParticipantsPerRoom => _maxParticipantsPerRoom;
 
     public RoomJoinedDto JoinRoom(string roomId, string connectionId, string displayName, string locale)
     {
@@ -48,10 +59,19 @@ public sealed class BilingualRoomCoordinator
         string safeName = string.IsNullOrWhiteSpace(displayName) ? "Participante" : displayName.Trim();
 
         RoomState room = _rooms.GetOrAdd(safeRoomId, static _ => new RoomState());
-        var session = new ParticipantSession(safeRoomId, connectionId, safeName, parsedLocale);
+        lock (room.CapacityLock)
+        {
+            if (!room.Participants.ContainsKey(connectionId)
+                && room.Participants.Count >= _maxParticipantsPerRoom)
+            {
+                throw new InvalidOperationException(
+                    $"Room '{safeRoomId}' reached maximum capacity ({_maxParticipantsPerRoom} participants).");
+            }
 
-        room.Participants[connectionId] = session;
-        _participantsByConnection[connectionId] = session;
+            var session = new ParticipantSession(safeRoomId, connectionId, safeName, parsedLocale);
+            room.Participants[connectionId] = session;
+            _participantsByConnection[connectionId] = session;
+        }
 
         return new RoomJoinedDto
         {
@@ -175,6 +195,11 @@ public sealed class BilingualRoomCoordinator
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(frame);
+        if (!HolisticFrameValidator.TryValidate(frame, out _))
+        {
+            return null;
+        }
+
         string safeRoomId = NormalizeRoomId(roomId);
 
         if (!_rooms.TryGetValue(safeRoomId, out RoomState? room))
@@ -184,13 +209,24 @@ public sealed class BilingualRoomCoordinator
 
         if (!room.Participants.TryGetValue(senderConnectionId, out ParticipantSession? sender))
         {
-            sender = new ParticipantSession(
-                safeRoomId,
-                senderConnectionId,
-                "Participante",
-                ParseOrDefaultLocale(frame.SourceLanguage));
-            room.Participants[senderConnectionId] = sender;
-            _participantsByConnection[senderConnectionId] = sender;
+            lock (room.CapacityLock)
+            {
+                if (!room.Participants.TryGetValue(senderConnectionId, out sender))
+                {
+                    if (room.Participants.Count >= _maxParticipantsPerRoom)
+                    {
+                        return null;
+                    }
+
+                    sender = new ParticipantSession(
+                        safeRoomId,
+                        senderConnectionId,
+                        "Participante",
+                        ParseOrDefaultLocale(frame.SourceLanguage));
+                    room.Participants[senderConnectionId] = sender;
+                    _participantsByConnection[senderConnectionId] = sender;
+                }
+            }
         }
 
         float[] blendshapes = SanitizeBlendshapes(frame.FaceBlendshapes);
@@ -218,7 +254,8 @@ public sealed class BilingualRoomCoordinator
             {
                 ISignClassifier classifier = _classifierRegistry.ResolveClassifier(sourceLocale);
                 classification = classifier.Classify(sender.SequenceBuffer);
-                completedSegment = true;
+                completedSegment = float.IsFinite(classification.Confidence)
+                    && classification.Confidence >= _minConfidenceThreshold;
             }
         }
 
@@ -292,7 +329,12 @@ public sealed class BilingualRoomCoordinator
                 string? clipUrl = translated.AvatarCommand.AnimationClipUrl;
                 if (string.IsNullOrWhiteSpace(clipUrl) && !translated.IsFingerspelled)
                 {
-                    clipUrl = $"/api/clips/concepts/{translated.ConceptId.ToLowerInvariant()}.glb";
+                    clipUrl = $"/api/clips/concepts/{translated.ConceptId.ToLowerInvariant()}.glb?locale={Uri.EscapeDataString(targetLocaleCode)}";
+                }
+                else if (!string.IsNullOrWhiteSpace(clipUrl) && !clipUrl.Contains("locale=", StringComparison.OrdinalIgnoreCase))
+                {
+                    string sep = clipUrl.Contains('?', StringComparison.Ordinal) ? "&" : "?";
+                    clipUrl = $"{clipUrl}{sep}locale={Uri.EscapeDataString(targetLocaleCode)}";
                 }
 
                 command = translated.AvatarCommand with
@@ -442,8 +484,20 @@ public sealed class BilingualRoomCoordinator
         }
     }
 
+    private static int ResolveMaxParticipantsFromEnv()
+    {
+        string? raw = Environment.GetEnvironmentVariable(MaxParticipantsEnvVar);
+        if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) && parsed >= 2)
+        {
+            return Math.Min(parsed, 16);
+        }
+
+        return DefaultMaxParticipantsPerRoom;
+    }
+
     private sealed class RoomState
     {
+        public readonly object CapacityLock = new();
         public readonly ConcurrentDictionary<string, ParticipantSession> Participants = new(StringComparer.Ordinal);
     }
 

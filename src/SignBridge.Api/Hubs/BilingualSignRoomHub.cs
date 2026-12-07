@@ -23,8 +23,17 @@ public sealed class BilingualSignRoomHub : Hub
         ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
 
         string safeRoomId = roomId.Trim();
+        RoomJoinedDto joined;
+        try
+        {
+            joined = _coordinator.JoinRoom(safeRoomId, Context.ConnectionId, displayName, locale);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new HubException(ex.Message);
+        }
+
         await Groups.AddToGroupAsync(Context.ConnectionId, safeRoomId, Context.ConnectionAborted).ConfigureAwait(false);
-        RoomJoinedDto joined = _coordinator.JoinRoom(safeRoomId, Context.ConnectionId, displayName, locale);
 
         await Clients.Group(safeRoomId)
             .SendAsync("RoomParticipantsChanged", joined.Participants, Context.ConnectionAborted)

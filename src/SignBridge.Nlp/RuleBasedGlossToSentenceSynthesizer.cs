@@ -213,6 +213,14 @@ public static class RuleBasedGlossToSentenceSynthesizer
                 isUrgent = true;
             }
 
+            if (string.Equals(conceptId, "PRONOUN_I", StringComparison.Ordinal)
+                && i + 1 < request.Tokens.Count
+                && NextTokenIncludesFirstPersonSubject(request.Tokens[i + 1]))
+            {
+                i++;
+                continue;
+            }
+
             if (DirectionalVerbs.TryGetValue((conceptId, directional, isEnglish), out string? directionalPhrase))
             {
                 clauses.Add(directionalPhrase);
@@ -255,6 +263,30 @@ public static class RuleBasedGlossToSentenceSynthesizer
             UsedFallback: true,
             CacheHit: false,
             FallbackReason: fallbackReason);
+    }
+
+    private static bool NextTokenIncludesFirstPersonSubject(GlossTokenInput next)
+    {
+        string nextConcept = (next.ConceptId ?? string.Empty).Trim().ToUpperInvariant();
+        string nextDirection = (next.DirectionalVector ?? DirectionalVerbCodes.None).Trim().ToUpperInvariant();
+
+        if (string.Equals(nextDirection, DirectionalVerbCodes.FirstToSecond, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        return nextConcept is "VERB_WANT"
+            or "VERB_NEED"
+            or "VERB_UNDERSTAND"
+            or "VERB_KNOW"
+            or "VERB_HELP"
+            or "VERB_ASK"
+            or "VERB_TELL"
+            or "SYMPTOM_PAIN"
+            or "STATUS_BETTER"
+            or "STATUS_WORSE"
+            or "NOUN_WILL"
+            or "NOUN_STUDENT";
     }
 
     private static string ResolveSingleFragment(string conceptId, string rawGloss, bool isEnglish)

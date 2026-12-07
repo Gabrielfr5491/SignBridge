@@ -65,10 +65,14 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
 
     const clipEntries = [...fetchedClipResponses.entries()];
     expect(
-      clipEntries.some(([url, status]) => url.endsWith('verb_want.glb') && status === 200),
+      clipEntries.some(
+        ([url, status]) => new URL(url).pathname.endsWith('verb_want.glb') && status === 200,
+      ),
     ).toBe(true);
     expect(
-      clipEntries.some(([url, status]) => url.endsWith('noun_water.glb') && status === 200),
+      clipEntries.some(
+        ([url, status]) => new URL(url).pathname.endsWith('noun_water.glb') && status === 200,
+      ),
     ).toBe(true);
     expect(pageErrors).toEqual([]);
   });
@@ -124,7 +128,8 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     for (const letter of ['g', 'a', 'b', 'r', 'i', 'e', 'l']) {
       expect(
         clipEntries.some(
-          ([url, status]) => url.endsWith(`/letters/${letter}.glb`) && status === 200,
+          ([url, status]) =>
+            new URL(url).pathname.endsWith(`/letters/${letter}.glb`) && status === 200,
         ),
       ).toBe(true);
     }

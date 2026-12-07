@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Text.Json;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Memory;
 using OllamaSharp;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
@@ -42,15 +42,19 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
 
     private readonly IChatClient? _chatClient;
     private readonly DeterministicTextToGlossOptions _options;
-    private readonly ConcurrentDictionary<string, TextToGlossResult> _phraseCache = new(StringComparer.Ordinal);
+    private readonly BoundedPhraseCache<TextToGlossResult> _phraseCache;
 
     public DeterministicTextToGlossService(
         IChatClient? chatClient = null,
-        DeterministicTextToGlossOptions? options = null)
+        DeterministicTextToGlossOptions? options = null,
+        IMemoryCache? memoryCache = null)
     {
         _chatClient = chatClient;
         _options = (options ?? DeterministicTextToGlossOptions.Default).Validate();
+        _phraseCache = new BoundedPhraseCache<TextToGlossResult>(memoryCache, "t2g:", _options.MaxCacheEntries);
     }
+
+    internal int CachedEntryCount => _phraseCache.LocalCount;
 
     /// <inheritdoc />
     public async Task<TextToGlossResult> SynthesizeAsync(
@@ -65,7 +69,7 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
         string collapsedText = RuleBasedTextToGlossSynthesizer.CollapseWhitespace(request.Text);
         string cacheKey = $"{sourceLang}|{targetLocale.Code}|{collapsedText.ToUpperInvariant()}";
 
-        if (_phraseCache.TryGetValue(cacheKey, out TextToGlossResult? cached))
+        if (_phraseCache.TryGetValue(cacheKey, out TextToGlossResult? cached) && cached is not null)
         {
             return cached with { CacheHit = true };
         }
@@ -74,7 +78,7 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             ? await SynthesizeWithLlmOrFallbackAsync(request, collapsedText, sourceLang, targetLocale, cancellationToken).ConfigureAwait(false)
             : RuleBasedTextToGlossSynthesizer.Synthesize(request, fallbackReason: "Ollama chat client not configured.");
 
-        _phraseCache.TryAdd(cacheKey, computed);
+        _phraseCache.Set(cacheKey, computed);
         return computed;
     }
 
@@ -257,6 +261,7 @@ public static class OllamaChatClientFactory
 {
     public const string EndpointEnvVar = "SIGNBRIDGE_OLLAMA_URL";
     public const string ModelEnvVar = "SIGNBRIDGE_OLLAMA_MODEL";
+    public const string DefaultModelId = "qwen2.5:7b-instruct";
 
     /// <summary>
     /// Creates an <see cref="OllamaApiClient"/> implementing <see cref="IChatClient"/>.
@@ -280,12 +285,13 @@ public static class OllamaChatClientFactory
             return null;
         }
 
-        string modelId = Environment.GetEnvironmentVariable(ModelEnvVar)?.Trim() ?? "llama3.2:3b";
-        if (string.IsNullOrWhiteSpace(modelId))
-        {
-            modelId = "llama3.2:3b";
-        }
-
+        string modelId = ResolveConfiguredModelId();
         return Create(uri, modelId);
+    }
+
+    public static string ResolveConfiguredModelId()
+    {
+        string? configured = Environment.GetEnvironmentVariable(ModelEnvVar)?.Trim();
+        return string.IsNullOrWhiteSpace(configured) ? DefaultModelId : configured;
     }
 }

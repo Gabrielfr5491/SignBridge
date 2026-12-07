@@ -526,6 +526,23 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     }
   }
 
+  applyLocalHolisticFrame(payload: {
+    sessionId: string;
+    timestampMs: number;
+    leftHandWorldLandmarks: readonly number[];
+    faceBlendshapes: readonly number[];
+  }): void {
+    this.applyEcho({
+      sessionId: payload.sessionId,
+      clientTimestampMs: payload.timestampMs,
+      serverTimestampMs: Date.now(),
+      frameSequence: this.framesReceived() + 1,
+      hasLeftHand: payload.leftHandWorldLandmarks.length >= 63,
+      leftHandWorldLandmarks: [...payload.leftHandWorldLandmarks],
+      faceBlendshapes: [...payload.faceBlendshapes],
+    });
+  }
+
   pulseTestLeftHand(): void {
     const syntheticHand = new Array<number>(63).fill(0);
     syntheticHand[0] = 0.15;

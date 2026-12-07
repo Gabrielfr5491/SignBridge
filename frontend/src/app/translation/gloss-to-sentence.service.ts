@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { buildHttpError } from '../config/http-error.utils';
 import { GlossToSentenceRequest, GlossToSentenceResponse } from './gloss-to-sentence.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
 
@@ -22,15 +23,7 @@ export class GlossToSentenceService {
     });
 
     if (!response.ok) {
-      let detail = '';
-      try {
-        detail = await response.text();
-      } catch {
-        detail = '';
-      }
-      throw new Error(
-        `Falha ao sintetizar frase na Via 1 (HTTP ${response.status})${detail ? `: ${detail}` : ''}`,
-      );
+      throw await buildHttpError(response, 'Falha ao sintetizar frase na Via 1');
     }
 
     return (await response.json()) as GlossToSentenceResponse;

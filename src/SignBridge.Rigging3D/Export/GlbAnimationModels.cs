@@ -49,3 +49,11 @@ public sealed record GeneratedGlbClip(
 public sealed record MvpClipLibrary(
     IReadOnlyDictionary<string, GeneratedGlbClip> ConceptClips,
     IReadOnlyDictionary<char, GeneratedGlbClip> LetterClips);
+
+/// <summary>
+/// Locale-indexed library of validated MVP concept and alphabet clips supporting LIBRAS vs. ASL articulation
+/// and regional dialect variants.
+/// </summary>
+public sealed record MvpLocalizedClipLibrary(
+    IReadOnlyDictionary<(string Locale, string ConceptId), GeneratedGlbClip> ConceptClips,
+    IReadOnlyDictionary<(string Locale, char Letter), GeneratedGlbClip> LetterClips);

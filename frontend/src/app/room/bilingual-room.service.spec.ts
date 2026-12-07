@@ -5,6 +5,7 @@ import { buildLiveFacialBlendshapes, IceConfigResponse } from './room.contracts'
 
 interface MockPeerConnectionStub {
   connectionState: RTCPeerConnectionState;
+  signalingState?: RTCSignalingState;
   onicecandidate: ((ev: RTCPeerConnectionIceEvent) => void) | null;
   ontrack: ((ev: RTCTrackEvent) => void) | null;
   onconnectionstatechange: (() => void) | null;
@@ -164,5 +165,89 @@ describe('BilingualRoomService', () => {
     expect(service.latestAvatarCommand()?.subtitleText).toBe('HELP');
     expect(service.liveBlendshapePeak()).toBeCloseTo(0.85, 2);
     expect(service.lastPivotLatencyMs()).toBeLessThan(250);
+  });
+
+  it('resolves WebRTC offer collision (glare) via Polite Peer and blocks P2P in LGPD Privacy Mode', async () => {
+    const mockConfig: IceConfigResponse = {
+      iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+      turnConfigured: false,
+    };
+
+    const fetchMock = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => mockConfig,
+    })) as unknown as typeof fetch;
+
+    const fakePc: MockPeerConnectionStub = {
+      connectionState: 'new',
+      signalingState: 'have-local-offer',
+      onicecandidate: null,
+      ontrack: null,
+      onconnectionstatechange: null,
+      addTrack: jest.fn(),
+      createOffer: jest.fn(async () => ({ type: 'offer' as const, sdp: 'v=0' })),
+      createAnswer: jest.fn(async () => ({ type: 'answer' as const, sdp: 'v=0' })),
+      setLocalDescription: jest.fn(async () => undefined),
+      setRemoteDescription: jest.fn(async () => undefined),
+      addIceCandidate: jest.fn(async () => undefined),
+      close: jest.fn(),
+    };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock },
+        { provide: SIGNBRIDGE_RTC_FACTORY, useValue: () => fakePc as unknown as RTCPeerConnection },
+      ],
+    });
+
+    const service = TestBed.inject(BilingualRoomService);
+    const fakeHub = createFakeHubConnection('conn-z'); // 'conn-z' > 'conn-b' => impolite peer
+    const internal = service as unknown as {
+      connection: unknown;
+      activeApiBaseUrl: string;
+      roomIdSignal: { set: (v: string) => void };
+      selfConnectionIdSignal: { set: (v: string) => void };
+      connectionStatusSignal: { set: (v: string) => void };
+      bindHubHandlers: (conn: unknown, roomId: string) => void;
+      handleIncomingWebRtcSignal: (sig: unknown) => Promise<void>;
+    };
+
+    internal.connection = fakeHub;
+    internal.activeApiBaseUrl = 'http://127.0.0.1:5050';
+    internal.roomIdSignal.set('room-glare');
+    internal.selfConnectionIdSignal.set('conn-z');
+    internal.connectionStatusSignal.set('connected');
+    internal.bindHubHandlers(fakeHub, 'room-glare');
+
+    await service.startWebRtcCall('conn-b', null, null);
+    await internal.handleIncomingWebRtcSignal({
+      roomId: 'room-glare',
+      fromConnectionId: 'conn-b',
+      targetConnectionId: 'conn-z',
+      signalType: 'offer',
+      payloadJson: JSON.stringify({ type: 'offer', sdp: 'v=0' }),
+    });
+
+    // Impolite peer drops colliding offer without sending an answer
+    expect(fakePc.createAnswer).not.toHaveBeenCalled();
+
+    // Polite peer ('conn-a' < 'conn-b') rolls back and answers colliding offer
+    internal.selfConnectionIdSignal.set('conn-a');
+    await internal.handleIncomingWebRtcSignal({
+      roomId: 'room-glare',
+      fromConnectionId: 'conn-b',
+      targetConnectionId: 'conn-a',
+      signalType: 'offer',
+      payloadJson: JSON.stringify({ type: 'offer', sdp: 'v=0' }),
+    });
+
+    expect(fakePc.setLocalDescription).toHaveBeenCalledWith({ type: 'rollback' });
+    expect(fakePc.createAnswer).toHaveBeenCalled();
+
+    // Enabling LGPD Privacy Mode tears down peer connections immediately
+    service.setLgpdPrivacyMode(true);
+    expect(service.lgpdPrivacyMode()).toBe(true);
+    expect(fakePc.close).toHaveBeenCalled();
   });
 });

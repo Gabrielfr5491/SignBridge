@@ -1,5 +1,10 @@
+using System.Globalization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Net.Http.Headers;
 using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
@@ -32,7 +37,56 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .WithExposedHeaders("Retry-After", "ETag")
             .AllowCredentials());
+});
+
+int nlpLimitPerMin = ResolvePositiveIntSetting(
+    builder.Configuration["RateLimit:NlpPerMin"] ?? Environment.GetEnvironmentVariable("SIGNBRIDGE_RATE_LIMIT_NLP_PER_MIN"),
+    120);
+int trainingLimitPerMin = ResolvePositiveIntSetting(
+    builder.Configuration["RateLimit:TrainingPerMin"] ?? Environment.GetEnvironmentVariable("SIGNBRIDGE_RATE_LIMIT_TRAINING_PER_MIN"),
+    60);
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out TimeSpan retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(CultureInfo.InvariantCulture);
+        }
+        else
+        {
+            context.HttpContext.Response.Headers.RetryAfter = "60";
+        }
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new { error = "Rate limit exceeded. Retry after the indicated seconds." },
+            cancellationToken).ConfigureAwait(false);
+    };
+
+    options.AddPolicy("nlp-translate", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ResolveRateLimitPartitionKey(httpContext, "nlp"),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = nlpLimitPerMin,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+
+    options.AddPolicy("training-mutation", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: ResolveRateLimitPartitionKey(httpContext, "training"),
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = trainingLimitPerMin,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
 });
 
 builder.Services
@@ -69,15 +123,30 @@ builder.Services.AddSingleton<MedicalTriageService>();
 builder.Services.AddSingleton<BilingualRoomCoordinator>();
 builder.Services.AddSingleton<Via1ClassifierRegistry>();
 builder.Services.AddSingleton<Via1SessionCoordinator>();
-builder.Services.AddSingleton<ITextToGlossService>(_ =>
+builder.Services.AddSingleton<Via1RefinementBackgroundService>();
+builder.Services.AddHostedService(static sp => sp.GetRequiredService<Via1RefinementBackgroundService>());
+
+var boundedNlpCache = new MemoryCache(new MemoryCacheOptions
 {
-    IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
-    return new DeterministicTextToGlossService(ollamaClient, DeterministicTextToGlossOptions.Default);
+    SizeLimit = DeterministicTextToGlossOptions.Default.MaxCacheEntries * 2L,
 });
-builder.Services.AddSingleton<IGlossToSentenceService>(_ =>
+builder.Services.AddSingleton(boundedNlpCache);
+
+builder.Services.AddSingleton<ITextToGlossService>(static sp =>
 {
     IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
-    return new DeterministicGlossToSentenceService(ollamaClient, DeterministicTextToGlossOptions.Default);
+    return new DeterministicTextToGlossService(
+        ollamaClient,
+        DeterministicTextToGlossOptions.Default,
+        sp.GetRequiredService<MemoryCache>());
+});
+builder.Services.AddSingleton<IGlossToSentenceService>(static sp =>
+{
+    IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
+    return new DeterministicGlossToSentenceService(
+        ollamaClient,
+        DeterministicTextToGlossOptions.Default,
+        sp.GetRequiredService<MemoryCache>());
 });
 
 var app = builder.Build();
@@ -92,8 +161,61 @@ if (!string.IsNullOrWhiteSpace(connectionString)
 }
 
 app.UseCors();
+app.UseRateLimiter();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "SignBridge.Api" }));
+app.MapGet("/health", async (
+    IServiceProvider sp,
+    Via1ClassifierRegistry classifierRegistry,
+    ValidatedClipStore clipStore,
+    TrainingStudioService studio,
+    CancellationToken ct) =>
+{
+    (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
+    var payload = new
+    {
+        status = dbHealthy ? "ok" : "unhealthy",
+        service = "SignBridge.Api",
+        database = new
+        {
+            mode = dbMode,
+            healthy = dbHealthy,
+        },
+        onnx = new
+        {
+            librasLoaded = classifierRegistry.IsLibrasModelLoaded,
+            aslLoaded = classifierRegistry.IsAslModelLoaded,
+            usingFallback = classifierRegistry.IsUsingFallback,
+        },
+        clips = new
+        {
+            concepts = clipStore.ConceptClipCount,
+            letters = clipStore.LetterClipCount,
+            totalLocalized = clipStore.TotalLocalizedClipCount,
+            locales = clipStore.SupportedLocalesCount,
+        },
+        training = new
+        {
+            cachedSamples = studio.CachedSampleCount,
+        },
+    };
+
+    return dbHealthy
+        ? Results.Ok(payload)
+        : Results.Json(payload, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+app.MapGet("/readyz", async (IServiceProvider sp, IHostApplicationLifetime lifetime, CancellationToken ct) =>
+{
+    if (lifetime.ApplicationStopping.IsCancellationRequested)
+    {
+        return Results.Json(new { status = "stopping" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
+    return dbHealthy
+        ? Results.Ok(new { status = "ready", databaseMode = dbMode })
+        : Results.Json(new { status = "not-ready", databaseMode = dbMode }, statusCode: StatusCodes.Status503ServiceUnavailable);
+});
 
 app.MapPost("/api/translate/text-to-sign", async (
     TextToSignHttpRequest request,
@@ -128,6 +250,7 @@ app.MapPost("/api/translate/text-to-sign", async (
         .SynthesizeAsync(new TextToGlossRequest(request.Text, sourceLang, targetLocale.Code), ct)
         .ConfigureAwait(false);
 
+    string encodedLocale = Uri.EscapeDataString(targetLocale.Code);
     List<TextToSignPlaybackItemDto> playbackItems = new(glossResult.Items.Count);
     foreach (GlossSequenceItem item in glossResult.Items)
     {
@@ -135,7 +258,7 @@ app.MapPost("/api/translate/text-to-sign", async (
         {
             string word = item.FingerspellingWord ?? item.Gloss;
             string[] letterUrls = word
-                .Select(static ch => $"/api/clips/letters/{char.ToLowerInvariant(ch)}.glb")
+                .Select(ch => $"/api/clips/letters/{char.ToLowerInvariant(ch)}.glb?locale={encodedLocale}")
                 .ToArray();
 
             playbackItems.Add(new TextToSignPlaybackItemDto(
@@ -158,7 +281,7 @@ app.MapPost("/api/translate/text-to-sign", async (
 
         string resolvedGloss = variant?.Gloss ?? item.Gloss;
         string validationStatus = variant?.ValidationStatus ?? LinguisticValidationStatus.PendingValidation;
-        string clipUrl = $"/api/clips/concepts/{item.ConceptId.ToLowerInvariant()}.glb";
+        string clipUrl = $"/api/clips/concepts/{item.ConceptId.ToLowerInvariant()}.glb?locale={encodedLocale}";
 
         playbackItems.Add(new TextToSignPlaybackItemDto(
             ConceptId: item.ConceptId,
@@ -185,7 +308,7 @@ app.MapPost("/api/translate/text-to-sign", async (
         Items: playbackItems);
 
     return Results.Ok(response);
-});
+}).RequireRateLimiting("nlp-translate");
 
 app.MapPost("/api/translate/gloss-to-sentence", async (
     GlossToSentenceHttpRequest request,
@@ -246,37 +369,95 @@ app.MapPost("/api/translate/gloss-to-sentence", async (
         UsedFallback: result.UsedFallback,
         CacheHit: result.CacheHit,
         FallbackReason: result.FallbackReason));
-});
+}).RequireRateLimiting("nlp-translate");
 
-app.MapGet("/api/clips/concepts/{conceptId}", (string conceptId, ValidatedClipStore clipStore) =>
+app.MapGet("/api/clips/concepts/{conceptId}", (
+    string conceptId,
+    string? locale,
+    HttpContext httpContext,
+    ValidatedClipStore clipStore) =>
 {
-    if (!clipStore.TryGetConceptClip(conceptId, out GeneratedGlbClip? clip) || clip is null)
+    if (!clipStore.TryGetConceptClip(conceptId, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
     {
         return Results.NotFound(new { error = $"Concept clip '{conceptId}' not found." });
     }
 
-    return Results.Bytes(clip.GlbBytes, "model/gltf-binary");
+    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
 });
 
-app.MapGet("/api/clips/letters/{letter}", (string letter, ValidatedClipStore clipStore) =>
+app.MapGet("/api/clips/{locale}/concepts/{conceptId}", (
+    string locale,
+    string conceptId,
+    HttpContext httpContext,
+    ValidatedClipStore clipStore) =>
 {
-    if (!clipStore.TryGetLetterClip(letter, out GeneratedGlbClip? clip) || clip is null)
+    if (!clipStore.TryGetConceptClip(conceptId, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
+    {
+        return Results.NotFound(new { error = $"Concept clip '{conceptId}' not found." });
+    }
+
+    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
+});
+
+app.MapGet("/api/clips/letters/{letter}", (
+    string letter,
+    string? locale,
+    HttpContext httpContext,
+    ValidatedClipStore clipStore) =>
+{
+    if (!clipStore.TryGetLetterClip(letter, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
     {
         return Results.NotFound(new { error = $"Fingerspelling clip '{letter}' not found." });
     }
 
-    return Results.Bytes(clip.GlbBytes, "model/gltf-binary");
+    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
+});
+
+app.MapGet("/api/clips/{locale}/letters/{letter}", (
+    string locale,
+    string letter,
+    HttpContext httpContext,
+    ValidatedClipStore clipStore) =>
+{
+    if (!clipStore.TryGetLetterClip(letter, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
+    {
+        return Results.NotFound(new { error = $"Fingerspelling clip '{letter}' not found." });
+    }
+
+    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
 });
 
 app.MapGet("/api/training/catalog", () => Results.Ok(TrainingStudioService.GetCatalog()));
 
 app.MapPost("/api/training/samples", async (
     TrainingSampleUploadRequest request,
+    HttpRequest httpRequest,
     TrainingStudioService studio,
     CancellationToken ct) =>
 {
+    if (request is null)
+    {
+        return Results.BadRequest(new { error = "Request payload is required." });
+    }
+
     try
     {
+        ParticipantAccessStatus access = studio.AuthorizeParticipantOperation(
+            request.ParticipantId,
+            GetHeader(httpRequest, "X-SignBridge-Participant-Token"),
+            GetHeader(httpRequest, "X-Api-Key"),
+            bindOwnerIfPresent: true);
+
+        if (access == ParticipantAccessStatus.Unauthorized)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (access == ParticipantAccessStatus.Forbidden)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         TrainingSampleResponse saved = await studio.SaveDualPurposeSampleAsync(request, ct).ConfigureAwait(false);
         return Results.Created(saved.ClipUrl, saved);
     }
@@ -284,12 +465,42 @@ app.MapPost("/api/training/samples", async (
     {
         return Results.BadRequest(new { error = ex.Message });
     }
-});
+}).RequireRateLimiting("training-mutation");
 
-app.MapGet("/api/training/samples", (string? participantId, TrainingStudioService studio) =>
+app.MapGet("/api/training/samples", (
+    string? participantId,
+    HttpRequest httpRequest,
+    TrainingStudioService studio) =>
 {
     try
     {
+        string? apiKey = GetHeader(httpRequest, "X-Api-Key");
+        if (string.IsNullOrWhiteSpace(participantId))
+        {
+            if (!TrainingStudioService.IsValidAdminApiKey(apiKey))
+            {
+                return Results.Unauthorized();
+            }
+
+            return Results.Ok(studio.ListSamples(null));
+        }
+
+        ParticipantAccessStatus access = studio.AuthorizeParticipantOperation(
+            participantId,
+            GetHeader(httpRequest, "X-SignBridge-Participant-Token"),
+            apiKey,
+            bindOwnerIfPresent: false);
+
+        if (access == ParticipantAccessStatus.Unauthorized)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (access == ParticipantAccessStatus.Forbidden)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         return Results.Ok(studio.ListSamples(participantId));
     }
     catch (ArgumentException ex)
@@ -298,20 +509,44 @@ app.MapGet("/api/training/samples", (string? participantId, TrainingStudioServic
     }
 });
 
-app.MapGet("/api/training/clips/{sampleId}", (string sampleId, TrainingStudioService studio) =>
+app.MapGet("/api/training/clips/{sampleId}", async (
+    string sampleId,
+    HttpContext httpContext,
+    TrainingStudioService studio,
+    CancellationToken ct) =>
 {
-    if (!studio.TryGetClipBytes(sampleId, out byte[]? glbBytes) || glbBytes is null)
+    (byte[]? glbBytes, string? etag) = await studio.TryGetClipBytesAsync(sampleId, ct).ConfigureAwait(false);
+    if (glbBytes is null || string.IsNullOrWhiteSpace(etag))
     {
         return Results.NotFound(new { error = $"Training clip '{sampleId}' not found." });
     }
 
-    return Results.Bytes(glbBytes, "model/gltf-binary");
+    return ServeImmutableGlbWithETag(httpContext, glbBytes, etag, "private, no-cache");
 });
 
-app.MapDelete("/api/training/participants/{participantId}", (string participantId, TrainingStudioService studio) =>
+app.MapDelete("/api/training/participants/{participantId}", (
+    string participantId,
+    HttpRequest httpRequest,
+    TrainingStudioService studio) =>
 {
     try
     {
+        ParticipantAccessStatus access = studio.AuthorizeParticipantOperation(
+            participantId,
+            GetHeader(httpRequest, "X-SignBridge-Participant-Token"),
+            GetHeader(httpRequest, "X-Api-Key"),
+            bindOwnerIfPresent: false);
+
+        if (access == ParticipantAccessStatus.Unauthorized)
+        {
+            return Results.Unauthorized();
+        }
+
+        if (access == ParticipantAccessStatus.Forbidden)
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+
         DeleteParticipantDataResponse deleted = studio.DeleteParticipantData(participantId);
         return Results.Ok(deleted);
     }
@@ -319,7 +554,7 @@ app.MapDelete("/api/training/participants/{participantId}", (string participantI
     {
         return Results.BadRequest(new { error = ex.Message });
     }
-});
+}).RequireRateLimiting("training-mutation");
 
 app.MapGet("/api/tutor/reference/{conceptId}", (string conceptId, bool leftHanded = false) =>
 {
@@ -347,7 +582,11 @@ app.MapPost("/api/tutor/evaluate", (TutorEvaluateRequest request, BiomechanicalT
     }
 });
 
-app.MapGet("/api/room/ice-config", () => Results.Ok(IceServerConfigurationProvider.GetIceConfig()));
+app.MapGet("/api/room/ice-config", (HttpContext httpContext) =>
+{
+    httpContext.Response.Headers.CacheControl = "no-store";
+    return Results.Ok(IceServerConfigurationProvider.GetIceConfig());
+});
 
 app.MapPost("/api/triage/evaluate", (MedicalTriageHttpRequest request, MedicalTriageService triage) =>
 {
@@ -373,6 +612,89 @@ if (args.Length >= 2 && string.Equals(args[0], "--export-clips", StringCompariso
 }
 
 app.Run();
+
+static IResult ServeImmutableGlbWithETag(
+    HttpContext httpContext,
+    ReadOnlyMemory<byte> glbBytes,
+    string etag,
+    string cacheControl)
+{
+    httpContext.Response.Headers.CacheControl = cacheControl;
+    httpContext.Response.Headers.ETag = etag;
+    httpContext.Response.Headers.Vary = "Accept-Encoding";
+
+    if (IfNoneMatchMatches(httpContext.Request.Headers[HeaderNames.IfNoneMatch], etag))
+    {
+        return Results.StatusCode(StatusCodes.Status304NotModified);
+    }
+
+    return Results.Bytes(glbBytes, "model/gltf-binary");
+}
+
+static bool IfNoneMatchMatches(Microsoft.Extensions.Primitives.StringValues headerValues, string etag)
+{
+    foreach (string? raw in headerValues)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            continue;
+        }
+
+        foreach (string token in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (string.Equals(token, "*", StringComparison.Ordinal)
+                || string.Equals(token, etag, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+static string? GetHeader(HttpRequest request, string headerName)
+{
+    return request.Headers.TryGetValue(headerName, out Microsoft.Extensions.Primitives.StringValues values)
+        ? values.FirstOrDefault()
+        : null;
+}
+
+static int ResolvePositiveIntSetting(string? rawValue, int defaultValue)
+{
+    if (int.TryParse(rawValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) && parsed > 0)
+    {
+        return parsed;
+    }
+
+    return defaultValue;
+}
+
+static string ResolveRateLimitPartitionKey(HttpContext httpContext, string policyName)
+{
+    string ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "local-test";
+    return $"{policyName}:{ip}";
+}
+
+static async Task<(bool Healthy, string Mode)> CheckDatabaseHealthAsync(IServiceProvider sp, CancellationToken ct)
+{
+    IDbContextFactory<SignBridgeDbContext>? dbFactory = sp.GetService<IDbContextFactory<SignBridgeDbContext>>();
+    if (dbFactory is null)
+    {
+        return (true, "in-memory");
+    }
+
+    try
+    {
+        await using SignBridgeDbContext dbContext = await dbFactory.CreateDbContextAsync(ct).ConfigureAwait(false);
+        bool canConnect = await dbContext.Database.CanConnectAsync(ct).ConfigureAwait(false);
+        return (canConnect, "postgresql");
+    }
+    catch (Exception ex) when (ex is not OutOfMemoryException)
+    {
+        return (false, "postgresql");
+    }
+}
 
 /// <summary>
 /// Entry point partial class exposed for integration testing.

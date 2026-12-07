@@ -37,4 +37,13 @@ public sealed record UnifiedTranslationResult
 
     [Key("isFinal")]
     public bool IsFinal { get; init; }
+
+    [Key("sequenceId")]
+    public long SequenceId { get; init; }
+
+    [Key("tokenCount")]
+    public int TokenCount { get; init; } = 1;
+
+    [Key("isLowConfidence")]
+    public bool IsLowConfidence { get; init; }
 }

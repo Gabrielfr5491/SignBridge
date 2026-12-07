@@ -66,6 +66,9 @@
           <h2 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h2>
           <p class="sb-section-hint">
             {{ roomStatusLabel() }} · {{ roomService.participants().length }} participante(s)
+            @if (isHolisticActive()) {
+              · Visão 30 FPS ({{ holisticWorkerFps() }} FPS)
+            }
           </p>
         </div>
       </div>
@@ -74,12 +77,26 @@
         <button
           type="button"
           class="sb-btn"
-          [class.sb-btn-primary]="roomService.webrtcState() === 'idle'"
+          [class.sb-btn-primary]="roomService.webrtcState() === 'idle' && !isHolisticActive()"
           data-testid="room-start-video-btn"
           (click)="startWebRtcVideo()"
         >
-          {{ roomService.webrtcState() === 'idle' ? 'Iniciar vídeo' : 'Vídeo ativo' }}
+          @if (lgpdPrivacyMode()) {
+            {{ isHolisticActive() ? 'Avatar LGPD ativo' : 'Iniciar avatar LGPD' }}
+          } @else {
+            {{ roomService.webrtcState() === 'idle' ? 'Iniciar vídeo' : 'Vídeo ativo' }}
+          }
         </button>
+
+        <label class="sb-checkbox">
+          <input
+            type="checkbox"
+            data-testid="room-lgpd-privacy-toggle"
+            [checked]="lgpdPrivacyMode()"
+            (change)="toggleLgpdPrivacyMode()"
+          />
+          <span>Modo Privacidade LGPD (somente Avatar 3D + Blendshapes)</span>
+        </label>
 
         <label class="sb-checkbox">
           <input
@@ -108,23 +125,33 @@
       </p>
     }
 
+    @if (lgpdPrivacyMode()) {
+      <p class="sb-privacy-banner" role="status" data-testid="room-lgpd-banner">
+        Modo Privacidade LGPD ativo: nenhum vídeo facial é enviado pela rede — apenas coordenadas
+        anonimizadas, sinais traduzidos e 52 blendshapes numéricos.
+      </p>
+    }
+
     <section class="sb-card sb-call-stage-card" aria-label="Chamada de vídeo, avatar e legenda">
       <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
         <div class="sb-video-stage">
           @if (
+            lgpdPrivacyMode() ||
             roomService.webrtcState() === 'idle' ||
             roomService.webrtcState() === 'degraded-subtitles-only'
           ) {
             <div class="sb-call-placeholder">
               <p class="sb-call-placeholder-title">
-                {{
-                  roomService.webrtcState() === 'degraded-subtitles-only'
-                    ? 'Modo legendas e avatar 3D ativo'
-                    : 'Chamada pronta · inicie o vídeo quando quiser'
-                }}
+                @if (lgpdPrivacyMode()) {
+                  Modo Privacidade LGPD: vídeo remoto bloqueado
+                } @else if (roomService.webrtcState() === 'degraded-subtitles-only') {
+                  Modo legendas e avatar 3D ativo
+                } @else {
+                  Chamada pronta · inicie o vídeo quando quiser
+                }
               </p>
               <p class="sb-call-placeholder-sub">
-                As legendas e o intérprete 3D continuam ativos mesmo sem câmera conectada.
+                As legendas e o intérprete 3D continuam ativos mesmo sem vídeo facial P2P.
               </p>
             </div>
           }
@@ -133,6 +160,7 @@
             autoplay
             playsinline
             class="sb-remote-video"
+            [hidden]="lgpdPrivacyMode()"
             aria-label="Vídeo do outro participante"
           ></video>
           <video

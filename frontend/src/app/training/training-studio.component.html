@@ -3,7 +3,7 @@
     <div>
       <h2 class="sb-studio-heading">Estúdio de Sinais</h2>
       <p class="sb-studio-lead">
-        Grave novos sinais com privacidade LGPD ou pratique a posição da mão com o tutor.
+        Grave novos sinais com privacidade LGPD ou pratique a posição da mão ao vivo com o tutor.
       </p>
     </div>
 
@@ -34,6 +34,41 @@
       </button>
     </div>
   </div>
+
+  <section class="sb-card sb-studio-camera-bar" aria-label="Captura local da câmera">
+    <div class="sb-studio-camera-info">
+      <video
+        #studioVideo
+        autoplay
+        playsinline
+        muted
+        class="sb-studio-video-thumb"
+        [class.sb-studio-video-active]="isCameraActive()"
+        aria-label="Prévia local da câmera no estúdio (processamento apenas no navegador)"
+      ></video>
+      <div>
+        <p class="sb-studio-camera-title">
+          {{
+            isCameraActive() ? 'Captura real pela webcam ativa' : 'Captura pela webcam (opcional)'
+          }}
+        </p>
+        <p class="sb-privacy-notice sb-studio-camera-hint" data-testid="training-camera-status">
+          {{ cameraStatusLabel() }} · Nenhum vídeo facial sai do navegador.
+        </p>
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="sb-btn sb-btn-block-mobile"
+      [class.sb-btn-primary]="!isCameraActive()"
+      data-testid="training-toggle-camera-btn"
+      [attr.aria-pressed]="isCameraActive()"
+      (click)="toggleLiveCamera()"
+    >
+      {{ isCameraActive() ? 'Desligar câmera' : 'Ativar câmera ao vivo' }}
+    </button>
+  </section>
 
   @if (studioError(); as errMsg) {
     <p class="sb-alert-error" role="alert" data-testid="training-error">{{ errMsg }}</p>
@@ -236,8 +271,8 @@
       <div>
         <h3 class="sb-card-title">Praticar com o tutor (15 articulações da mão)</h3>
         <p class="sb-privacy-notice">
-          Veja o mapa ampliado da mão. Os dedos que precisam de ajuste aparecem com contorno
-          destacado e orientação em texto.
+          Ative a câmera ao vivo acima para avaliação contínua ou use os controles de teste abaixo.
+          Os dedos que precisam de ajuste aparecem com contorno destacado e orientação em texto.
         </p>
       </div>
 

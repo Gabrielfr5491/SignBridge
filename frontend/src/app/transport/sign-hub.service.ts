@@ -85,6 +85,16 @@ export class SignHubService {
     return this.connection.invoke<HolisticEchoDto>('EchoFrame', payload);
   }
 
+  async ping(): Promise<number> {
+    if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
+      throw new Error('SignalR connection is not active.');
+    }
+
+    const startedAtMs = performance.now();
+    await this.connection.invoke<number>('Ping', Date.now());
+    return performance.now() - startedAtMs;
+  }
+
   sendHolisticFrame(payload: HolisticFramePayload, targetLanguage = 'pt-BR'): void {
     if (!this.connection || this.connection.state !== HubConnectionState.Connected) {
       return;

@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using System.Globalization;
+using System.Numerics;
 using SignBridge.Core.Contracts;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
@@ -8,24 +10,69 @@ using SignBridge.Nlp;
 namespace SignBridge.Api.Via1;
 
 /// <summary>
-/// Provisional Stage-1 output paired with the deterministic NLP Stage-2 request for async refinement.
+/// Configuration governing Via 1 confidence rejection, 1-Euro wrist smoothing, and multi-sign sentence buffering.
+/// </summary>
+public sealed record Via1SessionOptions(
+    float MinConfidenceThreshold = Via1SessionOptions.DefaultMinConfidenceThreshold,
+    float LowConfidenceWarningThreshold = Via1SessionOptions.DefaultLowConfidenceWarningThreshold,
+    long SentenceWindowSilenceMs = Via1SessionOptions.DefaultSentenceWindowSilenceMs,
+    int MaxTokensPerSentence = Via1SessionOptions.DefaultMaxTokensPerSentence,
+    OneEuroFilterOptions? WristFilterOptions = null)
+{
+    public const string MinConfidenceEnvVar = "SIGNBRIDGE_ONNX_MIN_CONFIDENCE";
+    public const float DefaultMinConfidenceThreshold = 0.55f;
+    public const float DefaultLowConfidenceWarningThreshold = 0.70f;
+    public const long DefaultSentenceWindowSilenceMs = 1800L;
+    public const int DefaultMaxTokensPerSentence = 6;
+
+    public static OneEuroFilterOptions DefaultWristFilterOptions { get; } =
+        new(MinCutoffHz: 6.0f, Beta: 0.50f, DerivativeCutoffHz: 3.0f);
+
+    public static Via1SessionOptions Default { get; } = new(
+        MinConfidenceThreshold: ResolveMinConfidenceFromEnv(),
+        LowConfidenceWarningThreshold: DefaultLowConfidenceWarningThreshold,
+        SentenceWindowSilenceMs: DefaultSentenceWindowSilenceMs,
+        MaxTokensPerSentence: DefaultMaxTokensPerSentence,
+        WristFilterOptions: DefaultWristFilterOptions);
+
+    private static float ResolveMinConfidenceFromEnv()
+    {
+        string? raw = Environment.GetEnvironmentVariable(MinConfidenceEnvVar);
+        if (float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed)
+            && float.IsFinite(parsed))
+        {
+            return Math.Clamp(parsed, 0f, 0.99f);
+        }
+
+        return DefaultMinConfidenceThreshold;
+    }
+}
+
+/// <summary>
+/// Provisional Stage-1 output paired with monotonic <see cref="SequenceId"/> and the Stage-2 multi-token NLP request.
 /// </summary>
 public sealed record Via1SegmentDispatch(
+    long SequenceId,
     UnifiedTranslationResult Provisional,
     GlossToSentenceRequest RefinementRequest);
 
 /// <summary>
-/// Manages per-connection <see cref="KineticActionSpotter"/> state and pre-allocated sequence buffers
-/// so continuous webcam streams execute real-time sign spotting and ONNX inference without per-frame GC pressure.
+/// Manages per-connection <see cref="OneEuroFilter3D"/> wrist smoothing, <see cref="KineticActionSpotter"/> state,
+/// ONNX confidence thresholding, and temporal sentence buffering for continuous webcam streams.
 /// </summary>
 public sealed class Via1SessionCoordinator
 {
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
     private readonly Via1ClassifierRegistry _classifierRegistry;
+    private readonly Via1SessionOptions _options;
 
-    public Via1SessionCoordinator(Via1ClassifierRegistry classifierRegistry)
+    public Via1SessionCoordinator(
+        Via1ClassifierRegistry classifierRegistry,
+        Via1SessionOptions? options = null)
     {
+        ArgumentNullException.ThrowIfNull(classifierRegistry);
         _classifierRegistry = classifierRegistry;
+        _options = options ?? Via1SessionOptions.Default;
     }
 
     public bool TryProcessFrame(
@@ -38,57 +85,97 @@ public sealed class Via1SessionCoordinator
         ArgumentNullException.ThrowIfNull(frame);
 
         dispatch = null;
-        SessionState state = _sessions.GetOrAdd(connectionId, static _ => new SessionState());
+        if (!HolisticFrameValidator.TryValidate(frame, out _))
+        {
+            return false;
+        }
+
+        SessionState state = _sessions.GetOrAdd(
+            connectionId,
+            _ => new SessionState(_options.WristFilterOptions ?? Via1SessionOptions.DefaultWristFilterOptions));
 
         SignLocale sourceLocale = ParseOrDefaultLocale(frame.SourceLanguage);
         string normalizedTargetLang = RuleBasedGlossToSentenceSynthesizer.NormalizeTargetLanguage(targetLanguage);
 
         KineticSegmentMetadata segment;
         SignClassificationResult classification;
+        GlossTokenInput[] tokensSnapshot;
+        long sequenceId;
 
         lock (state.SyncLock)
         {
-            if (!state.Spotter.TryProcessFrame(frame, state.SequenceBuffer, out segment))
+            HolisticFramePayload filteredFrame = ApplyOneEuroToWrists(state, frame);
+            if (!state.Spotter.TryProcessFrame(filteredFrame, state.SequenceBuffer, out segment))
             {
                 return false;
             }
 
             ISignClassifier classifier = _classifierRegistry.ResolveClassifier(sourceLocale);
             classification = classifier.Classify(state.SequenceBuffer);
+
+            if (!float.IsFinite(classification.Confidence)
+                || classification.Confidence < _options.MinConfidenceThreshold)
+            {
+                return false;
+            }
+
+            bool expiredWindow = state.LastSegmentEndTimestampMs > 0
+                && (segment.StartTimestampMs - state.LastSegmentEndTimestampMs > _options.SentenceWindowSilenceMs
+                    || segment.StartTimestampMs < state.LastSegmentEndTimestampMs);
+
+            bool localeOrLangChanged = state.SentenceTokens.Count > 0
+                && (!string.Equals(state.LastSourceLocale, sourceLocale.Code, StringComparison.Ordinal)
+                    || !string.Equals(state.LastTargetLanguage, normalizedTargetLang, StringComparison.Ordinal));
+
+            if (expiredWindow || localeOrLangChanged || state.SentenceTokens.Count >= _options.MaxTokensPerSentence)
+            {
+                state.SentenceTokens.Clear();
+            }
+
+            string provisionalTokenGloss = RuleBasedTextToGlossSynthesizer.ResolveTargetGloss(
+                classification.ConceptId,
+                sourceLocale);
+
+            state.SentenceTokens.Add(new GlossTokenInput(
+                ConceptId: classification.ConceptId,
+                Gloss: provisionalTokenGloss,
+                DirectionalVector: segment.DirectionalVerb.WireCode,
+                FacialExpressionHint: segment.FacialExpressionHint));
+
+            state.LastSegmentEndTimestampMs = segment.EndTimestampMs;
+            state.LastSourceLocale = sourceLocale.Code;
+            state.LastTargetLanguage = normalizedTargetLang;
+            sequenceId = ++state.NextSequenceId;
+            tokensSnapshot = [.. state.SentenceTokens];
         }
 
-        string provisionalGloss = RuleBasedTextToGlossSynthesizer.ResolveTargetGloss(
-            classification.ConceptId,
-            sourceLocale);
-
+        string combinedProvisionalGloss = string.Join(' ', tokensSnapshot.Select(static t => t.Gloss));
         string directionalCode = segment.DirectionalVerb.WireCode;
+        bool isLowConfidence = classification.Confidence < _options.LowConfidenceWarningThreshold;
+
         var provisional = new UnifiedTranslationResult
         {
             SessionId = frame.SessionId,
             TimestampMs = segment.EndTimestampMs,
             ConceptId = classification.ConceptId,
-            ProvisionalGloss = provisionalGloss,
+            ProvisionalGloss = combinedProvisionalGloss,
             RefinedSentence = null,
             SourceLanguage = sourceLocale.Code,
             TargetLanguage = normalizedTargetLang,
             DirectionalVector = directionalCode,
             Confidence = classification.Confidence,
             IsFinal = false,
+            SequenceId = sequenceId,
+            TokenCount = tokensSnapshot.Length,
+            IsLowConfidence = isLowConfidence,
         };
 
         var nlpRequest = new GlossToSentenceRequest(
-            Tokens:
-            [
-                new GlossTokenInput(
-                    ConceptId: classification.ConceptId,
-                    Gloss: provisionalGloss,
-                    DirectionalVector: directionalCode,
-                    FacialExpressionHint: segment.FacialExpressionHint),
-            ],
+            Tokens: tokensSnapshot,
             SourceSignLocale: sourceLocale.Code,
             TargetLanguage: normalizedTargetLang);
 
-        dispatch = new Via1SegmentDispatch(provisional, nlpRequest);
+        dispatch = new Via1SegmentDispatch(sequenceId, provisional, nlpRequest);
         return true;
     }
 
@@ -98,6 +185,51 @@ public sealed class Via1SessionCoordinator
         {
             _sessions.TryRemove(connectionId, out _);
         }
+    }
+
+    private static HolisticFramePayload ApplyOneEuroToWrists(
+        SessionState state,
+        HolisticFramePayload frame)
+    {
+        if (frame.PoseWorldLandmarks.Count < 17 * 3)
+        {
+            return frame;
+        }
+
+        float dt = 1f / 30f;
+        if (state.HasLastTimestamp && frame.TimestampMs > state.LastTimestampMs)
+        {
+            dt = Math.Clamp((frame.TimestampMs - state.LastTimestampMs) / 1000f, 1e-3f, 0.25f);
+        }
+        state.LastTimestampMs = frame.TimestampMs;
+        state.HasLastTimestamp = true;
+
+        int len = frame.PoseWorldLandmarks.Count;
+        float[] filteredPose = new float[len];
+        for (int i = 0; i < len; i++)
+        {
+            filteredPose[i] = frame.PoseWorldLandmarks[i];
+        }
+
+        FilterWristInArray(filteredPose, 15, state.LeftWristFilter, dt);
+        FilterWristInArray(filteredPose, 16, state.RightWristFilter, dt);
+
+        return frame with { PoseWorldLandmarks = filteredPose };
+    }
+
+    private static void FilterWristInArray(float[] pose, int landmarkIdx, OneEuroFilter3D filter, float dt)
+    {
+        int offset = landmarkIdx * 3;
+        Vector3 raw = new(pose[offset], pose[offset + 1], pose[offset + 2]);
+        if (!float.IsFinite(raw.X) || !float.IsFinite(raw.Y) || !float.IsFinite(raw.Z))
+        {
+            return;
+        }
+
+        Vector3 smoothed = filter.Filter(raw, dt);
+        pose[offset] = smoothed.X;
+        pose[offset + 1] = smoothed.Y;
+        pose[offset + 2] = smoothed.Z;
     }
 
     private static SignLocale ParseOrDefaultLocale(string? sourceLanguage)
@@ -117,11 +249,20 @@ public sealed class Via1SessionCoordinator
         }
     }
 
-    private sealed class SessionState
+    private sealed class SessionState(OneEuroFilterOptions? wristFilterOptions)
     {
+        public readonly OneEuroFilter3D LeftWristFilter = new(wristFilterOptions);
+        public readonly OneEuroFilter3D RightWristFilter = new(wristFilterOptions);
         public readonly KineticActionSpotter Spotter = new();
         public readonly float[] SequenceBuffer = new float[SignFeatureLayout.TotalFeatureCount];
+        public readonly List<GlossTokenInput> SentenceTokens = new(Via1SessionOptions.DefaultMaxTokensPerSentence);
         public readonly object SyncLock = new();
+
+        public bool HasLastTimestamp;
+        public long LastTimestampMs;
+        public long LastSegmentEndTimestampMs;
+        public string LastSourceLocale = SignLocale.LibrasBr;
+        public string LastTargetLanguage = "pt-BR";
+        public long NextSequenceId;
     }
 }
-

@@ -78,6 +78,12 @@
   }
 }
 
+.sb-result-chip-warn {
+  border-color: var(--sb-tutor-warn);
+  background-color: #2b2112;
+  color: var(--sb-text-primary);
+}
+
 .sb-via1-controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)) auto;

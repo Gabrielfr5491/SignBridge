@@ -1,4 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
+import { buildHttpError } from '../config/http-error.utils';
 import { TextToSignRequest, TextToSignResponse } from './text-to-sign.contracts';
 
 export type FetchFunction = typeof fetch;
@@ -30,15 +31,7 @@ export class TextToSignService {
     });
 
     if (!response.ok) {
-      let detail = '';
-      try {
-        detail = await response.text();
-      } catch {
-        detail = '';
-      }
-      throw new Error(
-        `Falha ao traduzir texto para sinais (HTTP ${response.status})${detail ? `: ${detail}` : ''}`,
-      );
+      throw await buildHttpError(response, 'Falha ao traduzir texto para sinais');
     }
 
     return (await response.json()) as TextToSignResponse;

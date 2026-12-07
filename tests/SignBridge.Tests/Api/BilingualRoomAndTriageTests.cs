@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Numerics;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 using SignBridge.Api.Room;
@@ -188,10 +189,45 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
         cmd!.TargetLanguage.Should().Be(SignLocale.AslUs);
         cmd.ConceptId.Should().Be("VERB_HELP");
         cmd.SubtitleText.Should().Be("HELP");
-        cmd.AnimationClipUrl.Should().Be("/api/clips/concepts/verb_help.glb");
+        cmd.AnimationClipUrl.Should().Be("/api/clips/concepts/verb_help.glb?locale=ASL-US");
         cmd.DirectionalVector.Should().Be(DirectionalVerbCodes.FirstToSecond);
         cmd.FaceBlendshapes.Should().HaveCount(52);
         cmd.FaceBlendshapes[43].Should().BeApproximately(0.85f, 1e-4f);
+    }
+
+    [Fact]
+    public async Task BilingualRoomHub_ThirdParticipantAboveTwoPeerCapacity_ShouldRejectGracefully()
+    {
+        string roomId = $"room-cap-{Guid.NewGuid():N}";
+        await using HubConnection peerA = CreateRoomConnection();
+        await using HubConnection peerB = CreateRoomConnection();
+        await using HubConnection peerC = CreateRoomConnection();
+
+        await Task.WhenAll(peerA.StartAsync(), peerB.StartAsync(), peerC.StartAsync());
+
+        await peerA.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "PeerA", SignLocale.LibrasBr);
+        await peerB.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "PeerB", SignLocale.AslUs);
+
+        Func<Task> thirdJoin = () => peerC.InvokeAsync<RoomJoinedDto>("JoinRoom", roomId, "PeerC", SignLocale.LibrasBr);
+        await thirdJoin.Should().ThrowAsync<HubException>().WithMessage("*maximum capacity*");
+    }
+
+    [Fact]
+    public void IceServerConfigurationProvider_WithSharedSecret_ShouldGenerateValidEphemeralHmacTurnCredentials()
+    {
+        DateTimeOffset fixedNow = new(2026, 12, 7, 15, 0, 0, TimeSpan.Zero);
+        (string username, string credential) = IceServerConfigurationProvider.GenerateEphemeralTurnCredentials(
+            "super-secret-coturn-key",
+            ttlSeconds: 600,
+            fixedNow);
+
+        string[] parts = username.Split(':');
+        parts.Should().HaveCount(2);
+        long.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture)
+            .Should().Be(fixedNow.ToUnixTimeSeconds() + 600);
+        parts[1].Length.Should().Be(16);
+        credential.Should().NotBeNullOrWhiteSpace();
+        Convert.FromBase64String(credential).Should().HaveCount(20);
     }
 
     [Fact]

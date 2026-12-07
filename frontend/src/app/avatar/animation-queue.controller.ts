@@ -37,9 +37,11 @@ export function expandPlaybackItemsToQueue(
   items: readonly TextToSignPlaybackItem[],
   apiBaseUrl: string,
   crossFadeSeconds = 0.22,
+  targetLocale?: string,
 ): QueuedClipItem[] {
   const queue: QueuedClipItem[] = [];
   let seq = 0;
+  const localeQuery = targetLocale ? `?locale=${encodeURIComponent(targetLocale)}` : '';
 
   for (const item of items) {
     if (!item.isFingerspelling && item.clipUrl) {
@@ -64,7 +66,8 @@ export function expandPlaybackItemsToQueue(
         continue;
       }
 
-      const clipPath = item.letterClipUrls[idx] ?? `/api/clips/letters/${ch.toLowerCase()}.glb`;
+      const clipPath =
+        item.letterClipUrls[idx] ?? `/api/clips/letters/${ch.toLowerCase()}.glb${localeQuery}`;
       queue.push({
         id: `clip-${seq++}-LETTER_${ch}`,
         label: `${asciiWord} · ${ch}`,

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   inject,
   InjectionToken,
   OnDestroy,
@@ -11,10 +12,13 @@ import {
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
+import { HolisticFramePayload } from '../contracts/holistic.contracts';
+import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import {
   buildSyntheticStudioFrames,
   displaceIndexFinger,
   TrainingConceptOption,
+  TrainingFrameInput,
   TrainingSampleSummary,
   TutorEvaluateResponse,
 } from './training.contracts';
@@ -47,8 +51,12 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
 })
 export class TrainingStudioComponent implements OnInit, OnDestroy {
   private readonly studioService = inject(TrainingStudioService);
+  private readonly captureService = inject(HolisticCaptureService);
   private readonly timingOptions = inject(TRAINING_TIMING_OPTIONS);
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
+  private readonly studioVideoRef = viewChild<ElementRef<HTMLVideoElement>>('studioVideo');
+
+  private readonly captureSession = this.captureService.createSession();
 
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly activeTab = signal<'record' | 'tutor'>('record');
@@ -71,6 +79,9 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly selectedConceptId = signal('VERB_HELP');
   readonly selectedLocale = signal('LIBRAS-BR');
 
+  readonly isCameraActive = this.captureSession.isStreaming;
+  readonly cameraWorkerStatus = this.captureSession.workerStatus;
+  readonly cameraStatusLabel = signal('Câmera desligada (modo offline/simulado disponível)');
   readonly countdownLabel = signal('Pronto para gravar (3s)');
   readonly isRecording = signal(false);
   readonly isUploading = signal(false);
@@ -87,7 +98,12 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly tutorLatencyMs = signal(0);
 
   private readonly pendingTimers = new Set<number>();
+  private readonly capturedStudioFrames: TrainingFrameInput[] = [];
+  private isCapturingRecordingFrames = false;
+  private lastTutorEvalAtMs = 0;
+  private tutorEvalInFlight = false;
   private destroyed = false;
+  private readonly sessionId = `studio-${Math.random().toString(36).slice(2, 10)}`;
 
   ngOnInit(): void {
     void this.loadCatalogAndReference();
@@ -95,6 +111,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.isCapturingRecordingFrames = false;
+    this.captureSession.stop(true);
     for (const id of this.pendingTimers) {
       window.clearTimeout(id);
     }
@@ -110,6 +128,34 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.activeTab.set(tab);
     if (tab === 'record' && typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
+    }
+  }
+
+  async toggleLiveCamera(): Promise<void> {
+    this.studioError.set(null);
+
+    if (this.isCameraActive()) {
+      this.isCapturingRecordingFrames = false;
+      this.captureSession.stop(true);
+      this.cameraStatusLabel.set('Câmera desligada');
+      return;
+    }
+
+    this.cameraStatusLabel.set('Iniciando câmera e MediaPipe local...');
+    const started = await this.captureSession.start({
+      videoElement: this.studioVideoRef()?.nativeElement ?? null,
+      audio: false,
+      sessionId: this.sessionId,
+      getSourceLanguage: () => this.selectedLocale(),
+      getIsMirrored: () => true,
+      onFrame: (payload) => this.handleLiveHolisticFrame(payload),
+      onStatusChange: (status) => {
+        this.cameraStatusLabel.set(`Câmera ativa · ${status}`);
+      },
+    });
+
+    if (!started) {
+      this.cameraStatusLabel.set(this.cameraWorkerStatus());
     }
   }
 
@@ -157,6 +203,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.studioError.set(null);
     this.deleteStatus.set(null);
     this.isRecording.set(true);
+    this.capturedStudioFrames.length = 0;
 
     try {
       for (const step of [3, 2, 1]) {
@@ -167,8 +214,14 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         }
       }
 
-      this.countdownLabel.set('Gravando landmarks (3s @ 30 FPS)...');
+      this.isCapturingRecordingFrames = this.isCameraActive();
+      this.countdownLabel.set(
+        this.isCameraActive()
+          ? 'Gravando landmarks reais da câmera (3s @ 30 FPS)...'
+          : 'Gravando landmarks (3s @ 30 FPS)...',
+      );
       await this.sleep(this.timingOptions.recordingDurationMs);
+      this.isCapturingRecordingFrames = false;
       if (this.destroyed) {
         return;
       }
@@ -177,7 +230,11 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       this.isUploading.set(true);
       this.countdownLabel.set('Gerando dataset e .glb validado...');
 
-      const frames = buildSyntheticStudioFrames(90, this.referenceLandmarks());
+      const frames =
+        this.capturedStudioFrames.length >= 2
+          ? [...this.capturedStudioFrames]
+          : buildSyntheticStudioFrames(90, this.referenceLandmarks());
+
       const created = await this.studioService.uploadSample(this.apiBaseUrl(), {
         participantId: this.participantId().trim(),
         conceptId: this.selectedConceptId(),
@@ -201,12 +258,15 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         ...current,
       ]);
 
-      this.countdownLabel.set(`Amostra salva e clipe '${created.sampleId}.glb' validado!`);
+      this.countdownLabel.set(
+        `Amostra salva (${created.frameCount} quadros) e clipe '${created.sampleId}.glb' validado!`,
+      );
       this.playStudioClip(created.sampleId, created.conceptId, created.locale, created.clipUrl);
     } catch (err: unknown) {
       this.studioError.set(err instanceof Error ? err.message : String(err));
       this.countdownLabel.set('Erro na gravação.');
     } finally {
+      this.isCapturingRecordingFrames = false;
       this.isRecording.set(false);
       this.isUploading.set(false);
     }
@@ -294,6 +354,47 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     await this.loadTutorReference();
   }
 
+  private handleLiveHolisticFrame(payload: HolisticFramePayload): void {
+    const hasPoseOrHands =
+      payload.poseWorldLandmarks.length >= 17 * 3 ||
+      payload.leftHandWorldLandmarks.length >= 63 ||
+      payload.rightHandWorldLandmarks.length >= 63;
+
+    if (
+      this.isCapturingRecordingFrames &&
+      hasPoseOrHands &&
+      this.capturedStudioFrames.length < 300
+    ) {
+      this.capturedStudioFrames.push({
+        timestampMs: payload.timestampMs,
+        poseWorldLandmarks: [...payload.poseWorldLandmarks],
+        leftHandWorldLandmarks: [...payload.leftHandWorldLandmarks],
+        rightHandWorldLandmarks: [...payload.rightHandWorldLandmarks],
+        faceBlendshapes: [...payload.faceBlendshapes],
+      });
+    }
+
+    if (this.activeTab() === 'tutor' && !this.tutorEvalInFlight) {
+      const now = performance.now();
+      if (now - this.lastTutorEvalAtMs < 250) {
+        return;
+      }
+
+      const preferredHand = this.isLeftHanded()
+        ? payload.leftHandWorldLandmarks.length >= 63
+          ? payload.leftHandWorldLandmarks
+          : payload.rightHandWorldLandmarks
+        : payload.rightHandWorldLandmarks.length >= 63
+          ? payload.rightHandWorldLandmarks
+          : payload.leftHandWorldLandmarks;
+
+      if (preferredHand.length >= 63) {
+        this.lastTutorEvalAtMs = now;
+        void this.evaluateStudentPose(preferredHand);
+      }
+    }
+  }
+
   private async refreshSamplesList(): Promise<void> {
     const pid = this.participantId().trim();
     if (!pid) {
@@ -333,6 +434,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.tutorEvalInFlight = true;
     const t0 = performance.now();
     try {
       const result = await this.studioService.evaluateTutorPose(this.apiBaseUrl(), {
@@ -347,6 +449,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
     } catch (err: unknown) {
       this.studioError.set(err instanceof Error ? err.message : String(err));
+    } finally {
+      this.tutorEvalInFlight = false;
     }
   }
 

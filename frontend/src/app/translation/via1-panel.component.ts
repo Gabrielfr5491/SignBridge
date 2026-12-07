@@ -125,6 +125,7 @@ export class Via1PanelComponent {
   readonly directionalVector = signal('NONE');
   readonly engine = signal('Aguardando reconhecimento');
   readonly stageStatus = signal('Inativo');
+  readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly presets = PRESET_SCENARIOS;
 
@@ -137,6 +138,7 @@ export class Via1PanelComponent {
 
       this.provisionalGloss.set(update.provisionalGloss);
       this.directionalVector.set(update.directionalVector ?? 'NONE');
+      this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
 
       if (!update.isFinal) {
         this.stageStatus.set('Provisório (SignalR)');

@@ -30,6 +30,9 @@ export interface UnifiedTranslationResult {
   directionalVector: string | null;
   confidence: number;
   isFinal: boolean;
+  sequenceId?: number;
+  tokenCount?: number;
+  isLowConfidence?: boolean;
 }
 
 export type WorkerOutboundMessage =

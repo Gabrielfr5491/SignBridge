@@ -46,3 +46,69 @@ jobs:
       - name: Production build
         run: npm run build
 
+  ml-python:
+    name: Python ML Pipeline & ONNX Parity Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: uv sync --frozen
+      - name: Run ML pipeline tests
+        run: uv run pytest tests/test_ml_pipeline.py
+
+  e2e-playwright:
+    name: Full-Stack Playwright E2E & WCAG 2.2 AA Audit
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.x'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - name: Download avatar & MediaPipe assets
+        run: bash ./scripts/download-assets.sh
+      - name: Install frontend dependencies & Playwright Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+      - name: Build API in Release
+        run: dotnet build src/SignBridge.Api/SignBridge.Api.csproj -c Release --nologo
+      - name: Start API and static frontend servers & run E2E suite
+        run: |
+          dotnet run --project src/SignBridge.Api/SignBridge.Api.csproj -c Release --no-build --no-launch-profile -- --urls http://127.0.0.1:5050 &
+          API_PID=$!
+          node frontend/e2e/serve-dist.mjs &
+          WEB_PID=$!
+          trap "kill $API_PID $WEB_PID 2>/dev/null || true" EXIT
+
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5050/health >/dev/null && curl -fsS http://127.0.0.1:4200 >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          npm --prefix frontend run test:e2e
+
+  docker-build:
+    name: Docker Image Verification (API & Frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API Docker image
+        run: docker build -f Dockerfile.api -t signbridge-api:ci .
+      - name: Build Frontend Docker image
+        run: docker build -f Dockerfile.frontend -t signbridge-frontend:ci .
