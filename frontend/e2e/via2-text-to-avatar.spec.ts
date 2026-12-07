@@ -21,17 +21,33 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
     const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
 
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
 
     await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
       timeout: 20_000,
     });
+    await expect(page.getByTestId('avatar-stage-state')).toHaveText('Aguardando frase');
+
+    // Formulário, avatar e legenda devem estar visíveis juntos acima da dobra no desktop
+    const inputBox = await page.getByTestId('via2-text-input').boundingBox();
+    const avatarBox = await page.getByTestId('avatar-ready').boundingBox();
+    const captionBox = await page.locator('[role="status"]').boundingBox();
+    expect(inputBox).not.toBeNull();
+    expect(avatarBox).not.toBeNull();
+    expect(captionBox).not.toBeNull();
+    if (inputBox && avatarBox && captionBox) {
+      expect(avatarBox.x).toBeGreaterThan(inputBox.x);
+      expect(captionBox.y).toBeGreaterThan(avatarBox.y);
+      expect(captionBox.y + captionBox.height).toBeLessThanOrEqual(820);
+    }
 
     await page.getByTestId('via2-text-input').fill('quero água');
     await page.getByTestId('via2-translate-btn').click();
 
     await expect(page.getByTestId('via2-gloss-list')).toContainText('QUERER', { timeout: 10_000 });
     await expect(page.getByTestId('via2-gloss-list')).toContainText('AGUA');
+    await expect(page.getByTestId('via2-gloss-list')).not.toContainText('PENDENTE_VALIDACAO');
 
     await expect
       .poll(

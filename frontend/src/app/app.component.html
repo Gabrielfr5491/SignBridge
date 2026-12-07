@@ -5,7 +5,7 @@
     <span class="sb-brand-mark" aria-hidden="true">SB</span>
     <div>
       <h1 class="sb-title">{{ title() }}</h1>
-      <p class="sb-subtitle">Intérprete 3D bidirecional · LIBRAS, ASL, Português e Inglês</p>
+      <p class="sb-subtitle">Tradução entre texto, voz e línguas de sinais</p>
     </div>
   </div>
 
@@ -43,35 +43,20 @@
   </nav>
 
   <div class="sb-header-status">
+    @if (activeRoute() === 'translator') {
+      <span class="sb-badge" data-testid="avatar-status-pill">{{ avatarHeaderLabel() }}</span>
+    }
+    <span class="sb-badge" data-testid="connection-status">{{ cameraStatusLabel() }}</span>
     <span class="sb-badge" data-testid="api-health-pill">
       @switch (apiHealth()) {
         @case ('ready') {
-          API Online
+          Serviço: Online
         }
         @case ('checking') {
-          Conectando API...
+          Serviço: Verificando...
         }
         @default {
-          API Hibernando
-        }
-      }
-    </span>
-    <span class="sb-badge" data-testid="connection-status">
-      @switch (connectionStatus()) {
-        @case ('connected') {
-          Conectado
-        }
-        @case ('connecting') {
-          Conectando...
-        }
-        @case ('reconnecting') {
-          Reconectando...
-        }
-        @case ('error') {
-          Erro de conexão
-        }
-        @default {
-          Desconectado
+          Serviço: Offline
         }
       }
     </span>
@@ -82,35 +67,52 @@
   <router-outlet />
 } @else {
   <main id="main-content" class="sb-main">
-    <div class="sb-studio-grid">
-      <div class="sb-stage-column">
-        <section class="sb-stage-wrapper" aria-label="Palco do avatar 3D">
-          <div class="sb-card-head">
-            <h2 class="sb-section-title">Intérprete 3D (LIBRAS / ASL)</h2>
-            <span class="sb-stage-hint">Arraste para girar · Role para zoom</span>
-          </div>
-          <sb-avatar-viewer
-            (fpsChanged)="onAvatarFpsChanged($event)"
-            (activeClipChanged)="onActiveClipChanged($event)"
-            (playedCountChanged)="onPlayedCountChanged($event)"
-          />
-        </section>
-
-        <section class="sb-captions" aria-label="Legendas acessíveis">
-          <span class="sb-caption-label">Legenda ao vivo</span>
-          <p role="status" aria-live="polite" class="sb-caption-text">
-            {{ subtitleText() }}
-          </p>
-        </section>
+    <div class="sb-mode-bar">
+      <div class="sb-segmented" role="tablist" aria-label="Direção da tradução">
+        <button
+          id="tab-text-to-sign"
+          type="button"
+          role="tab"
+          class="sb-segmented-btn"
+          data-testid="mode-text-to-sign"
+          [attr.aria-selected]="translatorMode() === 'text-to-sign'"
+          aria-controls="panel-text-to-sign"
+          (click)="setTranslatorMode('text-to-sign')"
+        >
+          Texto e voz → sinais
+        </button>
+        <button
+          id="tab-sign-to-text"
+          type="button"
+          role="tab"
+          class="sb-segmented-btn"
+          data-testid="mode-sign-to-text"
+          [attr.aria-selected]="translatorMode() === 'sign-to-text'"
+          aria-controls="panel-sign-to-text"
+          (click)="setTranslatorMode('sign-to-text')"
+        >
+          Sinais → texto e voz
+        </button>
       </div>
+    </div>
 
-      <div class="sb-work-column">
-        <section class="sb-card sb-via2-panel" aria-label="Via 2: Texto ou voz para avatar 3D">
+    <div
+      class="sb-translator-grid"
+      [class.sb-translator-grid-camera]="translatorMode() === 'sign-to-text'"
+    >
+      <div class="sb-input-column">
+        <section
+          id="panel-text-to-sign"
+          class="sb-card sb-input-card"
+          role="tabpanel"
+          aria-labelledby="tab-text-to-sign"
+          [hidden]="translatorMode() !== 'text-to-sign'"
+        >
           <div class="sb-card-head">
             <div>
-              <h2 class="sb-section-title">Via 2 — Texto ou Voz → Avatar 3D</h2>
+              <h2 class="sb-section-title">Texto e voz → sinais</h2>
               <p class="sb-section-hint">
-                Escreva ou dite uma frase para o avatar sinalizar com expressões faciais.
+                Escreva ou dite uma frase para acompanhar o intérprete 3D e a legenda.
               </p>
             </div>
           </div>
@@ -123,55 +125,57 @@
                 type="text"
                 class="sb-input"
                 data-testid="via2-text-input"
-                placeholder="Ex.: Olá, preciso de ajuda ou quero água Gabriel"
+                placeholder="Ex.: Quero água, por favor"
                 [value]="via2InputText()"
                 (input)="onVia2TextInput($event)"
               />
             </div>
 
-            <div class="sb-field">
-              <label class="sb-label" for="via2-source-lang">Idioma de entrada</label>
-              <select
-                id="via2-source-lang"
-                class="sb-select"
-                data-testid="via2-source-lang"
-                [value]="via2SourceLanguage()"
-                (change)="onVia2SourceLanguageChange($event)"
-              >
-                <option value="pt-BR">Português (PT-BR)</option>
-                <option value="en-US">Inglês (EN-US)</option>
-              </select>
+            <div class="sb-lang-row">
+              <div class="sb-field">
+                <label class="sb-label" for="via2-source-lang">Idioma da frase</label>
+                <select
+                  id="via2-source-lang"
+                  class="sb-select"
+                  data-testid="via2-source-lang"
+                  [value]="via2SourceLanguage()"
+                  (change)="onVia2SourceLanguageChange($event)"
+                >
+                  <option value="pt-BR">Português (PT-BR)</option>
+                  <option value="en-US">Inglês (EN-US)</option>
+                </select>
+              </div>
+
+              <div class="sb-field">
+                <label class="sb-label" for="via2-target-locale">Língua de sinais</label>
+                <select
+                  id="via2-target-locale"
+                  class="sb-select"
+                  data-testid="via2-target-locale"
+                  [value]="via2TargetLocale()"
+                  (change)="onVia2TargetLocaleChange($event)"
+                >
+                  <option value="LIBRAS-BR">LIBRAS (BR)</option>
+                  <option value="LIBRAS-BA">LIBRAS (BA)</option>
+                  <option value="LIBRAS-SP">LIBRAS (SP)</option>
+                  <option value="ASL-US">ASL (US)</option>
+                </select>
+              </div>
             </div>
 
-            <div class="sb-field">
-              <label class="sb-label" for="via2-target-locale">Sinais de destino</label>
-              <select
-                id="via2-target-locale"
-                class="sb-select"
-                data-testid="via2-target-locale"
-                [value]="via2TargetLocale()"
-                (change)="onVia2TargetLocaleChange($event)"
-              >
-                <option value="LIBRAS-BR">LIBRAS (BR)</option>
-                <option value="LIBRAS-BA">LIBRAS (BA)</option>
-                <option value="LIBRAS-SP">LIBRAS (SP)</option>
-                <option value="ASL-US">ASL (US)</option>
-              </select>
-            </div>
+            <button
+              type="submit"
+              class="sb-btn sb-btn-primary sb-cta-full"
+              data-testid="via2-translate-btn"
+              [disabled]="via2IsTranslating()"
+            >
+              {{ via2IsTranslating() ? 'Traduzindo...' : 'Sinalizar no avatar' }}
+            </button>
 
-            <div class="sb-via2-actions">
-              <button
-                type="submit"
-                class="sb-btn sb-btn-primary"
-                data-testid="via2-translate-btn"
-                [disabled]="via2IsTranslating()"
-              >
-                {{ via2IsTranslating() ? 'Traduzindo...' : 'Sinalizar no Avatar' }}
-              </button>
-
+            <div class="sb-secondary-actions">
               <button
                 type="button"
-                class="sb-btn"
+                class="sb-btn sb-btn-ghost"
                 data-testid="via2-voice-btn"
                 [disabled]="!speechRecognition.isSupported()"
                 [attr.aria-pressed]="speechRecognition.isListening()"
@@ -180,30 +184,22 @@
                 @if (!speechRecognition.isSupported()) {
                   Voz indisponível neste navegador
                 } @else if (speechRecognition.isListening()) {
-                  Parar Ditado
+                  Parar ditado
                 } @else {
-                  Falar (Voz)
+                  Ditar por voz
                 }
               </button>
 
               <button
                 type="button"
-                class="sb-btn"
+                class="sb-btn sb-btn-ghost"
                 data-testid="via2-stop-btn"
                 (click)="onStopAvatarSequence()"
               >
-                Interromper Fila
+                Parar
               </button>
             </div>
           </form>
-
-          <div class="sb-quick-phrases" role="group" aria-label="Frases rápidas">
-            @for (phrase of quickPhrases; track phrase) {
-              <button type="button" class="sb-quick-chip" (click)="playQuickPhrase(phrase)">
-                {{ phrase }}
-              </button>
-            }
-          </div>
 
           @if (via2Error(); as errMsg) {
             <p role="alert" class="sb-alert-error" data-testid="via2-error">{{ errMsg }}</p>
@@ -212,48 +208,69 @@
             <p role="alert" class="sb-alert-error">{{ voiceErr }}</p>
           }
 
-          <dl class="sb-via2-telemetry">
-            <div>
-              <dt>Motor de Glosa</dt>
-              <dd data-testid="via2-engine">{{ via2Engine() }}</dd>
-            </div>
-            <div>
-              <dt>Clipe em Execução</dt>
-              <dd data-testid="via2-active-item">{{ via2ActiveItem() }}</dd>
-            </div>
-            <div>
-              <dt>Clipes Reproduzidos / Fila</dt>
-              <dd>
-                <span data-testid="via2-played-count">{{ via2PlayedCount() }}</span> /
-                <span data-testid="via2-total-count">{{ via2TotalCount() }}</span>
-              </dd>
-            </div>
-          </dl>
-
-          @if (via2Items().length > 0) {
-            <ol class="sb-gloss-list" data-testid="via2-gloss-list">
-              @for (item of via2Items(); track $index) {
-                <li class="sb-gloss-chip" [class.sb-gloss-chip-fingerspell]="item.isFingerspelling">
-                  <span class="sb-gloss-word">{{ item.gloss }}</span>
-                  @if (item.isFingerspelling) {
-                    <span class="sb-gloss-tag">DATILOLOGIA</span>
-                  } @else if (item.directionalVector !== 'NONE') {
-                    <span class="sb-gloss-tag">{{ item.directionalVector }}</span>
-                  }
-                  <span class="sb-gloss-status">{{
-                    formatGlossStatus(item.validationStatus)
-                  }}</span>
-                </li>
+          <div class="sb-quick-block">
+            <span class="sb-label">Frases rápidas</span>
+            <div class="sb-quick-phrases" role="group" aria-label="Frases rápidas">
+              @for (phrase of quickPhrases; track phrase) {
+                <button type="button" class="sb-quick-chip" (click)="playQuickPhrase(phrase)">
+                  {{ phrase }}
+                </button>
               }
-            </ol>
-          } @else {
-            <p class="sb-empty-hint" data-testid="via2-gloss-list">
-              Escolha uma sugestão acima ou digite sua frase (ex.: "quero água Gabriel").
-            </p>
-          }
+            </div>
+          </div>
+
+          <div class="sb-sequence-block">
+            <span class="sb-label">Sequência de sinais</span>
+            @if (via2Items().length > 0) {
+              <ol class="sb-gloss-list" data-testid="via2-gloss-list">
+                @for (item of via2Items(); track $index) {
+                  <li
+                    class="sb-gloss-chip"
+                    [class.sb-gloss-chip-fingerspell]="item.isFingerspelling"
+                  >
+                    <span class="sb-gloss-word">{{ item.gloss }}</span>
+                    @if (item.isFingerspelling) {
+                      <span class="sb-gloss-tag">Soletrado</span>
+                    } @else if (formatDirectionLabel(item.directionalVector)) {
+                      <span class="sb-gloss-tag">{{
+                        formatDirectionLabel(item.directionalVector)
+                      }}</span>
+                    }
+                    <span class="sb-gloss-status">{{
+                      formatGlossStatus(item.validationStatus)
+                    }}</span>
+                  </li>
+                }
+              </ol>
+              @if (hasPendingValidation()) {
+                <p class="sb-validation-note" data-testid="via2-validation-note">
+                  Sequência gerada automaticamente e ainda em revisão por especialistas em sinais.
+                </p>
+              }
+            } @else {
+              <p class="sb-empty-hint" data-testid="via2-gloss-list">
+                Escolha uma sugestão acima ou digite sua frase para ver os sinais.
+              </p>
+            }
+          </div>
         </section>
 
-        <section class="sb-card sb-panel" aria-label="Captura de vídeo e reconhecimento Via 1">
+        <section
+          id="panel-sign-to-text"
+          class="sb-card sb-input-card"
+          role="tabpanel"
+          aria-labelledby="tab-sign-to-text"
+          [hidden]="translatorMode() !== 'sign-to-text'"
+        >
+          <div class="sb-card-head">
+            <div>
+              <h2 class="sb-section-title">Captura da câmera</h2>
+              <p class="sb-section-hint">
+                Enquadre tronco, mãos e rosto para reconhecer os sinais em tempo real.
+              </p>
+            </div>
+          </div>
+
           <div class="sb-video-box">
             <video
               #webcamVideo
@@ -266,100 +283,152 @@
             ></video>
             @if (!isStreaming()) {
               <div class="sb-video-overlay">
-                <p class="sb-video-overlay-title">Câmera em espera</p>
+                <p class="sb-video-overlay-title">Câmera desligada</p>
                 <p class="sb-video-overlay-sub">
-                  Clique em "Iniciar Câmera" para rastrear postura, mãos e expressões no navegador.
+                  Clique em "Iniciar câmera" para capturar seus sinais com privacidade no navegador.
                 </p>
               </div>
             }
           </div>
 
-          <div class="sb-controls">
+          <div class="sb-camera-actions">
             <button
               type="button"
-              class="sb-btn sb-btn-primary"
+              class="sb-btn sb-cta-full"
+              [class.sb-btn-primary]="!isStreaming()"
               data-testid="start-btn"
               [disabled]="isStreaming()"
               (click)="startPipeline()"
             >
-              Iniciar Câmera
+              {{ isStreaming() ? 'Câmera ativa' : 'Iniciar câmera' }}
             </button>
-            <button
-              type="button"
-              class="sb-btn"
-              data-testid="stop-btn"
-              [disabled]="!isStreaming()"
-              (click)="stopPipeline()"
-            >
-              Parar
-            </button>
-            <button
-              type="button"
-              class="sb-btn"
-              data-testid="pulse-btn"
-              (click)="onPulseLeftHand()"
-            >
-              Testar Mão Esquerda
-            </button>
-            <label class="sb-checkbox">
-              <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
-              Espelho selfie
-            </label>
+
+            <div class="sb-secondary-actions">
+              <button
+                type="button"
+                class="sb-btn sb-btn-ghost"
+                data-testid="stop-btn"
+                [disabled]="!isStreaming()"
+                (click)="stopPipeline()"
+              >
+                Parar câmera
+              </button>
+              <label class="sb-checkbox">
+                <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
+                Espelhar imagem
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sb-stage-column">
+        @if (translatorMode() === 'sign-to-text') {
+          <section
+            class="sb-card sb-camera-result-card"
+            aria-label="Resposta da tradução de sinais"
+          >
+            <sb-via1-panel
+              [apiBaseUrl]="apiBaseUrl()"
+              [liveUpdate]="latestVia1Update()"
+              (subtitleEmitted)="onVia1Subtitle($event)"
+              (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
+              (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
+              (presetTriggered)="onVia1PresetTriggered($event)"
+            />
+          </section>
+        }
+
+        <section class="sb-stage-wrapper" aria-label="Palco do avatar 3D e legenda">
+          <div class="sb-card-head">
+            <h2 class="sb-section-title">Intérprete 3D (LIBRAS / ASL)</h2>
+            <span class="sb-stage-hint">Arraste para girar · Role para aproximar</span>
           </div>
 
-          <sb-via1-panel
-            [apiBaseUrl]="apiBaseUrl()"
-            [liveUpdate]="latestVia1Update()"
-            (subtitleEmitted)="onVia1Subtitle($event)"
-            (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
-            (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
-            (presetTriggered)="onVia1PresetTriggered($event)"
+          <sb-avatar-viewer
+            [compact]="translatorMode() === 'sign-to-text'"
+            (fpsChanged)="onAvatarFpsChanged($event)"
+            (activeClipChanged)="onActiveClipChanged($event)"
+            (playedCountChanged)="onPlayedCountChanged($event)"
+            (stageStateChanged)="onAvatarStageStateChanged($event)"
           />
+
+          <div class="sb-captions" aria-label="Legenda ao vivo">
+            <span class="sb-caption-label">Legenda</span>
+            <p role="status" aria-live="polite" class="sb-caption-text">
+              {{ subtitleText() }}
+            </p>
+          </div>
         </section>
       </div>
     </div>
 
-    <section class="sb-card sb-diagnostics-strip" aria-label="Telemetria técnica em tempo real">
-      <h2 class="sb-section-title">Telemetria do Pipeline em Tempo Real</h2>
-      <dl class="sb-telemetry">
-        <div>
-          <dt>Worker MediaPipe</dt>
-          <dd data-testid="worker-status">{{ workerStatus() }}</dd>
+    <details class="sb-drawer" data-testid="diagnostics-drawer">
+      <summary class="sb-drawer-summary" data-testid="diagnostics-summary">
+        Diagnóstico técnico (FPS, MediaPipe, RTT e fila)
+      </summary>
+      <div class="sb-drawer-body sb-diagnostics-body">
+        <div class="sb-diag-actions">
+          <button type="button" class="sb-btn" data-testid="pulse-btn" (click)="onPulseLeftHand()">
+            Testar mão esquerda no avatar
+          </button>
         </div>
-        <div>
-          <dt>FPS Worker</dt>
-          <dd data-testid="worker-fps">{{ workerFps() }}</dd>
-        </div>
-        <div>
-          <dt>FPS Avatar</dt>
-          <dd data-testid="avatar-fps">{{ avatarFps() }}</dd>
-        </div>
-        <div>
-          <dt>SignalR RTT último / p50 / p95 (ms)</dt>
-          <dd>
-            <span data-testid="rtt-last-ms">{{ lastRttMs() }}</span> /
-            <span data-testid="rtt-p50-ms">{{ p50RttMs() }}</span> /
-            <span data-testid="rtt-p95-ms">{{ p95RttMs() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Pipeline E2E p50 / p95 (ms)</dt>
-          <dd>
-            <span data-testid="e2e-p50-ms">{{ e2eP50Ms() }}</span> /
-            <span data-testid="e2e-p95-ms">{{ e2eP95Ms() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Quadros no Avatar</dt>
-          <dd data-testid="avatar-frames-count">{{ framesReceivedByAvatar() }}</dd>
-        </div>
-        <div>
-          <dt>Mão Esquerda</dt>
-          <dd data-testid="left-hand-status">
-            {{ hasLeftHand() ? 'Detectada' : 'Aguardando mão esquerda' }}
-          </dd>
-        </div>
-      </dl>
-    </section>
+
+        <dl class="sb-telemetry">
+          <div>
+            <dt>Worker MediaPipe</dt>
+            <dd data-testid="worker-status">{{ workerStatus() }}</dd>
+          </div>
+          <div>
+            <dt>FPS Worker</dt>
+            <dd data-testid="worker-fps">{{ workerFps() }}</dd>
+          </div>
+          <div>
+            <dt>FPS Avatar</dt>
+            <dd data-testid="avatar-fps">{{ avatarFps() }}</dd>
+          </div>
+          <div>
+            <dt>SignalR RTT último / p50 / p95 (ms)</dt>
+            <dd>
+              <span data-testid="rtt-last-ms">{{ lastRttMs() }}</span> /
+              <span data-testid="rtt-p50-ms">{{ p50RttMs() }}</span> /
+              <span data-testid="rtt-p95-ms">{{ p95RttMs() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Pipeline E2E p50 / p95 (ms)</dt>
+            <dd>
+              <span data-testid="e2e-p50-ms">{{ e2eP50Ms() }}</span> /
+              <span data-testid="e2e-p95-ms">{{ e2eP95Ms() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Quadros no Avatar</dt>
+            <dd data-testid="avatar-frames-count">{{ framesReceivedByAvatar() }}</dd>
+          </div>
+          <div>
+            <dt>Mão Esquerda</dt>
+            <dd data-testid="left-hand-status">
+              {{ hasLeftHand() ? 'Detectada' : 'Aguardando mão esquerda' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Motor de Glosa</dt>
+            <dd data-testid="via2-engine">{{ via2Engine() }}</dd>
+          </div>
+          <div>
+            <dt>Clipe em Execução</dt>
+            <dd data-testid="via2-active-item">{{ via2ActiveItem() }}</dd>
+          </div>
+          <div>
+            <dt>Clipes Reproduzidos / Fila</dt>
+            <dd>
+              <span data-testid="via2-played-count">{{ via2PlayedCount() }}</span> /
+              <span data-testid="via2-total-count">{{ via2TotalCount() }}</span>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </details>
   </main>
 }

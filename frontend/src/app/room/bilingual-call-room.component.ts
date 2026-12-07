@@ -67,12 +67,27 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly ttsEnabled = signal(false);
 
   readonly subtitleText = signal(
-    'Entre na sala bilíngue para traduzir sinais LIBRAS ↔ ASL em tempo real com avatar 3D PiP.',
+    'Entre na sala bilíngue para traduzir sinais LIBRAS ↔ ASL em tempo real com avatar 3D.',
   );
   readonly pipPlayedCount = signal(0);
-  readonly statusMessage = signal('Pronto para ingressar na sala WebRTC / SignalR.');
+  readonly statusMessage = signal('Pronto para entrar na sala.');
+  readonly isAvatarExpanded = signal(false);
 
   readonly isJoined = computed(() => this.roomService.connectionStatus() === 'connected');
+  readonly roomStatusLabel = computed(() => {
+    switch (this.roomService.connectionStatus()) {
+      case 'connected':
+        return 'Sala: Conectada';
+      case 'connecting':
+        return 'Sala: Conectando...';
+      case 'reconnecting':
+        return 'Sala: Reconectando...';
+      case 'error':
+        return 'Sala: Erro de conexão';
+      default:
+        return 'Sala: Desconectada';
+    }
+  });
   readonly peerTargets = computed(() => {
     const selfId = this.roomService.selfConnectionId();
     return this.roomService.participants().filter((p) => p.connectionId !== selfId);
@@ -154,9 +169,14 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     this.speechSynthesis.setEnabled(next);
   }
 
+  toggleAvatarExpanded(): void {
+    this.isAvatarExpanded.update((current) => !current);
+    this.scheduleAvatarResize();
+  }
+
   async joinRoom(): Promise<void> {
     try {
-      this.statusMessage.set('Conectando ao hub /hubs/room (MessagePack)...');
+      this.statusMessage.set('Conectando à sala...');
       const joined = await this.roomService.joinRoom(
         this.apiBaseUrl(),
         this.roomIdInput(),
@@ -166,9 +186,16 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
       this.statusMessage.set(
         `Conectado à sala ${joined.roomId} (${joined.participants.length} participante(s)).`,
       );
+      this.scheduleAvatarResize();
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
-      this.statusMessage.set(`Falha ao ingressar na sala: ${reason}`);
+      this.statusMessage.set(`Não foi possível entrar na sala: ${reason}`);
+    }
+  }
+
+  private scheduleAvatarResize(): void {
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
     }
   }
 

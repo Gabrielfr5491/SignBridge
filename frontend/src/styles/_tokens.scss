@@ -1,16 +1,24 @@
 :root {
-  --sb-bg-canvas: #0d111a;
-  --sb-bg-surface: #151b28;
-  --sb-bg-elevated: #1d2538;
-  --sb-bg-subtle-accent: #132538;
-  --sb-border-subtle: #2b364f;
+  --sb-bg-canvas: #0b0f17;
+  --sb-bg-stage: #101726;
+  --sb-bg-surface: #141c2b;
+  --sb-bg-elevated: #1c2638;
+  --sb-bg-subtle-accent: #13283c;
+  --sb-border-subtle: #2a364f;
+  --sb-border-strong: #3b4d6e;
 
   --sb-text-primary: #f8fafc;
-  --sb-text-secondary: #b6c2d6;
+  --sb-text-secondary: #c0cce0;
 
   --sb-accent: #38bdf8;
-  --sb-accent-ink: #08111e;
+  --sb-accent-hover: #7dd3fc;
+  --sb-accent-ink: #06101d;
   --sb-focus-ring: #38bdf8;
+
+  --sb-state-idle: #94a3b8;
+  --sb-state-loading: #38bdf8;
+  --sb-state-playing: #34d399;
+  --sb-state-unavailable: #fca5a5;
 
   --sb-tutor-ok: #10b981;
   --sb-tutor-ok-text: #34d399;

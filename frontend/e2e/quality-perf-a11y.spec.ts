@@ -195,14 +195,49 @@ test.describe('Etapa 9: Qualidade, Desempenho em Dois Dispositivos e Auditoria W
         `Contrast violations em ${route}: ${JSON.stringify(semantic.contrastViolations)}`,
       ).toEqual([]);
 
-      // WCAG 2.2 AA 1.4.10 Reflow (390x844 mobile viewport sem rolagem horizontal)
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.waitForTimeout(150);
-      const overflowPx = await page.evaluate(
-        () => document.documentElement.scrollWidth - window.innerWidth,
-      );
-      expect(overflowPx, `Overflow horizontal em ${route} (390px)`).toBeLessThanOrEqual(1);
+      // WCAG 2.2 AA 1.4.10 Reflow em 390px, 360px e 360x480 (simulando teclado virtual aberto)
+      for (const vp of [
+        { width: 390, height: 844 },
+        { width: 360, height: 800 },
+        { width: 360, height: 480 },
+      ]) {
+        await page.setViewportSize(vp);
+        await page.waitForTimeout(150);
+        const overflowPx = await page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        );
+        expect(
+          overflowPx,
+          `Overflow horizontal em ${route} (${vp.width}x${vp.height})`,
+        ).toBeLessThanOrEqual(1);
+      }
     }
+
+    // Validar ordem 1-coluna e alvo de toque (>= 44px) no Tradutor em 360px
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+    await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
+      timeout: 15_000,
+    });
+    const mobileTouchOk = await page.evaluate(() => {
+      const btn = document.querySelector('[data-testid="via2-translate-btn"]') as HTMLElement;
+      const modeTab = document.querySelector('[data-testid="mode-text-to-sign"]') as HTMLElement;
+      const input = document.querySelector('[data-testid="via2-text-input"]') as HTMLElement;
+      const avatar = document.querySelector('[data-testid="avatar-ready"]') as HTMLElement;
+      return {
+        btnHeight: btn.getBoundingClientRect().height,
+        btnWidth: btn.getBoundingClientRect().width,
+        tabHeight: modeTab.getBoundingClientRect().height,
+        inputTop: input.getBoundingClientRect().top,
+        btnTop: btn.getBoundingClientRect().top,
+        avatarTop: avatar.getBoundingClientRect().top,
+      };
+    });
+    expect(mobileTouchOk.btnHeight).toBeGreaterThanOrEqual(44);
+    expect(mobileTouchOk.btnWidth).toBeGreaterThanOrEqual(300);
+    expect(mobileTouchOk.tabHeight).toBeGreaterThanOrEqual(44);
+    expect(mobileTouchOk.inputTop).toBeLessThan(mobileTouchOk.btnTop);
+    expect(mobileTouchOk.btnTop).toBeLessThan(mobileTouchOk.avatarTop);
 
     // Fluxo completo somente por teclado (Skip link + Tab + Enter entre rotas)
     await page.setViewportSize({ width: 1280, height: 800 });

@@ -91,9 +91,23 @@ describe('BilingualCallRoomComponent', () => {
       const joinBtn = fixture.nativeElement.querySelector(
         '[data-testid="room-join-btn"]',
       ) as HTMLButtonElement;
+      expect(fixture.nativeElement.querySelector('[data-testid="room-name-input"]')).not.toBeNull();
       joinBtn.click();
       await fixture.whenStable();
       fixture.detectChanges();
+
+      const expandBtn = fixture.nativeElement.querySelector(
+        '[data-testid="room-expand-avatar-btn"]',
+      ) as HTMLButtonElement;
+      expect(expandBtn.getAttribute('aria-pressed')).toBe('false');
+      expandBtn.click();
+      fixture.detectChanges();
+      expect(expandBtn.getAttribute('aria-pressed')).toBe('true');
+
+      const testDrawer = fixture.nativeElement.querySelector(
+        '[data-testid="room-test-drawer"]',
+      ) as HTMLDetailsElement;
+      expect(testDrawer.open).toBe(false);
 
       expect(mockRoomService.joinRoom).toHaveBeenCalled();
       expect(

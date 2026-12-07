@@ -1,76 +1,86 @@
 <main id="main-content" class="sb-room-layout">
-  <section class="sb-room-controls" aria-label="Configuração da sala bilíngue">
-    <h2 class="sb-section-title">Via 3 — Sala Bilíngue LIBRAS ↔ ASL (WebRTC + Avatar PiP)</h2>
+  @if (!isJoined()) {
+    <section class="sb-card sb-prejoin-card" aria-label="Entrar na sala bilíngue">
+      <div class="sb-prejoin-head">
+        <h2 class="sb-section-title">Sala Bilíngue LIBRAS ↔ ASL</h2>
+        <p class="sb-section-hint">
+          Informe seu nome, escolha a sala e sua língua de sinais para começar a chamada.
+        </p>
+      </div>
 
-    <div class="sb-room-form">
-      <label class="sb-field">
-        <span class="sb-label">Sala</span>
-        <input
-          type="text"
-          class="sb-input"
-          data-testid="room-id-input"
-          [value]="roomIdInput()"
-          (input)="onRoomIdInput($event)"
-        />
-      </label>
+      <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
+        <label class="sb-field">
+          <span class="sb-label">Seu nome</span>
+          <input
+            type="text"
+            class="sb-input"
+            data-testid="room-name-input"
+            placeholder="Ex.: Ana"
+            [value]="displayNameInput()"
+            (input)="onDisplayNameInput($event)"
+          />
+        </label>
 
-      <label class="sb-field">
-        <span class="sb-label">Participante</span>
-        <input
-          type="text"
-          class="sb-input"
-          data-testid="room-name-input"
-          [value]="displayNameInput()"
-          (input)="onDisplayNameInput($event)"
-        />
-      </label>
+        <label class="sb-field">
+          <span class="sb-label">Sala</span>
+          <input
+            type="text"
+            class="sb-input"
+            data-testid="room-id-input"
+            placeholder="Ex.: sala-01"
+            [value]="roomIdInput()"
+            (input)="onRoomIdInput($event)"
+          />
+        </label>
 
-      <label class="sb-field">
-        <span class="sb-label">Meu Idioma / Região</span>
-        <select
-          class="sb-select"
-          data-testid="room-locale-select"
-          [value]="selectedLocale()"
-          (change)="onLocaleChange($event)"
+        <label class="sb-field">
+          <span class="sb-label">Língua de sinais</span>
+          <select
+            class="sb-select"
+            data-testid="room-locale-select"
+            [value]="selectedLocale()"
+            (change)="onLocaleChange($event)"
+          >
+            <option value="LIBRAS-BR">LIBRAS (BR)</option>
+            <option value="LIBRAS-BA">LIBRAS (BA)</option>
+            <option value="LIBRAS-SP">LIBRAS (SP)</option>
+            <option value="ASL-US">ASL (US)</option>
+          </select>
+        </label>
+
+        <button type="submit" class="sb-btn sb-btn-primary sb-join-cta" data-testid="room-join-btn">
+          Entrar na sala
+        </button>
+      </form>
+
+      @if (roomService.connectionStatus() === 'error') {
+        <p class="sb-alert-error" role="alert">{{ statusMessage() }}</p>
+      }
+    </section>
+  }
+
+  <div class="sb-call-workspace" [hidden]="!isJoined()">
+    <section class="sb-card sb-call-bar" aria-label="Controles da chamada">
+      <div class="sb-call-bar-info">
+        <div>
+          <h2 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h2>
+          <p class="sb-section-hint">
+            {{ roomStatusLabel() }} · {{ roomService.participants().length }} participante(s)
+          </p>
+        </div>
+      </div>
+
+      <div class="sb-call-bar-actions">
+        <button
+          type="button"
+          class="sb-btn"
+          [class.sb-btn-primary]="roomService.webrtcState() === 'idle'"
+          data-testid="room-start-video-btn"
+          (click)="startWebRtcVideo()"
         >
-          <option value="LIBRAS-BR">LIBRAS-BR (Padrão)</option>
-          <option value="LIBRAS-BA">LIBRAS-BA (Bahia)</option>
-          <option value="LIBRAS-SP">LIBRAS-SP (São Paulo)</option>
-          <option value="ASL-US">ASL-US (English Sign)</option>
-        </select>
-      </label>
+          {{ roomService.webrtcState() === 'idle' ? 'Iniciar vídeo' : 'Vídeo ativo' }}
+        </button>
 
-      <div class="sb-btn-row">
-        @if (!isJoined()) {
-          <button
-            type="button"
-            class="sb-btn sb-btn-primary"
-            data-testid="room-join-btn"
-            (click)="joinRoom()"
-          >
-            Entrar na Sala
-          </button>
-        } @else {
-          <button type="button" class="sb-btn" data-testid="room-leave-btn" (click)="leaveRoom()">
-            Sair da Sala
-          </button>
-          <button
-            type="button"
-            class="sb-btn sb-btn-primary"
-            data-testid="room-start-video-btn"
-            (click)="startWebRtcVideo()"
-          >
-            Iniciar Vídeo WebRTC
-          </button>
-          <button
-            type="button"
-            class="sb-btn"
-            data-testid="room-simulate-turn-fail-btn"
-            (click)="simulateTurnFailure()"
-          >
-            Simular Falha TURN
-          </button>
-        }
         <label class="sb-checkbox">
           <input
             type="checkbox"
@@ -78,170 +88,221 @@
             [checked]="ttsEnabled()"
             (change)="toggleTts()"
           />
-          <span>Ler legendas em voz (TTS)</span>
+          <span>Ler legendas em voz</span>
         </label>
-      </div>
-    </div>
 
-    <dl class="sb-room-telemetry">
-      <div>
-        <dt>Hub Sala (/hubs/room)</dt>
-        <dd data-testid="room-connection-status">{{ roomService.connectionStatus() }}</dd>
+        <button
+          type="button"
+          class="sb-btn sb-btn-ghost"
+          data-testid="room-leave-btn"
+          (click)="leaveRoom()"
+        >
+          Sair da sala
+        </button>
       </div>
-      <div>
-        <dt>Estado WebRTC</dt>
-        <dd data-testid="room-webrtc-state">{{ roomService.webrtcState() }}</dd>
-      </div>
-      <div>
-        <dt>Participantes</dt>
-        <dd data-testid="room-participants-count">{{ roomService.participants().length }}</dd>
-      </div>
-      <div>
-        <dt>Latência Pivô (LIBRAS ↔ ASL)</dt>
-        <dd data-testid="room-pivot-latency-ms">{{ roomService.lastPivotLatencyMs() }}</dd>
-      </div>
-      <div>
-        <dt>Pico Blendshape Facial</dt>
-        <dd data-testid="room-live-blendshape-peak">{{ roomService.liveBlendshapePeak() }}</dd>
-      </div>
-      <div>
-        <dt>Clipes Reproduzidos PiP</dt>
-        <dd data-testid="room-pip-played-count">{{ pipPlayedCount() }}</dd>
-      </div>
-    </dl>
+    </section>
 
     @if (roomService.degradationReason(); as reason) {
       <p class="sb-degradation-banner" role="status" data-testid="room-degradation-banner">
         {{ reason }}
       </p>
     }
-  </section>
 
-  <section class="sb-call-stage-card" aria-label="Chamada WebRTC e Avatar PiP">
-    <div class="sb-call-stage">
-      @if (
-        roomService.webrtcState() === 'idle' ||
-        roomService.webrtcState() === 'degraded-subtitles-only'
-      ) {
-        <div class="sb-call-placeholder">
-          <p class="sb-call-placeholder-title">
-            {{
-              roomService.webrtcState() === 'degraded-subtitles-only'
-                ? 'Modo legendas + Avatar 3D PiP ativo'
-                : 'Sala bilíngue pronta para sinais e chamada de vídeo P2P'
-            }}
-          </p>
-          <p class="sb-call-placeholder-sub">
-            Entre na sala acima e envie sinais pelo Pivô Semântico ou inicie o vídeo WebRTC.
-          </p>
-        </div>
-      }
-      <video
-        #remoteVideo
-        autoplay
-        playsinline
-        class="sb-remote-video"
-        aria-label="Vídeo remoto P2P"
-      ></video>
-      <video
-        #localVideo
-        autoplay
-        playsinline
-        muted
-        class="sb-local-video"
-        aria-label="Prévia da câmera local"
-      ></video>
-
-      <div
-        class="sb-pip-frame"
-        role="region"
-        aria-label="Avatar 3D intérprete em Picture-in-Picture"
-      >
-        <span class="sb-pip-badge">Avatar PiP · Expressões ARKit 52</span>
-        <sb-avatar-viewer [compact]="true" (playedCountChanged)="onPipPlayedCountChanged($event)" />
-      </div>
-    </div>
-
-    <div class="sb-caption-box" role="status" aria-live="polite" data-testid="room-subtitle">
-      {{ subtitleText() }}
-    </div>
-  </section>
-
-  <section class="sb-sign-dispatch-card" aria-label="Envio rápido de sinal com expressões faciais">
-    <h3 class="sb-subsection-title">Envio Bilíngue Direto pelo Pivô Semântico (Zero-LLM)</h3>
-    <div class="sb-room-form">
-      <label class="sb-field">
-        <span class="sb-label">Conceito</span>
-        <select
-          class="sb-select"
-          data-testid="room-concept-select"
-          [value]="selectedConceptId()"
-          (change)="onConceptChange($event)"
-        >
-          @for (opt of conceptOptions; track opt.conceptId) {
-            <option [value]="opt.conceptId">{{ opt.label }}</option>
+    <section class="sb-card sb-call-stage-card" aria-label="Chamada de vídeo, avatar e legenda">
+      <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
+        <div class="sb-video-stage">
+          @if (
+            roomService.webrtcState() === 'idle' ||
+            roomService.webrtcState() === 'degraded-subtitles-only'
+          ) {
+            <div class="sb-call-placeholder">
+              <p class="sb-call-placeholder-title">
+                {{
+                  roomService.webrtcState() === 'degraded-subtitles-only'
+                    ? 'Modo legendas e avatar 3D ativo'
+                    : 'Chamada pronta · inicie o vídeo quando quiser'
+                }}
+              </p>
+              <p class="sb-call-placeholder-sub">
+                As legendas e o intérprete 3D continuam ativos mesmo sem câmera conectada.
+              </p>
+            </div>
           }
-        </select>
-      </label>
+          <video
+            #remoteVideo
+            autoplay
+            playsinline
+            class="sb-remote-video"
+            aria-label="Vídeo do outro participante"
+          ></video>
+          <video
+            #localVideo
+            autoplay
+            playsinline
+            muted
+            class="sb-local-video"
+            aria-label="Prévia da sua câmera"
+          ></video>
+        </div>
 
-      <label class="sb-field">
-        <span class="sb-label">Vetores Direcionais</span>
-        <select
-          class="sb-select"
-          data-testid="room-direction-select"
-          [value]="selectedDirection()"
-          (change)="onDirectionChange($event)"
+        <div
+          class="sb-pip-frame"
+          [class.sb-pip-expanded]="isAvatarExpanded()"
+          role="region"
+          aria-label="Intérprete 3D da chamada"
         >
-          <option value="1S_TO_2S">1S_TO_2S (Eu → Você)</option>
-          <option value="2S_TO_1S">2S_TO_1S (Você → Eu)</option>
-          <option value="NONE">NONE (Sem direção)</option>
-        </select>
-      </label>
-
-      <label class="sb-field">
-        <span class="sb-label">Expressão Facial Live (52 Blendshapes)</span>
-        <select
-          class="sb-select"
-          data-testid="room-expression-select"
-          [value]="selectedExpression()"
-          (change)="onExpressionChange($event)"
-        >
-          <option value="question">Pergunta (Sobrancelhas elevadas)</option>
-          <option value="emphasis">Ênfase afirmativa</option>
-          <option value="pain">Expressão de dor</option>
-          <option value="neutral">Neutra</option>
-        </select>
-      </label>
-
-      <div class="sb-btn-row">
-        <button
-          type="button"
-          class="sb-btn sb-btn-primary"
-          data-testid="room-send-sign-btn"
-          [disabled]="!isJoined()"
-          (click)="dispatchConceptSign()"
-        >
-          Enviar Sinal no Pivô
-        </button>
-        <button
-          type="button"
-          class="sb-btn"
-          data-testid="room-send-blendshapes-btn"
-          [disabled]="!isJoined()"
-          (click)="dispatchLiveBlendshapes()"
-        >
-          Transmitir Blendshapes (LGPD)
-        </button>
+          <div class="sb-pip-header">
+            <span class="sb-pip-badge">Intérprete 3D</span>
+            <button
+              type="button"
+              class="sb-pip-expand-btn"
+              data-testid="room-expand-avatar-btn"
+              [attr.aria-pressed]="isAvatarExpanded()"
+              (click)="toggleAvatarExpanded()"
+            >
+              {{ isAvatarExpanded() ? 'Reduzir avatar' : 'Ampliar avatar' }}
+            </button>
+          </div>
+          <sb-avatar-viewer
+            [compact]="!isAvatarExpanded()"
+            [focusFraming]="isAvatarExpanded() ? 'hands-face' : 'default'"
+            (playedCountChanged)="onPipPlayedCountChanged($event)"
+          />
+        </div>
       </div>
-    </div>
 
-    <p class="sb-status-line" role="status" data-testid="room-status-message">
-      {{ statusMessage() }}
-    </p>
-  </section>
+      <div class="sb-caption-box" role="status" aria-live="polite" data-testid="room-subtitle">
+        <span class="sb-caption-label">Legenda da chamada</span>
+        <p class="sb-caption-value">{{ subtitleText() }}</p>
+      </div>
+    </section>
 
-  <sb-medical-triage-panel
-    [apiBaseUrl]="apiBaseUrl()"
-    [liveAlert]="roomService.latestTriageAlert()"
-  />
+    <details class="sb-drawer" data-testid="room-test-drawer">
+      <summary class="sb-drawer-summary" data-testid="room-test-drawer-summary">
+        Testes de sinal, expressão facial e métricas da sala
+      </summary>
+      <div class="sb-drawer-body sb-room-secondary-body">
+        <div class="sb-room-form">
+          <label class="sb-field">
+            <span class="sb-label">Conceito</span>
+            <select
+              class="sb-select"
+              data-testid="room-concept-select"
+              [value]="selectedConceptId()"
+              (change)="onConceptChange($event)"
+            >
+              @for (opt of conceptOptions; track opt.conceptId) {
+                <option [value]="opt.conceptId">{{ opt.label }}</option>
+              }
+            </select>
+          </label>
+
+          <label class="sb-field">
+            <span class="sb-label">Direção</span>
+            <select
+              class="sb-select"
+              data-testid="room-direction-select"
+              [value]="selectedDirection()"
+              (change)="onDirectionChange($event)"
+            >
+              <option value="1S_TO_2S">Eu → Você</option>
+              <option value="2S_TO_1S">Você → Eu</option>
+              <option value="NONE">Sem direção</option>
+            </select>
+          </label>
+
+          <label class="sb-field">
+            <span class="sb-label">Expressão facial</span>
+            <select
+              class="sb-select"
+              data-testid="room-expression-select"
+              [value]="selectedExpression()"
+              (change)="onExpressionChange($event)"
+            >
+              <option value="question">Pergunta (sobrancelhas elevadas)</option>
+              <option value="emphasis">Ênfase afirmativa</option>
+              <option value="pain">Expressão de dor</option>
+              <option value="neutral">Neutra</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="sb-btn-row">
+          <button
+            type="button"
+            class="sb-btn"
+            data-testid="room-send-sign-btn"
+            [disabled]="!isJoined()"
+            (click)="dispatchConceptSign()"
+          >
+            Enviar sinal de teste
+          </button>
+          <button
+            type="button"
+            class="sb-btn"
+            data-testid="room-send-blendshapes-btn"
+            [disabled]="!isJoined()"
+            (click)="dispatchLiveBlendshapes()"
+          >
+            Testar expressão facial
+          </button>
+          <button
+            type="button"
+            class="sb-btn"
+            data-testid="room-simulate-turn-fail-btn"
+            (click)="simulateTurnFailure()"
+          >
+            Simular falha de rede (TURN)
+          </button>
+        </div>
+
+        <p class="sb-status-line" role="status" data-testid="room-status-message">
+          {{ statusMessage() }}
+        </p>
+
+        <dl class="sb-room-telemetry">
+          <div>
+            <dt>Conexão da sala</dt>
+            <dd data-testid="room-connection-status">{{ roomService.connectionStatus() }}</dd>
+          </div>
+          <div>
+            <dt>Estado do vídeo</dt>
+            <dd data-testid="room-webrtc-state">{{ roomService.webrtcState() }}</dd>
+          </div>
+          <div>
+            <dt>Participantes</dt>
+            <dd data-testid="room-participants-count">{{ roomService.participants().length }}</dd>
+          </div>
+          <div>
+            <dt>Latência tradução (ms)</dt>
+            <dd data-testid="room-pivot-latency-ms">{{ roomService.lastPivotLatencyMs() }}</dd>
+          </div>
+          <div>
+            <dt>Pico expressão facial</dt>
+            <dd data-testid="room-live-blendshape-peak">{{ roomService.liveBlendshapePeak() }}</dd>
+          </div>
+          <div>
+            <dt>Clipes reproduzidos</dt>
+            <dd data-testid="room-pip-played-count">{{ pipPlayedCount() }}</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+
+    <details
+      class="sb-drawer"
+      data-testid="room-triage-drawer"
+      [open]="!!roomService.latestTriageAlert()"
+    >
+      <summary class="sb-drawer-summary" data-testid="room-triage-drawer-summary">
+        Assistência clínica à comunicação (opcional)
+      </summary>
+      <div class="sb-drawer-body">
+        <sb-medical-triage-panel
+          [apiBaseUrl]="apiBaseUrl()"
+          [liveAlert]="roomService.latestTriageAlert()"
+        />
+      </div>
+    </details>
+  </div>
 </main>

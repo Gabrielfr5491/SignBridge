@@ -40,8 +40,20 @@ test.describe('Etapa 8: Via 3 LIBRAS <-> ASL, Sala WebRTC PiP e Assistência à 
       timeout: 20_000,
     });
 
+    await expect(pageA.getByTestId('room-name-input')).toBeVisible();
+    await expect(pageA.getByTestId('room-expand-avatar-btn')).toBeHidden();
+
     await pageA.getByTestId('room-join-btn').click();
     await pageB.getByTestId('room-join-btn').click();
+
+    await pageB.getByTestId('room-expand-avatar-btn').click();
+    await expect(pageB.getByTestId('room-expand-avatar-btn')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    await pageA.getByTestId('room-test-drawer-summary').click();
+    await pageB.getByTestId('room-test-drawer-summary').click();
 
     await expect(pageA.getByTestId('room-connection-status')).toHaveText('connected', {
       timeout: 10_000,
@@ -98,7 +110,8 @@ test.describe('Etapa 8: Via 3 LIBRAS <-> ASL, Sala WebRTC PiP e Assistência à 
     await pageA.getByTestId('room-send-sign-btn').click();
     await expect(pageB.getByTestId('room-subtitle')).toContainText('WATER', { timeout: 5_000 });
 
-    // Painel médico: aviso não-diagnóstico, portão LGPD e confirmação humana obrigatória
+    // Painel médico recolhido por padrão: abrir gaveta opcional para validação
+    await pageB.getByTestId('room-triage-drawer-summary').click();
     await expect(pageB.getByTestId('triage-disclaimer')).toContainText('não realiza diagnóstico');
     await expect(pageB.getByTestId('triage-demo-left-chest')).toBeDisabled();
 

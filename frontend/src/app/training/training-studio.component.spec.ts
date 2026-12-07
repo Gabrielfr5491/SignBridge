@@ -111,6 +111,14 @@ describe('TrainingStudioComponent', () => {
         '[data-testid="training-record-btn"]',
       ) as HTMLButtonElement;
       expect(recordBtn.disabled).toBe(true);
+      expect(el.querySelector('[data-testid="training-lock-reason"]')?.textContent).toContain(
+        'Confirmar consentimento',
+      );
+
+      const testModeDrawer = el.querySelector(
+        '[data-testid="tutor-test-mode"]',
+      ) as HTMLDetailsElement;
+      expect(testModeDrawer.open).toBe(false);
 
       const checkbox = el.querySelector(
         '[data-testid="training-consent-checkbox"]',

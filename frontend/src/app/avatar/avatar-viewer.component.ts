@@ -2,6 +2,8 @@ import {
   AfterViewInit,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  effect,
   ElementRef,
   inject,
   input,
@@ -29,6 +31,9 @@ import {
   solveLimbQuaternions,
 } from './left-hand-kinematics';
 
+export type AvatarStageState = 'loading' | 'idle' | 'playing' | 'unavailable';
+export type AvatarFramingMode = 'default' | 'hands-face';
+
 @Component({
   selector: 'sb-avatar-viewer',
   standalone: true,
@@ -36,29 +41,60 @@ import {
     <div
       class="sb-avatar-host"
       [class.sb-avatar-compact]="compact()"
+      [class.sb-avatar-playing]="stageState() === 'playing'"
+      [class.sb-avatar-unavailable]="stageState() === 'unavailable'"
       data-testid="avatar-ready"
       [attr.data-ready]="isReady() ? 'true' : 'false'"
+      [attr.data-stage-state]="stageState()"
       [attr.data-blendshape-peak]="activeBlendshapePeak()"
     >
       <div
         #canvasHost
         class="sb-canvas-host"
         role="img"
-        aria-label="Renderização 3D do avatar"
+        aria-label="Renderização 3D do avatar intérprete"
       ></div>
-      @if (activeClipLabel(); as activeLabel) {
-        <div class="sb-clip-pill" aria-hidden="true">Sinalizando: {{ activeLabel }}</div>
-      }
-      @if (!compact()) {
-        <button
-          type="button"
-          class="sb-camera-reset-btn"
-          aria-label="Centralizar câmera 3D"
-          (click)="resetCamera()"
+
+      <div class="sb-stage-top-bar">
+        <span
+          class="sb-stage-pill"
+          [class.sb-stage-pill-playing]="stageState() === 'playing'"
+          [class.sb-stage-pill-loading]="stageState() === 'loading'"
+          [class.sb-stage-pill-unavailable]="stageState() === 'unavailable'"
+          data-testid="avatar-stage-state"
         >
-          Centralizar câmera
-        </button>
+          {{ stageStateBadgeText() }}
+        </span>
+
+        @if (stageState() === 'playing' && totalQueuedClips() > 0) {
+          <span class="sb-queue-pill" data-testid="avatar-queue-progress">
+            {{ displayQueueStep() }}/{{ totalQueuedClips() }}
+          </span>
+        }
+      </div>
+
+      @if (!compact() && (stageState() === 'idle' || stageState() === 'playing')) {
+        <div class="sb-stage-actions">
+          <button
+            type="button"
+            class="sb-stage-tool-btn"
+            data-testid="avatar-focus-toggle"
+            [attr.aria-pressed]="activeFraming() === 'hands-face'"
+            (click)="toggleFocusFraming()"
+          >
+            {{ activeFraming() === 'hands-face' ? 'Visão ampla' : 'Foco: mãos e rosto' }}
+          </button>
+          <button
+            type="button"
+            class="sb-stage-tool-btn"
+            aria-label="Centralizar câmera 3D"
+            (click)="resetCamera()"
+          >
+            Centralizar
+          </button>
+        </div>
       }
+
       @if (playbackError(); as errMsg) {
         <div class="sb-playback-error" role="alert">
           <span>{{ errMsg }}</span>
@@ -67,8 +103,57 @@ import {
           </button>
         </div>
       }
-      @if (!isReady()) {
-        <p class="sb-loading-overlay">Carregando avatar 3D...</p>
+
+      @if (stageState() === 'loading') {
+        <div class="sb-stage-overlay sb-loading-overlay" data-testid="avatar-loading-overlay">
+          <div class="sb-skeleton-silhouette" aria-hidden="true"></div>
+          <p class="sb-overlay-title">Carregando avatar...</p>
+          <p class="sb-overlay-sub">Preparando o intérprete 3D no navegador</p>
+        </div>
+      }
+
+      @if (stageState() === 'unavailable') {
+        <div
+          class="sb-stage-overlay sb-unavailable-overlay"
+          role="region"
+          aria-label="Aviso de avatar indisponível"
+          data-testid="avatar-unavailable-overlay"
+        >
+          <svg
+            class="sb-unavailable-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="8" r="4" />
+            <path d="M5 20a7 7 0 0 1 14 0" />
+            <path d="M4 4l16 16" />
+          </svg>
+          <p class="sb-overlay-title">Avatar indisponível</p>
+          <p class="sb-overlay-sub">
+            {{
+              unavailableReason() ??
+                'Não foi possível iniciar a visualização 3D neste navegador ou dispositivo.'
+            }}
+          </p>
+          @if (activeClipLabel(); as fallbackLabel) {
+            <p class="sb-unavailable-gloss" data-testid="avatar-unavailable-gloss">
+              Sinal atual na legenda: <strong>{{ fallbackLabel }}</strong>
+            </p>
+          }
+          @if (canRetryLoad()) {
+            <button
+              type="button"
+              class="sb-btn sb-retry-btn"
+              data-testid="avatar-retry-btn"
+              (click)="retryLoadAvatar()"
+            >
+              Tentar carregar novamente
+            </button>
+          }
+        </div>
       }
     </div>
   `,
@@ -77,14 +162,24 @@ import {
       .sb-avatar-host {
         position: relative;
         width: 100%;
-        height: 460px;
-        background-color: #111522;
+        height: clamp(360px, 52vh, 520px);
+        background-color: var(--sb-bg-stage);
+        border: 1px solid var(--sb-border-subtle);
         border-radius: var(--sb-radius-md);
         overflow: hidden;
+        transition: border-color 180ms ease;
+      }
+
+      .sb-avatar-playing {
+        border-color: var(--sb-state-playing);
+      }
+
+      .sb-avatar-unavailable {
+        border-color: var(--sb-border-strong);
       }
 
       .sb-avatar-compact {
-        height: 210px;
+        height: 220px;
       }
 
       .sb-canvas-host {
@@ -93,40 +188,69 @@ import {
         overflow: hidden;
       }
 
-      .sb-clip-pill {
+      .sb-stage-top-bar {
         position: absolute;
         left: 12px;
-        bottom: 12px;
-        padding: 6px 12px;
-        border-radius: 999px;
-        border: 1px solid var(--sb-border-subtle);
-        background-color: #0f111a;
-        color: var(--sb-accent);
-        font-size: 0.8125rem;
-        font-weight: 600;
+        right: 12px;
+        top: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         pointer-events: none;
+        z-index: 2;
       }
 
-      .sb-camera-reset-btn {
+      .sb-stage-pill,
+      .sb-queue-pill {
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--sb-border-subtle);
+        background-color: #0b0f17;
+        color: var(--sb-text-secondary);
+        font-size: 0.75rem;
+        font-weight: 700;
+      }
+
+      .sb-stage-pill-playing {
+        border-color: var(--sb-state-playing);
+        color: var(--sb-state-playing);
+      }
+
+      .sb-stage-pill-loading {
+        border-color: var(--sb-state-loading);
+        color: var(--sb-state-loading);
+      }
+
+      .sb-stage-pill-unavailable {
+        border-color: var(--sb-state-unavailable);
+        color: var(--sb-state-unavailable);
+      }
+
+      .sb-stage-actions {
         position: absolute;
         right: 12px;
         bottom: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        z-index: 2;
+      }
+
+      .sb-stage-tool-btn {
+        min-height: 36px;
         padding: 6px 12px;
         border-radius: 999px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #181b28;
+        background-color: #141c2b;
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
         cursor: pointer;
 
         &:hover {
-          border-color: var(--sb-accent);
-        }
-
-        &:focus-visible {
-          outline: 2px solid var(--sb-accent);
-          outline-offset: 2px;
+          border-color: var(--sb-border-strong);
+          background-color: #1c2638;
         }
       }
 
@@ -134,7 +258,8 @@ import {
         position: absolute;
         left: 12px;
         right: 12px;
-        top: 12px;
+        top: 48px;
+        z-index: 4;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -148,24 +273,83 @@ import {
       }
 
       .sb-error-dismiss {
+        min-height: 32px;
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #181b28;
+        background-color: #1c2638;
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
         cursor: pointer;
       }
 
-      .sb-loading-overlay {
+      .sb-stage-overlay {
         position: absolute;
         inset: 0;
-        display: grid;
-        place-items: center;
-        margin: 0;
+        z-index: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        gap: 8px;
+        padding: 24px;
+        background-color: #111827;
+      }
+
+      .sb-skeleton-silhouette {
+        width: 72px;
+        height: 72px;
+        border-radius: 999px;
+        border: 2px solid var(--sb-border-strong);
+        background-color: #1c2638;
+      }
+
+      .sb-unavailable-icon {
+        width: 40px;
+        height: 40px;
         color: var(--sb-text-secondary);
-        background-color: #151927;
+      }
+
+      .sb-overlay-title {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--sb-text-primary);
+      }
+
+      .sb-overlay-sub {
+        margin: 0;
+        max-width: 38ch;
+        font-size: 0.875rem;
+        color: var(--sb-text-secondary);
+      }
+
+      .sb-unavailable-gloss {
+        margin: 4px 0 0;
+        padding: 6px 12px;
+        border-radius: 8px;
+        border: 1px solid var(--sb-border-subtle);
+        background-color: #1c2638;
+        color: var(--sb-text-primary);
+        font-size: 0.875rem;
+      }
+
+      .sb-retry-btn {
+        margin-top: 6px;
+      }
+
+      @media (max-width: 900px) {
+        .sb-avatar-host:not(.sb-avatar-compact) {
+          height: clamp(240px, 38dvh, 330px);
+        }
+      }
+
+      @media (max-height: 560px) {
+        .sb-avatar-host:not(.sb-avatar-compact) {
+          height: 210px;
+        }
       }
     `,
   ],
@@ -176,7 +360,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private readonly canvasHost = viewChild<ElementRef<HTMLDivElement>>('canvasHost');
 
   readonly compact = input(false);
+  readonly focusFraming = input<AvatarFramingMode>('default');
   readonly isReady = signal(false);
+  readonly isUnavailable = signal(false);
+  readonly unavailableReason = signal<string | null>(null);
+  readonly canRetryLoad = signal(false);
   readonly framesReceived = signal(0);
   readonly avatarFps = signal(0);
   readonly activeClipLabel = signal<string | null>(null);
@@ -185,10 +373,48 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly isPlayingQueue = signal(false);
   readonly playbackError = signal<string | null>(null);
   readonly activeBlendshapePeak = signal(0);
+  readonly manualFraming = signal<AvatarFramingMode | null>(null);
+
+  readonly activeFraming = computed<AvatarFramingMode>(
+    () => this.manualFraming() ?? this.focusFraming(),
+  );
+
+  readonly stageState = computed<AvatarStageState>(() => {
+    if (!this.isReady()) {
+      return 'loading';
+    }
+    if (this.isUnavailable()) {
+      return 'unavailable';
+    }
+    if (this.isPlayingQueue() || Boolean(this.activeClipLabel())) {
+      return 'playing';
+    }
+    return 'idle';
+  });
+
+  readonly stageStateBadgeText = computed<string>(() => {
+    switch (this.stageState()) {
+      case 'loading':
+        return 'Carregando avatar';
+      case 'playing': {
+        const clip = this.activeClipLabel();
+        return clip ? `Reproduzindo · ${clip}` : 'Reproduzindo';
+      }
+      case 'unavailable':
+        return 'Avatar indisponível';
+      default:
+        return 'Aguardando frase';
+    }
+  });
+
+  readonly displayQueueStep = computed(() =>
+    Math.min(this.totalQueuedClips(), this.playedClipsCount() + 1),
+  );
 
   readonly fpsChanged = output<number>();
   readonly activeClipChanged = output<string | null>();
   readonly playedCountChanged = output<number>();
+  readonly stageStateChanged = output<AvatarStageState>();
 
   private readonly queueController = new AnimationQueueController();
   private readonly clipLoader = new GLTFLoader();
@@ -206,6 +432,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private isWebGlUnavailable = false;
   private hasPendingModelStart = false;
   private hasCompletedClipSequence = false;
+  private contextLostListener: ((ev: Event) => void) | null = null;
+  private contextRestoredListener: (() => void) | null = null;
 
   private playbackEpoch = 0;
   private currentAction: THREE.AnimationAction | null = null;
@@ -223,64 +451,57 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private readonly targetQuatTmp = new THREE.Quaternion();
   private readonly fingerEulerTmp = new THREE.Euler();
 
-  ngAfterViewInit(): void {
-    const hostEl = this.canvasHost()?.nativeElement;
-    if (!hostEl || typeof WebGLRenderingContext === 'undefined') {
-      this.isWebGlUnavailable = true;
-      this.isReady.set(true);
-      return;
-    }
+  constructor() {
+    effect(() => {
+      this.stageStateChanged.emit(this.stageState());
+    });
 
-    try {
-      this.initThreeScene(hostEl);
-    } catch {
-      // Fallback gracefully in environments without WebGL context (e.g. jsdom unit tests)
-      this.isWebGlUnavailable = true;
-      this.isReady.set(true);
-    }
+    effect(() => {
+      const framing = this.activeFraming();
+      const isCompact = this.compact();
+      this.applyCameraFraming(framing, isCompact);
+    });
+  }
+
+  ngAfterViewInit(): void {
+    this.bootstrapScene();
   }
 
   ngOnDestroy(): void {
-    this.playbackEpoch++;
-    this.queueController.clear();
-    for (const timerId of this.cleanupTimers) {
-      window.clearTimeout(timerId);
-    }
-    this.cleanupTimers.clear();
+    this.disposeSceneResources();
+  }
 
-    if (this.mixer && this.mixerFinishedListener) {
-      this.mixer.removeEventListener('finished', this.mixerFinishedListener);
-      this.mixerFinishedListener = null;
-    }
-    this.mixer?.stopAllAction();
-    this.mixer = null;
-    this.clipCache.clear();
+  retryLoadAvatar(): void {
+    this.disposeSceneResources();
+    this.isReady.set(false);
+    this.isUnavailable.set(false);
+    this.unavailableReason.set(null);
+    this.canRetryLoad.set(false);
+    this.isWebGlUnavailable = false;
+    this.bootstrapScene();
+  }
 
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+  toggleFocusFraming(): void {
+    const next: AvatarFramingMode =
+      this.activeFraming() === 'hands-face' ? 'default' : 'hands-face';
+    this.manualFraming.set(next);
+  }
+
+  refreshLayout(): void {
+    const hostEl = this.canvasHost()?.nativeElement;
+    if (!hostEl || !this.camera || !this.renderer) {
+      return;
     }
-    this.controls?.dispose();
-    this.controls = null;
-    this.resizeObserver?.disconnect();
-    this.renderer?.dispose();
-    this.renderer = null;
+    const w = Math.max(200, hostEl.clientWidth);
+    const h = Math.max(180, hostEl.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setSize(w, h, false);
   }
 
   resetCamera(): void {
-    if (!this.camera) {
-      return;
-    }
-
-    if (this.compact()) {
-      this.camera.position.set(0, 1.34, 1.5);
-      this.controls?.target.set(0, 1.28, 0.04);
-    } else {
-      this.camera.position.set(0, 1.32, 1.68);
-      this.controls?.target.set(0, 1.24, 0.04);
-    }
-    this.camera.lookAt(this.controls ? this.controls.target : new THREE.Vector3(0, 1.24, 0.04));
-    this.controls?.update();
+    this.manualFraming.set(null);
+    this.applyCameraFraming(this.activeFraming(), this.compact());
   }
 
   clearPlaybackError(): void {
@@ -344,7 +565,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.hasCompletedClipSequence = false;
     this.isPlayingQueue.set(true);
 
-    if (this.isWebGlUnavailable) {
+    if (this.isWebGlUnavailable || this.isUnavailable()) {
       const firstLabel = items[0]?.label ?? null;
       this.activeClipLabel.set(firstLabel);
       this.activeClipChanged.emit(firstLabel);
@@ -372,6 +593,102 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.activeClipLabel.set(null);
     this.activeClipChanged.emit(null);
     this.applyBlendshapes(mapFacialExpressionHintToBlendshapes('NEUTRAL'));
+  }
+
+  private bootstrapScene(): void {
+    const hostEl = this.canvasHost()?.nativeElement;
+    if (!hostEl || typeof WebGLRenderingContext === 'undefined') {
+      this.isWebGlUnavailable = true;
+      this.isUnavailable.set(true);
+      this.canRetryLoad.set(false);
+      this.unavailableReason.set(
+        'Seu navegador atual não disponibiliza renderização 3D (WebGL). As legendas e traduções continuam funcionando.',
+      );
+      this.isReady.set(true);
+      return;
+    }
+
+    try {
+      this.initThreeScene(hostEl);
+    } catch {
+      this.isWebGlUnavailable = true;
+      this.isUnavailable.set(true);
+      this.canRetryLoad.set(true);
+      this.unavailableReason.set(
+        'Não foi possível iniciar o contexto 3D WebGL neste navegador. Verifique a aceleração de hardware.',
+      );
+      this.isReady.set(true);
+    }
+  }
+
+  private disposeSceneResources(): void {
+    this.playbackEpoch++;
+    this.queueController.clear();
+    for (const timerId of this.cleanupTimers) {
+      window.clearTimeout(timerId);
+    }
+    this.cleanupTimers.clear();
+
+    if (this.mixer && this.mixerFinishedListener) {
+      this.mixer.removeEventListener('finished', this.mixerFinishedListener);
+      this.mixerFinishedListener = null;
+    }
+    this.mixer?.stopAllAction();
+    this.mixer = null;
+    this.clipCache.clear();
+    this.bones.clear();
+    this.morphMeshes.length = 0;
+
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+
+    if (this.renderer?.domElement) {
+      if (this.contextLostListener) {
+        this.renderer.domElement.removeEventListener('webglcontextlost', this.contextLostListener);
+      }
+      if (this.contextRestoredListener) {
+        this.renderer.domElement.removeEventListener(
+          'webglcontextrestored',
+          this.contextRestoredListener,
+        );
+      }
+      this.renderer.domElement.remove();
+    }
+    this.contextLostListener = null;
+    this.contextRestoredListener = null;
+
+    this.controls?.dispose();
+    this.controls = null;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+    this.renderer?.dispose();
+    this.renderer = null;
+    this.scene = null;
+    this.camera = null;
+    this.avatarRoot = null;
+  }
+
+  private applyCameraFraming(framing: AvatarFramingMode, isCompact: boolean): void {
+    if (!this.camera) {
+      return;
+    }
+
+    if (framing === 'hands-face') {
+      this.camera.position.set(0, 1.41, 1.36);
+      this.controls?.target.set(0, 1.36, 0.04);
+    } else if (isCompact) {
+      this.camera.position.set(0, 1.39, 1.62);
+      this.controls?.target.set(0, 1.33, 0.04);
+    } else {
+      this.camera.position.set(0, 1.38, 1.72);
+      this.controls?.target.set(0, 1.32, 0.04);
+    }
+
+    const lookTarget = this.controls?.target ?? new THREE.Vector3(0, 1.32, 0.04);
+    this.camera.lookAt(lookTarget);
+    this.controls?.update();
   }
 
   private resetActivePlaybackState(): void {
@@ -405,8 +722,6 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         return;
       }
 
-      // Clone cached AnimationClip so back-to-back repeated clips (e.g. double letters "LL")
-      // obtain distinct AnimationAction instances for previousAction.crossFadeTo(nextAction).
       const clipInstance = baseClip.clone();
       clipInstance.name = nextItem.id;
 
@@ -459,13 +774,12 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         this.activeClipLabel.set(nextItem.label);
         this.activeClipChanged.emit(nextItem.label);
       });
-    } catch (err: unknown) {
-      const reason = err instanceof Error ? err.message : String(err);
+    } catch {
       this.runInZone(() => {
         if (epoch !== this.playbackEpoch) {
           return;
         }
-        this.playbackError.set(`Erro ao carregar clipe '${nextItem.label}': ${reason}`);
+        this.playbackError.set(`Não foi possível reproduzir o sinal '${nextItem.label}'.`);
         this.finishQueue(epoch);
       });
     }
@@ -528,29 +842,30 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     return promise;
   }
 
+  private createResilientRenderer(): THREE.WebGLRenderer {
+    try {
+      return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    } catch {
+      return new THREE.WebGLRenderer({ antialias: false });
+    }
+  }
+
   private initThreeScene(hostEl: HTMLDivElement): void {
     const width = Math.max(320, hostEl.clientWidth || 560);
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#111522');
+    scene.background = new THREE.Color('#101726');
     this.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);
-    if (this.compact()) {
-      camera.position.set(0, 1.34, 1.5);
-      camera.lookAt(0, 1.28, 0.04);
-    } else {
-      camera.position.set(0, 1.32, 1.68);
-      camera.lookAt(0, 1.24, 0.04);
-    }
     this.camera = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = this.createResilientRenderer();
     renderer.setSize(width, height, false);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.06;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
@@ -558,26 +873,43 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     hostEl.appendChild(renderer.domElement);
     this.renderer = renderer;
 
+    this.contextLostListener = (event: Event) => {
+      event.preventDefault();
+      this.runInZone(() => {
+        this.isUnavailable.set(true);
+        this.canRetryLoad.set(true);
+        this.unavailableReason.set('O contexto gráfico 3D foi interrompido pelo navegador.');
+      });
+    };
+    this.contextRestoredListener = () => {
+      this.runInZone(() => {
+        if (this.avatarRoot) {
+          this.isUnavailable.set(false);
+          this.unavailableReason.set(null);
+        }
+      });
+    };
+    renderer.domElement.addEventListener('webglcontextlost', this.contextLostListener);
+    renderer.domElement.addEventListener('webglcontextrestored', this.contextRestoredListener);
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.enablePan = false;
-    controls.minDistance = 1.05;
+    controls.minDistance = 0.95;
     controls.maxDistance = 2.6;
     controls.minPolarAngle = Math.PI * 0.28;
     controls.maxPolarAngle = Math.PI * 0.56;
-    controls.target.set(0, this.compact() ? 1.28 : 1.24, 0.04);
-    controls.update();
     this.controls = controls;
+    this.applyCameraFraming(this.activeFraming(), this.compact());
 
-    // Balanced studio lighting + ground stage disc
-    scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.15));
+    scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.2));
 
-    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.45);
+    const keyLight = new THREE.DirectionalLight(0xfff7ed, 1.48);
     keyLight.position.set(1.4, 2.2, 2.1);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.55);
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.58);
     fillLight.position.set(-1.8, 1.4, 1.5);
     scene.add(fillLight);
 
@@ -610,18 +942,14 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
     if (typeof ResizeObserver !== 'undefined') {
       this.resizeObserver = new ResizeObserver(() => {
-        const w = Math.max(200, hostEl.clientWidth);
-        const h = Math.max(180, hostEl.clientHeight);
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-        renderer.setSize(w, h, false);
+        this.refreshLayout();
       });
       this.resizeObserver.observe(hostEl);
     }
 
     const loader = new GLTFLoader();
     loader.load(
-      '/assets/avatars/brunette-t.glb',
+      'assets/avatars/brunette-t.glb',
       (gltf) => {
         gltf.scene.traverse((obj) => {
           if (obj instanceof THREE.Bone) {
@@ -655,6 +983,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         this.applyNeutralSignReadyPose();
         scene.add(gltf.scene);
         this.runInZone(() => {
+          this.isUnavailable.set(false);
+          this.unavailableReason.set(null);
           this.isReady.set(true);
           if (this.hasPendingModelStart && this.isPlayingQueue()) {
             this.hasPendingModelStart = false;
@@ -666,8 +996,12 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       undefined,
       () => {
         this.runInZone(() => {
+          this.isUnavailable.set(true);
+          this.canRetryLoad.set(true);
+          this.unavailableReason.set(
+            'Não foi possível carregar o modelo 3D do intérprete. Verifique a conexão e tente novamente.',
+          );
           this.isReady.set(true);
-          this.playbackError.set('Não foi possível carregar o modelo 3D brunette-t.glb.');
         });
       },
     );

@@ -4,7 +4,7 @@ import { TextToSignResponse } from './translation/text-to-sign.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './translation/text-to-sign.service';
 
 describe('AppComponent', () => {
-  it('should render the walking skeleton and Via 2 shell with telemetry and accessible captions', async () => {
+  it('renders clear translator modes, explicit camera/avatar status and collapsed diagnostics', async () => {
     await TestBed.configureTestingModule({
       imports: [AppComponent],
     }).compileComponents();
@@ -15,20 +15,38 @@ describe('AppComponent', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(fixture.componentInstance.title()).toBe('SignBridge 3D');
     expect(compiled.querySelector('h1')?.textContent).toContain('SignBridge 3D');
+    expect(compiled.querySelector('.sb-subtitle')?.textContent?.trim()).toBe(
+      'Tradução entre texto, voz e línguas de sinais',
+    );
     expect(compiled.querySelector('main#main-content')).not.toBeNull();
     expect(compiled.querySelector('[role="status"][aria-live="polite"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="connection-status"]')?.textContent).toContain(
-      'Desconectado',
+      'Câmera: Desconectado',
+    );
+    expect(compiled.querySelector('[data-testid="avatar-status-pill"]')?.textContent).toContain(
+      'Avatar:',
     );
     expect(compiled.querySelector('[data-testid="avatar-frames-count"]')?.textContent).toContain(
       '0',
     );
     expect(compiled.querySelector('[data-testid="via2-text-input"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="via2-translate-btn"]')).not.toBeNull();
-    expect(compiled.querySelector('[data-testid="via1-target-lang"]')).not.toBeNull();
-    expect(compiled.querySelector('[data-testid="via1-demo-help-1s2s"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="nav-training-link"]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="nav-room-link"]')).not.toBeNull();
+
+    const diagnostics = compiled.querySelector(
+      '[data-testid="diagnostics-drawer"]',
+    ) as HTMLDetailsElement;
+    expect(diagnostics.open).toBe(false);
+
+    const signToTextTab = compiled.querySelector(
+      '[data-testid="mode-sign-to-text"]',
+    ) as HTMLButtonElement;
+    signToTextTab.click();
+    fixture.detectChanges();
+
+    expect(compiled.querySelector('[data-testid="via1-target-lang"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="via1-demo-help-1s2s"]')).not.toBeNull();
   });
 
   it('updates avatar frame counter when pulsing left hand manually', async () => {
@@ -51,7 +69,7 @@ describe('AppComponent', () => {
     expect(countText?.trim()).toBe('1');
   });
 
-  it('translates Via 2 phrase into ordered gloss list and queued clips', async () => {
+  it('translates Via 2 phrase without exposing raw PENDENTE_VALIDACAO code', async () => {
     const mockResponse: TextToSignResponse = {
       normalizedInput: 'quero água Gabriel',
       sourceLanguage: 'pt-BR',
@@ -140,6 +158,10 @@ describe('AppComponent', () => {
     expect(glossText).toContain('QUERER');
     expect(glossText).toContain('AGUA');
     expect(glossText).toContain('GABRIEL');
+    expect(glossText).not.toContain('PENDENTE_VALIDACAO');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="via2-validation-note"]')?.textContent,
+    ).toContain('revisão por especialistas');
     expect(fixture.componentInstance.via2TotalCount()).toBe(9);
     expect(
       fixture.nativeElement.querySelector('[data-testid="via2-total-count"]')?.textContent?.trim(),

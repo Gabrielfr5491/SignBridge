@@ -51,6 +51,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
 
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
+  readonly activeTab = signal<'record' | 'tutor'>('record');
   readonly participantId = signal('participante-01');
   readonly consentChecked = signal(false);
   readonly consentAccepted = signal(false);
@@ -103,6 +104,13 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   onParticipantInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.participantId.set(input.value);
+  }
+
+  setTab(tab: 'record' | 'tutor'): void {
+    this.activeTab.set(tab);
+    if (tab === 'record' && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
+    }
   }
 
   onConsentCheckboxChange(event: Event): void {

@@ -1,17 +1,31 @@
-<section class="sb-via1-panel" aria-label="Via 1: Sinais para texto e voz">
+<section class="sb-via1-panel" aria-label="Resultado da tradução de sinais para texto e voz">
   <div class="sb-via1-header">
     <div>
-      <h2 class="sb-section-title">Via 1 — Reconhecimento de Sinais → Voz e Texto</h2>
+      <h2 class="sb-section-title">Resultado em texto e voz</h2>
       <p class="sb-section-hint">
-        Detecta gestos e verbos direcionais via câmera ou pelos cenários demonstrativos abaixo.
+        Acompanhe os sinais reconhecidos pela câmera ou teste um exemplo abaixo.
       </p>
     </div>
     <span class="sb-stage-badge" data-testid="via1-stage-status">{{ stageStatus() }}</span>
   </div>
 
+  <div class="sb-via1-result-card">
+    <span class="sb-result-label">Frase traduzida</span>
+    <p class="sb-result-sentence" data-testid="via1-refined-sentence">{{ refinedSentence() }}</p>
+    <div class="sb-result-meta">
+      <span class="sb-result-chip">
+        Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
+      </span>
+      <span class="sb-result-chip">
+        Direção:
+        <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
+      </span>
+    </div>
+  </div>
+
   <div class="sb-via1-controls">
     <div class="sb-field">
-      <label class="sb-label" for="via1-source-locale">Língua de Sinais (Entrada)</label>
+      <label class="sb-label" for="via1-source-locale">Língua de sinais</label>
       <select
         id="via1-source-locale"
         class="sb-select"
@@ -25,7 +39,7 @@
     </div>
 
     <div class="sb-field">
-      <label class="sb-label" for="via1-target-lang">Idioma da Tradução e Voz</label>
+      <label class="sb-label" for="via1-target-lang">Idioma de saída e voz</label>
       <select
         id="via1-target-lang"
         class="sb-select"
@@ -40,48 +54,34 @@
 
     <button
       type="button"
-      class="sb-btn"
+      class="sb-btn sb-btn-block-mobile"
       data-testid="via1-speech-toggle"
       [attr.aria-pressed]="speechSynthesis.isEnabled()"
       (click)="onToggleSpeech()"
     >
-      {{ speechSynthesis.isEnabled() ? 'Voz: Ativa' : 'Voz: Silenciada' }}
+      {{ speechSynthesis.isEnabled() ? 'Leitura em voz: Ativa' : 'Leitura em voz: Silenciada' }}
     </button>
   </div>
 
-  <div class="sb-via1-presets" role="group" aria-label="Cenários de sinal reconhecido na Via 1">
-    @for (preset of presets; track preset.id) {
-      <button
-        type="button"
-        class="sb-btn sb-btn-chip"
-        [attr.data-testid]="preset.testId"
-        (click)="runPreset(preset)"
-      >
-        {{ preset.label }}
-      </button>
-    }
+  <div class="sb-presets-block">
+    <span class="sb-label">Exemplos rápidos</span>
+    <div class="sb-via1-presets" role="group" aria-label="Exemplos de sinais reconhecidos">
+      @for (preset of presets; track preset.id) {
+        <button
+          type="button"
+          class="sb-btn sb-btn-chip"
+          [attr.data-testid]="preset.testId"
+          (click)="runPreset(preset)"
+        >
+          {{ preset.label }}
+        </button>
+      }
+    </div>
   </div>
 
   @if (errorMessage(); as err) {
     <p role="alert" class="sb-alert-error" data-testid="via1-error">{{ err }}</p>
   }
 
-  <dl class="sb-via1-telemetry">
-    <div class="sb-via1-card">
-      <dt>Glosa Detectada</dt>
-      <dd data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</dd>
-    </div>
-    <div class="sb-via1-card sb-via1-card-primary">
-      <dt>Frase Traduzida</dt>
-      <dd data-testid="via1-refined-sentence">{{ refinedSentence() }}</dd>
-    </div>
-    <div class="sb-via1-card">
-      <dt>Direção Espacial</dt>
-      <dd data-testid="via1-directional-vector">{{ directionalVector() }}</dd>
-    </div>
-    <div class="sb-via1-card">
-      <dt>Motor de Refinamento</dt>
-      <dd data-testid="via1-engine">{{ engine() }}</dd>
-    </div>
-  </dl>
+  <span class="sb-sr-only" data-testid="via1-engine">{{ engine() }}</span>
 </section>

@@ -1,214 +1,273 @@
-<main id="main-content" class="sb-studio-layout">
-  <section
-    class="sb-card sb-consent-card"
-    data-testid="consent-section"
-    aria-label="Consentimento LGPD"
-  >
-    <h2 class="sb-card-title">Estúdio de Captura 3D · Privacidade LGPD</h2>
-    <p class="sb-privacy-notice">
-      Este estúdio grava exclusivamente <strong>coordenadas 3D (landmarks)</strong>. Nenhum quadro
-      de vídeo bruto ou áudio pessoal é enviado ou salvo no servidor.
-    </p>
-
-    <div class="sb-consent-form">
-      <div class="sb-field">
-        <label class="sb-label" for="training-participant-id">Identificador do participante</label>
-        <input
-          id="training-participant-id"
-          type="text"
-          class="sb-input"
-          data-testid="training-participant-id"
-          [value]="participantId()"
-          (input)="onParticipantInput($event)"
-        />
-      </div>
-
-      <label class="sb-checkbox" for="training-consent-checkbox">
-        <input
-          id="training-consent-checkbox"
-          type="checkbox"
-          data-testid="training-consent-checkbox"
-          [checked]="consentChecked()"
-          (change)="onConsentCheckboxChange($event)"
-        />
-        Li e aceito gravar somente landmarks 3D anonimizados (LGPD)
-      </label>
-
-      <div class="sb-consent-actions">
-        <button
-          type="button"
-          class="sb-btn sb-btn-primary"
-          data-testid="training-consent-accept"
-          [disabled]="!consentChecked() || !participantId().trim()"
-          (click)="onAcceptConsent()"
-        >
-          Aceitar Consentimento LGPD
-        </button>
-
-        <button
-          type="button"
-          class="sb-btn sb-btn-danger"
-          data-testid="training-delete-data-btn"
-          [disabled]="!participantId().trim()"
-          (click)="deleteParticipantData()"
-        >
-          Excluir Meus Dados (LGPD)
-        </button>
-      </div>
+<main id="main-content" class="sb-studio-shell">
+  <div class="sb-studio-top">
+    <div>
+      <h2 class="sb-studio-heading">Estúdio de Sinais</h2>
+      <p class="sb-studio-lead">
+        Grave novos sinais com privacidade LGPD ou pratique a posição da mão com o tutor.
+      </p>
     </div>
 
-    <p
-      class="sb-status-line"
-      role="status"
-      aria-live="polite"
-      data-testid="training-consent-status"
-    >
-      {{ consentStatus() }}
-    </p>
-
-    @if (deleteStatus(); as delMsg) {
-      <p class="sb-status-line sb-status-ok" role="status" data-testid="training-delete-status">
-        {{ delMsg }}
-      </p>
-    }
-    @if (studioError(); as errMsg) {
-      <p class="sb-alert-error" role="alert" data-testid="training-error">{{ errMsg }}</p>
-    }
-  </section>
-
-  <section class="sb-card" aria-label="Gravação dupla para dataset e clipe 3D">
-    <h2 class="sb-card-title">Captura Dupla (Dataset ML + Clipe .glb)</h2>
-
-    <div class="sb-studio-controls">
-      <div class="sb-field">
-        <label class="sb-label" for="training-concept-select">Conceito</label>
-        <select
-          id="training-concept-select"
-          class="sb-select"
-          data-testid="training-concept-select"
-          [value]="selectedConceptId()"
-          (change)="onConceptChange($event)"
-        >
-          @for (concept of concepts(); track concept.conceptId) {
-            <option [value]="concept.conceptId">
-              {{ concept.conceptId }} ({{ concept.librasGloss }})
-            </option>
-          }
-        </select>
-      </div>
-
-      <div class="sb-field">
-        <label class="sb-label" for="training-locale-select">Região / Língua</label>
-        <select
-          id="training-locale-select"
-          class="sb-select"
-          data-testid="training-locale-select"
-          [value]="selectedLocale()"
-          (change)="onLocaleChange($event)"
-        >
-          @for (loc of locales(); track loc) {
-            <option [value]="loc">{{ loc }}</option>
-          }
-        </select>
-      </div>
-
+    <div class="sb-segmented" role="tablist" aria-label="Modos do estúdio">
       <button
+        id="tab-studio-record"
         type="button"
-        class="sb-btn sb-btn-primary"
-        data-testid="training-record-btn"
-        [disabled]="!consentAccepted() || isRecording() || isUploading()"
-        (click)="startRecording()"
+        role="tab"
+        class="sb-segmented-btn"
+        data-testid="studio-tab-record"
+        [attr.aria-selected]="activeTab() === 'record'"
+        aria-controls="panel-studio-record"
+        (click)="setTab('record')"
       >
-        {{ isRecording() ? 'Gravando...' : 'Gravar Sinal (3s)' }}
+        Gravar sinal
+      </button>
+      <button
+        id="tab-studio-tutor"
+        type="button"
+        role="tab"
+        class="sb-segmented-btn"
+        data-testid="studio-tab-tutor"
+        [attr.aria-selected]="activeTab() === 'tutor'"
+        aria-controls="panel-studio-tutor"
+        (click)="setTab('tutor')"
+      >
+        Praticar com o tutor
       </button>
     </div>
+  </div>
 
-    <p class="sb-countdown" data-testid="training-countdown">{{ countdownLabel() }}</p>
+  @if (studioError(); as errMsg) {
+    <p class="sb-alert-error" role="alert" data-testid="training-error">{{ errMsg }}</p>
+  }
 
-    <dl class="sb-preview-meta">
-      <div>
-        <dt>Clipe em Pré-visualização</dt>
-        <dd data-testid="studio-active-clip">{{ studioActiveClip() }}</dd>
-      </div>
-      <div>
-        <dt>Execuções no Avatar</dt>
-        <dd data-testid="studio-played-count">{{ studioPlayedCount() }}</dd>
-      </div>
-    </dl>
+  <section
+    id="panel-studio-record"
+    class="sb-record-grid"
+    role="tabpanel"
+    aria-labelledby="tab-studio-record"
+    [hidden]="activeTab() !== 'record'"
+  >
+    <div class="sb-card sb-record-controls-card">
+      <div class="sb-consent-block" data-testid="consent-section" aria-label="Consentimento LGPD">
+        <h3 class="sb-card-title">1. Autorização de privacidade (LGPD)</h3>
+        <p class="sb-privacy-notice">
+          Este estúdio grava exclusivamente <strong>coordenadas 3D</strong> dos movimentos. Nenhum
+          vídeo ou áudio pessoal é salvo.
+        </p>
 
-    <sb-avatar-viewer
-      (activeClipChanged)="onStudioActiveClipChanged($event)"
-      (playedCountChanged)="onStudioPlayedCountChanged($event)"
-    />
+        <div class="sb-consent-form">
+          <div class="sb-field">
+            <label class="sb-label" for="training-participant-id"
+              >Identificador do participante</label
+            >
+            <input
+              id="training-participant-id"
+              type="text"
+              class="sb-input"
+              data-testid="training-participant-id"
+              [value]="participantId()"
+              (input)="onParticipantInput($event)"
+            />
+          </div>
 
-    <h3 class="sb-subsection-title">Amostras Gravadas</h3>
-    @if (recordedSamples().length > 0) {
-      <ul class="sb-samples-list" data-testid="training-samples-list">
-        @for (sample of recordedSamples(); track sample.sampleId) {
-          <li class="sb-sample-item">
-            <span>
-              <strong>{{ sample.conceptId }}</strong> · {{ sample.locale }} ·
-              {{ sample.frameCount }} quadros ({{ sample.durationSeconds.toFixed(1) }}s)
-            </span>
+          <label class="sb-checkbox" for="training-consent-checkbox">
+            <input
+              id="training-consent-checkbox"
+              type="checkbox"
+              data-testid="training-consent-checkbox"
+              [checked]="consentChecked()"
+              (change)="onConsentCheckboxChange($event)"
+            />
+            Li e aceito gravar somente coordenadas 3D anonimizadas (LGPD)
+          </label>
+
+          <div class="sb-consent-actions">
             <button
               type="button"
-              class="sb-btn"
-              (click)="
-                playStudioClip(sample.sampleId, sample.conceptId, sample.locale, sample.clipUrl)
-              "
+              class="sb-btn sb-btn-block-mobile"
+              [class.sb-btn-primary]="!consentAccepted()"
+              data-testid="training-consent-accept"
+              [disabled]="!consentChecked() || !participantId().trim()"
+              (click)="onAcceptConsent()"
             >
-              Reproduzir .glb
+              {{ consentAccepted() ? 'Consentimento confirmado' : 'Confirmar consentimento' }}
             </button>
-          </li>
+
+            <button
+              type="button"
+              class="sb-btn sb-btn-danger sb-btn-block-mobile"
+              data-testid="training-delete-data-btn"
+              [disabled]="!participantId().trim()"
+              (click)="deleteParticipantData()"
+            >
+              Excluir meus dados (LGPD)
+            </button>
+          </div>
+        </div>
+
+        <p
+          class="sb-status-line"
+          role="status"
+          aria-live="polite"
+          data-testid="training-consent-status"
+        >
+          {{ consentStatus() }}
+        </p>
+
+        @if (deleteStatus(); as delMsg) {
+          <p class="sb-status-line sb-status-ok" role="status" data-testid="training-delete-status">
+            {{ delMsg }}
+          </p>
         }
-      </ul>
-    } @else {
-      <p class="sb-empty-hint" data-testid="training-samples-list">
-        Nenhuma amostra gravada para este participante.
-      </p>
-    }
+      </div>
+
+      <hr class="sb-divider" />
+
+      <div class="sb-capture-block" aria-label="Configuração de gravação">
+        <h3 class="sb-card-title">2. Gravar sinal (3 segundos)</h3>
+
+        <div class="sb-studio-controls">
+          <div class="sb-field">
+            <label class="sb-label" for="training-concept-select">Sinal / Conceito</label>
+            <select
+              id="training-concept-select"
+              class="sb-select"
+              data-testid="training-concept-select"
+              [value]="selectedConceptId()"
+              (change)="onConceptChange($event)"
+            >
+              @for (concept of concepts(); track concept.conceptId) {
+                <option [value]="concept.conceptId">
+                  {{ concept.librasGloss }} ({{ concept.aslGloss }})
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="sb-field">
+            <label class="sb-label" for="training-locale-select">Língua / Região</label>
+            <select
+              id="training-locale-select"
+              class="sb-select"
+              data-testid="training-locale-select"
+              [value]="selectedLocale()"
+              (change)="onLocaleChange($event)"
+            >
+              @for (loc of locales(); track loc) {
+                <option [value]="loc">{{ loc }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="sb-btn sb-cta-full"
+          [class.sb-btn-primary]="consentAccepted()"
+          data-testid="training-record-btn"
+          [disabled]="!consentAccepted() || isRecording() || isUploading()"
+          [attr.aria-describedby]="!consentAccepted() ? 'training-lock-reason' : null"
+          (click)="startRecording()"
+        >
+          {{ isRecording() ? 'Gravando...' : 'Gravar sinal (3s)' }}
+        </button>
+
+        @if (!consentAccepted()) {
+          <p id="training-lock-reason" class="sb-lock-reason" data-testid="training-lock-reason">
+            Botão bloqueado: preencha o identificador, marque o termo LGPD acima e clique em
+            <strong>Confirmar consentimento</strong> para liberar a gravação.
+          </p>
+        } @else {
+          <p class="sb-countdown" data-testid="training-countdown">{{ countdownLabel() }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="sb-card sb-record-preview-card">
+      <div class="sb-preview-head">
+        <h3 class="sb-card-title">Pré-visualização no avatar</h3>
+        <span class="sb-preview-pill">
+          <span data-testid="studio-active-clip">{{ studioActiveClip() }}</span> ·
+          <span data-testid="studio-played-count">{{ studioPlayedCount() }}</span> reprodução(ões)
+        </span>
+      </div>
+
+      <sb-avatar-viewer
+        (activeClipChanged)="onStudioActiveClipChanged($event)"
+        (playedCountChanged)="onStudioPlayedCountChanged($event)"
+      />
+
+      <h4 class="sb-subsection-title">Amostras gravadas</h4>
+      @if (recordedSamples().length > 0) {
+        <ul class="sb-samples-list" data-testid="training-samples-list">
+          @for (sample of recordedSamples(); track sample.sampleId) {
+            <li class="sb-sample-item">
+              <span>
+                <strong>{{ sample.conceptId }}</strong> · {{ sample.locale }} ·
+                {{ sample.frameCount }} quadros ({{ sample.durationSeconds.toFixed(1) }}s)
+              </span>
+              <button
+                type="button"
+                class="sb-btn"
+                (click)="
+                  playStudioClip(sample.sampleId, sample.conceptId, sample.locale, sample.clipUrl)
+                "
+              >
+                Reproduzir
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="sb-empty-hint" data-testid="training-samples-list">
+          Nenhuma amostra gravada para este participante.
+        </p>
+      }
+    </div>
   </section>
 
-  <section class="sb-card" aria-label="Tutor biomecânico com correção angular">
-    <h2 class="sb-card-title">Tutor Biomecânico (15 Articulações da Mão)</h2>
+  <section
+    id="panel-studio-tutor"
+    class="sb-card sb-tutor-panel"
+    role="tabpanel"
+    aria-labelledby="tab-studio-tutor"
+    [hidden]="activeTab() !== 'tutor'"
+  >
+    <div class="sb-tutor-header">
+      <div>
+        <h3 class="sb-card-title">Praticar com o tutor (15 articulações da mão)</h3>
+        <p class="sb-privacy-notice">
+          Veja o mapa ampliado da mão. Os dedos que precisam de ajuste aparecem com contorno
+          destacado e orientação em texto.
+        </p>
+      </div>
 
-    <div class="sb-tutor-controls">
-      <button
-        type="button"
-        class="sb-btn"
-        data-testid="tutor-lefthanded-toggle"
-        [attr.aria-pressed]="isLeftHanded()"
-        (click)="onToggleLeftHanded()"
-      >
-        {{ isLeftHanded() ? 'Modo Canhoto: Ativo (Espelhado)' : 'Modo Canhoto: Desativado' }}
-      </button>
+      <div class="sb-tutor-primary-controls">
+        <div class="sb-field">
+          <label class="sb-label" for="tutor-concept-select">Sinal praticado</label>
+          <select
+            id="tutor-concept-select"
+            class="sb-select"
+            [value]="selectedConceptId()"
+            (change)="onConceptChange($event)"
+          >
+            @for (concept of concepts(); track concept.conceptId) {
+              <option [value]="concept.conceptId">
+                {{ concept.librasGloss }} ({{ concept.aslGloss }})
+              </option>
+            }
+          </select>
+        </div>
 
-      <button
-        type="button"
-        class="sb-btn sb-btn-ok"
-        data-testid="tutor-match-btn"
-        (click)="evaluateMatchedPose()"
-      >
-        Imitar Gabarito (Correto)
-      </button>
-
-      <button
-        type="button"
-        class="sb-btn"
-        data-testid="tutor-amber-btn"
-        (click)="evaluateAmberPose()"
-      >
-        Desvio Moderado (~18°)
-      </button>
-
-      <button
-        type="button"
-        class="sb-btn sb-btn-danger"
-        data-testid="tutor-displace-finger-btn"
-        (click)="evaluateDisplacedIndexPose()"
-      >
-        Deslocar Dedo Indicador (&gt; 25°)
-      </button>
+        <button
+          type="button"
+          class="sb-btn sb-btn-block-mobile"
+          data-testid="tutor-lefthanded-toggle"
+          [attr.aria-pressed]="isLeftHanded()"
+          (click)="onToggleLeftHanded()"
+        >
+          {{ isLeftHanded() ? 'Modo canhoto: Ativo (Espelhado)' : 'Modo canhoto: Desativado' }}
+        </button>
+      </div>
     </div>
 
     <sb-tutor-hand-overlay
@@ -217,5 +276,39 @@
       [latencyMs]="tutorLatencyMs()"
       [isLeftHanded]="isLeftHanded()"
     />
+
+    <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
+      <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
+        Modo de teste (simular posturas da mão)
+      </summary>
+      <div class="sb-drawer-body sb-tutor-controls">
+        <button
+          type="button"
+          class="sb-btn"
+          data-testid="tutor-match-btn"
+          (click)="evaluateMatchedPose()"
+        >
+          Simular postura correta
+        </button>
+
+        <button
+          type="button"
+          class="sb-btn"
+          data-testid="tutor-amber-btn"
+          (click)="evaluateAmberPose()"
+        >
+          Simular desvio moderado (~18°)
+        </button>
+
+        <button
+          type="button"
+          class="sb-btn"
+          data-testid="tutor-displace-finger-btn"
+          (click)="evaluateDisplacedIndexPose()"
+        >
+          Simular erro no indicador (&gt; 25°)
+        </button>
+      </div>
+    </details>
   </section>
 </main>

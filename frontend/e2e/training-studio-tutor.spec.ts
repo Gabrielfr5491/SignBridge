@@ -24,6 +24,7 @@ test.describe('Etapa 7: Estúdio /training LGPD e Tutor Biomecânico', () => {
     await page.goto(`${frontendUrl}/training?api=${encodeURIComponent(apiUrl)}`);
 
     await expect(page.getByTestId('training-record-btn')).toBeDisabled({ timeout: 10_000 });
+    await expect(page.getByTestId('training-lock-reason')).toContainText('Confirmar consentimento');
 
     await page.getByTestId('training-participant-id').fill(participantId);
     await page.getByTestId('training-consent-checkbox').check();
@@ -56,6 +57,9 @@ test.describe('Etapa 7: Estúdio /training LGPD e Tutor Biomecânico', () => {
 
     expect(capturedClipUrl).toContain('/api/training/clips/');
 
+    await page.getByTestId('studio-tab-tutor').click();
+    await page.getByTestId('tutor-test-mode-summary').click();
+
     await page.getByTestId('tutor-match-btn').click();
     await expect(page.getByTestId('tutor-overall-band')).toHaveText('Green', { timeout: 5_000 });
     await expect(page.getByTestId('tutor-overall-color')).toHaveText('#10B981');
@@ -66,6 +70,7 @@ test.describe('Etapa 7: Estúdio /training LGPD e Tutor Biomecânico', () => {
     await expect(page.getByTestId('tutor-overall-band')).toHaveText('Red', { timeout: 5_000 });
     await expect(page.getByTestId('tutor-overall-color')).toHaveText('#EF4444');
     await expect(page.getByTestId('tutor-red-hints')).toContainText('Index');
+    await expect(page.locator('#panel-studio-tutor')).toContainText('Dedo Indicador');
     const displacedLatency = Number(
       (await page.getByTestId('tutor-latency-ms').textContent())?.trim(),
     );
@@ -79,6 +84,7 @@ test.describe('Etapa 7: Estúdio /training LGPD e Tutor Biomecânico', () => {
     );
     expect(leftHandedLatency).toBeLessThanOrEqual(100);
 
+    await page.getByTestId('studio-tab-record').click();
     await page.getByTestId('training-delete-data-btn').click();
     await expect(page.getByTestId('training-delete-status')).toContainText('Excluídos', {
       timeout: 5_000,

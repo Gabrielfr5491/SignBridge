@@ -5,7 +5,7 @@
   "outputDirectory": "dist/signbridge-frontend/browser",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!assets/|config\\.js).*)",
       "destination": "/index.html"
     }
   ],

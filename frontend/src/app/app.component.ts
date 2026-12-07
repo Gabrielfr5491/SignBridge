@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   NgZone,
@@ -12,7 +13,7 @@ import {
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, Subscription } from 'rxjs';
 import { expandPlaybackItemsToQueue } from './avatar/animation-queue.controller';
-import { AvatarViewerComponent } from './avatar/avatar-viewer.component';
+import { AvatarStageState, AvatarViewerComponent } from './avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { HolisticFramePayload, WorkerOutboundMessage } from './contracts/holistic.contracts';
 import { computeAverageFps, computePercentile } from './telemetry/telemetry.utils';
@@ -33,6 +34,7 @@ import { SignHubService } from './transport/sign-hub.service';
 import { VISION_WORKER_FACTORY } from './vision/vision-worker.factory';
 
 export type ApiHealthState = 'checking' | 'ready' | 'offline';
+export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
 
 @Component({
   selector: 'sb-root',
@@ -56,10 +58,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   readonly title = signal('SignBridge 3D');
   readonly activeRoute = signal<'translator' | 'training' | 'room'>(this.detectActiveRoute());
+  readonly translatorMode = signal<TranslatorMode>('text-to-sign');
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly apiHealth = signal<ApiHealthState>('checking');
   readonly latestVia1Update = this.signHub.latestTranslation;
   readonly connectionStatus = this.signHub.connectionStatus;
+  readonly avatarStageState = signal<AvatarStageState>('loading');
   readonly via1SourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly via1TargetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
   readonly workerStatus = signal('Aguardando inicialização');
@@ -75,10 +79,38 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly isStreaming = signal(false);
   readonly isMirrored = signal(true);
   readonly subtitleText = signal(
-    'Pronto: inicie a câmera (Via 1) ou digite/dite uma frase (Via 2) para sinalizar no avatar 3D.',
+    'Digite ou dite uma frase para acompanhar a tradução em sinais e legenda.',
   );
 
-  // Via 2 state
+  readonly cameraStatusLabel = computed(() => {
+    switch (this.connectionStatus()) {
+      case 'connected':
+        return 'Câmera: Conectado';
+      case 'connecting':
+        return 'Câmera: Conectando...';
+      case 'reconnecting':
+        return 'Câmera: Reconectando...';
+      case 'error':
+        return 'Câmera: Erro de conexão';
+      default:
+        return 'Câmera: Desconectado';
+    }
+  });
+
+  readonly avatarHeaderLabel = computed(() => {
+    switch (this.avatarStageState()) {
+      case 'loading':
+        return 'Avatar: Carregando';
+      case 'playing':
+        return 'Avatar: Reproduzindo';
+      case 'unavailable':
+        return 'Avatar: Indisponível';
+      default:
+        return 'Avatar: Pronto';
+    }
+  });
+
+  // Text-to-sign state
   readonly via2InputText = signal('');
   readonly via2SourceLanguage = signal<Via2SourceLanguage>('pt-BR');
   readonly via2TargetLocale = signal<Via2TargetSignLocale>('LIBRAS-BR');
@@ -89,6 +121,9 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly via2ActiveItem = signal('Aguardando sequência');
   readonly via2PlayedCount = signal(0);
   readonly via2TotalCount = signal(0);
+  readonly hasPendingValidation = computed(() =>
+    this.via2Items().some((item) => item.validationStatus === 'PENDENTE_VALIDACAO'),
+  );
   readonly quickPhrases: readonly string[] = [
     'Olá, preciso de ajuda',
     'Quero água, por favor',
@@ -131,7 +166,11 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const params =
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('mode') === 'sign-to-text') {
+      this.translatorMode.set('sign-to-text');
+    }
     if (params?.get('autostart') === '1') {
+      this.translatorMode.set('sign-to-text');
       void this.startPipeline();
     }
   }
@@ -152,6 +191,25 @@ export class AppComponent implements OnInit, OnDestroy {
 
     const query = typeof window !== 'undefined' ? window.location.search : '';
     void this.router.navigateByUrl(`${path}${query}`);
+  }
+
+  setTranslatorMode(mode: TranslatorMode): void {
+    this.translatorMode.set(mode);
+    if (mode === 'text-to-sign') {
+      this.subtitleText.set(
+        this.via2Items().length > 0
+          ? `Sinais: ${this.via2Items()
+              .map((item) => item.gloss)
+              .join(' ')}`
+          : 'Digite ou dite uma frase para acompanhar a tradução em sinais e legenda.',
+      );
+    } else {
+      this.subtitleText.set('Inicie a câmera ou escolha um exemplo para traduzir sinais.');
+    }
+
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
+    }
   }
 
   private detectActiveRoute(): 'translator' | 'training' | 'room' {
@@ -244,7 +302,17 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   formatGlossStatus(status: string): string {
-    return status === 'PENDENTE_VALIDACAO' ? 'Catálogo MVP' : status;
+    return status === 'PENDENTE_VALIDACAO' ? 'Em revisão' : 'Validado';
+  }
+
+  formatDirectionLabel(direction: string): string {
+    if (direction === '1S_TO_2S') {
+      return 'Eu → Você';
+    }
+    if (direction === '2S_TO_1S') {
+      return 'Você → Eu';
+    }
+    return '';
   }
 
   async translateAndPlayVia2(): Promise<void> {
@@ -280,16 +348,20 @@ export class AppComponent implements OnInit, OnDestroy {
       const summaryGloss = response.items
         .map((item) => (item.isFingerspelling ? `[${item.gloss}]` : item.gloss))
         .join(' ');
-      this.subtitleText.set(`Via 2 (${response.targetSignLocale}): ${summaryGloss}`);
+      this.subtitleText.set(`${trimmed} · Sinais (${response.targetSignLocale}): ${summaryGloss}`);
 
       this.avatarViewer()?.playSequence(queue);
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
       this.via2Error.set(reason);
-      this.subtitleText.set(`Falha na tradução Via 2: ${reason}`);
+      this.subtitleText.set(`Não foi possível traduzir a frase: ${reason}`);
     } finally {
       this.via2IsTranslating.set(false);
     }
+  }
+
+  onAvatarStageStateChanged(state: AvatarStageState): void {
+    this.avatarStageState.set(state);
   }
 
   onActiveClipChanged(label: string | null): void {
@@ -307,7 +379,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onVia1Subtitle(text: string): void {
-    this.subtitleText.set(text);
+    const cleaned = text.replace(/^Via\s+\d+\s*\([^)]+\):\s*/i, '').trim();
+    this.subtitleText.set(cleaned || text);
   }
 
   onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {
@@ -345,7 +418,7 @@ export class AppComponent implements OnInit, OnDestroy {
       return;
     }
 
-    this.subtitleText.set('Conectando ao hub SignalR e iniciando webcam/Worker...');
+    this.subtitleText.set('Conectando câmera e reconhecimento de sinais...');
 
     const apiBaseUrl = this.resolveApiBaseUrl();
     try {
@@ -354,7 +427,7 @@ export class AppComponent implements OnInit, OnDestroy {
     } catch {
       this.apiHealth.set('offline');
       this.subtitleText.set(
-        `Falha ao conectar ao hub SignalR em ${apiBaseUrl}. Verifique se SignBridge.Api está ativa.`,
+        `Não foi possível conectar ao serviço em ${apiBaseUrl}. Verifique se a API está ativa.`,
       );
       return;
     }
@@ -362,7 +435,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.initWorker();
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      this.subtitleText.set('Navegador sem suporte a navigator.mediaDevices.getUserMedia.');
+      this.subtitleText.set('Este navegador não oferece suporte à captura de câmera.');
       return;
     }
 
@@ -379,11 +452,11 @@ export class AppComponent implements OnInit, OnDestroy {
       }
 
       this.isStreaming.set(true);
-      this.subtitleText.set('Pipeline ativo: webcam → Worker → SignalR MessagePack → Avatar 3D.');
+      this.subtitleText.set('Câmera ativa. Faça um sinal para ver a tradução.');
       this.scheduleCaptureLoop();
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
-      this.subtitleText.set(`Não foi possível acessar a webcam: ${reason}`);
+      this.subtitleText.set(`Não foi possível acessar a câmera: ${reason}`);
     }
   }
 
@@ -410,7 +483,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.workerReady = false;
     this.workerBusy = false;
     this.isStreaming.set(false);
-    this.subtitleText.set('Captura encerrada.');
+    this.subtitleText.set('Câmera desligada.');
   }
 
   onAvatarFpsChanged(fps: number): void {

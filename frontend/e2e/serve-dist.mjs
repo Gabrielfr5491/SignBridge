@@ -42,6 +42,11 @@ const server = http.createServer(async (req, res) => {
       }
       data = await readFile(filePath);
     } catch {
+      if (pathname.startsWith('/assets/')) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Asset not found');
+        return;
+      }
       filePath = join(DIST_DIR, 'index.html');
       data = await readFile(filePath);
     }

@@ -9,12 +9,19 @@ describe('AvatarViewerComponent', () => {
     }).compileComponents();
   });
 
-  it('degrades gracefully without WebGL and accepts queued clip playback without throwing', () => {
+  it('shows unavailable state without WebGL and exposes fallback gloss instead of playing badge', () => {
     const fixture = TestBed.createComponent(AvatarViewerComponent);
     fixture.detectChanges();
 
     const viewer = fixture.componentInstance;
     expect(viewer.isReady()).toBe(true);
+    expect(viewer.stageState()).toBe('unavailable');
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="avatar-stage-state"]')?.textContent?.trim()).toBe(
+      'Avatar indisponível',
+    );
+    expect(el.querySelector('[data-testid="avatar-unavailable-overlay"]')).not.toBeNull();
 
     const queue: QueuedClipItem[] = [
       {
@@ -46,6 +53,9 @@ describe('AvatarViewerComponent', () => {
 
     expect(viewer.totalQueuedClips()).toBe(2);
     expect(viewer.activeClipLabel()).toBe('QUERER');
+    expect(el.querySelector('[data-testid="avatar-unavailable-gloss"]')?.textContent).toContain(
+      'QUERER',
+    );
 
     viewer.stopSequence();
     fixture.detectChanges();
