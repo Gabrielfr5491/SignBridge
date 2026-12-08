@@ -9,6 +9,7 @@ import onnxruntime as ort
 import pandas as pd
 from sklearn.metrics import f1_score
 
+from mvp_catalog import MVP_CONCEPT_IDS
 from landmark_occlusion import SCENARIOS, mask_hands
 from train_export_onnx import _extract_split_tensors, validate_no_person_leakage
 
@@ -41,6 +42,13 @@ def evaluate_models(baseline: Path, candidate: Path, dataset: Path, rounds: int,
             "bytes": paths[name].stat().st_size,
             "accuracy": float(np.mean(prediction == y)),
             "macro_f1_supported": float(f1_score(y, prediction, labels=np.unique(y), average="macro", zero_division=0)),
+            "per_class": {
+                MVP_CONCEPT_IDS[int(label)]: {
+                    "correct": int(((prediction == label) & (y == label)).sum()),
+                    "support": int((y == label).sum()),
+                }
+                for label in np.unique(y)
+            },
         }
         if masked:
             metrics[name]["occlusion"] = {}

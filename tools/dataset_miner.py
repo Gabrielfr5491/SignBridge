@@ -504,8 +504,11 @@ def mine_video_directory(
     language: str = "LIBRAS",
     augmentations_per_train_sample: int = 2,
     seed: int = 42,
+    model_path: Path = Path("frontend/public/assets/mediapipe/holistic_landmarker.task"),
 ) -> pd.DataFrame:
-    """Extracts holistic landmarks from verified-license videos organized as <signer_id>/<concept_id>/*.mp4."""
+    """Extract Tasks world landmarks from verified-license <signer_id>/<concept_id> clips."""
+    if not model_path.is_file():
+        raise FileNotFoundError(f"Holistic Landmarker model not found: {model_path}")
     try:
         import cv2
         import mediapipe as mp
@@ -520,63 +523,80 @@ def mine_video_directory(
     if not video_paths:
         raise FileNotFoundError(f"No video files found in '{input_dir}'.")
 
-    mp_holistic = mp.solutions.holistic
+    options = mp.tasks.vision.HolisticLandmarkerOptions(
+        base_options=mp.tasks.BaseOptions(
+            model_asset_path=str(model_path), delegate=mp.tasks.BaseOptions.Delegate.CPU
+        ),
+        running_mode=mp.tasks.vision.RunningMode.VIDEO,
+    )
     rows: list[dict[str, object]] = []
 
-    with mp_holistic.Holistic(static_image_mode=False, model_complexity=1) as holistic:
-        for idx, video_path in enumerate(video_paths):
-            concept_id = video_path.parent.name.strip().upper()
-            signer_id = video_path.parent.parent.name.strip() or f"video_signer_{idx:03d}"
-            if concept_id not in CONCEPT_TO_INDEX:
-                continue
+    def _points(landmarks):
+        return np.asarray([[lm.x, lm.y, lm.z] for lm in landmarks], dtype=np.float32)
 
-            cap = cv2.VideoCapture(str(video_path))
-            seq_frames: list[np.ndarray] = []
-            try:
+    for idx, video_path in enumerate(video_paths):
+        concept_id = video_path.parent.name.strip().upper()
+        signer_id = video_path.parent.parent.name.strip().casefold()
+        if concept_id not in CONCEPT_TO_INDEX or not signer_id:
+            continue
+        seq_frames: list[np.ndarray] = []
+        cap = cv2.VideoCapture(str(video_path))
+        try:
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            if not math.isfinite(fps) or fps <= 0:
+                raise ValueError(f"Video has no valid frame rate: {video_path.name}")
+            frame_index = 0
+            next_sample_ms = 0
+            sampling_interval_ms = 1_000 / 15
+            # Reset landmark tracking at each clip boundary, including between different people.
+            with mp.tasks.vision.HolisticLandmarker.create_from_options(options) as holistic:
                 while True:
                     ok, bgr = cap.read()
                     if not ok:
                         break
-                    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-                    result = holistic.process(rgb)
-                    if not result.pose_world_landmarks:
+                    timestamp_ms = int(frame_index * 1_000 / fps)
+                    frame_index += 1
+                    if timestamp_ms < next_sample_ms:
                         continue
-                    pose_mp = np.array(
-                        [[lm.x, lm.y, lm.z] for lm in result.pose_world_landmarks.landmark],
-                        dtype=np.float32,
-                    )
-                    left_mp = (
-                        np.array([[lm.x, lm.y, lm.z] for lm in result.left_hand_landmarks.landmark], dtype=np.float32)
-                        if result.left_hand_landmarks
-                        else None
-                    )
-                    right_mp = (
-                        np.array([[lm.x, lm.y, lm.z] for lm in result.right_hand_landmarks.landmark], dtype=np.float32)
-                        if result.right_hand_landmarks
-                        else None
-                    )
-                    pose_gltf = convert_mediapipe_to_gltf(pose_mp)
-                    left_gltf = convert_mediapipe_to_gltf(left_mp) if left_mp is not None else None
-                    right_gltf = convert_mediapipe_to_gltf(right_mp) if right_mp is not None else None
-                    seq_frames.append(normalize_anatomical_frame(pose_gltf, left_gltf, right_gltf))
-            finally:
-                cap.release()
+                    next_sample_ms += sampling_interval_ms
+                    height, width = bgr.shape[:2]
+                    scale = min(1.0, 640 / max(height, width))
+                    if scale < 1.0:
+                        bgr = cv2.resize(bgr, (round(width * scale), round(height * scale)), interpolation=cv2.INTER_AREA)
+                    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                    image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                    result = holistic.detect_for_video(image, timestamp_ms)
+                    if len(result.pose_world_landmarks) < 23:
+                        continue
+                    pose_gltf = convert_mediapipe_to_gltf(_points(result.pose_world_landmarks))
+                    left = result.left_hand_world_landmarks
+                    right = result.right_hand_world_landmarks
+                    left_gltf = convert_mediapipe_to_gltf(_points(left)) if len(left) == 21 else None
+                    right_gltf = convert_mediapipe_to_gltf(_points(right)) if len(right) == 21 else None
+                    span = float(np.linalg.norm(pose_gltf[11] - pose_gltf[12]))
+                    if not math.isfinite(span) or span < MIN_SHOULDER_SPAN_METERS:
+                        continue
+                    feature = normalize_anatomical_frame(pose_gltf, left_gltf, right_gltf)
+                    if np.isfinite(feature).all():
+                        seq_frames.append(feature)
+        finally:
+            cap.release()
 
-            if len(seq_frames) < 4:
-                continue
+        if len(seq_frames) < 4 or not any(np.any(f[POSE_UPPER_COUNT * 3:]) for f in seq_frames):
+            continue
 
-            resampled = resample_sequence(np.stack(seq_frames, axis=0), SEQUENCE_LENGTH)
-            rows.append(
-                {
-                    "sample_id": f"vid_{idx:05d}",
-                    "signer_id": signer_id,
-                    "language": language.strip().upper(),
-                    "concept_id": concept_id,
-                    "class_index": CONCEPT_TO_INDEX[concept_id],
-                    "is_augmented": False,
-                    "features": resampled.reshape(FLAT_SEQUENCE_FLOATS).tolist(),
-                }
-            )
+        resampled = resample_sequence(np.stack(seq_frames, axis=0), SEQUENCE_LENGTH)
+        rows.append(
+            {
+                "sample_id": f"vid_{idx:05d}",
+                "signer_id": signer_id,
+                "language": language.strip().upper(),
+                "concept_id": concept_id,
+                "class_index": CONCEPT_TO_INDEX[concept_id],
+                "is_augmented": False,
+                "features": resampled.reshape(FLAT_SEQUENCE_FLOATS).tolist(),
+            }
+        )
 
     if not rows:
         raise RuntimeError(f"No valid MVP concept sequences extracted from '{input_dir}'.")
@@ -612,6 +632,7 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="SignBridge 3D dataset miner and Parquet exporter")
     parser.add_argument("--mode", choices=("bootstrap-synthetic", "studio", "video"), required=True)
     parser.add_argument("--language", default="LIBRAS", choices=("LIBRAS", "ASL"))
+    parser.add_argument("--holistic-model", type=Path, default=Path("frontend/public/assets/mediapipe/holistic_landmarker.task"))
     parser.add_argument("--input-dir", type=Path, default=None)
     parser.add_argument("--studio-locale", help="Exact studio variant, e.g. LIBRAS-BA (default: language standard).")
     parser.add_argument("--output", type=Path, required=True)
@@ -639,7 +660,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     else:
         if args.input_dir is None:
             raise SystemExit("--input-dir is required for video mode.")
-        df = mine_video_directory(args.input_dir, args.language, args.augmentations, args.seed)
+        df = mine_video_directory(args.input_dir, args.language, args.augmentations, args.seed, args.holistic_model)
 
     save_parquet(df, args.output)
     print(

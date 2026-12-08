@@ -320,12 +320,16 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--architecture", choices=("bigru", "temporal-conv"), default="bigru")
     parser.add_argument("--dataset-source", default="unknown", help="Document the actual source of the dataset.")
     parser.add_argument("--train-occlusion", action="store_true", help="Train with simulated missing hands.")
+    parser.add_argument("--minimum-test-accuracy", type=float, default=0.85,
+                        help="CLI acceptance threshold; use 0 only for reporting exploratory experiments.")
     parser.add_argument("--cpu-threads", type=int, default=None, help="Limit PyTorch CPU threads.")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     args = parse_args(argv)
+    if not 0 <= args.minimum_test_accuracy <= 1:
+        raise SystemExit("--minimum-test-accuracy must be between 0 and 1.")
     if args.cpu_threads is not None:
         if args.cpu_threads < 1:
             raise SystemExit("--cpu-threads must be positive.")
@@ -356,9 +360,9 @@ def main(argv: Iterable[str] | None = None) -> int:
             }
         )
     )
-    if float(metrics["testAccuracyUnseenSigners"]) < 0.85:
+    if float(metrics["testAccuracyUnseenSigners"]) < args.minimum_test_accuracy:
         raise SystemExit(
-            f"Unseen-signer accuracy {metrics['testAccuracyUnseenSigners']} fell below 0.85 acceptance bar."
+            f"Unseen-signer accuracy {metrics['testAccuracyUnseenSigners']} fell below {args.minimum_test_accuracy:g} acceptance bar."
         )
     return 0
 
