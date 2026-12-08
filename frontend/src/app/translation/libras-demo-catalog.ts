@@ -46,10 +46,6 @@ export const LOCAL_REVIEWED_LIBRAS_VIDEOS: Readonly<
     videoUrl: 'assets/videos/libras/quero-agua-por-favor.webm',
     vttUrl: 'assets/videos/libras/quero-agua-por-favor.vtt',
   },
-  'quero agua': {
-    videoUrl: 'assets/videos/libras/quero-agua-por-favor.webm',
-    vttUrl: 'assets/videos/libras/quero-agua-por-favor.vtt',
-  },
   'nao quero agua': {
     videoUrl: 'assets/videos/libras/nao-quero-agua.webm',
     vttUrl: 'assets/videos/libras/nao-quero-agua.vtt',
@@ -57,26 +53,6 @@ export const LOCAL_REVIEWED_LIBRAS_VIDEOS: Readonly<
   'eu te ajudo': {
     videoUrl: 'assets/videos/libras/eu-te-ajudo.webm',
     vttUrl: 'assets/videos/libras/eu-te-ajudo.vtt',
-  },
-  'voce me ajuda': {
-    videoUrl: 'assets/videos/libras/eu-te-ajudo.webm',
-    vttUrl: 'assets/videos/libras/eu-te-ajudo.vtt',
-  },
-  'ola tudo bem': {
-    videoUrl: 'assets/videos/libras/sinal-ola.webm',
-    vttUrl: 'assets/videos/libras/sinal-ola.vtt',
-  },
-  'bom dia eu sou estudante': {
-    videoUrl: 'assets/videos/libras/sinal-ola.webm',
-    vttUrl: 'assets/videos/libras/sinal-ola.vtt',
-  },
-  'muito obrigado pela ajuda': {
-    videoUrl: 'assets/videos/libras/sinal-obrigado.webm',
-    vttUrl: 'assets/videos/libras/sinal-obrigado.vtt',
-  },
-  'estou melhor obrigado': {
-    videoUrl: 'assets/videos/libras/sinal-obrigado.webm',
-    vttUrl: 'assets/videos/libras/sinal-obrigado.vtt',
   },
 };
 
@@ -106,6 +82,10 @@ export function resolveReviewedLibrasVideo(
   }
 
   const key = normalizeComparablePhrase(phraseText);
+  // A question cannot reuse a statement clip with the same words.
+  if (phraseText.includes('?') && key !== normalizeComparablePhrase(FEATURED_DEMO_PHRASE)) {
+    return null;
+  }
   const local = LOCAL_REVIEWED_LIBRAS_VIDEOS[key];
   return local ? { videoUrl: local.videoUrl, vttUrl: local.vttUrl } : null;
 }

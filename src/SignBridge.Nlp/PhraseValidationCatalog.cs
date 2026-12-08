@@ -37,8 +37,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Apresentação",
             PtBrText: "Olá, tudo bem?",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/sinal-ola.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/sinal-ola.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "OLA (expressão acolhedora)",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO"]),
@@ -48,8 +48,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Apresentação",
             PtBrText: "Bom dia, eu sou estudante",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/sinal-ola.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/sinal-ola.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "OLA EU ALUNO",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO", "NOUN_STUDENT"]),
@@ -59,8 +59,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Apresentação",
             PtBrText: "Muito obrigado pela ajuda",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/sinal-obrigado.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/sinal-obrigado.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "OBRIGADO AJUDAR",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["COURTESY_THANK_YOU", "VERB_HELP"]),
@@ -92,8 +92,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Apresentação",
             PtBrText: "Eu sei ajudar você",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/eu-te-ajudo.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/eu-te-ajudo.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "EU CONHECER AJUDAR (1S → 2S)",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
@@ -160,8 +160,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Pedir informação",
             PtBrText: "Você me ajuda?",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/eu-te-ajudo.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/eu-te-ajudo.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "AJUDAR (direcional: Você → Eu + pergunta)",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
@@ -193,8 +193,8 @@ public static class PhraseValidationCatalog
             CategoryLabel: "Pedir informação",
             PtBrText: "Estou melhor, obrigado",
             LibrasCovered: true,
-            LibrasVideoUrl: "assets/videos/libras/sinal-obrigado.webm",
-            LibrasCaptionVttUrl: "assets/videos/libras/sinal-obrigado.vtt",
+            LibrasVideoUrl: null,
+            LibrasCaptionVttUrl: null,
             LibrasGlossSummary: "MELHOR OBRIGADO",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["COURTESY_THANK_YOU"]),
@@ -309,14 +309,16 @@ public static class PhraseValidationCatalog
             return null;
         }
 
-        if (!targetSignLocale.StartsWith("LIBRAS", StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(targetSignLocale, "LIBRAS-BR", StringComparison.OrdinalIgnoreCase))
         {
-            // ASL must not reuse Libras reviewed videos (separate language & material per WFD/WASLI).
+            // These videos are for LIBRAS-BR only; do not imply regional coverage.
             return null;
         }
 
         string normalizedInput = NormalizeComparable(rawText);
-        return Entries.FirstOrDefault(e => string.Equals(NormalizeComparable(e.PtBrText), normalizedInput, StringComparison.Ordinal));
+        return Entries.FirstOrDefault(e =>
+            (!rawText.Contains('?') || e.PtBrText.Contains('?')) &&
+            string.Equals(NormalizeComparable(e.PtBrText), normalizedInput, StringComparison.Ordinal));
     }
 
     private static string NormalizeComparable(string text)
