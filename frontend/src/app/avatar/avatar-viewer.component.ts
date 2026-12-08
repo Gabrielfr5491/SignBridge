@@ -1138,7 +1138,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#343e37');
+    scene.background = new THREE.Color('#353d49');
     this.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);
