@@ -290,7 +290,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #0d1420;
+        background-color: var(--sb-bg-canvas);
         color: var(--sb-text-secondary);
         font-size: 0.75rem;
         font-weight: 600;
@@ -326,7 +326,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         padding: 6px 10px;
         border-radius: 8px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #151f2e;
+        background-color: var(--sb-bg-surface);
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
@@ -334,7 +334,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 
         &:hover:not(:disabled) {
           border-color: var(--sb-border-strong);
-          background-color: #1c293d;
+          background-color: var(--sb-bg-elevated);
         }
 
         &[aria-pressed='true'] {
@@ -371,7 +371,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #1c293d;
+        background-color: var(--sb-bg-elevated);
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
@@ -397,7 +397,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         height: 68px;
         border-radius: 999px;
         border: 2px solid var(--sb-border-strong);
-        background-color: #1c293d;
+        background-color: var(--sb-bg-elevated);
       }
 
       .sb-overlay-title {
@@ -1138,7 +1138,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#27384b');
+    scene.background = new THREE.Color('#343e37');
     this.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);

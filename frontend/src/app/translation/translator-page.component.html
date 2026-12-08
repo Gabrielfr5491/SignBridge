@@ -1,30 +1,36 @@
 <main id="main-content" class="sb-main">
-  <div class="sb-mode-bar">
-    <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
-      <button
-        id="tab-text-to-sign"
-        type="button"
-        role="tab"
-        class="sb-underline-tab"
-        data-testid="mode-text-to-sign"
-        [attr.aria-selected]="translatorMode() === 'text-to-sign'"
-        aria-controls="panel-text-to-sign"
-        (click)="setTranslatorMode('text-to-sign')"
-      >
-        Texto e voz → sinais
-      </button>
-      <button
-        id="tab-sign-to-text"
-        type="button"
-        role="tab"
-        class="sb-underline-tab"
-        data-testid="mode-sign-to-text"
-        [attr.aria-selected]="translatorMode() === 'sign-to-text'"
-        aria-controls="panel-sign-to-text"
-        (click)="setTranslatorMode('sign-to-text')"
-      >
-        Sinais → texto e voz
-      </button>
+  <div class="sb-workspace-head">
+    <div>
+      <p class="sb-workspace-kicker">Libras e ASL</p>
+      <h2 class="sb-workspace-title">Tradutor</h2>
+    </div>
+    <div class="sb-mode-bar">
+      <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
+        <button
+          id="tab-text-to-sign"
+          type="button"
+          role="tab"
+          class="sb-underline-tab"
+          data-testid="mode-text-to-sign"
+          [attr.aria-selected]="translatorMode() === 'text-to-sign'"
+          aria-controls="panel-text-to-sign"
+          (click)="setTranslatorMode('text-to-sign')"
+        >
+          Texto e voz → sinais
+        </button>
+        <button
+          id="tab-sign-to-text"
+          type="button"
+          role="tab"
+          class="sb-underline-tab"
+          data-testid="mode-sign-to-text"
+          [attr.aria-selected]="translatorMode() === 'sign-to-text'"
+          aria-controls="panel-sign-to-text"
+          (click)="setTranslatorMode('sign-to-text')"
+        >
+          Sinais → texto e voz
+        </button>
+      </div>
     </div>
   </div>
 
@@ -41,10 +47,8 @@
     >
       <div class="sb-card-head">
         <div>
-          <h2 class="sb-section-title">Texto e voz → sinais</h2>
-          <p class="sb-section-hint">
-            Experimente uma frase pronta ou digite para ver o avatar e a legenda.
-          </p>
+          <h3 class="sb-section-title">Sua frase</h3>
+          <p class="sb-section-hint">Digite, use o microfone ou escolha um exemplo.</p>
         </div>
       </div>
 
@@ -176,7 +180,7 @@
     >
       <div class="sb-card-head">
         <div>
-          <h2 class="sb-section-title">Captura da câmera</h2>
+          <h3 class="sb-section-title">Sua câmera</h3>
           <p class="sb-section-hint">Enquadre tronco, mãos e rosto para reconhecer os sinais.</p>
         </div>
         <span class="sb-cam-status" data-testid="connection-status">
@@ -252,7 +256,7 @@
       <section class="sb-stage-unit" aria-label="Palco do avatar de sinais e legenda">
         <div class="sb-stage-header">
           <div class="sb-stage-title-wrap">
-            <h2 class="sb-section-title">Avatar de sinais (LIBRAS / ASL)</h2>
+            <h3 class="sb-section-title">Palco de sinais</h3>
             @if (isLocalDemoActive()) {
               <span class="sb-beta-tag" data-testid="stage-demo-badge">Demonstração em Libras</span>
             }
@@ -264,7 +268,7 @@
             [attr.aria-pressed]="preferVideoDemo()"
             (click)="toggleVideoDemoMode()"
           >
-            {{ preferVideoDemo() ? 'Usar Avatar 3D' : 'Vídeo 2D revisado' }}
+            {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Ver vídeo' }}
           </button>
         </div>
 
@@ -307,6 +311,7 @@
                 type="button"
                 class="sb-outline-btn"
                 [class.sb-outline-active]="activeSituationId() === group.id"
+                [attr.aria-pressed]="activeSituationId() === group.id"
                 [attr.data-testid]="'situation-' + group.id"
                 (click)="setSituationGroup(group.id)"
               >
