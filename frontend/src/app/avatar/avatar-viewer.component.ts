@@ -52,7 +52,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         #canvasHost
         class="sb-canvas-host"
         role="img"
-        aria-label="Renderização 3D do avatar intérprete"
+        aria-label="Renderização 3D do avatar de sinais"
       ></div>
 
       <div class="sb-stage-top-bar">
@@ -73,25 +73,63 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         }
       </div>
 
-      @if (!compact() && (stageState() === 'idle' || stageState() === 'playing')) {
+      @if (!compact() && (isReady() || showVideoFallback())) {
         <div class="sb-stage-actions">
           <button
             type="button"
             class="sb-stage-tool-btn"
-            data-testid="avatar-focus-toggle"
-            [attr.aria-pressed]="activeFraming() === 'hands-face'"
-            (click)="toggleFocusFraming()"
+            data-testid="stage-repeat-btn"
+            [disabled]="!canRepeat()"
+            (click)="repeatLastSequence()"
           >
-            {{ activeFraming() === 'hands-face' ? 'Visão ampla' : 'Foco: mãos e rosto' }}
+            Repetir
           </button>
           <button
             type="button"
             class="sb-stage-tool-btn"
-            aria-label="Centralizar câmera 3D"
-            (click)="resetCamera()"
+            data-testid="stage-slow-btn"
+            [attr.aria-pressed]="playbackSpeed() < 1"
+            (click)="toggleSlowMotion()"
           >
-            Centralizar
+            {{ playbackSpeed() < 1 ? 'Mais devagar (0.55x)' : 'Mais devagar' }}
           </button>
+          @if (!showVideoFallback() && (stageState() === 'idle' || stageState() === 'playing')) {
+            <button
+              type="button"
+              class="sb-stage-tool-btn"
+              data-testid="stage-zoom-in-btn"
+              aria-label="Aproximar avatar"
+              (click)="zoomBy(-0.22)"
+            >
+              Zoom +
+            </button>
+            <button
+              type="button"
+              class="sb-stage-tool-btn"
+              data-testid="stage-zoom-out-btn"
+              aria-label="Afastar avatar"
+              (click)="zoomBy(0.22)"
+            >
+              Zoom −
+            </button>
+            <button
+              type="button"
+              class="sb-stage-tool-btn"
+              data-testid="avatar-focus-toggle"
+              [attr.aria-pressed]="activeFraming() === 'hands-face'"
+              (click)="toggleFocusFraming()"
+            >
+              {{ activeFraming() === 'hands-face' ? 'Visão ampla' : 'Mãos e rosto' }}
+            </button>
+            <button
+              type="button"
+              class="sb-stage-tool-btn"
+              aria-label="Centralizar câmera 3D"
+              (click)="resetCamera()"
+            >
+              Centralizar
+            </button>
+          }
         </div>
       }
 
@@ -104,53 +142,68 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         </div>
       }
 
-      @if (stageState() === 'loading') {
+      @if (stageState() === 'loading' && !showVideoFallback()) {
         <div class="sb-stage-overlay sb-loading-overlay" data-testid="avatar-loading-overlay">
           <div class="sb-skeleton-silhouette" aria-hidden="true"></div>
           <p class="sb-overlay-title">Carregando avatar...</p>
-          <p class="sb-overlay-sub">Preparando o intérprete 3D no navegador</p>
+          <p class="sb-overlay-sub">Preparando o avatar de sinais no navegador</p>
         </div>
       }
 
-      @if (stageState() === 'unavailable') {
+      @if (showVideoFallback()) {
         <div
           class="sb-stage-overlay sb-unavailable-overlay"
           role="region"
-          aria-label="Aviso de avatar indisponível"
+          aria-label="Demonstração em vídeo de Libras"
           data-testid="avatar-unavailable-overlay"
         >
-          <svg
-            class="sb-unavailable-icon"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.8"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="8" r="4" />
-            <path d="M5 20a7 7 0 0 1 14 0" />
-            <path d="M4 4l16 16" />
-          </svg>
-          <p class="sb-overlay-title">Avatar indisponível</p>
-          <p class="sb-overlay-sub">
-            {{
-              unavailableReason() ??
-                'Não foi possível iniciar a visualização 3D neste navegador ou dispositivo.'
-            }}
-          </p>
-          @if (activeClipLabel(); as fallbackLabel) {
-            <p class="sb-unavailable-gloss" data-testid="avatar-unavailable-gloss">
-              Sinal atual na legenda: <strong>{{ fallbackLabel }}</strong>
+          @if (fallbackCoverageState() === 'covered' && fallbackVideoUrl(); as videoUrl) {
+            <div class="sb-video-fallback-wrap">
+              <video
+                #fallbackVideo
+                controls
+                playsinline
+                preload="metadata"
+                class="sb-libras-video"
+                data-testid="libras-fallback-video"
+                [src]="videoUrl"
+                [playbackRate]="playbackSpeed()"
+                aria-label="Demonstração revisada em Libras"
+              >
+                @if (fallbackCaptionVttUrl(); as vttUrl) {
+                  <track kind="captions" srclang="pt-BR" label="Português" [src]="vttUrl" default />
+                }
+              </video>
+            </div>
+          } @else if (fallbackCoverageState() === 'uncovered') {
+            <p class="sb-overlay-title" data-testid="libras-uncovered-notice">
+              Ainda não temos esta frase em Libras
             </p>
-          }
-          @if (canRetryLoad()) {
+            <p class="sb-overlay-sub">
+              Esta frase está fora da cobertura atual de sinais revisados em vídeo 2D. Escolha uma
+              frase sugerida ao lado ou pratique um dos sinais no Tutor.
+            </p>
+          } @else {
+            <p class="sb-overlay-title">
+              {{
+                stageState() === 'unavailable'
+                  ? 'Avatar 3D indisponível — modo vídeo em Libras ativo'
+                  : 'Modo vídeo revisado em Libras (2D)'
+              }}
+            </p>
+            <p class="sb-overlay-sub">
+              {{
+                unavailableReason() ??
+                  'Você pode assistir às frases cobertas com sinalização revisada em vídeo 2D sem depender de WebGL.'
+              }}
+            </p>
             <button
               type="button"
-              class="sb-btn sb-retry-btn"
-              data-testid="avatar-retry-btn"
-              (click)="retryLoadAvatar()"
+              class="sb-btn sb-btn-primary sb-retry-btn"
+              data-testid="fallback-demo-btn"
+              (click)="requestDefaultDemo.emit()"
             >
-              Tentar carregar novamente
+              Ver demonstração revisada em Libras
             </button>
           }
         </div>
@@ -162,7 +215,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       .sb-avatar-host {
         position: relative;
         width: 100%;
-        height: clamp(360px, 52vh, 520px);
+        height: clamp(320px, 46vh, 440px);
         background-color: var(--sb-bg-stage);
         border: 1px solid var(--sb-border-subtle);
         border-radius: var(--sb-radius-md);
@@ -179,7 +232,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-avatar-compact {
-        height: 220px;
+        height: 210px;
       }
 
       .sb-canvas-host {
@@ -192,24 +245,24 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         position: absolute;
         left: 12px;
         right: 12px;
-        top: 12px;
+        top: 10px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 8px;
         pointer-events: none;
-        z-index: 2;
+        z-index: 3;
       }
 
       .sb-stage-pill,
       .sb-queue-pill {
-        padding: 5px 12px;
-        border-radius: 999px;
+        padding: 4px 10px;
+        border-radius: 6px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #0b0f17;
+        background-color: #0d1420;
         color: var(--sb-text-secondary);
         font-size: 0.75rem;
-        font-weight: 700;
+        font-weight: 600;
       }
 
       .sb-stage-pill-playing {
@@ -223,34 +276,44 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-stage-pill-unavailable {
-        border-color: var(--sb-state-unavailable);
-        color: var(--sb-state-unavailable);
+        border-color: var(--sb-border-strong);
+        color: var(--sb-text-secondary);
       }
 
       .sb-stage-actions {
         position: absolute;
         right: 12px;
-        bottom: 12px;
+        bottom: 10px;
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
-        z-index: 2;
+        z-index: 3;
       }
 
       .sb-stage-tool-btn {
         min-height: 36px;
-        padding: 6px 12px;
-        border-radius: 999px;
+        padding: 6px 10px;
+        border-radius: 8px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #141c2b;
+        background-color: #151f2e;
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
         cursor: pointer;
 
-        &:hover {
+        &:hover:not(:disabled) {
           border-color: var(--sb-border-strong);
-          background-color: #1c2638;
+          background-color: #1c293d;
+        }
+
+        &[aria-pressed='true'] {
+          border-color: var(--sb-accent);
+          color: var(--sb-accent);
+        }
+
+        &:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
         }
       }
 
@@ -258,7 +321,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         position: absolute;
         left: 12px;
         right: 12px;
-        top: 48px;
+        top: 46px;
         z-index: 4;
         display: flex;
         align-items: center;
@@ -277,7 +340,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         padding: 4px 10px;
         border-radius: 6px;
         border: 1px solid var(--sb-border-subtle);
-        background-color: #1c2638;
+        background-color: #1c293d;
         color: var(--sb-text-primary);
         font-size: 0.75rem;
         font-weight: 600;
@@ -287,29 +350,23 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       .sb-stage-overlay {
         position: absolute;
         inset: 0;
-        z-index: 1;
+        z-index: 2;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         text-align: center;
         gap: 8px;
-        padding: 24px;
-        background-color: #111827;
+        padding: 20px;
+        background-color: var(--sb-bg-stage);
       }
 
       .sb-skeleton-silhouette {
-        width: 72px;
-        height: 72px;
+        width: 68px;
+        height: 68px;
         border-radius: 999px;
         border: 2px solid var(--sb-border-strong);
-        background-color: #1c2638;
-      }
-
-      .sb-unavailable-icon {
-        width: 40px;
-        height: 40px;
-        color: var(--sb-text-secondary);
+        background-color: #1c293d;
       }
 
       .sb-overlay-title {
@@ -321,19 +378,9 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 
       .sb-overlay-sub {
         margin: 0;
-        max-width: 38ch;
+        max-width: 42ch;
         font-size: 0.875rem;
         color: var(--sb-text-secondary);
-      }
-
-      .sb-unavailable-gloss {
-        margin: 4px 0 0;
-        padding: 6px 12px;
-        border-radius: 8px;
-        border: 1px solid var(--sb-border-subtle);
-        background-color: #1c2638;
-        color: var(--sb-text-primary);
-        font-size: 0.875rem;
       }
 
       .sb-retry-btn {
@@ -342,13 +389,13 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 
       @media (max-width: 900px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
-          height: clamp(240px, 38dvh, 330px);
+          height: clamp(230px, 36dvh, 320px);
         }
       }
 
       @media (max-height: 560px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
-          height: 210px;
+          height: 200px;
         }
       }
     `,
@@ -358,9 +405,16 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private readonly ngZone = inject(NgZone);
   private readonly canvasHost = viewChild<ElementRef<HTMLDivElement>>('canvasHost');
+  private readonly fallbackVideoRef = viewChild<ElementRef<HTMLVideoElement>>('fallbackVideo');
 
   readonly compact = input(false);
   readonly focusFraming = input<AvatarFramingMode>('default');
+  readonly fallbackVideoUrl = input<string | null>(null);
+  readonly fallbackCaptionVttUrl = input<string | null>(null);
+  readonly fallbackCoverageState = input<'idle' | 'covered' | 'uncovered'>('idle');
+  readonly preferVideoDemo = input(false);
+  readonly forceUnavailable = input(false);
+
   readonly isReady = signal(false);
   readonly isUnavailable = signal(false);
   readonly unavailableReason = signal<string | null>(null);
@@ -374,6 +428,18 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly playbackError = signal<string | null>(null);
   readonly activeBlendshapePeak = signal(0);
   readonly manualFraming = signal<AvatarFramingMode | null>(null);
+  readonly playbackSpeed = signal<number>(1);
+  private readonly lastPlayedItemsSignal = signal<readonly QueuedClipItem[]>([]);
+
+  readonly showVideoFallback = computed(() => this.isUnavailable() || this.preferVideoDemo());
+
+  readonly canRepeat = computed(
+    () =>
+      this.lastPlayedItemsSignal().length > 0 ||
+      (this.showVideoFallback() &&
+        this.fallbackCoverageState() === 'covered' &&
+        Boolean(this.fallbackVideoUrl())),
+  );
 
   readonly activeFraming = computed<AvatarFramingMode>(
     () => this.manualFraming() ?? this.focusFraming(),
@@ -393,6 +459,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly stageStateBadgeText = computed<string>(() => {
+    if (this.preferVideoDemo() && !this.isUnavailable()) {
+      return 'Demonstração 2D revisada';
+    }
     switch (this.stageState()) {
       case 'loading':
         return 'Carregando avatar';
@@ -401,7 +470,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         return clip ? `Reproduzindo · ${clip}` : 'Reproduzindo';
       }
       case 'unavailable':
-        return 'Avatar indisponível';
+        return this.fallbackCoverageState() === 'covered'
+          ? 'Vídeo revisado em Libras'
+          : 'Avatar 3D indisponível';
       default:
         return 'Aguardando frase';
     }
@@ -415,6 +486,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly activeClipChanged = output<string | null>();
   readonly playedCountChanged = output<number>();
   readonly stageStateChanged = output<AvatarStageState>();
+  readonly requestDefaultDemo = output<void>();
 
   private readonly queueController = new AnimationQueueController();
   private readonly clipLoader = new GLTFLoader();
@@ -504,6 +576,52 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.applyCameraFraming(this.activeFraming(), this.compact());
   }
 
+  toggleSlowMotion(): void {
+    const nextSpeed = this.playbackSpeed() < 1 ? 1 : 0.55;
+    this.playbackSpeed.set(nextSpeed);
+    if (this.currentAction) {
+      this.currentAction.setEffectiveTimeScale(nextSpeed);
+    }
+    const videoEl = this.fallbackVideoRef()?.nativeElement;
+    if (videoEl) {
+      videoEl.playbackRate = nextSpeed;
+    }
+  }
+
+  repeatLastSequence(): void {
+    const videoEl = this.fallbackVideoRef()?.nativeElement;
+    if (this.showVideoFallback() && videoEl) {
+      videoEl.currentTime = 0;
+      videoEl.playbackRate = this.playbackSpeed();
+      void videoEl.play().catch(() => undefined);
+      return;
+    }
+
+    const last = this.lastPlayedItemsSignal();
+    if (last.length > 0) {
+      this.playSequence(last);
+    }
+  }
+
+  zoomBy(deltaDistance: number): void {
+    if (!this.camera) {
+      return;
+    }
+
+    const target = this.controls?.target ?? new THREE.Vector3(0, 1.26, 0.04);
+    const offset = this.camera.position.clone().sub(target);
+    const currentDist = offset.length();
+    if (currentDist < 0.01) {
+      return;
+    }
+
+    const nextDist = THREE.MathUtils.clamp(currentDist + deltaDistance, 0.95, 2.55);
+    offset.normalize().multiplyScalar(nextDist);
+    this.camera.position.copy(target).add(offset);
+    this.camera.lookAt(target);
+    this.controls?.update();
+  }
+
   clearPlaybackError(): void {
     this.playbackError.set(null);
   }
@@ -567,6 +685,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const epoch = ++this.playbackEpoch;
     this.resetActivePlaybackState();
     this.queueController.replaceQueue(items);
+    this.lastPlayedItemsSignal.set([...items]);
     this.totalQueuedClips.set(items.length);
     this.playedClipsCount.set(0);
     this.playedCountChanged.emit(0);
@@ -582,7 +701,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.hasCompletedClipSequence = false;
     this.isPlayingQueue.set(true);
 
-    if (this.isWebGlUnavailable || this.isUnavailable()) {
+    if (this.isWebGlUnavailable || this.isUnavailable() || this.preferVideoDemo()) {
       const firstLabel = items[0]?.label ?? null;
       this.activeClipLabel.set(firstLabel);
       this.activeClipChanged.emit(firstLabel);
@@ -610,16 +729,28 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.activeClipLabel.set(null);
     this.activeClipChanged.emit(null);
     this.applyBlendshapes(mapFacialExpressionHintToBlendshapes('NEUTRAL'));
+    const videoEl = this.fallbackVideoRef()?.nativeElement;
+    if (videoEl) {
+      videoEl.pause();
+    }
   }
 
   private bootstrapScene(): void {
     const hostEl = this.canvasHost()?.nativeElement;
-    if (!hostEl || typeof WebGLRenderingContext === 'undefined') {
+    const disabledByQuery =
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('webgl') === '0';
+    if (
+      !hostEl ||
+      typeof WebGLRenderingContext === 'undefined' ||
+      disabledByQuery ||
+      this.forceUnavailable()
+    ) {
       this.isWebGlUnavailable = true;
       this.isUnavailable.set(true);
       this.canRetryLoad.set(false);
       this.unavailableReason.set(
-        'Seu navegador atual não disponibiliza renderização 3D (WebGL). As legendas e traduções continuam funcionando.',
+        'Visualização 3D indisponível neste dispositivo. As frases cobertas usam vídeo revisado em Libras.',
       );
       this.isReady.set(true);
       return;
@@ -693,17 +824,17 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     }
 
     if (framing === 'hands-face') {
-      this.camera.position.set(0, 1.41, 1.36);
-      this.controls?.target.set(0, 1.36, 0.04);
-    } else if (isCompact) {
-      this.camera.position.set(0, 1.39, 1.62);
+      this.camera.position.set(0, 1.38, 1.48);
       this.controls?.target.set(0, 1.33, 0.04);
+    } else if (isCompact) {
+      this.camera.position.set(0, 1.36, 1.72);
+      this.controls?.target.set(0, 1.29, 0.04);
     } else {
-      this.camera.position.set(0, 1.38, 1.72);
-      this.controls?.target.set(0, 1.32, 0.04);
+      this.camera.position.set(0, 1.34, 1.88);
+      this.controls?.target.set(0, 1.26, 0.04);
     }
 
-    const lookTarget = this.controls?.target ?? new THREE.Vector3(0, 1.32, 0.04);
+    const lookTarget = this.controls?.target ?? new THREE.Vector3(0, 1.26, 0.04);
     this.camera.lookAt(lookTarget);
     this.controls?.update();
   }
@@ -745,7 +876,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       const nextAction = this.mixer.clipAction(clipInstance);
       nextAction.reset();
       nextAction.enabled = true;
-      nextAction.setEffectiveTimeScale(1);
+      nextAction.setEffectiveTimeScale(this.playbackSpeed());
       nextAction.setEffectiveWeight(1);
       nextAction.setLoop(THREE.LoopOnce, 1);
       nextAction.clampWhenFinished = true;
@@ -872,7 +1003,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#101726');
+    scene.background = new THREE.Color('#27384b');
     this.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);
@@ -937,24 +1068,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     if (!this.compact()) {
       const stageDisc = new THREE.Mesh(
         new THREE.CircleGeometry(0.85, 48),
-        new THREE.MeshBasicMaterial({ color: 0x192033, transparent: true, opacity: 0.75 }),
+        new THREE.MeshBasicMaterial({ color: 0x1e2d3d, transparent: true, opacity: 0.65 }),
       );
       stageDisc.rotation.x = -Math.PI / 2;
       stageDisc.position.y = 0.01;
       scene.add(stageDisc);
-
-      const stageRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.54, 0.56, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x38bdf8,
-          side: THREE.DoubleSide,
-          transparent: true,
-          opacity: 0.35,
-        }),
-      );
-      stageRing.rotation.x = -Math.PI / 2;
-      stageRing.position.y = 0.015;
-      scene.add(stageRing);
     }
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -1078,8 +1196,10 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
           this.smoothStepLimbs(0.14);
         }
 
-        controls.update();
-        renderer.render(scene, camera);
+        if (this.canvasHost()?.nativeElement.offsetParent !== null) {
+          controls.update();
+          renderer.render(scene, camera);
+        }
         this.rafId = requestAnimationFrame(renderLoop);
       };
 

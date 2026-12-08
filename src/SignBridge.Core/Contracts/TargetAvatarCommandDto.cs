@@ -37,4 +37,10 @@ public sealed record TargetAvatarCommandDto
 
     [Key("subtitleText")]
     public required string SubtitleText { get; init; }
+
+    [Key("senderName")]
+    public string? SenderName { get; init; }
+
+    [Key("originLabel")]
+    public string? OriginLabel { get; init; }
 }

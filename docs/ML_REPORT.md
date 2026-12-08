@@ -55,6 +55,18 @@ Dados extraídos diretamente de [`docs/ml/libras_metrics.json`](ml/libras_metric
 | Máxima diferença absoluta ONNX vs PyTorch | `5,72 × 10⁻⁶` | `5,72 × 10⁻⁶` |
 | Tamanho do modelo `.onnx` | `827.567` bytes (~`808 KB`) | `827.567` bytes (~`808 KB`) |
 
+### Separação Rigorosa Treino vs. Avaliação e Acertos Isolados vs. Frases Completas
+Seguindo boas práticas de transparência em reconhecimento de Libras publicadas pela iniciativa comunitária brasileira ([Carta Aberta do IA Libras](https://ialibras.com.br/carta-aberta)):
+- **Separação estrita por sinalizante (person-level split):** os indivíduos usados no treino (`signer_02..06, 09, 11, 12`) e validação (`signer_07, signer_10`) são **disjuntos** dos indivíduos inéditos de avaliação (`signer_01, signer_08`), nunca misturando quadros da mesma pessoa entre treino e teste.
+- **Publicação separada por granularidade:** reportamos **sinais isolados** separadamente de **frases completas inéditas** e nunca usamos a métrica sintética inicial (`bootstrap-synthetic`) como promessa de acurácia clínica ou comunitária em produção.
+
+| Escopo de Avaliação | Indivíduos de Treino | Indivíduos Inéditos de Avaliação | LIBRAS (`onnxruntime`) | ASL (`onnxruntime`) | Status de Campo |
+|---|---|---|---|---|---|
+| **Sinais isolados (`40` conceitos)** | `8` (`signer_02..06,09,11,12`) | `2` (`signer_01, signer_08`) | `1,0000` *(sintético inicial)* | `1,0000` *(sintético inicial)* | `PENDENTE_VALIDACAO` em gravações inéditas da comunidade |
+| **Frases completas contínuas (`24` frases de campus/info/cumprimentos)** | `8` *(a coletar com revisor surdo)* | `2+` *(sinalizantes inéditos fora do treino)* | **Ainda não medido em vídeo real contínuo** *(fallback explícito via catálogo revisado + câmera com estados `Mãos fora do quadro` / `Não reconheci este sinal` / `Resultado parcial`)* | **Trilha separada** *(WFD/WASLI, sem troca direta de dicionário)* | `PENDENTE_VALIDACAO` |
+
+- **Privacidade explícita:** frames de câmera usados apenas para traduzir na sessão do Tradutor e na Sala permanecem transitórios (sem persistência em disco ou banco); capturas no módulo Tutor/Estúdio somente são salvas quando a pessoa escolhe enviar contribuição com consentimento explícito.
+
 ---
 
 ## 3. Benchmark .NET (`BenchmarkDotNet v0.15.8`) — Inferência ONNX Antes vs. Depois

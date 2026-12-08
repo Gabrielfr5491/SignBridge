@@ -122,4 +122,57 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
         using HttpResponseMessage missingResp = await client.GetAsync("/api/clips/concepts/does_not_exist.glb");
         missingResp.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task GetPhrases_ShouldReturn24ValidatedPhrasesAcrossThreeSituations()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage response = await client.GetAsync("/api/translate/phrases");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        JsonElement phrases = doc.RootElement.GetProperty("phrases");
+        phrases.GetArrayLength().Should().BeGreaterThanOrEqualTo(20);
+
+        phrases.EnumerateArray()
+            .Select(static item => item.GetProperty("category").GetString())
+            .Should().Contain(["greeting", "info", "campus"]);
+    }
+
+    [Fact]
+    public async Task PostTextToSign_WithAmbiguousAndPartialTimePhrases_ShouldExposeDisambiguationAndUntranslatedSpans()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage ambigResp = await client.PostAsJsonAsync(
+            "/api/translate/text-to-sign",
+            new { text = "Vou ao banco", sourceLanguage = "pt-BR", targetSignLocale = "LIBRAS-BR" });
+        ambigResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument ambigDoc = JsonDocument.Parse(await ambigResp.Content.ReadAsStringAsync());
+        ambigDoc.RootElement.GetProperty("coverageStatus").GetString().Should().Be("AMBIGUOUS");
+        ambigDoc.RootElement.GetProperty("ambiguityPrompt").GetProperty("question").GetString().Should().Contain("Banco financeiro");
+
+        using HttpResponseMessage resolvedResp = await client.PostAsJsonAsync(
+            "/api/translate/text-to-sign",
+            new
+            {
+                text = "Vou ao banco",
+                sourceLanguage = "pt-BR",
+                targetSignLocale = "LIBRAS-BR",
+                disambiguationChoice = "BANK_SEAT",
+            });
+        resolvedResp.StatusCode.Should().Be(HttpStatusCode.OK);
+        using JsonDocument resolvedDoc = JsonDocument.Parse(await resolvedResp.Content.ReadAsStringAsync());
+        resolvedDoc.RootElement.GetProperty("coverageStatus").GetString().Should().NotBe("AMBIGUOUS");
+
+        using HttpResponseMessage meetingResp = await client.PostAsJsonAsync(
+            "/api/translate/text-to-sign",
+            new { text = "A reunião é às 14h", sourceLanguage = "pt-BR", targetSignLocale = "LIBRAS-BR" });
+        meetingResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument meetingDoc = JsonDocument.Parse(await meetingResp.Content.ReadAsStringAsync());
+        meetingDoc.RootElement.GetProperty("untranslatedSpans").GetArrayLength().Should().BeGreaterThan(0);
+    }
 }

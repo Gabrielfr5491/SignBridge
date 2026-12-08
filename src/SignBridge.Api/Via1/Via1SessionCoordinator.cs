@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
+using MessagePack;
 using SignBridge.Core.Contracts;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
@@ -49,6 +50,22 @@ public sealed record Via1SessionOptions(
 }
 
 /// <summary>
+/// Honest camera recognition state communicated to the UI so the camera knows when not to answer.
+/// </summary>
+[MessagePackObject]
+public sealed record Via1CameraRecognitionStatus
+{
+    [Key("state")]
+    public required string State { get; init; }
+
+    [Key("message")]
+    public required string Message { get; init; }
+
+    [Key("confidence")]
+    public float Confidence { get; init; }
+}
+
+/// <summary>
 /// Provisional Stage-1 output paired with monotonic <see cref="SequenceId"/> and the Stage-2 multi-token NLP request.
 /// </summary>
 public sealed record Via1SegmentDispatch(
@@ -81,10 +98,21 @@ public sealed class Via1SessionCoordinator
         string targetLanguage,
         out Via1SegmentDispatch? dispatch)
     {
+        return TryProcessFrame(connectionId, frame, targetLanguage, out dispatch, out _);
+    }
+
+    public bool TryProcessFrame(
+        string connectionId,
+        HolisticFramePayload frame,
+        string targetLanguage,
+        out Via1SegmentDispatch? dispatch,
+        out Via1CameraRecognitionStatus? statusChange)
+    {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionId);
         ArgumentNullException.ThrowIfNull(frame);
 
         dispatch = null;
+        statusChange = null;
         if (!HolisticFrameValidator.TryValidate(frame, out _))
         {
             return false;
@@ -104,6 +132,26 @@ public sealed class Via1SessionCoordinator
 
         lock (state.SyncLock)
         {
+            bool hasAnyHand = frame.LeftHandWorldLandmarks.Count >= 63 || frame.RightHandWorldLandmarks.Count >= 63;
+            if (!hasAnyHand)
+            {
+                state.ConsecutiveNoHandFrames++;
+                if (state.ConsecutiveNoHandFrames == 3 && !string.Equals(state.LastReportedState, "HANDS_OUT_OF_FRAME", StringComparison.Ordinal))
+                {
+                    state.LastReportedState = "HANDS_OUT_OF_FRAME";
+                    statusChange = new Via1CameraRecognitionStatus
+                    {
+                        State = "HANDS_OUT_OF_FRAME",
+                        Message = "Mãos fora do quadro",
+                        Confidence = 0f,
+                    };
+                }
+            }
+            else
+            {
+                state.ConsecutiveNoHandFrames = 0;
+            }
+
             HolisticFramePayload filteredFrame = ApplyOneEuroToWrists(state, frame);
             if (!state.Spotter.TryProcessFrame(filteredFrame, state.SequenceBuffer, out segment))
             {
@@ -116,6 +164,13 @@ public sealed class Via1SessionCoordinator
             if (!float.IsFinite(classification.Confidence)
                 || classification.Confidence < _options.MinConfidenceThreshold)
             {
+                state.LastReportedState = "UNRECOGNIZED_SIGN";
+                statusChange = new Via1CameraRecognitionStatus
+                {
+                    State = "UNRECOGNIZED_SIGN",
+                    Message = "Não reconheci este sinal",
+                    Confidence = float.IsFinite(classification.Confidence) ? classification.Confidence : 0f,
+                };
                 return false;
             }
 
@@ -147,6 +202,26 @@ public sealed class Via1SessionCoordinator
             state.LastTargetLanguage = normalizedTargetLang;
             sequenceId = ++state.NextSequenceId;
             tokensSnapshot = [.. state.SentenceTokens];
+
+            bool isLowConf = classification.Confidence < _options.LowConfidenceWarningThreshold;
+            string nextState = isLowConf ? "PARTIAL_RESULT" : "RECOGNIZED";
+            if (!string.Equals(state.LastReportedState, nextState, StringComparison.Ordinal))
+            {
+                state.LastReportedState = nextState;
+                statusChange = isLowConf
+                    ? new Via1CameraRecognitionStatus
+                    {
+                        State = "PARTIAL_RESULT",
+                        Message = "Resultado parcial",
+                        Confidence = classification.Confidence,
+                    }
+                    : new Via1CameraRecognitionStatus
+                    {
+                        State = "RECOGNIZED",
+                        Message = "Sinal reconhecido",
+                        Confidence = classification.Confidence,
+                    };
+            }
         }
 
         string combinedProvisionalGloss = string.Join(' ', tokensSnapshot.Select(static t => t.Gloss));
@@ -264,5 +339,7 @@ public sealed class Via1SessionCoordinator
         public string LastSourceLocale = SignLocale.LibrasBr;
         public string LastTargetLanguage = "pt-BR";
         public long NextSequenceId;
+        public int ConsecutiveNoHandFrames;
+        public string LastReportedState = "IDLE";
     }
 }

@@ -60,14 +60,20 @@ describe('SpeechSynthesisService', () => {
     const service = TestBed.inject(SpeechSynthesisService);
 
     expect(service.refreshSupport()).toBe(true);
-    expect(service.speak('I help you.', 'en-US')).toBe(true);
+    expect(service.isEnabled()).toBe(false);
+    expect(service.speak('I help you.', 'en-US')).toBe(false);
+    expect(speakSpy).not.toHaveBeenCalled();
+
+    expect(service.speakNow('I help you.', 'en-US')).toBe(true);
     expect(cancelSpy).toHaveBeenCalledTimes(1);
     expect(speakSpy).toHaveBeenCalledTimes(1);
     expect(service.lastSpokenText()).toBe('I help you.');
     expect(service.lastSpokenLanguage()).toBe('en-US');
 
     service.toggleEnabled();
-    expect(service.isEnabled()).toBe(false);
-    expect(service.speak('Eu te ajudo.', 'pt-BR')).toBe(false);
+    expect(service.isEnabled()).toBe(true);
+    expect(service.speak('Eu te ajudo.', 'pt-BR')).toBe(true);
+    expect(cancelSpy).toHaveBeenCalledTimes(2);
+    expect(speakSpy).toHaveBeenCalledTimes(2);
   });
 });

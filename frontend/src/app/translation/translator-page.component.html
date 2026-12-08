@@ -1,11 +1,11 @@
 <main id="main-content" class="sb-main">
   <div class="sb-mode-bar">
-    <div class="sb-segmented" role="tablist" aria-label="Direção da tradução">
+    <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
       <button
         id="tab-text-to-sign"
         type="button"
         role="tab"
-        class="sb-segmented-btn"
+        class="sb-underline-tab"
         data-testid="mode-text-to-sign"
         [attr.aria-selected]="translatorMode() === 'text-to-sign'"
         aria-controls="panel-text-to-sign"
@@ -17,7 +17,7 @@
         id="tab-sign-to-text"
         type="button"
         role="tab"
-        class="sb-segmented-btn"
+        class="sb-underline-tab"
         data-testid="mode-sign-to-text"
         [attr.aria-selected]="translatorMode() === 'sign-to-text'"
         aria-controls="panel-sign-to-text"
@@ -32,231 +32,206 @@
     class="sb-translator-grid"
     [class.sb-translator-grid-camera]="translatorMode() === 'sign-to-text'"
   >
-    <div class="sb-input-column">
-      <section
-        id="panel-text-to-sign"
-        class="sb-card sb-input-card"
-        role="tabpanel"
-        aria-labelledby="tab-text-to-sign"
-        [hidden]="translatorMode() !== 'text-to-sign'"
-      >
-        <div class="sb-card-head">
-          <div>
-            <h2 class="sb-section-title">Texto e voz → sinais</h2>
-            <p class="sb-section-hint">
-              Escreva ou dite uma frase para acompanhar o intérprete 3D e a legenda.
-            </p>
+    <section
+      id="panel-text-to-sign"
+      class="sb-card sb-controls-area"
+      role="tabpanel"
+      aria-labelledby="tab-text-to-sign"
+      [hidden]="translatorMode() !== 'text-to-sign'"
+    >
+      <div class="sb-card-head">
+        <div>
+          <h2 class="sb-section-title">Texto e voz → sinais</h2>
+          <p class="sb-section-hint">
+            Experimente uma frase pronta ou digite para ver o avatar e a legenda.
+          </p>
+        </div>
+      </div>
+
+      <form class="sb-via2-form" (submit)="onTranslateTextSubmit($event)">
+        <div class="sb-field sb-field-grow">
+          <label class="sb-label" for="via2-text-input">Frase em Português ou Inglês</label>
+          <input
+            id="via2-text-input"
+            type="text"
+            class="sb-input"
+            data-testid="via2-text-input"
+            placeholder="Ex.: Olá, onde fica o banheiro?"
+            [value]="via2InputText()"
+            (input)="onVia2TextInput($event)"
+          />
+        </div>
+
+        <div class="sb-lang-row">
+          <div class="sb-field">
+            <label class="sb-label" for="via2-source-lang">Idioma da frase</label>
+            <select
+              id="via2-source-lang"
+              class="sb-select"
+              data-testid="via2-source-lang"
+              [value]="via2SourceLanguage()"
+              (change)="onVia2SourceLanguageChange($event)"
+            >
+              <option value="pt-BR">Português (PT-BR)</option>
+              <option value="en-US">Inglês (EN-US)</option>
+            </select>
+          </div>
+
+          <div class="sb-field">
+            <label class="sb-label" for="via2-target-locale">Língua de sinais</label>
+            <select
+              id="via2-target-locale"
+              class="sb-select"
+              data-testid="via2-target-locale"
+              [value]="via2TargetLocale()"
+              (change)="onVia2TargetLocaleChange($event)"
+            >
+              <option value="LIBRAS-BR">LIBRAS (BR)</option>
+              <option value="LIBRAS-BA">LIBRAS (BA)</option>
+              <option value="LIBRAS-SP">LIBRAS (SP)</option>
+              <option value="ASL-US">ASL (US)</option>
+            </select>
           </div>
         </div>
 
-        <form class="sb-via2-form" (submit)="onTranslateTextSubmit($event)">
-          <div class="sb-field sb-field-grow">
-            <label class="sb-label" for="via2-text-input">Frase em Português ou Inglês</label>
-            <input
-              id="via2-text-input"
-              type="text"
-              class="sb-input"
-              data-testid="via2-text-input"
-              placeholder="Ex.: Quero água, por favor"
-              [value]="via2InputText()"
-              (input)="onVia2TextInput($event)"
-            />
-          </div>
+        <button
+          type="submit"
+          class="sb-btn sb-btn-primary sb-cta-full"
+          data-testid="via2-translate-btn"
+          [disabled]="via2IsTranslating()"
+        >
+          {{ primaryCtaLabel() }}
+        </button>
 
-          <div class="sb-lang-row">
-            <div class="sb-field">
-              <label class="sb-label" for="via2-source-lang">Idioma da frase</label>
-              <select
-                id="via2-source-lang"
-                class="sb-select"
-                data-testid="via2-source-lang"
-                [value]="via2SourceLanguage()"
-                (change)="onVia2SourceLanguageChange($event)"
-              >
-                <option value="pt-BR">Português (PT-BR)</option>
-                <option value="en-US">Inglês (EN-US)</option>
-              </select>
-            </div>
-
-            <div class="sb-field">
-              <label class="sb-label" for="via2-target-locale">Língua de sinais</label>
-              <select
-                id="via2-target-locale"
-                class="sb-select"
-                data-testid="via2-target-locale"
-                [value]="via2TargetLocale()"
-                (change)="onVia2TargetLocaleChange($event)"
-              >
-                <option value="LIBRAS-BR">LIBRAS (BR)</option>
-                <option value="LIBRAS-BA">LIBRAS (BA)</option>
-                <option value="LIBRAS-SP">LIBRAS (SP)</option>
-                <option value="ASL-US">ASL (US)</option>
-              </select>
-            </div>
-          </div>
-
+        <div class="sb-secondary-actions">
           <button
-            type="submit"
-            class="sb-btn sb-btn-primary sb-cta-full"
-            data-testid="via2-translate-btn"
-            [disabled]="via2IsTranslating()"
+            type="button"
+            class="sb-btn sb-btn-ghost"
+            data-testid="via2-voice-btn"
+            [disabled]="!speechRecognition.isSupported()"
+            [attr.aria-pressed]="speechRecognition.isListening()"
+            (click)="onToggleVoiceInput()"
           >
-            {{ via2IsTranslating() ? 'Traduzindo...' : 'Sinalizar no avatar' }}
+            @if (!speechRecognition.isSupported()) {
+              Voz indisponível neste navegador
+            } @else if (speechRecognition.isListening()) {
+              Parar ditado
+            } @else {
+              Ditar por voz
+            }
           </button>
 
-          <div class="sb-secondary-actions">
-            <button
-              type="button"
-              class="sb-btn sb-btn-ghost"
-              data-testid="via2-voice-btn"
-              [disabled]="!speechRecognition.isSupported()"
-              [attr.aria-pressed]="speechRecognition.isListening()"
-              (click)="onToggleVoiceInput()"
-            >
-              @if (!speechRecognition.isSupported()) {
-                Voz indisponível neste navegador
-              } @else if (speechRecognition.isListening()) {
-                Parar ditado
-              } @else {
-                Ditar por voz
-              }
-            </button>
+          <button
+            type="button"
+            class="sb-btn sb-btn-ghost"
+            data-testid="via2-stop-btn"
+            (click)="onStopAvatarSequence()"
+          >
+            Parar
+          </button>
+        </div>
+      </form>
 
-            <button
-              type="button"
-              class="sb-btn sb-btn-ghost"
-              data-testid="via2-stop-btn"
-              (click)="onStopAvatarSequence()"
-            >
-              Parar
-            </button>
-          </div>
-        </form>
-
-        @if (via2Error(); as errMsg) {
-          <p role="alert" class="sb-alert-error" data-testid="via2-error">{{ errMsg }}</p>
-        }
-        @if (speechRecognition.errorMessage(); as voiceErr) {
-          <p role="alert" class="sb-alert-error">{{ voiceErr }}</p>
-        }
-
-        <div class="sb-quick-block">
-          <span class="sb-label">Frases rápidas</span>
-          <div class="sb-quick-phrases" role="group" aria-label="Frases rápidas">
-            @for (phrase of quickPhrases; track phrase) {
-              <button type="button" class="sb-quick-chip" (click)="playQuickPhrase(phrase)">
-                {{ phrase }}
+      @if (ambiguityPrompt(); as prompt) {
+        <div class="sb-ambiguity-box" data-testid="via2-ambiguity-box" aria-live="polite">
+          <p class="sb-ambiguity-question">{{ prompt.question }}</p>
+          <div class="sb-ambiguity-options">
+            @for (opt of prompt.options; track opt.id) {
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [attr.data-testid]="'via2-ambiguity-option-' + opt.id"
+                (click)="chooseDisambiguation(opt.id)"
+              >
+                {{ opt.label }}
               </button>
             }
           </div>
         </div>
+      }
 
-        <div class="sb-sequence-block">
-          <span class="sb-label">Sequência de sinais</span>
-          @if (via2Items().length > 0) {
-            <ol class="sb-gloss-list" data-testid="via2-gloss-list">
-              @for (item of via2Items(); track $index) {
-                <li class="sb-gloss-chip" [class.sb-gloss-chip-fingerspell]="item.isFingerspelling">
-                  <span class="sb-gloss-word">{{ item.gloss }}</span>
-                  @if (item.isFingerspelling) {
-                    <span class="sb-gloss-tag">Soletrado</span>
-                  } @else if (formatDirectionLabel(item.directionalVector)) {
-                    <span class="sb-gloss-tag">{{
-                      formatDirectionLabel(item.directionalVector)
-                    }}</span>
-                  }
-                  <span class="sb-gloss-status">{{
-                    formatGlossStatus(item.validationStatus)
-                  }}</span>
-                </li>
-              }
-            </ol>
-            @if (hasPendingValidation()) {
-              <p class="sb-validation-note" data-testid="via2-validation-note">
-                Sequência gerada automaticamente e ainda em revisão por especialistas em sinais.
-              </p>
-            }
-          } @else {
-            <p class="sb-empty-hint" data-testid="via2-gloss-list">
-              Escolha uma sugestão acima ou digite sua frase para ver os sinais.
-            </p>
-          }
+      @if (via2Error(); as errMsg) {
+        <p role="alert" class="sb-alert-error" data-testid="via2-error">{{ errMsg }}</p>
+      }
+      @if (speechRecognition.errorMessage(); as voiceErr) {
+        <p role="alert" class="sb-alert-error">{{ voiceErr }}</p>
+      }
+    </section>
+
+    <section
+      id="panel-sign-to-text"
+      class="sb-card sb-controls-area"
+      role="tabpanel"
+      aria-labelledby="tab-sign-to-text"
+      [hidden]="translatorMode() !== 'sign-to-text'"
+    >
+      <div class="sb-card-head">
+        <div>
+          <h2 class="sb-section-title">Captura da câmera</h2>
+          <p class="sb-section-hint">Enquadre tronco, mãos e rosto para reconhecer os sinais.</p>
         </div>
-      </section>
+        <span class="sb-cam-status" data-testid="connection-status">
+          {{ cameraConnectionLabel() }}
+        </span>
+      </div>
 
-      <section
-        id="panel-sign-to-text"
-        class="sb-card sb-input-card"
-        role="tabpanel"
-        aria-labelledby="tab-sign-to-text"
-        [hidden]="translatorMode() !== 'sign-to-text'"
-      >
-        <div class="sb-card-head">
-          <div>
-            <h2 class="sb-section-title">Captura da câmera</h2>
-            <p class="sb-section-hint">
-              Enquadre tronco, mãos e rosto para reconhecer os sinais em tempo real.
+      <div class="sb-video-box">
+        <video
+          #webcamVideo
+          autoplay
+          playsinline
+          muted
+          class="sb-video"
+          [class.sb-video-mirrored]="isMirrored()"
+          aria-label="Visualização da câmera"
+        ></video>
+        @if (!isStreaming()) {
+          <div class="sb-video-overlay">
+            <p class="sb-video-overlay-title">Câmera desligada</p>
+            <p class="sb-video-overlay-sub">
+              Clique em "Iniciar câmera" para capturar seus sinais com privacidade no navegador.
             </p>
           </div>
-        </div>
+        }
+      </div>
 
-        <div class="sb-video-box">
-          <video
-            #webcamVideo
-            autoplay
-            playsinline
-            muted
-            class="sb-video"
-            [class.sb-video-mirrored]="isMirrored()"
-            aria-label="Visualização da câmera"
-          ></video>
-          @if (!isStreaming()) {
-            <div class="sb-video-overlay">
-              <p class="sb-video-overlay-title">Câmera desligada</p>
-              <p class="sb-video-overlay-sub">
-                Clique em "Iniciar câmera" para capturar seus sinais com privacidade no navegador.
-              </p>
-            </div>
-          }
-        </div>
+      <div class="sb-camera-actions">
+        <button
+          type="button"
+          class="sb-btn sb-cta-full"
+          [class.sb-btn-primary]="!isStreaming()"
+          data-testid="start-btn"
+          [disabled]="isStreaming()"
+          (click)="startPipeline()"
+        >
+          {{ isStreaming() ? 'Câmera ativa' : 'Iniciar câmera' }}
+        </button>
 
-        <div class="sb-camera-actions">
+        <div class="sb-secondary-actions">
           <button
             type="button"
-            class="sb-btn sb-cta-full"
-            [class.sb-btn-primary]="!isStreaming()"
-            data-testid="start-btn"
-            [disabled]="isStreaming()"
-            (click)="startPipeline()"
+            class="sb-btn sb-btn-ghost"
+            data-testid="stop-btn"
+            [disabled]="!isStreaming()"
+            (click)="stopPipeline()"
           >
-            {{ isStreaming() ? 'Câmera ativa' : 'Iniciar câmera' }}
+            Parar câmera
           </button>
-
-          <div class="sb-secondary-actions">
-            <button
-              type="button"
-              class="sb-btn sb-btn-ghost"
-              data-testid="stop-btn"
-              [disabled]="!isStreaming()"
-              (click)="stopPipeline()"
-            >
-              Parar câmera
-            </button>
-            <label class="sb-checkbox">
-              <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
-              Espelhar imagem
-            </label>
-          </div>
+          <label class="sb-checkbox">
+            <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
+            Espelhar imagem
+          </label>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
-    <div class="sb-stage-column">
+    <div class="sb-stage-area">
       @if (translatorMode() === 'sign-to-text') {
         <section class="sb-card sb-camera-result-card" aria-label="Resposta da tradução de sinais">
           <sb-via1-panel
             [apiBaseUrl]="apiBaseUrl()"
             [liveUpdate]="latestVia1Update()"
+            [cameraStatus]="effectiveCameraStatus()"
             (subtitleEmitted)="onVia1Subtitle($event)"
             (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
             (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
@@ -265,18 +240,31 @@
         </section>
       }
 
-      <section class="sb-stage-wrapper" aria-label="Palco do avatar 3D e legenda">
-        <div class="sb-card-head">
-          <h2 class="sb-section-title">Intérprete 3D (LIBRAS / ASL)</h2>
-          <span class="sb-stage-hint">Arraste para girar · Role para aproximar</span>
+      <section class="sb-stage-unit" aria-label="Palco do avatar de sinais e legenda">
+        <div class="sb-stage-header">
+          <h2 class="sb-section-title">Avatar de sinais (LIBRAS / ASL)</h2>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="stage-video-mode-toggle"
+            [attr.aria-pressed]="preferVideoDemo()"
+            (click)="toggleVideoDemoMode()"
+          >
+            {{ preferVideoDemo() ? 'Usar Avatar 3D' : 'Vídeo 2D revisado' }}
+          </button>
         </div>
 
         <sb-avatar-viewer
           [compact]="translatorMode() === 'sign-to-text'"
+          [fallbackVideoUrl]="fallbackVideoUrl()"
+          [fallbackCaptionVttUrl]="fallbackCaptionVttUrl()"
+          [fallbackCoverageState]="fallbackCoverageState()"
+          [preferVideoDemo]="preferVideoDemo()"
           (fpsChanged)="onAvatarFpsChanged($event)"
           (activeClipChanged)="onActiveClipChanged($event)"
           (playedCountChanged)="onPlayedCountChanged($event)"
           (stageStateChanged)="onAvatarStageStateChanged($event)"
+          (requestDefaultDemo)="runFeaturedDemo()"
         />
 
         <div class="sb-captions" aria-label="Legenda ao vivo">
@@ -286,6 +274,152 @@
           </p>
         </div>
       </section>
+    </div>
+
+    <div class="sb-extras-area" [hidden]="translatorMode() !== 'text-to-sign'">
+      <section class="sb-card sb-extras-card" aria-label="Frases por situação e sinais">
+        <div class="sb-quick-block">
+          <div class="sb-situation-bar" role="group" aria-label="Situações de exemplo">
+            @for (group of situationGroups; track group.id) {
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [class.sb-outline-active]="activeSituationId() === group.id"
+                [attr.data-testid]="'situation-' + group.id"
+                (click)="setSituationGroup(group.id)"
+              >
+                {{ group.label }}
+              </button>
+            }
+          </div>
+
+          <div class="sb-quick-phrases" role="group" aria-label="Frases rápidas">
+            @for (phrase of activeQuickPhrases(); track phrase) {
+              <button type="button" class="sb-outline-btn" (click)="playQuickPhrase(phrase)">
+                {{ phrase }}
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (coverageStatus() === 'UNCOVERED') {
+          <p class="sb-coverage-notice" data-testid="via2-coverage-notice">
+            Ainda não temos esta frase em Libras. O texto original foi mantido sem inventar sinais.
+          </p>
+        } @else if (coverageStatus() === 'PARTIAL' && untranslatedSpans().length > 0) {
+          <p class="sb-coverage-notice" data-testid="via2-coverage-notice">
+            Trecho sem sinal disponível (mantido em texto):
+            <strong>{{ untranslatedSpans().join(', ') }}</strong>
+          </p>
+        }
+
+        @if (via2TargetLocale() === 'ASL-US') {
+          <p class="sb-asl-note" data-testid="via2-asl-note">
+            ASL é tratada como outra língua, com gramática e material próprios em revisão
+            (WFD/WASLI).
+          </p>
+        }
+
+        <div class="sb-sequence-block">
+          <span class="sb-label">Sinais da frase (toque para praticar no Tutor)</span>
+          @if (via2Items().length > 0) {
+            <ol class="sb-gloss-list" data-testid="via2-gloss-list">
+              @for (item of via2Items(); track $index) {
+                <li
+                  class="sb-gloss-row"
+                  [class.sb-gloss-row-uncovered]="
+                    item.tokenKind === 'PRESERVED_NUMBER_TIME' ||
+                    item.tokenKind === 'UNCOVERED_TEXT'
+                  "
+                >
+                  <div class="sb-gloss-main">
+                    <span class="sb-gloss-word">{{ item.gloss }}</span>
+                    @if (item.isFingerspelling) {
+                      <span class="sb-gloss-tag">Soletrado</span>
+                    } @else if (formatDirectionLabel(item.directionalVector)) {
+                      <span class="sb-gloss-tag">{{
+                        formatDirectionLabel(item.directionalVector)
+                      }}</span>
+                    }
+                    <span class="sb-gloss-status">{{ formatGlossStatus(item) }}</span>
+                  </div>
+                  @if (isPracticeableSign(item)) {
+                    <button
+                      type="button"
+                      class="sb-outline-btn sb-practice-btn"
+                      [attr.data-testid]="'practice-sign-' + item.conceptId"
+                      (click)="practiceInTutor(item.conceptId)"
+                    >
+                      Praticar no Tutor →
+                    </button>
+                  }
+                </li>
+              }
+            </ol>
+            @if (hasPendingValidation()) {
+              <p class="sb-validation-note" data-testid="via2-validation-note">
+                Sequência em revisão por especialistas surdos em sinais.
+              </p>
+            }
+          } @else {
+            <p class="sb-empty-hint" data-testid="via2-gloss-list">
+              Escolha uma frase acima ou clique em "Experimentar uma frase" para ver e praticar um
+              sinal.
+            </p>
+          }
+        </div>
+      </section>
+
+      <details class="sb-drawer" data-testid="intro-libras-video-card">
+        <summary class="sb-drawer-summary">Como começar em Libras (vídeo curto opcional)</summary>
+        <div class="sb-drawer-body sb-intro-video-body">
+          <p class="sb-section-hint">
+            Vídeo orientativo em Libras (sem reprodução automática — não é tradução ao vivo).
+          </p>
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            class="sb-libras-video"
+            src="assets/videos/libras/intro-como-comecar.webm"
+            aria-label="Vídeo explicando como começar no SignBridge em Libras"
+          >
+            <track
+              kind="captions"
+              srclang="pt-BR"
+              label="Português"
+              src="assets/videos/libras/intro-como-comecar.vtt"
+              default
+            />
+          </video>
+        </div>
+      </details>
+
+      <details class="sb-drawer" data-testid="privacy-limits-drawer">
+        <summary class="sb-drawer-summary">Privacidade e limites atuais do sistema</summary>
+        <div class="sb-drawer-body">
+          <div class="sb-limits-grid">
+            <div class="sb-limits-card">
+              <h4>Só para traduzir</h4>
+              <p>
+                A câmera processa movimentos no navegador em tempo real; nenhum vídeo ou áudio é
+                salvo.
+              </p>
+            </div>
+            <div class="sb-limits-card">
+              <h4>Contribuir com gravação</h4>
+              <p>
+                No Estúdio, mediante termo LGPD, são salvas apenas coordenadas 3D anonimizadas
+                (excluíveis a qualquer momento).
+              </p>
+            </div>
+          </div>
+          <p class="sb-validation-note">
+            Avaliação separa sinalizantes de treino e teste, com métricas distintas para sinais
+            isolados e frases completas (relatório técnico em docs/ML_REPORT.md).
+          </p>
+        </div>
+      </details>
     </div>
   </div>
 

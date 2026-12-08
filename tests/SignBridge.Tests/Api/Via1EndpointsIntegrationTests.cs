@@ -166,6 +166,45 @@ public sealed class Via1EndpointsIntegrationTests : IClassFixture<WebApplication
             && u.DirectionalVector == DirectionalVerbCodes.FirstToSecond);
     }
 
+    [Fact]
+    public void TryProcessFrame_WhenHandsMissingForThreeFrames_ShouldEmitHandsOutOfFrameStatus()
+    {
+        var registry = _factory.Services.GetRequiredService<SignBridge.Api.Via1.Via1ClassifierRegistry>();
+        var coordinator = new SignBridge.Api.Via1.Via1SessionCoordinator(registry);
+
+        float[] pose = new float[33 * 3];
+        pose[(11 * 3) + 0] = -0.2f;
+        pose[(12 * 3) + 0] = 0.2f;
+        pose[(15 * 3) + 0] = -0.25f;
+        pose[(16 * 3) + 0] = 0.25f;
+
+        SignBridge.Api.Via1.Via1CameraRecognitionStatus? latestStatus = null;
+        for (int i = 0; i < 4; i++)
+        {
+            var noHandFrame = new HolisticFramePayload
+            {
+                SessionId = "no-hands-test",
+                TimestampMs = 1_000L + (i * 40L),
+                SourceLanguage = "LIBRAS-BR",
+                IsMirrored = false,
+                PoseWorldLandmarks = pose,
+                LeftHandWorldLandmarks = [],
+                RightHandWorldLandmarks = [],
+                FaceBlendshapes = new float[52],
+            };
+
+            coordinator.TryProcessFrame("conn-no-hands", noHandFrame, "pt-BR", out _, out var status);
+            if (status is not null)
+            {
+                latestStatus = status;
+            }
+        }
+
+        latestStatus.Should().NotBeNull();
+        latestStatus!.State.Should().Be("HANDS_OUT_OF_FRAME");
+        latestStatus.Message.Should().Contain("Mãos fora do quadro");
+    }
+
     private static HolisticFramePayload BuildSyntheticFrame(
         string sessionId,
         long timestampMs,

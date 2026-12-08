@@ -80,11 +80,13 @@ export class TrainingStudioService {
     apiBaseUrl: string,
     conceptId: string,
     leftHanded: boolean,
+    locale?: string,
   ): Promise<TutorReferenceResponse> {
     const encodedConcept = encodeURIComponent(conceptId.trim().toUpperCase());
+    const localeParam = locale ? `&locale=${encodeURIComponent(locale)}` : '';
     return this.requestJson<TutorReferenceResponse>(
       apiBaseUrl,
-      `/api/tutor/reference/${encodedConcept}?leftHanded=${leftHanded ? 'true' : 'false'}`,
+      `/api/tutor/reference/${encodedConcept}?leftHanded=${leftHanded ? 'true' : 'false'}${localeParam}`,
       { method: 'GET' },
     );
   }

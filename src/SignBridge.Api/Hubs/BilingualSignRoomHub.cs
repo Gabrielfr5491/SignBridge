@@ -145,6 +145,45 @@ public sealed class BilingualSignRoomHub : Hub
         }
     }
 
+    /// <summary>
+    /// Broadcasts a text chat message or visual turn-taking shortcut cue (<c>"Pode repetir?"</c>, <c>"Mais devagar"</c>, <c>"Não entendi"</c>)
+    /// with explicit speaker attribution so communication stays functional even when translation is degraded.
+    /// </summary>
+    public async Task SendRoomMessage(string roomId, string text, string? kind = "chat")
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+
+        string safeRoomId = roomId.Trim();
+        string safeText = text.Trim();
+        if (safeText.Length > 500)
+        {
+            safeText = safeText[..500];
+        }
+
+        string normalizedKind = string.Equals(kind, "quick-cue", StringComparison.OrdinalIgnoreCase)
+            ? "quick-cue"
+            : "chat";
+        string senderName = _coordinator.GetParticipantDisplayName(safeRoomId, Context.ConnectionId);
+        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        var message = new RoomChatMessageDto
+        {
+            MessageId = $"{Context.ConnectionId}:{nowMs}",
+            RoomId = safeRoomId,
+            SenderId = Context.ConnectionId,
+            SenderName = senderName,
+            Text = safeText,
+            Kind = normalizedKind,
+            OriginLabel = "Original",
+            TimestampMs = nowMs,
+        };
+
+        await Clients.Group(safeRoomId)
+            .SendAsync("ReceiveRoomMessage", message, Context.ConnectionAborted)
+            .ConfigureAwait(false);
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
         (string? roomId, IReadOnlyList<RoomParticipantDto> remaining) = _coordinator.RemoveConnection(Context.ConnectionId);

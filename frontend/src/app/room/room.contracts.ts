@@ -71,6 +71,19 @@ export interface TargetAvatarCommand {
   crossFadeSeconds: number;
   faceBlendshapes: readonly number[];
   subtitleText: string;
+  senderName?: string | null;
+  originLabel?: string | null;
+}
+
+export interface RoomChatMessage {
+  messageId: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  kind: 'chat' | 'quick-cue' | string;
+  originLabel: string;
+  timestampMs: number;
 }
 
 export interface DirectConceptSignRequest {

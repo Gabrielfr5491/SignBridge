@@ -15,17 +15,19 @@ Este roteiro estrutura as sessões presenciais ou remotas com **1 a 2 pessoas su
 
 ## 2. Roteiro de Inspeção por Eixo
 
-### Eixo A — Vocabulário Base (`40` Conceitos) e Regionalismos (`LIBRAS-BA`, `LIBRAS-SP`)
-Para cada bloco temático de [`PENDENTE_VALIDACAO.md`](../PENDENTE_VALIDACAO.md) (`Cumprimentos`, `Saúde/Triagem`, `Verbos Direcionais`, `MINDS-Libras`), avaliar no clipe 3D do avatar:
-1. O sinal reproduzido é reconhecível no conceito pretendido? (`[ ] Sim` `[ ] Com esforço` `[ ] Não`)
-2. A glosa e o sinal correspondem ao uso regional esperado (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`, `ASL-US`)?
-3. Há marcação facial/não-manual ausente ou inadequada?
-4. Caso contrário, gravar a execução de referência em **`/training`** (3 s, landmarks-only) com consentimento explícito.
+### Eixo A — Vocabulário Base (`40` Conceitos), Frases Completas e Regionalismos (`LIBRAS-BA`, `LIBRAS-SP`)
+Para cada bloco temático de [`PENDENTE_VALIDACAO.md`](../PENDENTE_VALIDACAO.md) (`Cumprimentos`, `Saúde/Triagem`, `Verbos Direcionais`, `MINDS-Libras`) e para o catálogo inicial de **24 frases completas de baixo risco** (`Cumprimentos`, `Pedir informação`, `Campus` — ver [`PhraseValidationCatalog.cs`](../../src/SignBridge.Nlp/PhraseValidationCatalog.cs)), avaliar tanto nos vídeos 2D revisados quanto no avatar de sinais:
+1. **Teste cego de compreensão sem revelar o português original:** apresentar primeiro a sinalização (vídeo 2D revisado ou avatar) para pessoas surdas fluentes **sem mostrar o texto em português** e registrar literalmente o que compreenderam, comparando depois com a intenção original.
+2. **Pares mínimos de sentido e ordem gramatical:** testar explicitamente pares como *"Quero água"* vs *"Não quero água"*, perguntas (*"Onde fica o banheiro?"*), palavras ambíguas (*"Vou ao banco"* — financeiro vs assento), números/horários (*"A reunião é às 14h"* vs *"às 15h"*) e troca de papéis em 3ª pessoa (*"Minha irmã ajuda meu irmão"* vs *"Meu irmão ajuda minha irmã"*).
+3. **Expressões faciais, movimento e transições:** revisar não só a configuração final da mão, mas também marcação facial/não-manual (sobrancelhas, negação com a cabeça), trajetória de movimento e coarticulação nas transições entre sinais.
+4. **Piloto regional `LIBRAS-BA`:** validar regionalismos com pessoas surdas da Bahia aceitando **mais de uma forma revisada** quando aplicável; registrar a procedência de cada variação antes de exigir convergência no Tutor.
+5. Caso o sinal precise de ajuste, gravar a execução de referência em **`/training`** (3 s, apenas pontos de articulação / landmarks) com consentimento explícito para gravação de contribuição (separado do uso transitório em tempo real na tradução).
 
-### Eixo B — Alfabeto Datilológico (`A–Z`) e Falsos Cognatos (`LIBRAS ↔ ASL`)
-1. Testar sequência soletrada em datilologia (`"GABRIEL"`, `"BRASIL"`) via Via 2 em `/` (`A–Z`, 52 mapeamentos `LIBRAS->ASL` / `ASL->LIBRAS`).
-2. Confirmar transição e clareza articular de configurações parecidas (`M/N`, `F/T`, `E/S`, `G/Q`).
-3. Validar tabela `false_cognates` (atualmente vazia por rigor científico): listar pares verificados presencialmente e só então promover o registro em banco com citação SignBank/Corpus Libras UFSC.
+### Eixo B — ASL como Língua Independente (Orientação WFD & WASLI)
+Seguindo a declaração conjunta da **World Federation of the Deaf (WFD)** e da **World Association of Sign Languages Interpreters (WASLI)** sobre avatares de sinalização ([WFD/WASLI Issue Statement on Signing Avatars](https://wfdeaf.org/wfd-wasli-issue-statement-signing-avatars/)):
+1. **Tratar ASL como outra língua:** ASL não é tratada como substituição palavra-por-palavra de LIBRAS; possui estrutura frasal própria (`WH-final`, ordem `SVO`/`OV` específica), material de referência próprio e trilha separada de revisão por sinalizantes fluentes de ASL (`ASL-US`).
+2. **Alfabeto Datilológico (`A–Z`) e Falsos Cognatos (`LIBRAS ↔ ASL`):** testar sequências soletradas (`"GABRIEL"`, `"BRASIL"`), confirmar clareza em `M/N`, `F/T`, `E/S`, `G/Q`, e manter a tabela `false_cognates` sem promoção automática até confirmação empírica em sessão presencial com citação SignBank/Corpus Libras UFSC.
+3. **Fallback obrigatório:** enquanto o avatar 3D ou determinado par/frase não tiver revisão linguística validada, o sistema exibe o vídeo 2D revisado quando disponível ou informa explicitamente *"Ainda não temos esta frase em Libras"* — nunca apresentando glosa textual isolada como sinalização equivalente.
 
 ### Eixo C — Clareza do Avatar 3D, PiP e Expressões Faciais ARKit 52
 1. Avaliar legibilidade das mãos, velocidade de crossfade (`0,22 s`) e proporcionalidade anatômica de `brunette-t.glb`.

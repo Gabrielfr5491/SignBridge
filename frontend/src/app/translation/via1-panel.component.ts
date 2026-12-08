@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   effect,
   inject,
   input,
@@ -8,6 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
+import { CameraRecognitionStatusUpdate } from '../transport/sign-hub.service';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
@@ -23,6 +25,13 @@ export interface Via1PresetScenario {
   provisionalGloss: string;
   directionalVector: string;
   tokens: readonly GlossToSentenceToken[];
+}
+
+export interface ConfirmedVia1Message {
+  id: number;
+  text: string;
+  language: Via1TargetSpokenLanguage;
+  spoken: boolean;
 }
 
 const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
@@ -113,6 +122,8 @@ export class Via1PanelComponent {
 
   readonly apiBaseUrl = input.required<string>();
   readonly liveUpdate = input<UnifiedTranslationResult | null>(null);
+  readonly cameraStatus = input<CameraRecognitionStatusUpdate | null>(null);
+
   readonly subtitleEmitted = output<string>();
   readonly sourceLocaleChanged = output<Via1SourceSignLocale>();
   readonly targetLanguageChanged = output<Via1TargetSpokenLanguage>();
@@ -122,14 +133,57 @@ export class Via1PanelComponent {
   readonly targetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
   readonly provisionalGloss = signal('Aguardando sinal');
   readonly refinedSentence = signal('Aguardando refinamento');
+  readonly draftSentence = signal('');
   readonly directionalVector = signal('NONE');
   readonly engine = signal('Aguardando reconhecimento');
   readonly stageStatus = signal('Inativo');
+  readonly recognitionState = signal<
+    'IDLE' | 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED'
+  >('IDLE');
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
   readonly presets = PRESET_SCENARIOS;
 
+  private messageSeq = 0;
+
+  readonly recognitionStateLabel = computed(() => {
+    switch (this.recognitionState()) {
+      case 'HANDS_OUT_OF_FRAME':
+        return 'Mãos fora do quadro';
+      case 'UNRECOGNIZED_SIGN':
+        return 'Não reconheci este sinal';
+      case 'PARTIAL_RESULT':
+        return 'Resultado parcial';
+      case 'RECOGNIZED':
+        return 'Sinal reconhecido';
+      default:
+        return 'Aguardando sinal';
+    }
+  });
+
   constructor() {
+    effect(() => {
+      const camStatus = this.cameraStatus();
+      if (!camStatus) {
+        return;
+      }
+
+      if (camStatus.state === 'HANDS_OUT_OF_FRAME') {
+        this.recognitionState.set('HANDS_OUT_OF_FRAME');
+        this.stageStatus.set('Mãos fora do quadro');
+      } else if (camStatus.state === 'UNRECOGNIZED_SIGN') {
+        this.recognitionState.set('UNRECOGNIZED_SIGN');
+        this.stageStatus.set('Não reconheci este sinal');
+      } else if (camStatus.state === 'PARTIAL_RESULT') {
+        this.recognitionState.set('PARTIAL_RESULT');
+        this.lowConfidenceWarning.set(true);
+      } else if (camStatus.state === 'RECOGNIZED') {
+        this.recognitionState.set('RECOGNIZED');
+        this.lowConfidenceWarning.set(false);
+      }
+    });
+
     effect(() => {
       const update = this.liveUpdate();
       if (!update) {
@@ -141,15 +195,18 @@ export class Via1PanelComponent {
       this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
 
       if (!update.isFinal) {
-        this.stageStatus.set('Provisório (SignalR)');
+        this.recognitionState.set('PARTIAL_RESULT');
+        this.stageStatus.set('Resultado parcial');
         this.refinedSentence.set('Refinando frase...');
         this.subtitleEmitted.emit(`Via 1 (glosa): ${update.provisionalGloss}`);
         return;
       }
 
       if (update.refinedSentence) {
-        this.stageStatus.set('Final (SignalR)');
+        this.recognitionState.set(update.isLowConfidence ? 'PARTIAL_RESULT' : 'RECOGNIZED');
+        this.stageStatus.set(update.isLowConfidence ? 'Resultado parcial' : 'Final (SignalR)');
         this.refinedSentence.set(update.refinedSentence);
+        this.draftSentence.set(update.refinedSentence);
         this.engine.set('SIGNALR_PIPELINE');
         const lang: Via1TargetSpokenLanguage =
           update.targetLanguage === 'en-US' ? 'en-US' : 'pt-BR';
@@ -173,15 +230,63 @@ export class Via1PanelComponent {
     this.targetLanguageChanged.emit(next);
   }
 
+  onDraftInput(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    this.draftSentence.set(input.value);
+  }
+
   onToggleSpeech(): void {
     this.speechSynthesis.toggleEnabled();
+  }
+
+  confirmDraft(speakAfterConfirm: boolean): void {
+    const text = this.draftSentence().trim() || this.refinedSentence().trim();
+    if (!text || text === 'Aguardando refinamento' || text === 'Refinando frase...') {
+      return;
+    }
+
+    const lang = this.targetLanguage();
+    this.refinedSentence.set(text);
+    this.subtitleEmitted.emit(text);
+    const spoken = speakAfterConfirm ? this.speechSynthesis.speakNow(text, lang) : false;
+
+    this.confirmedMessages.update((current) => [
+      {
+        id: ++this.messageSeq,
+        text,
+        language: lang,
+        spoken,
+      },
+      ...current.slice(0, 4),
+    ]);
+  }
+
+  simulateCameraState(state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT'): void {
+    this.recognitionState.set(state);
+    if (state === 'HANDS_OUT_OF_FRAME') {
+      this.stageStatus.set('Mãos fora do quadro');
+      this.lowConfidenceWarning.set(false);
+      this.subtitleEmitted.emit('Mãos fora do quadro. Enquadre tronco, mãos e rosto.');
+    } else if (state === 'UNRECOGNIZED_SIGN') {
+      this.stageStatus.set('Não reconheci este sinal');
+      this.lowConfidenceWarning.set(false);
+      this.subtitleEmitted.emit('Não reconheci este sinal. Tente repetir mais devagar.');
+    } else {
+      this.stageStatus.set('Resultado parcial');
+      this.lowConfidenceWarning.set(true);
+      this.provisionalGloss.set('QUERER');
+      this.draftSentence.set('Eu quero água.');
+      this.refinedSentence.set('Eu quero água.');
+      this.subtitleEmitted.emit('Resultado parcial — confira o rascunho antes de confirmar.');
+    }
   }
 
   async runPreset(scenario: Via1PresetScenario): Promise<void> {
     this.errorMessage.set(null);
     this.provisionalGloss.set(scenario.provisionalGloss);
     this.directionalVector.set(scenario.directionalVector);
-    this.stageStatus.set('Provisório');
+    this.recognitionState.set('PARTIAL_RESULT');
+    this.stageStatus.set('Resultado parcial');
     this.refinedSentence.set('Refinando frase...');
     this.subtitleEmitted.emit(`Via 1 (provisório): ${scenario.provisionalGloss}`);
     this.presetTriggered.emit(scenario.tokens);
@@ -194,7 +299,9 @@ export class Via1PanelComponent {
       });
 
       this.refinedSentence.set(response.sentence);
+      this.draftSentence.set(response.sentence);
       this.engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
+      this.recognitionState.set('RECOGNIZED');
       this.stageStatus.set('Final');
       this.subtitleEmitted.emit(`Via 1 (${response.targetLanguage}): ${response.sentence}`);
       this.speechSynthesis.speak(response.sentence, this.targetLanguage());

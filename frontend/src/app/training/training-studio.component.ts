@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   ElementRef,
   inject,
   InjectionToken,
@@ -9,6 +10,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
@@ -24,6 +26,7 @@ import {
 } from './training.contracts';
 import { TrainingStudioService } from './training-studio.service';
 import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
+import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from './tutor-lessons.catalog';
 
 export interface TrainingTimingOptions {
   countdownStepMs: number;
@@ -50,6 +53,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TrainingStudioComponent implements OnInit, OnDestroy {
+  private readonly router = inject(Router, { optional: true });
   private readonly studioService = inject(TrainingStudioService);
   private readonly captureService = inject(HolisticCaptureService);
   private readonly timingOptions = inject(TRAINING_TIMING_OPTIONS);
@@ -60,6 +64,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly activeTab = signal<'record' | 'tutor'>('record');
+  readonly fromPhrase = signal<string | null>(null);
   readonly participantId = signal('participante-01');
   readonly consentChecked = signal(false);
   readonly consentAccepted = signal(false);
@@ -74,10 +79,23 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     },
     { conceptId: 'VERB_WANT', category: 'CorePhrase', librasGloss: 'QUERER', aslGloss: 'WANT' },
     { conceptId: 'NOUN_WATER', category: 'CorePhrase', librasGloss: 'AGUA', aslGloss: 'WATER' },
+    { conceptId: 'GREETING_HELLO', category: 'Greeting', librasGloss: 'OLA', aslGloss: 'HELLO' },
+    {
+      conceptId: 'COURTESY_THANK_YOU',
+      category: 'Courtesy',
+      librasGloss: 'OBRIGADO',
+      aslGloss: 'THANK_YOU',
+    },
   ]);
   readonly locales = signal<readonly string[]>(['LIBRAS-BR', 'LIBRAS-BA', 'LIBRAS-SP', 'ASL-US']);
   readonly selectedConceptId = signal('VERB_HELP');
   readonly selectedLocale = signal('LIBRAS-BR');
+  readonly tutorLocale = signal('LIBRAS-BR');
+  readonly reviewedLessons = TUTOR_REVIEWED_LESSONS;
+  readonly activeLesson = computed(() => findTutorLesson(this.selectedConceptId()));
+  readonly referenceProvenance = signal(
+    'Sinal revisado do piloto inicial (LIBRAS-BR · postura de mão).',
+  );
 
   readonly isCameraActive = this.captureSession.isStreaming;
   readonly cameraWorkerStatus = this.captureSession.workerStatus;
@@ -96,6 +114,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly studentLandmarks = signal<readonly number[]>([]);
   readonly tutorEvaluation = signal<TutorEvaluateResponse | null>(null);
   readonly tutorLatencyMs = signal(0);
+  readonly handLostInCamera = signal(false);
 
   private readonly pendingTimers = new Set<number>();
   private readonly capturedStudioFrames: TrainingFrameInput[] = [];
@@ -106,6 +125,31 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   private readonly sessionId = `studio-${Math.random().toString(36).slice(2, 10)}`;
 
   ngOnInit(): void {
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    const tabParam = params?.get('tab');
+    const conceptParam = params?.get('concept');
+    const localeParam = params?.get('locale');
+    const fromPhraseParam = params?.get('fromPhrase');
+
+    if (conceptParam) {
+      this.selectedConceptId.set(conceptParam.trim().toUpperCase());
+    }
+    if (
+      localeParam === 'LIBRAS-BR' ||
+      localeParam === 'LIBRAS-BA' ||
+      localeParam === 'LIBRAS-SP' ||
+      localeParam === 'ASL-US'
+    ) {
+      this.selectedLocale.set(localeParam);
+    }
+    if (fromPhraseParam) {
+      this.fromPhrase.set(fromPhraseParam);
+    }
+    if (tabParam === 'tutor' || Boolean(conceptParam)) {
+      this.activeTab.set('tutor');
+    }
+
     void this.loadCatalogAndReference();
   }
 
@@ -117,6 +161,34 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       window.clearTimeout(id);
     }
     this.pendingTimers.clear();
+  }
+
+  backToTranslator(): void {
+    if (!this.router) {
+      return;
+    }
+    const params =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams();
+    const queryParams: Record<string, string> = {};
+    const phrase = this.fromPhrase();
+    if (phrase) {
+      queryParams['phrase'] = phrase;
+    }
+    const apiParam = params.get('api');
+    if (apiParam) {
+      queryParams['api'] = apiParam;
+    }
+    void this.router.navigate(['/'], { queryParams });
+  }
+
+  selectLesson(conceptId: string): void {
+    this.selectedConceptId.set(conceptId);
+    this.studentLandmarks.set([]);
+    this.tutorEvaluation.set(null);
+    this.handLostInCamera.set(false);
+    void this.loadTutorReference();
   }
 
   onParticipantInput(event: Event): void {
@@ -137,6 +209,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     if (this.isCameraActive()) {
       this.isCapturingRecordingFrames = false;
       this.captureSession.stop(true);
+      this.handLostInCamera.set(false);
       this.cameraStatusLabel.set('Câmera desligada');
       return;
     }
@@ -187,12 +260,23 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   onConceptChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.selectedConceptId.set(select.value);
+    this.studentLandmarks.set([]);
+    this.tutorEvaluation.set(null);
+    this.handLostInCamera.set(false);
     void this.loadTutorReference();
   }
 
   onLocaleChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.selectedLocale.set(select.value);
+  }
+
+  onTutorLocaleChange(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    this.tutorLocale.set(select.value);
+    this.studentLandmarks.set([]);
+    this.tutorEvaluation.set(null);
+    void this.loadTutorReference();
   }
 
   async startRecording(): Promise<void> {
@@ -312,22 +396,33 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
   async onToggleLeftHanded(): Promise<void> {
     this.isLeftHanded.update((v) => !v);
+    this.studentLandmarks.set([]);
+    this.tutorEvaluation.set(null);
     await this.loadTutorReference();
   }
 
   async evaluateMatchedPose(): Promise<void> {
+    this.handLostInCamera.set(false);
     await this.ensureReferenceLoaded();
     await this.evaluateStudentPose(this.referenceLandmarks());
   }
 
   async evaluateAmberPose(): Promise<void> {
+    this.handLostInCamera.set(false);
     await this.ensureReferenceLoaded();
     await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 25));
   }
 
   async evaluateDisplacedIndexPose(): Promise<void> {
+    this.handLostInCamera.set(false);
     await this.ensureReferenceLoaded();
     await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 65));
+  }
+
+  simulateHandLost(): void {
+    this.handLostInCamera.set(true);
+    this.studentLandmarks.set([]);
+    this.tutorEvaluation.set(null);
   }
 
   onStudioActiveClipChanged(label: string | null): void {
@@ -389,8 +484,11 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
           : payload.leftHandWorldLandmarks;
 
       if (preferredHand.length >= 63) {
+        this.handLostInCamera.set(false);
         this.lastTutorEvalAtMs = now;
         void this.evaluateStudentPose(preferredHand);
+      } else {
+        this.handLostInCamera.set(true);
       }
     }
   }
@@ -421,9 +519,12 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         this.apiBaseUrl(),
         this.selectedConceptId(),
         this.isLeftHanded(),
+        this.tutorLocale(),
       );
       this.referenceLandmarks.set(ref.handWorldLandmarks);
-      this.studentLandmarks.set(ref.handWorldLandmarks);
+      if (ref.provenanceNote) {
+        this.referenceProvenance.set(ref.provenanceNote);
+      }
     } catch (err: unknown) {
       this.studioError.set(err instanceof Error ? err.message : String(err));
     }
@@ -442,10 +543,14 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         studentHandWorldLandmarks: landmarks63,
         isLeftHand: this.isLeftHanded(),
         mirrorTargetForLeftHanded: this.isLeftHanded(),
+        locale: this.tutorLocale(),
       });
 
       this.studentLandmarks.set(landmarks63);
       this.tutorEvaluation.set(result);
+      if (result.provenanceNote) {
+        this.referenceProvenance.set(result.provenanceNote);
+      }
       this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
     } catch (err: unknown) {
       this.studioError.set(err instanceof Error ? err.message : String(err));

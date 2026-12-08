@@ -142,4 +142,46 @@ describe('Via1PanelComponent', () => {
         ?.textContent?.trim(),
     ).toBe('2S_TO_1S');
   });
+
+  it('displays camera honesty states and allows editing draft before confirming', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Via1PanelComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(Via1PanelComponent);
+    fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+    fixture.componentRef.setInput('cameraStatus', {
+      state: 'HANDS_OUT_OF_FRAME',
+      message: 'Mãos fora do quadro',
+      confidence: 0,
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
+      'Mãos fora do quadro',
+    );
+
+    fixture.componentRef.setInput('cameraStatus', {
+      state: 'UNRECOGNIZED_SIGN',
+      message: 'Não reconheci este sinal',
+      confidence: 0.28,
+    });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
+      'Não reconheci este sinal',
+    );
+
+    const draftInput = el.querySelector('[data-testid="via1-draft-input"]') as HTMLInputElement;
+    draftInput.value = 'Não quero água.';
+    draftInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    (el.querySelector('[data-testid="via1-confirm-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="via1-confirmed-list"]')?.textContent).toContain(
+      'Não quero água.',
+    );
+  });
 });

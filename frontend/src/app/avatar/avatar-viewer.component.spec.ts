@@ -19,9 +19,19 @@ describe('AvatarViewerComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="avatar-stage-state"]')?.textContent?.trim()).toBe(
-      'Avatar indisponível',
+      'Avatar 3D indisponível',
     );
     expect(el.querySelector('[data-testid="avatar-unavailable-overlay"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('fallbackCoverageState', 'covered');
+    fixture.componentRef.setInput(
+      'fallbackVideoUrl',
+      'assets/videos/libras/quero-agua-por-favor.webm',
+    );
+    fixture.componentRef.setInput(
+      'fallbackCaptionVttUrl',
+      'assets/videos/libras/quero-agua-por-favor.vtt',
+    );
 
     const queue: QueuedClipItem[] = [
       {
@@ -53,8 +63,13 @@ describe('AvatarViewerComponent', () => {
 
     expect(viewer.totalQueuedClips()).toBe(2);
     expect(viewer.activeClipLabel()).toBe('QUERER');
-    expect(el.querySelector('[data-testid="avatar-unavailable-gloss"]')?.textContent).toContain(
-      'QUERER',
+    expect(el.querySelector('[data-testid="libras-fallback-video"]')).not.toBeNull();
+
+    fixture.componentRef.setInput('fallbackCoverageState', 'uncovered');
+    fixture.componentRef.setInput('fallbackVideoUrl', null);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="libras-uncovered-notice"]')?.textContent).toContain(
+      'Ainda não temos esta frase em Libras',
     );
 
     viewer.stopSequence();

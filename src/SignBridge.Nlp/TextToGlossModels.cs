@@ -14,15 +14,55 @@ public static class TextToGlossEngine
 }
 
 /// <summary>
+/// Coverage classification for an individual token emitted by text-to-gloss synthesis.
+/// </summary>
+public static class TokenCoverageKinds
+{
+    public const string Sign = "SIGN";
+    public const string FingerspellingName = "FINGERSPELLING_NAME";
+    public const string PreservedNumberTime = "PRESERVED_NUMBER_TIME";
+    public const string UncoveredText = "UNCOVERED_TEXT";
+}
+
+/// <summary>
+/// Aggregate coverage status for a translated phrase.
+/// </summary>
+public static class PhraseCoverageStatuses
+{
+    public const string Covered = "COVERED";
+    public const string Partial = "PARTIAL";
+    public const string Uncovered = "UNCOVERED";
+    public const string Ambiguous = "AMBIGUOUS";
+}
+
+/// <summary>
+/// Disambiguation option presented only when context changes sign meaning.
+/// </summary>
+public sealed record AmbiguityOption(
+    string Id,
+    string Label,
+    string TargetConceptOrSense,
+    bool IsCoveredInLibras);
+
+/// <summary>
+/// Contextual clarification prompt for genuinely polysemous terms.
+/// </summary>
+public sealed record AmbiguityPrompt(
+    string Term,
+    string Question,
+    IReadOnlyList<AmbiguityOption> Options);
+
+/// <summary>
 /// Input request for translating Portuguese or English natural text into an ordered sequence of MVP concept/gloss tokens.
 /// </summary>
 public sealed record TextToGlossRequest(
     string Text,
     string SourceLanguage = "pt-BR",
-    string TargetSignLocale = SignLocale.LibrasBr);
+    string TargetSignLocale = SignLocale.LibrasBr,
+    string? DisambiguationChoice = null);
 
 /// <summary>
-/// Single output unit in a synthesized sign sequence (either a known MVP concept or an OOV fingerspelling word).
+/// Single output unit in a synthesized sign sequence (either a known MVP concept, fingerspelling, or preserved uncovered span).
 /// </summary>
 public sealed record GlossSequenceItem(
     string ConceptId,
@@ -30,10 +70,13 @@ public sealed record GlossSequenceItem(
     bool IsFingerspelling,
     string? FingerspellingWord,
     string DirectionalVector = DirectionalVerbCodes.None,
-    string? FacialExpressionHint = null);
+    string? FacialExpressionHint = null,
+    string TokenKind = TokenCoverageKinds.Sign,
+    string? PreservedSurfaceText = null,
+    string? SemanticRole = null);
 
 /// <summary>
-/// Complete deterministic text-to-gloss synthesis result including cache/fallback telemetry.
+/// Complete deterministic text-to-gloss synthesis result including cache/fallback telemetry, ambiguity, and coverage metadata.
 /// </summary>
 public sealed record TextToGlossResult(
     string NormalizedInput,
@@ -43,7 +86,10 @@ public sealed record TextToGlossResult(
     string Engine,
     bool UsedFallback,
     bool CacheHit,
-    string? FallbackReason = null);
+    string? FallbackReason = null,
+    AmbiguityPrompt? Ambiguity = null,
+    string CoverageStatus = PhraseCoverageStatuses.Covered,
+    IReadOnlyList<string>? UntranslatedSpans = null);
 
 /// <summary>
 /// Configuration for deterministic LLM inference (<c>Temperature = 0.1</c>, fixed <c>Seed = 42</c>) and fallback timeout.

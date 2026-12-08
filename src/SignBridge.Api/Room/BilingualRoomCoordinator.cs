@@ -105,6 +105,18 @@ public sealed class BilingualRoomCoordinator
             : [];
     }
 
+    public string GetParticipantDisplayName(string roomId, string connectionId)
+    {
+        string safeRoomId = NormalizeRoomId(roomId);
+        if (_rooms.TryGetValue(safeRoomId, out RoomState? room)
+            && room.Participants.TryGetValue(connectionId, out ParticipantSession? participant))
+        {
+            return participant.DisplayName;
+        }
+
+        return "Participante";
+    }
+
     public (string? RoomId, IReadOnlyList<RoomParticipantDto> Remaining) RemoveConnection(string connectionId)
     {
         if (!_participantsByConnection.TryRemove(connectionId, out ParticipantSession? removed))
@@ -337,10 +349,17 @@ public sealed class BilingualRoomCoordinator
                     clipUrl = $"{clipUrl}{sep}locale={Uri.EscapeDataString(targetLocaleCode)}";
                 }
 
+                string senderDisplayName = GetParticipantDisplayName(roomId, senderId);
+                string originLabel = string.Equals(sourceLocale.LanguageCode, peer.Locale.LanguageCode, StringComparison.Ordinal)
+                    ? "Original"
+                    : "Tradução automática";
+
                 command = translated.AvatarCommand with
                 {
                     AnimationClipUrl = clipUrl,
                     FaceBlendshapes = blendshapes,
+                    SenderName = senderDisplayName,
+                    OriginLabel = originLabel,
                 };
                 byTargetLocale[targetLocaleCode] = command;
             }

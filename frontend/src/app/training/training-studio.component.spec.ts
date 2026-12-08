@@ -107,6 +107,11 @@ describe('TrainingStudioComponent', () => {
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="tutor-human-status"]')?.textContent?.trim()).toBe(
+        'Ainda não avaliado',
+      );
+      expect(el.querySelectorAll('[data-testid="tutor-reviewed-lessons"] button').length).toBe(5);
+
       const recordBtn = el.querySelector(
         '[data-testid="training-record-btn"]',
       ) as HTMLButtonElement;

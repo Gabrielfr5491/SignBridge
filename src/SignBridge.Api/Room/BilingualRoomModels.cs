@@ -174,3 +174,31 @@ public sealed record DirectConceptSignRequest
     public IReadOnlyList<float> FaceBlendshapes { get; init; } = [];
 }
 
+[MessagePackObject]
+public sealed record RoomChatMessageDto
+{
+    [Key("messageId")]
+    public required string MessageId { get; init; }
+
+    [Key("roomId")]
+    public required string RoomId { get; init; }
+
+    [Key("senderId")]
+    public required string SenderId { get; init; }
+
+    [Key("senderName")]
+    public required string SenderName { get; init; }
+
+    [Key("text")]
+    public required string Text { get; init; }
+
+    [Key("kind")]
+    public required string Kind { get; init; }
+
+    [Key("originLabel")]
+    public required string OriginLabel { get; init; }
+
+    [Key("timestampMs")]
+    public long TimestampMs { get; init; }
+}
+

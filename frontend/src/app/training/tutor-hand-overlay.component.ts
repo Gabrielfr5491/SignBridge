@@ -15,27 +15,22 @@ import {
 } from './training.contracts';
 
 const SEGMENT_FINGER_LOOKUP: readonly { finger: string; phalanx: number }[] = [
-  // Thumb 0-1, 1-2, 2-3, 3-4
   { finger: 'Thumb', phalanx: 1 },
   { finger: 'Thumb', phalanx: 1 },
   { finger: 'Thumb', phalanx: 2 },
   { finger: 'Thumb', phalanx: 3 },
-  // Index 0-5, 5-6, 6-7, 7-8
   { finger: 'Index', phalanx: 1 },
   { finger: 'Index', phalanx: 1 },
   { finger: 'Index', phalanx: 2 },
   { finger: 'Index', phalanx: 3 },
-  // Middle 0-9, 9-10, 10-11, 11-12
   { finger: 'Middle', phalanx: 1 },
   { finger: 'Middle', phalanx: 1 },
   { finger: 'Middle', phalanx: 2 },
   { finger: 'Middle', phalanx: 3 },
-  // Ring 0-13, 13-14, 14-15, 15-16
   { finger: 'Ring', phalanx: 1 },
   { finger: 'Ring', phalanx: 1 },
   { finger: 'Ring', phalanx: 2 },
   { finger: 'Ring', phalanx: 3 },
-  // Pinky 0-17, 17-18, 18-19, 19-20
   { finger: 'Pinky', phalanx: 1 },
   { finger: 'Pinky', phalanx: 1 },
   { finger: 'Pinky', phalanx: 2 },
@@ -74,43 +69,107 @@ export interface FingerAdjustmentCallout {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TutorHandOverlayComponent {
+  private readonly referenceCanvasRef = viewChild<ElementRef<HTMLCanvasElement>>('referenceCanvas');
   private readonly canvasRef = viewChild<ElementRef<HTMLCanvasElement>>('overlayCanvas');
 
+  readonly referenceLandmarks = input<readonly number[]>([]);
   readonly landmarks = input<readonly number[]>([]);
   readonly evaluation = input<TutorEvaluateResponse | null>(null);
   readonly latencyMs = input<number>(0);
   readonly isLeftHanded = input<boolean>(false);
+  readonly handLost = input<boolean>(false);
 
-  readonly overallBand = computed(() => this.evaluation()?.overallBand ?? 'Aguardando');
-  readonly overallBandLabel = computed(() => {
-    const band = this.evaluation()?.overallBand;
-    if (band === 'Green') {
-      return 'Alinhado';
-    }
-    if (band === 'Amber') {
-      return 'Ajuste leve';
-    }
-    if (band === 'Red') {
-      return 'Precisa de ajuste';
-    }
-    return 'Aguardando postura';
-  });
-  readonly overallColor = computed(() => this.evaluation()?.overallColorHex ?? '#94A3B8');
+  readonly hasAttempt = computed(() => this.landmarks().length >= 63 && this.evaluation() !== null);
+
+  readonly overallBand = computed(() => this.evaluation()?.overallBand ?? 'Ainda não avaliado');
+  readonly overallColor = computed(() => this.evaluation()?.overallColorHex ?? '#CBD5E1');
   readonly maxErrorLabel = computed(() => {
     const ev = this.evaluation();
     return ev ? `${ev.maxErrorDegrees.toFixed(1)}°` : '—';
   });
   readonly redHints = computed(() => this.evaluation()?.redHints ?? []);
+
   readonly fingerAdjustments = computed<readonly FingerAdjustmentCallout[]>(() =>
     this.computeFingerAdjustments(this.evaluation()?.joints ?? []),
   );
 
+  readonly primaryAdjustment = computed<FingerAdjustmentCallout | null>(() => {
+    const all = this.fingerAdjustments();
+    if (all.length > 0) {
+      return all[0];
+    }
+    const ev = this.evaluation();
+    if (ev?.primaryFingerToAdjust) {
+      const label =
+        ev.primaryFingerLabelPt ?? FINGER_LABELS_PT[ev.primaryFingerToAdjust] ?? 'Indicador';
+      return {
+        fingerKey: ev.primaryFingerToAdjust,
+        fingerLabel: label,
+        band: ev.overallBand === 'Red' ? 'Red' : 'Amber',
+        maxErrorDegrees: ev.maxErrorDegrees,
+        actionText:
+          ev.primaryInstructionPt ??
+          `Ajuste a posição do ${label.toLowerCase()} na direção da seta.`,
+      };
+    }
+    return null;
+  });
+
+  readonly humanStatusLabel = computed(() => {
+    if (this.handLost()) {
+      return 'Reenquadre a mão na câmera';
+    }
+    const ev = this.evaluation();
+    if (!ev || this.landmarks().length < 63) {
+      return 'Ainda não avaliado';
+    }
+    if (ev.humanSummary) {
+      return ev.humanSummary;
+    }
+    if (ev.overallBand === 'Green') {
+      return 'A posição da mão está próxima da referência';
+    }
+    return 'Ajuste sugerido na mão';
+  });
+
+  readonly primaryInstructionText = computed(() => {
+    if (this.handLost()) {
+      return 'Mantenha a mão visível à frente do tronco para continuar a avaliação.';
+    }
+    const ev = this.evaluation();
+    if (!ev || this.landmarks().length < 63) {
+      return 'Ative a câmera ou use um exemplo abaixo para comparar sua mão com a referência.';
+    }
+    if (ev.overallBand === 'Green') {
+      return (
+        ev.primaryInstructionPt ??
+        'Posição inicial próxima da referência. Confira também o movimento e a expressão facial no vídeo.'
+      );
+    }
+    const primary = this.primaryAdjustment();
+    if (primary) {
+      return (
+        ev.primaryInstructionPt ??
+        `Dedo ${primary.fingerLabel}: ajuste a posição do ${primary.fingerLabel.toLowerCase()} na direção da seta.`
+      );
+    }
+    return 'Aproxime a mão do contorno tracejado da referência.';
+  });
+
   constructor() {
     effect(() => {
+      const refLm = this.referenceLandmarks();
+      const leftHanded = this.isLeftHanded();
+      this.drawReferenceCanvas(refLm, leftHanded);
+    });
+
+    effect(() => {
       const lm = this.landmarks();
+      const refLm = this.referenceLandmarks();
       const ev = this.evaluation();
       const leftHanded = this.isLeftHanded();
-      this.drawOverlay(lm, ev, leftHanded);
+      const lost = this.handLost();
+      this.drawAttemptOverlay(lm, refLm, ev, leftHanded, lost);
     });
   }
 
@@ -130,20 +189,72 @@ export class TutorHandOverlayComponent {
           fingerLabel,
           band: joint.band,
           maxErrorDegrees: joint.angularErrorDegrees,
-          actionText:
-            joint.band === 'Red'
-              ? `Dedo ${fingerLabel}: ajustar posição (${joint.angularErrorDegrees.toFixed(0)}°)`
-              : `Dedo ${fingerLabel}: ajuste fino (${joint.angularErrorDegrees.toFixed(0)}°)`,
+          actionText: `Ajuste a posição do ${fingerLabel.toLowerCase()} na direção da seta.`,
         });
       }
     }
     return [...byFinger.values()].sort((a, b) => b.maxErrorDegrees - a.maxErrorDegrees);
   }
 
-  private drawOverlay(
+  private drawReferenceCanvas(ref63: readonly number[], isLeftHanded: boolean): void {
+    const canvas = this.referenceCanvasRef()?.nativeElement;
+    if (!canvas) {
+      return;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return;
+    }
+
+    const width = canvas.width;
+    const height = canvas.height;
+    ctx.clearRect(0, 0, width, height);
+    ctx.fillStyle = '#27384b';
+    ctx.fillRect(0, 0, width, height);
+
+    if (ref63.length < 63) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '14px sans-serif';
+      ctx.fillText('Carregando postura de referência...', 24, height / 2);
+      return;
+    }
+
+    const points = this.projectPoints(ref63, width, height);
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#37bceb';
+    ctx.lineWidth = 5;
+
+    for (const [aIdx, bIdx] of HAND_CONNECTIONS) {
+      const a = points[aIdx];
+      const b = points[bIdx];
+      if (!a || !b) {
+        continue;
+      }
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+
+    for (let j = 0; j < points.length; j++) {
+      const pt = points[j];
+      ctx.fillStyle = j === 0 ? '#f8fafc' : '#37bceb';
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, j === 0 ? 7 : 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 13px sans-serif';
+    ctx.fillText(isLeftHanded ? 'Mão esquerda (espelhada)' : 'Mão direita (padrão)', 16, 24);
+  }
+
+  private drawAttemptOverlay(
     landmarks63: readonly number[],
+    ref63: readonly number[],
     evaluation: TutorEvaluateResponse | null,
     isLeftHanded: boolean,
+    handLost: boolean,
   ): void {
     const canvas = this.canvasRef()?.nativeElement;
     if (!canvas) {
@@ -159,17 +270,47 @@ export class TutorHandOverlayComponent {
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#0b0f17';
+    ctx.fillStyle = '#27384b';
     ctx.fillRect(0, 0, width, height);
 
+    if (handLost) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('Mão fora do quadro — reenquadre sua mão', 24, height / 2);
+      return;
+    }
+
     if (landmarks63.length < 63) {
-      ctx.fillStyle = '#c0cce0';
-      ctx.font = '15px sans-serif';
-      ctx.fillText('Aguardando captura ou postura de mão...', 28, height / 2);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 15px sans-serif';
+      ctx.fillText('Ainda não avaliado — ative a câmera ou teste abaixo', 24, height / 2);
       return;
     }
 
     const points = this.projectPoints(landmarks63, width, height);
+    const refPoints = ref63.length >= 63 ? this.projectPoints(ref63, width, height) : null;
+
+    // Draw reference ghost hand aligned over the student's hand
+    if (refPoints) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 5]);
+      for (const [aIdx, bIdx] of HAND_CONNECTIONS) {
+        const ra = refPoints[aIdx];
+        const rb = refPoints[bIdx];
+        if (!ra || !rb) {
+          continue;
+        }
+        ctx.beginPath();
+        ctx.moveTo(ra.x, ra.y);
+        ctx.lineTo(rb.x, rb.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const primary = this.primaryAdjustment();
     const defaultColor = evaluation?.overallColorHex ?? TUTOR_PALETTE.GREEN;
     const joints = evaluation?.joints ?? [];
 
@@ -184,15 +325,13 @@ export class TutorHandOverlayComponent {
       }
 
       const segmentJoint = this.resolveJointFeedback(idx, joints);
-      const needsHighlight = segmentJoint?.band === 'Red' || segmentJoint?.band === 'Amber';
+      const isPrimaryFinger = primary !== null && segmentJoint?.fingerName === primary.fingerKey;
 
-      if (needsHighlight) {
+      if (isPrimaryFinger) {
         ctx.save();
         ctx.strokeStyle = '#f8fafc';
-        ctx.lineWidth = segmentJoint.band === 'Red' ? 12 : 9;
-        if (segmentJoint.band === 'Red') {
-          ctx.setLineDash([8, 5]);
-        }
+        ctx.lineWidth = 11;
+        ctx.setLineDash([8, 5]);
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
@@ -201,7 +340,7 @@ export class TutorHandOverlayComponent {
       }
 
       ctx.strokeStyle = segmentJoint?.colorHex ?? defaultColor;
-      ctx.lineWidth = needsHighlight ? 6 : 5;
+      ctx.lineWidth = isPrimaryFinger ? 6 : 5;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
@@ -212,12 +351,12 @@ export class TutorHandOverlayComponent {
       const pt = points[j];
       const jointFeedback = this.resolveLandmarkJoint(j, joints);
       const color = jointFeedback?.colorHex ?? defaultColor;
-      const needsHighlight = jointFeedback?.band === 'Red' || jointFeedback?.band === 'Amber';
+      const isPrimary = primary !== null && jointFeedback?.fingerName === primary.fingerKey;
 
-      if (needsHighlight) {
+      if (isPrimary) {
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
-        ctx.fillStyle = '#0b0f17';
+        ctx.fillStyle = '#0d1420';
         ctx.fill();
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = '#f8fafc';
@@ -226,43 +365,87 @@ export class TutorHandOverlayComponent {
 
       ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, j === 0 ? 8 : needsHighlight ? 6 : 5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, j === 0 ? 7 : isPrimary ? 6 : 5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    const callouts = this.computeFingerAdjustments(joints);
-    for (const callout of callouts) {
-      const tipIdx = FINGER_TIP_LANDMARK[callout.fingerKey];
+    // Draw directional arrow from primary displaced fingertip toward reference fingertip
+    if (primary) {
+      const tipIdx = FINGER_TIP_LANDMARK[primary.fingerKey];
       const tipPt = tipIdx !== undefined ? points[tipIdx] : undefined;
-      if (!tipPt) {
-        continue;
+      const targetPt = tipIdx !== undefined && refPoints ? refPoints[tipIdx] : undefined;
+
+      if (tipPt) {
+        const endPt = targetPt ?? { x: tipPt.x, y: Math.max(40, tipPt.y - 44) };
+        this.drawArrow(ctx, tipPt.x, tipPt.y, endPt.x, endPt.y);
+
+        const labelText = `Ajustar ${primary.fingerLabel}`;
+        ctx.font = 'bold 13px sans-serif';
+        const textWidth = ctx.measureText(labelText).width;
+        const boxW = textWidth + 16;
+        const boxH = 26;
+        const boxX = Math.min(Math.max(12, tipPt.x - boxW * 0.5), width - boxW - 12);
+        const boxY = Math.max(32, tipPt.y - 36);
+
+        ctx.fillStyle = '#151f2e';
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#f8fafc';
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(labelText, boxX + 8, boxY + 17);
       }
-
-      const labelText = `${callout.fingerLabel}: ajustar (${callout.maxErrorDegrees.toFixed(0)}°)`;
-      ctx.font = 'bold 13px sans-serif';
-      const textWidth = ctx.measureText(labelText).width;
-      const boxW = textWidth + 16;
-      const boxH = 26;
-      const boxX = Math.min(Math.max(12, tipPt.x - boxW * 0.5), width - boxW - 12);
-      const boxY = Math.max(34, tipPt.y - 34);
-
-      ctx.fillStyle = '#141c2b';
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-      ctx.lineWidth = 2;
-      ctx.strokeStyle = '#f8fafc';
-      ctx.strokeRect(boxX, boxY, boxW, boxH);
-
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillText(labelText, boxX + 8, boxY + 17);
     }
 
     ctx.fillStyle = '#f8fafc';
     ctx.font = '600 13px sans-serif';
     ctx.fillText(
-      isLeftHanded ? 'Mão esquerda (referência espelhada)' : 'Mão direita (referência padrão)',
+      isLeftHanded ? 'Sua mão esquerda (com guia tracejada)' : 'Sua mão (com guia tracejada)',
       16,
       24,
     );
+  }
+
+  private drawArrow(
+    ctx: CanvasRenderingContext2D,
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+  ): void {
+    const dx = toX - fromX;
+    const dy = toY - fromY;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 4) {
+      return;
+    }
+
+    const headLen = 10;
+    const angle = Math.atan2(dy, dx);
+
+    ctx.save();
+    ctx.strokeStyle = '#37bceb';
+    ctx.fillStyle = '#37bceb';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(fromX, fromY);
+    ctx.lineTo(toX, toY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(toX, toY);
+    ctx.lineTo(
+      toX - headLen * Math.cos(angle - Math.PI / 6),
+      toY - headLen * Math.sin(angle - Math.PI / 6),
+    );
+    ctx.lineTo(
+      toX - headLen * Math.cos(angle + Math.PI / 6),
+      toY - headLen * Math.sin(angle + Math.PI / 6),
+    );
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   private resolveJointFeedback(
@@ -326,7 +509,7 @@ export class TutorHandOverlayComponent {
 
     const spanX = Math.max(0.05, maxX - minX);
     const spanY = Math.max(0.05, maxY - minY);
-    const scale = Math.min((width - 140) / spanX, (height - 110) / spanY);
+    const scale = Math.min((width - 100) / spanX, (height - 96) / spanY);
     const centerX = (minX + maxX) * 0.5;
     const centerY = (minY + maxY) * 0.5;
 

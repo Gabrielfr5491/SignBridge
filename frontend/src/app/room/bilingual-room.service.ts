@@ -14,6 +14,7 @@ import {
   IceConfigResponse,
   LiveBlendshapesRelay,
   RoomConnectionStatus,
+  RoomChatMessage,
   RoomJoined,
   RoomParticipant,
   RoomSignLocale,
@@ -69,6 +70,7 @@ export class BilingualRoomService {
   private readonly lastPivotLatencyMsSignal = signal(0);
   private readonly degradationReasonSignal = signal<string | null>(null);
   private readonly lastErrorSignal = signal<string | null>(null);
+  private readonly chatMessagesSignal = signal<readonly RoomChatMessage[]>([]);
 
   readonly connectionStatus = this.connectionStatusSignal.asReadonly();
   readonly webrtcState = this.webrtcStateSignal.asReadonly();
@@ -84,6 +86,7 @@ export class BilingualRoomService {
   readonly lastPivotLatencyMs = this.lastPivotLatencyMsSignal.asReadonly();
   readonly degradationReason = this.degradationReasonSignal.asReadonly();
   readonly lastError = this.lastErrorSignal.asReadonly();
+  readonly chatMessages = this.chatMessagesSignal.asReadonly();
 
   setLgpdPrivacyMode(enabled: boolean): void {
     this.lgpdPrivacyModeSignal.set(enabled);
@@ -277,6 +280,21 @@ export class BilingualRoomService {
     void this.connection.send('StreamRoomFrame', roomId, frame).catch(() => undefined);
   }
 
+  async sendRoomMessage(text: string, kind: 'chat' | 'quick-cue' = 'chat'): Promise<void> {
+    const roomId = this.roomIdSignal();
+    const trimmed = text.trim();
+    if (
+      !roomId ||
+      !trimmed ||
+      !this.connection ||
+      this.connection.state !== HubConnectionState.Connected
+    ) {
+      return;
+    }
+
+    await this.connection.invoke('SendRoomMessage', roomId, trimmed, kind);
+  }
+
   async disconnect(): Promise<void> {
     this.closeAllPeerConnections();
 
@@ -292,6 +310,7 @@ export class BilingualRoomService {
     this.selfConnectionIdSignal.set(null);
     this.participantsSignal.set([]);
     this.degradationReasonSignal.set(null);
+    this.chatMessagesSignal.set([]);
   }
 
   private isPolitePeer(remotePeerId: string): boolean {
@@ -374,6 +393,12 @@ export class BilingualRoomService {
     conn.on('ReceiveTriageAlert', (alert: RoomTriageAlert) => {
       this.ngZone.run(() => {
         this.latestTriageAlertSignal.set(alert);
+      });
+    });
+
+    conn.on('ReceiveRoomMessage', (msg: RoomChatMessage) => {
+      this.ngZone.run(() => {
+        this.chatMessagesSignal.update((current) => [...current.slice(-29), msg]);
       });
     });
   }

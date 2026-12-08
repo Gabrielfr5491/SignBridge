@@ -382,5 +382,46 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
             FaceBlendshapes = blendshapes,
         };
     }
+
+    [Fact]
+    public async Task RoomHub_SendRoomMessageAndSignCommand_ShouldIncludeSpeakerNameAndOriginLabel()
+    {
+        string roomId = $"room-chat-{Guid.NewGuid():N}";
+        await using HubConnection alice = CreateRoomConnection();
+        await using HubConnection bob = CreateRoomConnection();
+
+        var bobReceivedCommands = new ConcurrentQueue<TargetAvatarCommandDto>();
+        var bobReceivedChat = new ConcurrentQueue<RoomChatMessageDto>();
+        bob.On<TargetAvatarCommandDto>("ReceiveAvatarCommand", bobReceivedCommands.Enqueue);
+        bob.On<RoomChatMessageDto>("ReceiveRoomMessage", bobReceivedChat.Enqueue);
+
+        await alice.StartAsync();
+        await bob.StartAsync();
+        await alice.InvokeAsync("JoinRoom", roomId, "Dra. Ana", SignLocale.LibrasBr);
+        await bob.InvokeAsync("JoinRoom", roomId, "Lucas", SignLocale.AslUs);
+
+        await alice.InvokeAsync("SendRoomMessage", roomId, "Pode repetir?", "quick-cue");
+        await alice.InvokeAsync("SendConceptSign", new DirectConceptSignRequest
+        {
+            RoomId = roomId,
+            ConceptId = "GREETING_HELLO",
+            SourceGloss = "OLÁ",
+            SourceLocale = SignLocale.LibrasBr,
+            TimestampMs = 42_000L,
+            FaceBlendshapes = ZeroBlendshapes,
+        });
+
+        await Task.Delay(250);
+
+        bobReceivedChat.Should().Contain(m =>
+            m.SenderName == "Dra. Ana"
+            && m.OriginLabel == "Original"
+            && m.Text == "Pode repetir?"
+            && m.Kind == "quick-cue");
+
+        bobReceivedCommands.Should().Contain(c =>
+            c.SenderName == "Dra. Ana"
+            && !string.IsNullOrWhiteSpace(c.OriginLabel));
+    }
 }
 

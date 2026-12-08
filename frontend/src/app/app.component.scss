@@ -20,7 +20,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px var(--sb-space-md);
-  padding: 12px var(--sb-space-lg);
+  padding: 10px var(--sb-space-lg);
   background-color: var(--sb-bg-surface);
   border-bottom: 1px solid var(--sb-border-subtle);
 }
@@ -31,87 +31,80 @@
   gap: 12px;
 }
 
-.sb-brand-mark {
-  display: grid;
-  place-items: center;
+.sb-brand-svg {
   flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background-color: var(--sb-accent);
-  color: var(--sb-accent-ink);
-  font-size: 0.9375rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  border-radius: 9px;
+  border: 1px solid var(--sb-border-subtle);
 }
 
 .sb-title {
   margin: 0;
-  font-size: 1.1875rem;
+  font-size: 1.125rem;
   font-weight: 800;
   letter-spacing: -0.015em;
   color: var(--sb-text-primary);
 }
 
 .sb-subtitle {
-  margin: 2px 0 0;
-  font-size: 0.8125rem;
+  margin: 1px 0 0;
+  font-size: 0.78125rem;
   color: var(--sb-text-secondary);
 }
 
 .sb-nav {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
 }
 
-.sb-nav-btn {
+.sb-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 44px;
   padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--sb-border-subtle);
-  background-color: var(--sb-bg-elevated);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background-color: transparent;
   color: var(--sb-text-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
 
   &:hover {
     color: var(--sb-text-primary);
-    border-color: var(--sb-border-strong);
   }
 
   &.sb-nav-active {
-    background-color: var(--sb-bg-subtle-accent);
-    border-color: var(--sb-accent);
     color: var(--sb-text-primary);
+    border-bottom-color: var(--sb-accent);
+    font-weight: 700;
   }
 }
 
 .sb-header-status {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  align-items: center;
 }
 
-.sb-badge {
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--sb-border-subtle);
-  background-color: var(--sb-bg-elevated);
-  font-size: 0.75rem;
+.sb-service-status {
+  font-size: 0.78125rem;
   font-weight: 600;
   color: var(--sb-text-secondary);
 }
 
 @media (max-width: 900px) {
   .sb-header {
-    padding: 12px var(--sb-space-md);
+    padding: 10px var(--sb-space-md);
   }
 }
 
 @media (max-width: 420px) {
   .sb-header {
-    padding: 12px;
+    padding: 10px 12px;
   }
 }

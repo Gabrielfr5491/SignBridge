@@ -1,17 +1,66 @@
 <section class="sb-via1-panel" aria-label="Resultado da tradução de sinais para texto e voz">
   <div class="sb-via1-header">
     <div>
-      <h2 class="sb-section-title">Resultado em texto e voz</h2>
+      <h2 class="sb-section-title">Rascunho e confirmação</h2>
       <p class="sb-section-hint">
-        Acompanhe os sinais reconhecidos pela câmera ou teste um exemplo abaixo.
+        Revise o texto reconhecido antes de confirmar ou reproduzir em voz.
       </p>
     </div>
-    <span class="sb-stage-badge" data-testid="via1-stage-status">{{ stageStatus() }}</span>
+    <span
+      class="sb-stage-badge"
+      [class.sb-stage-badge-warn]="
+        recognitionState() === 'HANDS_OUT_OF_FRAME' ||
+        recognitionState() === 'UNRECOGNIZED_SIGN' ||
+        recognitionState() === 'PARTIAL_RESULT'
+      "
+      data-testid="via1-recognition-state"
+    >
+      {{ recognitionStateLabel() }}
+    </span>
   </div>
 
   <div class="sb-via1-result-card">
-    <span class="sb-result-label">Frase traduzida</span>
+    <div class="sb-result-top">
+      <span class="sb-result-label">Rascunho reconhecido</span>
+      <span class="sb-stage-sub" data-testid="via1-stage-status">{{ stageStatus() }}</span>
+    </div>
+
     <p class="sb-result-sentence" data-testid="via1-refined-sentence">{{ refinedSentence() }}</p>
+
+    <div class="sb-field">
+      <label class="sb-label" for="via1-draft-input"
+        >Corrigir texto antes de confirmar ou falar</label
+      >
+      <input
+        id="via1-draft-input"
+        type="text"
+        class="sb-input"
+        data-testid="via1-draft-input"
+        placeholder="O rascunho reconhecido aparece aqui para revisão"
+        [value]="draftSentence()"
+        (input)="onDraftInput($event)"
+      />
+    </div>
+
+    <div class="sb-draft-actions">
+      <button
+        type="button"
+        class="sb-btn sb-btn-primary"
+        data-testid="via1-confirm-btn"
+        (click)="confirmDraft(false)"
+      >
+        Confirmar mensagem
+      </button>
+      <button
+        type="button"
+        class="sb-btn"
+        data-testid="via1-speak-confirmed-btn"
+        (click)="confirmDraft(true)"
+      >
+        Confirmar e falar em voz
+      </button>
+    </div>
+
     <div class="sb-result-meta">
       <span class="sb-result-chip">
         Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
@@ -22,10 +71,30 @@
       </span>
       @if (lowConfidenceWarning()) {
         <span class="sb-result-chip sb-result-chip-warn" data-testid="via1-low-confidence">
-          Baixa confiança — repita o sinal mais devagar
+          Resultado parcial — confirme o rascunho
         </span>
       }
     </div>
+  </div>
+
+  <div class="sb-confirmed-box" aria-label="Mensagens enviadas e confirmadas">
+    <span class="sb-label">Mensagens confirmadas</span>
+    @if (confirmedMessages().length > 0) {
+      <ul class="sb-confirmed-list" data-testid="via1-confirmed-list">
+        @for (msg of confirmedMessages(); track msg.id) {
+          <li class="sb-confirmed-item">
+            <span>{{ msg.text }}</span>
+            <span class="sb-confirmed-meta"
+              >{{ msg.language }}{{ msg.spoken ? ' · Falada' : '' }}</span
+            >
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="sb-empty-hint" data-testid="via1-confirmed-list">
+        Nenhuma mensagem confirmada ainda. Revise o rascunho acima e clique em Confirmar.
+      </p>
+    }
   </div>
 
   <div class="sb-via1-controls">
@@ -64,17 +133,17 @@
       [attr.aria-pressed]="speechSynthesis.isEnabled()"
       (click)="onToggleSpeech()"
     >
-      {{ speechSynthesis.isEnabled() ? 'Leitura em voz: Ativa' : 'Leitura em voz: Silenciada' }}
+      {{ speechSynthesis.isEnabled() ? 'Fala automática: Ativa' : 'Fala automática: Desligada' }}
     </button>
   </div>
 
   <div class="sb-presets-block">
-    <span class="sb-label">Exemplos rápidos</span>
+    <span class="sb-label">Exemplos rápidos de sinais</span>
     <div class="sb-via1-presets" role="group" aria-label="Exemplos de sinais reconhecidos">
       @for (preset of presets; track preset.id) {
         <button
           type="button"
-          class="sb-btn sb-btn-chip"
+          class="sb-outline-btn"
           [attr.data-testid]="preset.testId"
           (click)="runPreset(preset)"
         >
@@ -83,6 +152,38 @@
       }
     </div>
   </div>
+
+  <details class="sb-drawer" data-testid="via1-camera-states-drawer">
+    <summary class="sb-drawer-summary" data-testid="via1-camera-states-summary">
+      Testar estados da câmera (sem webcam)
+    </summary>
+    <div class="sb-drawer-body sb-via1-presets">
+      <button
+        type="button"
+        class="sb-outline-btn"
+        data-testid="via1-sim-out-of-frame"
+        (click)="simulateCameraState('HANDS_OUT_OF_FRAME')"
+      >
+        Simular: Mãos fora do quadro
+      </button>
+      <button
+        type="button"
+        class="sb-outline-btn"
+        data-testid="via1-sim-unrecognized"
+        (click)="simulateCameraState('UNRECOGNIZED_SIGN')"
+      >
+        Simular: Não reconheci este sinal
+      </button>
+      <button
+        type="button"
+        class="sb-outline-btn"
+        data-testid="via1-sim-partial"
+        (click)="simulateCameraState('PARTIAL_RESULT')"
+      >
+        Simular: Resultado parcial
+      </button>
+    </div>
+  </details>
 
   @if (errorMessage(); as err) {
     <p role="alert" class="sb-alert-error" data-testid="via1-error">{{ err }}</p>

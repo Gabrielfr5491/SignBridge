@@ -15,16 +15,24 @@ import {
 export type SignConnectionStatus =
   'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
+export interface CameraRecognitionStatusUpdate {
+  state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED' | string;
+  message: string;
+  confidence: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SignHubService {
   private connection: HubConnection | null = null;
   private readonly statusSignal = signal<SignConnectionStatus>('disconnected');
   private readonly errorMessageSignal = signal<string | null>(null);
   private readonly latestTranslationSignal = signal<UnifiedTranslationResult | null>(null);
+  private readonly latestCameraStatusSignal = signal<CameraRecognitionStatusUpdate | null>(null);
 
   readonly connectionStatus = this.statusSignal.asReadonly();
   readonly lastError = this.errorMessageSignal.asReadonly();
   readonly latestTranslation = this.latestTranslationSignal.asReadonly();
+  readonly latestCameraStatus = this.latestCameraStatusSignal.asReadonly();
 
   async connect(apiBaseUrl: string): Promise<void> {
     if (this.connection?.state === HubConnectionState.Connected) {
@@ -55,6 +63,10 @@ export class SignHubService {
 
     conn.on('TranslationUpdate', (update: UnifiedTranslationResult) => {
       this.latestTranslationSignal.set(update);
+    });
+
+    conn.on('CameraStatusUpdate', (status: CameraRecognitionStatusUpdate) => {
+      this.latestCameraStatusSignal.set(status);
     });
 
     conn.onclose((err) => {

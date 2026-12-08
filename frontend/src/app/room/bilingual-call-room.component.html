@@ -1,61 +1,108 @@
 <main id="main-content" class="sb-room-layout">
   @if (!isJoined()) {
-    <section class="sb-card sb-prejoin-card" aria-label="Entrar na sala bilíngue">
-      <div class="sb-prejoin-head">
-        <h2 class="sb-section-title">Sala Bilíngue LIBRAS ↔ ASL</h2>
-        <p class="sb-section-hint">
-          Informe seu nome, escolha a sala e sua língua de sinais para começar a chamada.
-        </p>
+    <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
+      <div class="sb-card sb-prejoin-card">
+        <div class="sb-prejoin-head">
+          <div class="sb-title-row">
+            <h2 class="sb-section-title">Sala Bilíngue LIBRAS ↔ ASL</h2>
+            <span class="sb-beta-tag">Beta</span>
+          </div>
+          <p class="sb-section-hint">
+            Em validação para chamadas entre 2 pessoas e rede instável. Confira sua câmera antes de
+            entrar.
+          </p>
+        </div>
+
+        <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
+          <label class="sb-field">
+            <span class="sb-label">Seu nome</span>
+            <input
+              type="text"
+              class="sb-input"
+              data-testid="room-name-input"
+              placeholder="Ex.: Ana"
+              [value]="displayNameInput()"
+              (input)="onDisplayNameInput($event)"
+            />
+          </label>
+
+          <label class="sb-field">
+            <span class="sb-label">Sala</span>
+            <input
+              type="text"
+              class="sb-input"
+              data-testid="room-id-input"
+              placeholder="Ex.: sala-01"
+              [value]="roomIdInput()"
+              (input)="onRoomIdInput($event)"
+            />
+          </label>
+
+          <label class="sb-field">
+            <span class="sb-label">Língua de sinais</span>
+            <select
+              class="sb-select"
+              data-testid="room-locale-select"
+              [value]="selectedLocale()"
+              (change)="onLocaleChange($event)"
+            >
+              <option value="LIBRAS-BR">LIBRAS (BR)</option>
+              <option value="LIBRAS-BA">LIBRAS (BA)</option>
+              <option value="LIBRAS-SP">LIBRAS (SP)</option>
+              <option value="ASL-US">ASL (US)</option>
+            </select>
+          </label>
+
+          <button
+            type="submit"
+            class="sb-btn sb-btn-primary sb-join-cta"
+            data-testid="room-join-btn"
+          >
+            Entrar na sala
+          </button>
+        </form>
+
+        @if (roomService.connectionStatus() === 'error') {
+          <p class="sb-alert-error" role="alert">{{ statusMessage() }}</p>
+        }
       </div>
 
-      <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
-        <label class="sb-field">
-          <span class="sb-label">Seu nome</span>
-          <input
-            type="text"
-            class="sb-input"
-            data-testid="room-name-input"
-            placeholder="Ex.: Ana"
-            [value]="displayNameInput()"
-            (input)="onDisplayNameInput($event)"
-          />
-        </label>
-
-        <label class="sb-field">
-          <span class="sb-label">Sala</span>
-          <input
-            type="text"
-            class="sb-input"
-            data-testid="room-id-input"
-            placeholder="Ex.: sala-01"
-            [value]="roomIdInput()"
-            (input)="onRoomIdInput($event)"
-          />
-        </label>
-
-        <label class="sb-field">
-          <span class="sb-label">Língua de sinais</span>
-          <select
-            class="sb-select"
-            data-testid="room-locale-select"
-            [value]="selectedLocale()"
-            (change)="onLocaleChange($event)"
+      <div class="sb-card sb-lobby-preview-card" data-testid="room-lobby-preview">
+        <div class="sb-lobby-preview-head">
+          <div>
+            <h3 class="sb-section-title">Prévia da sua câmera</h3>
+            <p class="sb-section-hint">{{ lobbyCameraStatus() }}</p>
+          </div>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="room-lobby-camera-btn"
+            [attr.aria-pressed]="isLobbyCameraActive()"
+            (click)="toggleLobbyCamera()"
           >
-            <option value="LIBRAS-BR">LIBRAS (BR)</option>
-            <option value="LIBRAS-BA">LIBRAS (BA)</option>
-            <option value="LIBRAS-SP">LIBRAS (SP)</option>
-            <option value="ASL-US">ASL (US)</option>
-          </select>
-        </label>
+            {{ isLobbyCameraActive() ? 'Desligar prévia' : 'Testar câmera' }}
+          </button>
+        </div>
 
-        <button type="submit" class="sb-btn sb-btn-primary sb-join-cta" data-testid="room-join-btn">
-          Entrar na sala
-        </button>
-      </form>
-
-      @if (roomService.connectionStatus() === 'error') {
-        <p class="sb-alert-error" role="alert">{{ statusMessage() }}</p>
-      }
+        <div class="sb-lobby-video-box">
+          <video
+            #lobbyVideo
+            autoplay
+            playsinline
+            muted
+            class="sb-lobby-video"
+            aria-label="Prévia da câmera antes de entrar na sala"
+          ></video>
+          @if (!isLobbyCameraActive()) {
+            <div class="sb-lobby-placeholder">
+              <p class="sb-call-placeholder-title">Enquadre tronco, mãos e rosto</p>
+              <p class="sb-call-placeholder-sub">
+                O vídeo P2P só é compartilhado após entrar na sala (ou desabilitado no Modo LGPD).
+              </p>
+            </div>
+          }
+        </div>
+      </div>
     </section>
   }
 
@@ -63,11 +110,14 @@
     <section class="sb-card sb-call-bar" aria-label="Controles da chamada">
       <div class="sb-call-bar-info">
         <div>
-          <h2 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h2>
+          <div class="sb-title-row">
+            <h2 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h2>
+            <span class="sb-beta-tag">Beta</span>
+          </div>
           <p class="sb-section-hint">
             {{ roomStatusLabel() }} · {{ roomService.participants().length }} participante(s)
             @if (isHolisticActive()) {
-              · Visão 30 FPS ({{ holisticWorkerFps() }} FPS)
+              · Visão {{ holisticWorkerFps() }} FPS
             }
           </p>
         </div>
@@ -95,7 +145,7 @@
             [checked]="lgpdPrivacyMode()"
             (change)="toggleLgpdPrivacyMode()"
           />
-          <span>Modo Privacidade LGPD (somente Avatar 3D + Blendshapes)</span>
+          <span>Somente Avatar (LGPD)</span>
         </label>
 
         <label class="sb-checkbox">
@@ -125,6 +175,16 @@
       </p>
     }
 
+    @if (isTranslatorDown()) {
+      <div class="sb-degradation-banner" role="alert" data-testid="room-translator-down-banner">
+        <strong>Tradução automática indisponível</strong> — vídeo e chat de texto continuam ativos
+        como alternativa.
+        <button type="button" class="sb-outline-btn" (click)="restoreTranslator()">
+          Tentar retomar tradução
+        </button>
+      </div>
+    }
+
     @if (lgpdPrivacyMode()) {
       <p class="sb-privacy-banner" role="status" data-testid="room-lgpd-banner">
         Modo Privacidade LGPD ativo: nenhum vídeo facial é enviado pela rede — apenas coordenadas
@@ -145,13 +205,14 @@
                 @if (lgpdPrivacyMode()) {
                   Modo Privacidade LGPD: vídeo remoto bloqueado
                 } @else if (roomService.webrtcState() === 'degraded-subtitles-only') {
-                  Modo legendas e avatar 3D ativo
+                  Modo legendas, chat e Avatar de sinais ativo
                 } @else {
                   Chamada pronta · inicie o vídeo quando quiser
                 }
               </p>
               <p class="sb-call-placeholder-sub">
-                As legendas e o intérprete 3D continuam ativos mesmo sem vídeo facial P2P.
+                A área principal exibe o vídeo do outro participante; a legenda abaixo nunca cobre
+                as mãos.
               </p>
             </div>
           }
@@ -177,10 +238,12 @@
           class="sb-pip-frame"
           [class.sb-pip-expanded]="isAvatarExpanded()"
           role="region"
-          aria-label="Intérprete 3D da chamada"
+          aria-label="Avatar de sinais da chamada"
         >
           <div class="sb-pip-header">
-            <span class="sb-pip-badge">Intérprete 3D</span>
+            <span class="sb-pip-badge">
+              {{ isTranslatorDown() ? 'Avatar (pausado)' : 'Avatar de sinais' }}
+            </span>
             <button
               type="button"
               class="sb-pip-expand-btn"
@@ -199,15 +262,86 @@
         </div>
       </div>
 
-      <div class="sb-caption-box" role="status" aria-live="polite" data-testid="room-subtitle">
-        <span class="sb-caption-label">Legenda da chamada</span>
+      <div
+        class="sb-solid-caption-bar"
+        role="status"
+        aria-live="polite"
+        data-testid="room-subtitle"
+      >
+        <div class="sb-caption-meta">
+          <strong class="sb-caption-speaker" data-testid="room-caption-speaker">{{
+            captionSpeaker()
+          }}</strong>
+          <span class="sb-beta-tag" data-testid="room-caption-origin">{{ captionOrigin() }}</span>
+        </div>
         <p class="sb-caption-value">{{ subtitleText() }}</p>
+      </div>
+
+      <div class="sb-call-shortcuts-chat">
+        <div class="sb-shortcuts-bar" role="group" aria-label="Atalhos visuais de conversa">
+          <span class="sb-label">Atalhos visuais (sem som)</span>
+          <div class="sb-shortcut-buttons">
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="room-shortcut-repeat"
+              (click)="sendVisualShortcut('Pode repetir?')"
+            >
+              Pode repetir?
+            </button>
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="room-shortcut-slower"
+              (click)="sendVisualShortcut('Mais devagar')"
+            >
+              Mais devagar
+            </button>
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="room-shortcut-not-understood"
+              (click)="sendVisualShortcut('Não entendi')"
+            >
+              Não entendi
+            </button>
+          </div>
+        </div>
+
+        <div class="sb-room-chat" data-testid="room-chat-panel">
+          <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
+            <label class="sb-label" for="room-chat-input">Chat de texto da sala</label>
+            <div class="sb-chat-row">
+              <input
+                id="room-chat-input"
+                type="text"
+                class="sb-input"
+                data-testid="room-chat-input"
+                placeholder="Escreva uma mensagem para a sala..."
+                [value]="chatDraft()"
+                (input)="onChatInput($event)"
+              />
+              <button type="submit" class="sb-btn" data-testid="room-chat-send">Enviar</button>
+            </div>
+          </form>
+          @if (allChatMessages().length > 0) {
+            <ul class="sb-chat-list" data-testid="room-chat-list">
+              @for (msg of allChatMessages(); track msg.messageId) {
+                <li class="sb-chat-item">
+                  <strong>{{ msg.senderName }}</strong>
+                  <span class="sb-beta-tag">{{ msg.originLabel }}</span>
+                  <span>{{ msg.text }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </div>
       </div>
     </section>
 
     <details class="sb-drawer" data-testid="room-test-drawer">
       <summary class="sb-drawer-summary" data-testid="room-test-drawer-summary">
-        Testes de sinal, expressão facial e métricas da sala
+        Testes de sinal, rede instável e métricas da sala
       </summary>
       <div class="sb-drawer-body sb-room-secondary-body">
         <div class="sb-room-form">
@@ -281,6 +415,14 @@
             (click)="simulateTurnFailure()"
           >
             Simular falha de rede (TURN)
+          </button>
+          <button
+            type="button"
+            class="sb-btn"
+            data-testid="room-simulate-translator-down-btn"
+            (click)="simulateTranslatorDown()"
+          >
+            Simular queda do tradutor
           </button>
         </div>
 

@@ -24,10 +24,69 @@ public static class TutorReferencePoseCatalog
         return ConceptsById.TryGetValue(conceptId, out concept);
     }
 
+    public static (string VariantStatus, string ProvenanceNote, bool IsUnvalidatedRegionalPilot) DescribeLocaleProvenance(
+        string conceptId,
+        string? locale)
+    {
+        string normalizedLocale = string.IsNullOrWhiteSpace(locale)
+            ? SignLocale.LibrasBr
+            : locale.Trim().ToUpperInvariant();
+
+        if (string.Equals(normalizedLocale, SignLocale.LibrasBa, StringComparison.Ordinal))
+        {
+            return (
+                "REGIONAL_PILOT_UNVALIDATED",
+                "Piloto Libras (BA): variantes regionais aceitas; diferenças ainda não validadas com sinalizantes surdos da Bahia não são marcadas como erro.",
+                true);
+        }
+
+        if (string.Equals(normalizedLocale, SignLocale.LibrasSp, StringComparison.Ordinal))
+        {
+            return (
+                "REGIONAL_PILOT_UNVALIDATED",
+                "Variante Libras (SP): referência em validação regional; formas regionais válidas são aceitas.",
+                true);
+        }
+
+        if (string.Equals(normalizedLocale, SignLocale.AslUs, StringComparison.Ordinal))
+        {
+            return (
+                "ASL_SEPARATE_TRACK",
+                "Referência ASL (US) independente de Libras; aguardando revisão com sinalizantes surdos de ASL.",
+                false);
+        }
+
+        string[] reviewedFive = ["GREETING_HELLO", "COURTESY_THANK_YOU", "VERB_WANT", "NOUN_WATER", "VERB_HELP"];
+        bool isPilotReviewed = reviewedFive.Contains(conceptId.Trim().ToUpperInvariant(), StringComparer.Ordinal);
+        return isPilotReviewed
+            ? ("REVIEWED", "Sinal revisado do piloto inicial (LIBRAS-BR · postura de mão).", false)
+            : ("REVIEWED", "Referência inicial do catálogo SignBridge (LIBRAS-BR).", false);
+    }
+
+    public static IReadOnlyList<float[]> GetAcceptedReferencePosesMediaPipe(
+        string conceptId,
+        bool leftHanded,
+        string? locale = null)
+    {
+        float[] primary = GetReferenceHandMediaPipe(conceptId, leftHanded, locale);
+        string normalizedLocale = string.IsNullOrWhiteSpace(locale)
+            ? SignLocale.LibrasBr
+            : locale.Trim().ToUpperInvariant();
+
+        if (string.Equals(normalizedLocale, SignLocale.LibrasBa, StringComparison.Ordinal)
+            || string.Equals(normalizedLocale, SignLocale.LibrasSp, StringComparison.Ordinal))
+        {
+            float[] baseForm = GetReferenceHandMediaPipe(conceptId, leftHanded, SignLocale.LibrasBr);
+            return [primary, baseForm];
+        }
+
+        return [primary];
+    }
+
     /// <summary>
     /// Generates a deterministic 21-point (<c>63</c>-float) reference hand pose in MediaPipe world space.
     /// </summary>
-    public static float[] GetReferenceHandMediaPipe(string conceptId, bool leftHanded)
+    public static float[] GetReferenceHandMediaPipe(string conceptId, bool leftHanded, string? locale = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(conceptId);
         string normalizedConceptId = conceptId.Trim().ToUpperInvariant();
@@ -37,7 +96,7 @@ public static class TutorReferencePoseCatalog
             throw new ArgumentException($"Unknown MVP concept '{conceptId}'.", nameof(conceptId));
         }
 
-        float[] curlPerFingerDeg = ResolveCurlProfileDegrees(normalizedConceptId, concept.Category);
+        float[] curlPerFingerDeg = ResolveCurlProfileDegrees(normalizedConceptId, concept.Category, locale);
         float handednessSign = leftHanded ? -1f : 1f;
 
         Vector3 wrist = new(0.18f * handednessSign, 0.08f, -0.25f);
@@ -113,8 +172,14 @@ public static class TutorReferencePoseCatalog
         return vectors;
     }
 
-    private static float[] ResolveCurlProfileDegrees(string conceptId, string category)
+    private static float[] ResolveCurlProfileDegrees(string conceptId, string category, string? locale)
     {
+        if (string.Equals(locale, SignLocale.LibrasBa, StringComparison.OrdinalIgnoreCase)
+            && conceptId is "NOUN_HOME" or "NOUN_FAMILY" or "NOUN_WORK")
+        {
+            return [18f, 12f, 14f, 16f, 18f];
+        }
+
         if (conceptId is "PRONOUN_I" or "PRONOUN_YOU" or "VERB_ASK" or "VERB_TELL")
         {
             return [24f, 4f, 65f, 70f, 70f];

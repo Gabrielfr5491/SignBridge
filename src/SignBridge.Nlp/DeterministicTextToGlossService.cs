@@ -67,16 +67,29 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
         SignLocale targetLocale = SignLocale.Parse(request.TargetSignLocale);
         string sourceLang = RuleBasedTextToGlossSynthesizer.NormalizeSourceLanguage(request.SourceLanguage);
         string collapsedText = RuleBasedTextToGlossSynthesizer.CollapseWhitespace(request.Text);
-        string cacheKey = $"{sourceLang}|{targetLocale.Code}|{collapsedText.ToUpperInvariant()}";
+        string choiceKey = string.IsNullOrWhiteSpace(request.DisambiguationChoice)
+            ? "NONE"
+            : request.DisambiguationChoice.Trim().ToUpperInvariant();
+        string cacheKey = $"{sourceLang}|{targetLocale.Code}|{choiceKey}|{collapsedText.ToUpperInvariant()}";
 
         if (_phraseCache.TryGetValue(cacheKey, out TextToGlossResult? cached) && cached is not null)
         {
             return cached with { CacheHit = true };
         }
 
+        TextToGlossResult ruleBaseline = RuleBasedTextToGlossSynthesizer.Synthesize(
+            request,
+            fallbackReason: "Ollama chat client not configured.");
+
+        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal))
+        {
+            _phraseCache.Set(cacheKey, ruleBaseline);
+            return ruleBaseline;
+        }
+
         TextToGlossResult computed = _chatClient is not null
             ? await SynthesizeWithLlmOrFallbackAsync(request, collapsedText, sourceLang, targetLocale, cancellationToken).ConfigureAwait(false)
-            : RuleBasedTextToGlossSynthesizer.Synthesize(request, fallbackReason: "Ollama chat client not configured.");
+            : ruleBaseline;
 
         _phraseCache.Set(cacheKey, computed);
         return computed;

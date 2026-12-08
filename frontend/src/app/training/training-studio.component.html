@@ -1,18 +1,19 @@
 <main id="main-content" class="sb-studio-shell">
   <div class="sb-studio-top">
     <div>
-      <h2 class="sb-studio-heading">Estúdio de Sinais</h2>
+      <h2 class="sb-studio-heading">Tutor &amp; Estúdio de Sinais</h2>
       <p class="sb-studio-lead">
-        Grave novos sinais com privacidade LGPD ou pratique a posição da mão ao vivo com o tutor.
+        Compare sua tentativa lado a lado com a referência ou contribua com gravações 3D sob termo
+        LGPD.
       </p>
     </div>
 
-    <div class="sb-segmented" role="tablist" aria-label="Modos do estúdio">
+    <div class="sb-underline-tabs" role="tablist" aria-label="Modos do estúdio">
       <button
         id="tab-studio-record"
         type="button"
         role="tab"
-        class="sb-segmented-btn"
+        class="sb-underline-tab"
         data-testid="studio-tab-record"
         [attr.aria-selected]="activeTab() === 'record'"
         aria-controls="panel-studio-record"
@@ -24,7 +25,7 @@
         id="tab-studio-tutor"
         type="button"
         role="tab"
-        class="sb-segmented-btn"
+        class="sb-underline-tab"
         data-testid="studio-tab-tutor"
         [attr.aria-selected]="activeTab() === 'tutor'"
         aria-controls="panel-studio-tutor"
@@ -34,6 +35,19 @@
       </button>
     </div>
   </div>
+
+  @if (fromPhrase(); as phrase) {
+    <div class="sb-back-bar">
+      <button
+        type="button"
+        class="sb-outline-btn"
+        data-testid="tutor-back-to-translator"
+        (click)="backToTranslator()"
+      >
+        ← Voltar para a frase "{{ phrase }}" no Tradutor
+      </button>
+    </div>
+  }
 
   <section class="sb-card sb-studio-camera-bar" aria-label="Captura local da câmera">
     <div class="sb-studio-camera-info">
@@ -48,12 +62,11 @@
       ></video>
       <div>
         <p class="sb-studio-camera-title">
-          {{
-            isCameraActive() ? 'Captura real pela webcam ativa' : 'Captura pela webcam (opcional)'
-          }}
+          {{ isCameraActive() ? 'Captura pela webcam ativa' : 'Captura pela webcam (opcional)' }}
         </p>
         <p class="sb-privacy-notice sb-studio-camera-hint" data-testid="training-camera-status">
-          {{ cameraStatusLabel() }} · Nenhum vídeo facial sai do navegador.
+          {{ cameraStatusLabel() }} · Só para praticar/traduzir nada é salvo; gravação só após termo
+          LGPD.
         </p>
       </div>
     </div>
@@ -85,8 +98,8 @@
       <div class="sb-consent-block" data-testid="consent-section" aria-label="Consentimento LGPD">
         <h3 class="sb-card-title">1. Autorização de privacidade (LGPD)</h3>
         <p class="sb-privacy-notice">
-          Este estúdio grava exclusivamente <strong>coordenadas 3D</strong> dos movimentos. Nenhum
-          vídeo ou áudio pessoal é salvo.
+          Ao contribuir com uma gravação, este estúdio salva exclusivamente
+          <strong>coordenadas 3D</strong> dos movimentos. Nenhum vídeo ou áudio pessoal é salvo.
         </p>
 
         <div class="sb-consent-form">
@@ -219,7 +232,7 @@
 
     <div class="sb-card sb-record-preview-card">
       <div class="sb-preview-head">
-        <h3 class="sb-card-title">Pré-visualização no avatar</h3>
+        <h3 class="sb-card-title">Pré-visualização no avatar de sinais</h3>
         <span class="sb-preview-pill">
           <span data-testid="studio-active-clip">{{ studioActiveClip() }}</span> ·
           <span data-testid="studio-played-count">{{ studioPlayedCount() }}</span> reprodução(ões)
@@ -269,10 +282,9 @@
   >
     <div class="sb-tutor-header">
       <div>
-        <h3 class="sb-card-title">Praticar com o tutor (15 articulações da mão)</h3>
+        <h3 class="sb-card-title">Aula de prática em Libras</h3>
         <p class="sb-privacy-notice">
-          Ative a câmera ao vivo acima para avaliação contínua ou use os controles de teste abaixo.
-          Os dedos que precisam de ajuste aparecem com contorno destacado e orientação em texto.
+          Escolha um dos 5 sinais revisados abaixo ou qualquer conceito do catálogo para praticar.
         </p>
       </div>
 
@@ -293,55 +305,140 @@
           </select>
         </div>
 
+        <div class="sb-field">
+          <label class="sb-label" for="tutor-locale-select">Região / Variante</label>
+          <select
+            id="tutor-locale-select"
+            class="sb-select"
+            data-testid="tutor-locale-select"
+            [value]="tutorLocale()"
+            (change)="onTutorLocaleChange($event)"
+          >
+            @for (loc of locales(); track loc) {
+              <option [value]="loc">{{ loc }}</option>
+            }
+          </select>
+        </div>
+
         <button
           type="button"
-          class="sb-btn sb-btn-block-mobile"
+          class="sb-outline-btn sb-btn-block-mobile"
           data-testid="tutor-lefthanded-toggle"
           [attr.aria-pressed]="isLeftHanded()"
           (click)="onToggleLeftHanded()"
         >
-          {{ isLeftHanded() ? 'Modo canhoto: Ativo (Espelhado)' : 'Modo canhoto: Desativado' }}
+          {{ isLeftHanded() ? 'Modo canhoto: Ativo' : 'Modo canhoto' }}
         </button>
       </div>
     </div>
 
+    <div
+      class="sb-lesson-strip"
+      data-testid="tutor-reviewed-lessons"
+      aria-label="5 sinais revisados"
+    >
+      @for (lesson of reviewedLessons; track lesson.conceptId) {
+        <button
+          type="button"
+          class="sb-outline-btn"
+          [class.sb-outline-active]="selectedConceptId() === lesson.conceptId"
+          [attr.data-testid]="'tutor-lesson-' + lesson.conceptId"
+          (click)="selectLesson(lesson.conceptId)"
+        >
+          {{ lesson.title }}
+        </button>
+      }
+    </div>
+
+    <p class="sb-provenance-note" data-testid="tutor-variant-provenance">
+      {{ referenceProvenance() }}
+    </p>
+
+    @if (activeLesson(); as lesson) {
+      <div class="sb-lesson-guide" data-testid="tutor-movement-guide">
+        <div class="sb-lesson-steps">
+          <div class="sb-lesson-step">
+            <span class="sb-step-kicker">1. Como começa</span>
+            <p>{{ lesson.startsHow }}</p>
+          </div>
+          <div class="sb-lesson-step">
+            <span class="sb-step-kicker">2. Como se move</span>
+            <p>{{ lesson.movesHow }}</p>
+          </div>
+          <div class="sb-lesson-step">
+            <span class="sb-step-kicker">3. Onde termina</span>
+            <p>{{ lesson.endsHow }}</p>
+          </div>
+        </div>
+        <div class="sb-lesson-video-box">
+          <video
+            controls
+            playsinline
+            preload="none"
+            class="sb-lesson-video"
+            [src]="lesson.videoUrl"
+            [attr.aria-label]="'Exemplo em vídeo do sinal ' + lesson.title"
+          >
+            <track
+              kind="captions"
+              srclang="pt-BR"
+              label="Português"
+              [src]="lesson.vttUrl"
+              default
+            />
+          </video>
+        </div>
+      </div>
+    }
+
     <sb-tutor-hand-overlay
+      [referenceLandmarks]="referenceLandmarks()"
       [landmarks]="studentLandmarks()"
       [evaluation]="tutorEvaluation()"
       [latencyMs]="tutorLatencyMs()"
       [isLeftHanded]="isLeftHanded()"
+      [handLost]="handLostInCamera()"
     />
 
     <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
       <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
-        Modo de teste (simular posturas da mão)
+        Modo de teste (simular posturas da mão sem câmera)
       </summary>
       <div class="sb-drawer-body sb-tutor-controls">
         <button
           type="button"
-          class="sb-btn"
+          class="sb-outline-btn"
           data-testid="tutor-match-btn"
           (click)="evaluateMatchedPose()"
         >
-          Simular postura correta
+          Simular postura próxima da referência
         </button>
 
         <button
           type="button"
-          class="sb-btn"
+          class="sb-outline-btn"
           data-testid="tutor-amber-btn"
           (click)="evaluateAmberPose()"
         >
-          Simular desvio moderado (~18°)
+          Simular ajuste leve no indicador
         </button>
 
         <button
           type="button"
-          class="sb-btn"
+          class="sb-outline-btn"
           data-testid="tutor-displace-finger-btn"
           (click)="evaluateDisplacedIndexPose()"
         >
-          Simular erro no indicador (&gt; 25°)
+          Simular desvio no indicador
+        </button>
+
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="tutor-hand-lost-btn"
+          (click)="simulateHandLost()"
+        >
+          Simular mão fora do quadro
         </button>
       </div>
     </details>

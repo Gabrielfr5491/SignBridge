@@ -71,8 +71,27 @@ public sealed class SignHub : Hub
                 Context.ConnectionId,
                 frame,
                 targetLanguage ?? "pt-BR",
-                out Via1SegmentDispatch? dispatch)
-            || dispatch is null)
+                out Via1SegmentDispatch? dispatch,
+                out Via1CameraRecognitionStatus? statusChange))
+        {
+            if (statusChange is not null)
+            {
+                await Clients.Caller
+                    .SendAsync("CameraStatusUpdate", statusChange, Context.ConnectionAborted)
+                    .ConfigureAwait(false);
+            }
+
+            return null;
+        }
+
+        if (statusChange is not null)
+        {
+            await Clients.Caller
+                .SendAsync("CameraStatusUpdate", statusChange, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        if (dispatch is null)
         {
             return null;
         }

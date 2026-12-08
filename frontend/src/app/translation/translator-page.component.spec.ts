@@ -157,6 +157,7 @@ describe('TranslatorPageComponent', () => {
     const signHubMock = {
       connectionStatus: jest.fn(() => 'connected'),
       latestTranslation: jest.fn(() => null),
+      latestCameraStatus: jest.fn(() => null),
       connect: jest.fn(async () => undefined),
       disconnect: jest.fn(async () => undefined),
       echoFrame: jest.fn(),
@@ -194,5 +195,108 @@ describe('TranslatorPageComponent', () => {
     expect(signHubMock.sendHolisticFrame).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.framesReceivedByAvatar()).toBe(1);
     expect(fixture.componentInstance.hasLeftHand()).toBe(true);
+  });
+
+  it('handles 2D Libras video fallback, uncovered phrases, and ambiguity prompts', async () => {
+    const fetchMock = jest.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { text?: string };
+      const text = (body.text ?? '').toLowerCase();
+      if (text.includes('banco')) {
+        const ambigPayload: TextToSignResponse = {
+          normalizedInput: 'Vou ao banco',
+          sourceLanguage: 'pt-BR',
+          targetSignLocale: 'LIBRAS-BR',
+          engine: 'RULE_BASED_FALLBACK',
+          usedFallback: true,
+          cacheHit: false,
+          fallbackReason: null,
+          crossFadeSeconds: 0.22,
+          items: [],
+          coverageStatus: 'AMBIGUOUS',
+          ambiguityPrompt: {
+            term: 'BANCO',
+            question: 'Banco financeiro ou banco para sentar?',
+            options: [
+              {
+                id: 'BANK_FINANCE',
+                label: 'Banco financeiro (agência / caixa)',
+                targetConceptOrSense: 'BANK_FINANCE',
+                isCoveredInLibras: false,
+              },
+              {
+                id: 'BANK_SEAT',
+                label: 'Banco para sentar (assento no campus)',
+                targetConceptOrSense: 'BANK_SEAT',
+                isCoveredInLibras: false,
+              },
+            ],
+          },
+        };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ambigPayload,
+          text: async () => JSON.stringify(ambigPayload),
+        } as Response;
+      }
+
+      const uncoveredPayload: TextToSignResponse = {
+        normalizedInput: body.text ?? '',
+        sourceLanguage: 'pt-BR',
+        targetSignLocale: 'LIBRAS-BR',
+        engine: 'RULE_BASED_FALLBACK',
+        usedFallback: true,
+        cacheHit: false,
+        fallbackReason: null,
+        crossFadeSeconds: 0.22,
+        items: [],
+        coverageStatus: 'UNCOVERED',
+        untranslatedSpans: [body.text ?? ''],
+        reviewedVideoUrl: null,
+        reviewedCaptionVttUrl: null,
+      };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => uncoveredPayload,
+        text: async () => JSON.stringify(uncoveredPayload),
+      } as Response;
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+
+    (
+      fixture.nativeElement.querySelector(
+        '[data-testid="stage-video-mode-toggle"]',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector(
+      '[data-testid="via2-text-input"]',
+    ) as HTMLInputElement;
+    input.value = 'Vou ao banco';
+    input.dispatchEvent(new Event('input'));
+    await fixture.componentInstance.translateAndPlayVia2();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="via2-ambiguity-box"]')?.textContent,
+    ).toContain('Banco financeiro ou banco para sentar?');
+
+    input.value = 'frase inventada fora do catalogo';
+    input.dispatchEvent(new Event('input'));
+    await fixture.componentInstance.translateAndPlayVia2();
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="libras-uncovered-notice"]')?.textContent,
+    ).toContain('Ainda não temos esta frase em Libras');
   });
 });

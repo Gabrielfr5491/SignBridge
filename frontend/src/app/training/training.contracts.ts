@@ -62,6 +62,9 @@ export interface TutorReferenceResponse {
   conceptId: string;
   leftHanded: boolean;
   handWorldLandmarks: readonly number[];
+  locale?: string;
+  variantStatus?: string;
+  provenanceNote?: string;
 }
 
 export interface TutorEvaluateRequest {
@@ -70,6 +73,7 @@ export interface TutorEvaluateRequest {
   isLeftHand: boolean;
   mirrorTargetForLeftHanded: boolean;
   targetHandWorldLandmarks?: readonly number[];
+  locale?: string;
 }
 
 export interface TutorJointFeedback {
@@ -93,6 +97,12 @@ export interface TutorEvaluateResponse {
   serverEvaluationMs: number;
   joints: readonly TutorJointFeedback[];
   redHints: readonly string[];
+  humanSummary?: string;
+  primaryFingerToAdjust?: string | null;
+  primaryFingerLabelPt?: string | null;
+  primaryInstructionPt?: string | null;
+  variantStatus?: string;
+  provenanceNote?: string;
 }
 
 export const TUTOR_PALETTE = {

@@ -17,17 +17,97 @@ public static class RuleBasedTextToGlossSynthesizer
         // PT-BR stopwords
         "O", "A", "OS", "AS", "UM", "UMA", "UNS", "UMAS",
         "DE", "DO", "DA", "DOS", "DAS", "EM", "NO", "NA", "NOS", "NAS",
-        "COM", "PARA", "PRA", "PRO", "POR", "E", "QUE", "SE", "AO", "AOS",
+        "COM", "PARA", "PRA", "PRO", "POR", "E", "QUE", "SE", "AO", "AOS", "PELA", "PELO",
         "ESTOU", "ESTA", "ESTAO", "ESTAVA", "ESTAMOS", "SOU", "TENHO", "TEM", "TER",
-        "VOU", "VAI", "VAMOS", "FOI", "SER", "ERA", "PELO", "PELA",
+        "VOU", "VAI", "VAMOS", "FOI", "SER", "ERA", "FICA", "FICAR",
         "MEU", "MINHA", "MEUS", "MINHAS", "SEU", "SUA", "SEUS", "SUAS",
         "MUITO", "MAIS", "ISSO", "ISTO", "AQUI", "ALI", "LA", "JA", "AINDA", "TAMBEM",
-        "COMO", "QUANDO", "ONDE", "QUAL", "QUEM", "PORQUE", "MAS", "OU", "IR",
+        "COMO", "QUANDO", "ONDE", "QUAL", "QUEM", "PORQUE", "MAS", "OU", "IR", "HA", "UM",
+        "PODE", "PODERIA", "POSSO", "POUCO",
         // EN-US stopwords
         "THE", "AN", "OF", "TO", "IN", "ON", "AT", "FOR", "WITH", "AND", "OR", "BUT",
         "IS", "AM", "ARE", "WAS", "WERE", "BE", "BEEN", "DO", "DOES", "DID",
         "MY", "YOUR", "OUR", "THEIR", "THIS", "THAT", "HERE", "THERE",
-        "HAVE", "HAS", "HAD", "VERY", "SOME", "GO", "WANTED",
+        "HAVE", "HAS", "HAD", "VERY", "SOME", "GO", "WANTED", "WHERE", "WHO", "WHAT", "WHEN", "HOW",
+    ];
+
+    public const string PreservedTextConceptId = "PRESERVED_TEXT";
+    public const string UncoveredTextConceptId = "UNCOVERED_TEXT";
+
+    private static readonly FrozenSet<string> WhQuestionTokens =
+        new[] { "ONDE", "QUEM", "QUAL", "COMO", "QUANDO", "WHERE", "WHO", "WHAT", "WHEN", "HOW" }
+            .ToFrozenSet(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> KnownProperNames =
+        new[] { "GABRIEL", "MARIA", "JOAO", "ANA", "LUCAS", "PEDRO", "PAULO", "BRASIL", "BAHIA", "SALVADOR" }
+            .ToFrozenSet(StringComparer.Ordinal);
+
+    private static readonly FrozenDictionary<string, string> AnimateRoleTerms =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["IRMA"] = "IRMA",
+            ["IRMAO"] = "IRMAO",
+            ["MAE"] = "MAE",
+            ["PAI"] = "PAI",
+            ["FILHO"] = "FILHO",
+            ["FILHA"] = "FILHA",
+            ["ALUNO"] = "ALUNO",
+            ["ALUNA"] = "ALUNA",
+            ["MEDICO"] = "MEDICO",
+            ["MEDICA"] = "MEDICA",
+            ["SISTER"] = "SISTER",
+            ["BROTHER"] = "BROTHER",
+            ["MOTHER"] = "MOTHER",
+            ["FATHER"] = "FATHER",
+            ["STUDENT"] = "STUDENT",
+            ["DOCTOR"] = "DOCTOR",
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    private static readonly FrozenSet<string> NegationTriggerTokens =
+        new[] { "NAO", "NUNCA", "NOT", "NEVER" }.ToFrozenSet(StringComparer.Ordinal);
+
+    private sealed record RichToken(
+        string OriginalSurface,
+        string AsciiUpper,
+        bool IsCapitalized,
+        bool IsFirstToken,
+        bool HasDigits);
+
+    private sealed record AmbiguityRule(
+        string Term,
+        string Question,
+        string[] DisambiguatingCues,
+        AmbiguityOption[] Options);
+
+    private static readonly AmbiguityRule[] AmbiguityRules =
+    [
+        new AmbiguityRule(
+            Term: "BANCO",
+            Question: "Banco financeiro ou banco para sentar?",
+            DisambiguatingCues: ["FINANCEIRO", "DINHEIRO", "CAIXA", "CONTA", "PAGAR", "AGENCIA", "SENTAR", "PRACA", "JARDIM", "DESCANSAR", "MADEIRA"],
+            Options:
+            [
+                new AmbiguityOption("BANK_FINANCE", "Banco financeiro (agência / caixa)", "BANK_FINANCE", false),
+                new AmbiguityOption("BANK_SEAT", "Banco para sentar (assento no campus)", "BANK_SEAT", false),
+            ]),
+        new AmbiguityRule(
+            Term: "MANGA",
+            Question: "Manga fruta ou manga de camisa?",
+            DisambiguatingCues: ["FRUTA", "COMER", "SUCO", "DOCE", "CAMISA", "ROUPA", "BLUSA", "BRACO"],
+            Options:
+            [
+                new AmbiguityOption("MANGA_FRUIT", "Manga (fruta)", "MANGA_FRUIT", false),
+                new AmbiguityOption("MANGA_SLEEVE", "Manga (da camisa)", "MANGA_SLEEVE", false),
+            ]),
+        new AmbiguityRule(
+            Term: "PONTO",
+            Question: "Ponto de ônibus ou ponto na nota?",
+            DisambiguatingCues: ["ONIBUS", "PARADA", "TRANSPORTE", "NOTA", "PROVA", "AULA"],
+            Options:
+            [
+                new AmbiguityOption("PONTO_BUS", "Ponto de ônibus", "PONTO_BUS", false),
+                new AmbiguityOption("PONTO_GRADE", "Ponto na nota / avaliação", "PONTO_GRADE", false),
+            ]),
     ];
 
     private static readonly FrozenDictionary<string, string> SingleWordToConcept = BuildSingleWordMap();
@@ -66,7 +146,7 @@ public static class RuleBasedTextToGlossSynthesizer
     }
 
     /// <summary>
-    /// Converts natural Portuguese or English text into an ordered sequence of MVP concepts and fingerspelling tokens.
+    /// Converts natural Portuguese or English text into an ordered sequence of MVP concepts, fingerspelling, or preserved uncovered spans.
     /// </summary>
     public static TextToGlossResult Synthesize(TextToGlossRequest request, string? fallbackReason = null)
     {
@@ -76,20 +156,110 @@ public static class RuleBasedTextToGlossSynthesizer
         SignLocale targetLocale = SignLocale.Parse(request.TargetSignLocale);
         string sourceLang = NormalizeSourceLanguage(request.SourceLanguage);
         string trimmed = request.Text.Trim();
-        bool isQuestion = trimmed.Contains('?', StringComparison.Ordinal);
 
-        string[] rawTokens = TokenizeAsciiUpper(trimmed);
-        if (rawTokens.Length == 0)
+        RichToken[] richTokens = TokenizeRich(trimmed);
+        if (richTokens.Length == 0)
         {
-            throw new ArgumentException("Input text must contain at least one alphabetical token.", nameof(request));
+            throw new ArgumentException("Input text must contain at least one alphabetical or numeric token.", nameof(request));
         }
 
-        List<GlossSequenceItem> items = new(rawTokens.Length);
-        int i = 0;
-        while (i < rawTokens.Length)
+        string[] rawTokens = richTokens.Select(static t => t.AsciiUpper).ToArray();
+        bool isWhQuestion = rawTokens.Any(WhQuestionTokens.Contains);
+        bool isQuestion = trimmed.Contains('?', StringComparison.Ordinal) || isWhQuestion;
+        string questionHint = isWhQuestion && string.Equals(targetLocale.LanguageCode, SignLocale.Asl, StringComparison.Ordinal)
+            ? "ASL_WH_FURROWED_BROWS"
+            : "QUESTION_RAISED_BROWS";
+
+        if (string.IsNullOrWhiteSpace(request.DisambiguationChoice))
         {
-            // 1. Directional verb idioms: "eu te ajudo", "voce me ajuda", "i help you", "you help me", "me ajuda", "help me", "te ajudo"
-            if (TryMatchDirectionalClause(rawTokens, i, targetLocale, isQuestion, out GlossSequenceItem? directionalItem, out int consumed))
+            AmbiguityRule? matchingAmbiguity = FindUnresolvedAmbiguity(rawTokens);
+            if (matchingAmbiguity is not null)
+            {
+                return new TextToGlossResult(
+                    NormalizedInput: CollapseWhitespace(trimmed),
+                    SourceLanguage: sourceLang,
+                    TargetSignLocale: targetLocale.Code,
+                    Items: [],
+                    Engine: TextToGlossEngine.RuleBasedFallback,
+                    UsedFallback: true,
+                    CacheHit: false,
+                    FallbackReason: fallbackReason,
+                    Ambiguity: new AmbiguityPrompt(
+                        matchingAmbiguity.Term.ToLowerInvariant(),
+                        matchingAmbiguity.Question,
+                        matchingAmbiguity.Options),
+                    CoverageStatus: PhraseCoverageStatuses.Ambiguous,
+                    UntranslatedSpans: [matchingAmbiguity.Term.ToLowerInvariant()]);
+            }
+        }
+
+        List<GlossSequenceItem> items = new(richTokens.Length);
+        List<string> untranslatedSpans = [];
+        int i = 0;
+        while (i < richTokens.Length)
+        {
+            RichToken currentRich = richTokens[i];
+            string token = currentRich.AsciiUpper;
+
+            // 0a. Preserve numbers and times/schedules (e.g. "14h", "15h", "14:30", "204")
+            if (currentRich.HasDigits)
+            {
+                if (string.Equals(token, "5", StringComparison.Ordinal))
+                {
+                    items.Add(CreateConceptItem("NUM_FIVE", targetLocale, DirectionalVerbCodes.None, isQuestion, questionHint));
+                }
+                else
+                {
+                    items.Add(new GlossSequenceItem(
+                        ConceptId: PreservedTextConceptId,
+                        Gloss: currentRich.OriginalSurface,
+                        IsFingerspelling: false,
+                        FingerspellingWord: null,
+                        DirectionalVector: DirectionalVerbCodes.None,
+                        FacialExpressionHint: "NEUTRAL",
+                        TokenKind: TokenCoverageKinds.PreservedNumberTime,
+                        PreservedSurfaceText: currentRich.OriginalSurface));
+                    untranslatedSpans.Add(currentRich.OriginalSurface);
+                }
+                i++;
+                continue;
+            }
+
+            // 0b. Resolved ambiguity choice on polysemous term
+            if (!string.IsNullOrWhiteSpace(request.DisambiguationChoice)
+                && TryResolveAmbiguityToken(token, request.DisambiguationChoice, out string? resolvedSurface))
+            {
+                items.Add(new GlossSequenceItem(
+                    ConceptId: UncoveredTextConceptId,
+                    Gloss: resolvedSurface!,
+                    IsFingerspelling: false,
+                    FingerspellingWord: null,
+                    DirectionalVector: DirectionalVerbCodes.None,
+                    FacialExpressionHint: "NEUTRAL",
+                    TokenKind: TokenCoverageKinds.UncoveredText,
+                    PreservedSurfaceText: resolvedSurface));
+                untranslatedSpans.Add(resolvedSurface!);
+                i++;
+                continue;
+            }
+
+            // 1a. 3rd-person agent/patient directional verb clause: e.g. "Minha irmã ajuda meu irmão"
+            if (TryMatchThirdPersonDirectionalClause(
+                    richTokens,
+                    i,
+                    targetLocale,
+                    isQuestion,
+                    questionHint,
+                    out List<GlossSequenceItem>? roleItems,
+                    out int roleConsumed))
+            {
+                items.AddRange(roleItems!);
+                i += roleConsumed;
+                continue;
+            }
+
+            // 1b. Directional verb idioms: "eu te ajudo", "voce me ajuda", "i help you", "you help me", "me ajuda", "help me", "te ajudo"
+            if (TryMatchDirectionalClause(rawTokens, i, targetLocale, isQuestion, questionHint, out GlossSequenceItem? directionalItem, out int consumed))
             {
                 items.Add(directionalItem!);
                 i += consumed;
@@ -102,7 +272,7 @@ public static class RuleBasedTextToGlossSynthesizer
                 string trigram = $"{rawTokens[i]} {rawTokens[i + 1]} {rawTokens[i + 2]}";
                 if (TrigramToConcept.TryGetValue(trigram, out string? trigramConcept))
                 {
-                    items.Add(CreateConceptItem(trigramConcept, targetLocale, DirectionalVerbCodes.None, isQuestion));
+                    items.Add(CreateConceptItem(trigramConcept, targetLocale, DirectionalVerbCodes.None, isQuestion, questionHint));
                     i += 3;
                     continue;
                 }
@@ -113,13 +283,11 @@ public static class RuleBasedTextToGlossSynthesizer
                 string bigram = $"{rawTokens[i]} {rawTokens[i + 1]}";
                 if (BigramToConcept.TryGetValue(bigram, out string? bigramConcept))
                 {
-                    items.Add(CreateConceptItem(bigramConcept, targetLocale, DirectionalVerbCodes.None, isQuestion));
+                    items.Add(CreateConceptItem(bigramConcept, targetLocale, DirectionalVerbCodes.None, isQuestion, questionHint));
                     i += 2;
                     continue;
                 }
             }
-
-            string token = rawTokens[i];
 
             // Disambiguate Portuguese contraction "no" (em + o) from English negation "no"
             if (string.Equals(token, "NO", StringComparison.Ordinal)
@@ -132,7 +300,16 @@ public static class RuleBasedTextToGlossSynthesizer
             // 3. Direct single-word vocabulary lookup
             if (SingleWordToConcept.TryGetValue(token, out string? conceptId))
             {
-                items.Add(CreateConceptItem(conceptId, targetLocale, DirectionalVerbCodes.None, isQuestion));
+                // Avoid duplicate consecutive NOUN_STUDENT in phrases like "aluno ... aula"
+                if (string.Equals(conceptId, "NOUN_STUDENT", StringComparison.Ordinal)
+                    && string.Equals(token, "AULA", StringComparison.Ordinal)
+                    && items.Any(static x => x.ConceptId == "NOUN_STUDENT"))
+                {
+                    i++;
+                    continue;
+                }
+
+                items.Add(CreateConceptItem(conceptId, targetLocale, DirectionalVerbCodes.None, isQuestion, questionHint));
                 i++;
                 continue;
             }
@@ -144,16 +321,40 @@ public static class RuleBasedTextToGlossSynthesizer
                 continue;
             }
 
-            // 5. Out-of-vocabulary word or proper noun → manual alphabet fingerspelling
-            items.Add(new GlossSequenceItem(
-                ConceptId: CrossSignTranslationService.FingerspellingConceptId,
-                Gloss: token,
-                IsFingerspelling: true,
-                FingerspellingWord: token,
-                DirectionalVector: DirectionalVerbCodes.None,
-                FacialExpressionHint: isQuestion ? "QUESTION_RAISED_BROWS" : "NEUTRAL"));
+            // 5. Proper nouns → fingerspelling; uncovered common words → explicit untranslated text
+            bool isProperNoun = (!currentRich.IsFirstToken && currentRich.IsCapitalized)
+                || KnownProperNames.Contains(token);
+
+            if (isProperNoun && token.Length > 0)
+            {
+                items.Add(new GlossSequenceItem(
+                    ConceptId: CrossSignTranslationService.FingerspellingConceptId,
+                    Gloss: token,
+                    IsFingerspelling: true,
+                    FingerspellingWord: token,
+                    DirectionalVector: DirectionalVerbCodes.None,
+                    FacialExpressionHint: isQuestion ? questionHint : "NEUTRAL",
+                    TokenKind: TokenCoverageKinds.FingerspellingName,
+                    PreservedSurfaceText: currentRich.OriginalSurface));
+            }
+            else
+            {
+                items.Add(new GlossSequenceItem(
+                    ConceptId: UncoveredTextConceptId,
+                    Gloss: currentRich.OriginalSurface,
+                    IsFingerspelling: false,
+                    FingerspellingWord: null,
+                    DirectionalVector: DirectionalVerbCodes.None,
+                    FacialExpressionHint: "NEUTRAL",
+                    TokenKind: TokenCoverageKinds.UncoveredText,
+                    PreservedSurfaceText: currentRich.OriginalSurface));
+                untranslatedSpans.Add(currentRich.OriginalSurface);
+            }
             i++;
         }
+
+        // Propagate negation facial grammar and apply ASL-specific grammar order when targeting ASL.
+        ApplyNegationAndLocaleGrammar(items, targetLocale, isWhQuestion, rawTokens);
 
         // If the input consisted solely of stopwords, fingerspell the first token so output is never empty.
         if (items.Count == 0)
@@ -165,8 +366,18 @@ public static class RuleBasedTextToGlossSynthesizer
                 IsFingerspelling: true,
                 FingerspellingWord: fallbackToken,
                 DirectionalVector: DirectionalVerbCodes.None,
-                FacialExpressionHint: isQuestion ? "QUESTION_RAISED_BROWS" : "NEUTRAL"));
+                FacialExpressionHint: isQuestion ? questionHint : "NEUTRAL",
+                TokenKind: TokenCoverageKinds.FingerspellingName,
+                PreservedSurfaceText: richTokens[0].OriginalSurface));
         }
+
+        bool hasPlayable = items.Any(static x =>
+            x.TokenKind is TokenCoverageKinds.Sign or TokenCoverageKinds.FingerspellingName);
+        string coverageStatus = untranslatedSpans.Count == 0
+            ? PhraseCoverageStatuses.Covered
+            : hasPlayable
+                ? PhraseCoverageStatuses.Partial
+                : PhraseCoverageStatuses.Uncovered;
 
         return new TextToGlossResult(
             NormalizedInput: CollapseWhitespace(trimmed),
@@ -176,7 +387,10 @@ public static class RuleBasedTextToGlossSynthesizer
             Engine: TextToGlossEngine.RuleBasedFallback,
             UsedFallback: true,
             CacheHit: false,
-            FallbackReason: fallbackReason);
+            FallbackReason: fallbackReason,
+            Ambiguity: null,
+            CoverageStatus: coverageStatus,
+            UntranslatedSpans: untranslatedSpans);
     }
 
     internal static string CollapseWhitespace(string input)
@@ -236,11 +450,11 @@ public static class RuleBasedTextToGlossSynthesizer
         return sb.ToString();
     }
 
-    internal static string InferFacialHint(string conceptId, bool isQuestion)
+    internal static string InferFacialHint(string conceptId, bool isQuestion, string questionHint = "QUESTION_RAISED_BROWS")
     {
         if (isQuestion)
         {
-            return "QUESTION_RAISED_BROWS";
+            return questionHint;
         }
 
         return conceptId switch
@@ -252,11 +466,220 @@ public static class RuleBasedTextToGlossSynthesizer
         };
     }
 
+    private static AmbiguityRule? FindUnresolvedAmbiguity(string[] rawTokens)
+    {
+        foreach (AmbiguityRule rule in AmbiguityRules)
+        {
+            if (!rawTokens.Contains(rule.Term, StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            bool hasCue = rawTokens.Any(t => rule.DisambiguatingCues.Contains(t, StringComparer.Ordinal));
+            if (!hasCue)
+            {
+                return rule;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool TryResolveAmbiguityToken(
+        string token,
+        string disambiguationChoice,
+        out string? resolvedSurface)
+    {
+        string normalizedChoice = disambiguationChoice.Trim().ToUpperInvariant();
+        foreach (AmbiguityRule rule in AmbiguityRules)
+        {
+            if (!string.Equals(token, rule.Term, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            AmbiguityOption? matched = rule.Options.FirstOrDefault(
+                o => string.Equals(o.Id, normalizedChoice, StringComparison.OrdinalIgnoreCase));
+            if (matched is not null)
+            {
+                resolvedSurface = matched.Label;
+                return true;
+            }
+        }
+
+        resolvedSurface = null;
+        return false;
+    }
+
+    private static bool TryMatchThirdPersonDirectionalClause(
+        RichToken[] tokens,
+        int startIndex,
+        SignLocale targetLocale,
+        bool isQuestion,
+        string questionHint,
+        out List<GlossSequenceItem>? clauseItems,
+        out int consumed)
+    {
+        clauseItems = null;
+        consumed = 0;
+
+        if (!TryResolveAnimateParticipant(tokens[startIndex], targetLocale, out string? agentConcept, out string? agentGloss))
+        {
+            return false;
+        }
+
+        int cursor = startIndex + 1;
+        while (cursor < tokens.Length && StopWords.Contains(tokens[cursor].AsciiUpper))
+        {
+            cursor++;
+        }
+
+        if (cursor >= tokens.Length || !TryGetDirectionalVerb(tokens[cursor].AsciiUpper, out string? verbConceptId))
+        {
+            return false;
+        }
+
+        cursor++;
+        while (cursor < tokens.Length && StopWords.Contains(tokens[cursor].AsciiUpper))
+        {
+            cursor++;
+        }
+
+        if (cursor >= tokens.Length || !TryResolveAnimateParticipant(tokens[cursor], targetLocale, out string? patientConcept, out string? patientGloss))
+        {
+            return false;
+        }
+
+        // Canonical locus order: smaller ordinal token sits on left locus (LEFT_TO_RIGHT),
+        // swapped argument order reverses spatial direction (RIGHT_TO_LEFT).
+        int cmp = string.CompareOrdinal(agentGloss, patientGloss);
+        string directionalVector = cmp == 0
+            ? DirectionalVerbCodes.LeftToRight
+            : cmp < 0
+                ? DirectionalVerbCodes.LeftToRight
+                : DirectionalVerbCodes.RightToLeft;
+
+        string facial = InferFacialHint(verbConceptId!, isQuestion, questionHint);
+
+        clauseItems =
+        [
+            new GlossSequenceItem(
+                ConceptId: agentConcept!,
+                Gloss: agentGloss!,
+                IsFingerspelling: agentConcept == CrossSignTranslationService.FingerspellingConceptId,
+                FingerspellingWord: agentConcept == CrossSignTranslationService.FingerspellingConceptId ? agentGloss : null,
+                DirectionalVector: DirectionalVerbCodes.None,
+                FacialExpressionHint: "NEUTRAL",
+                TokenKind: agentConcept == CrossSignTranslationService.FingerspellingConceptId
+                    ? TokenCoverageKinds.FingerspellingName
+                    : TokenCoverageKinds.Sign,
+                PreservedSurfaceText: tokens[startIndex].OriginalSurface,
+                SemanticRole: "AGENT"),
+            new GlossSequenceItem(
+                ConceptId: verbConceptId!,
+                Gloss: ResolveTargetGloss(verbConceptId!, targetLocale),
+                IsFingerspelling: false,
+                FingerspellingWord: null,
+                DirectionalVector: directionalVector,
+                FacialExpressionHint: facial,
+                TokenKind: TokenCoverageKinds.Sign),
+            new GlossSequenceItem(
+                ConceptId: patientConcept!,
+                Gloss: patientGloss!,
+                IsFingerspelling: patientConcept == CrossSignTranslationService.FingerspellingConceptId,
+                FingerspellingWord: patientConcept == CrossSignTranslationService.FingerspellingConceptId ? patientGloss : null,
+                DirectionalVector: DirectionalVerbCodes.None,
+                FacialExpressionHint: "NEUTRAL",
+                TokenKind: patientConcept == CrossSignTranslationService.FingerspellingConceptId
+                    ? TokenCoverageKinds.FingerspellingName
+                    : TokenCoverageKinds.Sign,
+                PreservedSurfaceText: tokens[cursor].OriginalSurface,
+                SemanticRole: "PATIENT"),
+        ];
+        consumed = cursor - startIndex + 1;
+        return true;
+    }
+
+    private static bool TryResolveAnimateParticipant(
+        RichToken token,
+        SignLocale targetLocale,
+        out string? conceptId,
+        out string? gloss)
+    {
+        if (AnimateRoleTerms.TryGetValue(token.AsciiUpper, out string? roleLabel))
+        {
+            conceptId = SingleWordToConcept.TryGetValue(token.AsciiUpper, out string? mapped)
+                ? mapped
+                : "NOUN_FAMILY";
+            gloss = roleLabel;
+            return true;
+        }
+
+        if ((!token.IsFirstToken && token.IsCapitalized) || KnownProperNames.Contains(token.AsciiUpper))
+        {
+            conceptId = CrossSignTranslationService.FingerspellingConceptId;
+            gloss = token.AsciiUpper;
+            return true;
+        }
+
+        _ = targetLocale;
+        conceptId = null;
+        gloss = null;
+        return false;
+    }
+
+    private static void ApplyNegationAndLocaleGrammar(
+        List<GlossSequenceItem> items,
+        SignLocale targetLocale,
+        bool isWhQuestion,
+        string[] rawTokens)
+    {
+        for (int idx = 0; idx < items.Count; idx++)
+        {
+            if (string.Equals(items[idx].ConceptId, "RESPONSE_NO", StringComparison.Ordinal))
+            {
+                for (int next = idx + 1; next < items.Count; next++)
+                {
+                    if (items[next].TokenKind == TokenCoverageKinds.Sign
+                        && !string.Equals(items[next].ConceptId, "RESPONSE_NO", StringComparison.Ordinal))
+                    {
+                        items[next] = items[next] with { FacialExpressionHint = "NEGATION_HEAD_SHAKE" };
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (string.Equals(targetLocale.LanguageCode, SignLocale.Asl, StringComparison.Ordinal))
+        {
+            // In ASL, clause negation often follows the predicate ("WANT WATER NO") rather than pre-verbal PT order.
+            int negIdx = items.FindIndex(static x => x.ConceptId == "RESPONSE_NO");
+            if (negIdx >= 0 && negIdx < items.Count - 1)
+            {
+                GlossSequenceItem negItem = items[negIdx];
+                items.RemoveAt(negIdx);
+                items.Add(negItem);
+            }
+
+            if (isWhQuestion && rawTokens.Any(WhQuestionTokens.Contains))
+            {
+                for (int idx = 0; idx < items.Count; idx++)
+                {
+                    if (items[idx].TokenKind == TokenCoverageKinds.Sign)
+                    {
+                        items[idx] = items[idx] with { FacialExpressionHint = "ASL_WH_FURROWED_BROWS" };
+                    }
+                }
+            }
+        }
+    }
+
     private static bool TryMatchDirectionalClause(
         string[] tokens,
         int index,
         SignLocale targetLocale,
         bool isQuestion,
+        string questionHint,
         out GlossSequenceItem? item,
         out int consumed)
     {
@@ -269,14 +692,14 @@ public static class RuleBasedTextToGlossSynthesizer
         {
             if (FirstPersonSubjectTokens.Contains(tokens[index]) && SecondPersonObjectTokens.Contains(tokens[index + 1]))
             {
-                item = CreateConceptItem(verbA!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion);
+                item = CreateConceptItem(verbA!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion, questionHint);
                 consumed = 3;
                 return true;
             }
 
             if (SecondPersonSubjectTokens.Contains(tokens[index]) && FirstPersonObjectTokens.Contains(tokens[index + 1]))
             {
-                item = CreateConceptItem(verbA!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion);
+                item = CreateConceptItem(verbA!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion, questionHint);
                 consumed = 3;
                 return true;
             }
@@ -288,7 +711,7 @@ public static class RuleBasedTextToGlossSynthesizer
         {
             if (FirstPersonSubjectTokens.Contains(tokens[index]) && SecondPersonObjectTokens.Contains(tokens[index + 2]))
             {
-                item = CreateConceptItem(verbB!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion);
+                item = CreateConceptItem(verbB!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion, questionHint);
                 consumed = 3;
                 return true;
             }
@@ -296,7 +719,7 @@ public static class RuleBasedTextToGlossSynthesizer
             if (SecondPersonSubjectTokens.Contains(tokens[index])
                 && (FirstPersonObjectTokens.Contains(tokens[index + 2]) || FirstPersonSubjectTokens.Contains(tokens[index + 2])))
             {
-                item = CreateConceptItem(verbB!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion);
+                item = CreateConceptItem(verbB!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion, questionHint);
                 consumed = 3;
                 return true;
             }
@@ -308,14 +731,14 @@ public static class RuleBasedTextToGlossSynthesizer
         {
             if (string.Equals(tokens[index], "TE", StringComparison.Ordinal))
             {
-                item = CreateConceptItem(verbC!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion);
+                item = CreateConceptItem(verbC!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion, questionHint);
                 consumed = 2;
                 return true;
             }
 
             if (string.Equals(tokens[index], "ME", StringComparison.Ordinal))
             {
-                item = CreateConceptItem(verbC!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion);
+                item = CreateConceptItem(verbC!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion, questionHint);
                 consumed = 2;
                 return true;
             }
@@ -327,14 +750,14 @@ public static class RuleBasedTextToGlossSynthesizer
         {
             if (SecondPersonObjectTokens.Contains(tokens[index + 1]))
             {
-                item = CreateConceptItem(verbD!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion);
+                item = CreateConceptItem(verbD!, targetLocale, DirectionalVerbCodes.FirstToSecond, isQuestion, questionHint);
                 consumed = 2;
                 return true;
             }
 
             if (FirstPersonObjectTokens.Contains(tokens[index + 1]))
             {
-                item = CreateConceptItem(verbD!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion);
+                item = CreateConceptItem(verbD!, targetLocale, DirectionalVerbCodes.SecondToFirst, isQuestion, questionHint);
                 consumed = 2;
                 return true;
             }
@@ -359,7 +782,8 @@ public static class RuleBasedTextToGlossSynthesizer
         string conceptId,
         SignLocale targetLocale,
         string directionalVector,
-        bool isQuestion)
+        bool isQuestion,
+        string questionHint = "QUESTION_RAISED_BROWS")
     {
         return new GlossSequenceItem(
             ConceptId: conceptId,
@@ -367,39 +791,88 @@ public static class RuleBasedTextToGlossSynthesizer
             IsFingerspelling: false,
             FingerspellingWord: null,
             DirectionalVector: directionalVector,
-            FacialExpressionHint: InferFacialHint(conceptId, isQuestion));
+            FacialExpressionHint: InferFacialHint(conceptId, isQuestion, questionHint));
     }
 
-    private static string[] TokenizeAsciiUpper(string text)
+    private static RichToken[] TokenizeRich(string text)
     {
-        string decomposed = text.Normalize(NormalizationForm.FormD);
-        List<string> tokens = [];
-        StringBuilder current = new();
+        List<RichToken> tokens = [];
+        StringBuilder surface = new();
 
-        foreach (char ch in decomposed)
+        void FlushCurrent()
         {
-            if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+            if (surface.Length == 0)
             {
-                continue;
+                return;
             }
 
-            char upper = char.ToUpperInvariant(ch);
-            if (upper is >= 'A' and <= 'Z')
+            string raw = surface.ToString().Trim(':');
+            surface.Clear();
+            if (raw.Length == 0)
             {
-                current.Append(upper);
+                return;
             }
-            else if (current.Length > 0)
+
+            string decomposed = raw.Normalize(NormalizationForm.FormD);
+            StringBuilder ascii = new(decomposed.Length);
+            bool hasDigits = false;
+            foreach (char ch in decomposed)
             {
-                tokens.Add(current.ToString());
-                current.Clear();
+                if (CharUnicodeInfo.GetUnicodeCategory(ch) == UnicodeCategory.NonSpacingMark)
+                {
+                    continue;
+                }
+
+                if (char.IsDigit(ch))
+                {
+                    hasDigits = true;
+                    ascii.Append(ch);
+                    continue;
+                }
+
+                char upper = char.ToUpperInvariant(ch);
+                if (upper is >= 'A' and <= 'Z')
+                {
+                    ascii.Append(upper);
+                }
+            }
+
+            if (ascii.Length == 0)
+            {
+                return;
+            }
+
+            bool isCapitalized = char.IsLetter(raw[0]) && char.IsUpper(raw[0]);
+            tokens.Add(new RichToken(
+                OriginalSurface: raw,
+                AsciiUpper: ascii.ToString(),
+                IsCapitalized: isCapitalized,
+                IsFirstToken: tokens.Count == 0,
+                HasDigits: hasDigits));
+        }
+
+        for (int idx = 0; idx < text.Length; idx++)
+        {
+            char ch = text[idx];
+            if (char.IsLetterOrDigit(ch))
+            {
+                surface.Append(ch);
+            }
+            else if (ch == ':'
+                     && idx > 0
+                     && idx + 1 < text.Length
+                     && char.IsDigit(text[idx - 1])
+                     && char.IsDigit(text[idx + 1]))
+            {
+                surface.Append(ch);
+            }
+            else
+            {
+                FlushCurrent();
             }
         }
 
-        if (current.Length > 0)
-        {
-            tokens.Add(current.ToString());
-        }
-
+        FlushCurrent();
         return [.. tokens];
     }
 
@@ -720,6 +1193,10 @@ public static class RuleBasedTextToGlossSynthesizer
             ["PAI"] = "NOUN_FAMILY",
             ["FILHO"] = "NOUN_FAMILY",
             ["FILHA"] = "NOUN_FAMILY",
+            ["IRMA"] = "NOUN_FAMILY",
+            ["IRMAO"] = "NOUN_FAMILY",
+            ["SISTER"] = "NOUN_FAMILY",
+            ["BROTHER"] = "NOUN_FAMILY",
             ["FAMILY"] = "NOUN_FAMILY",
             ["PARENTS"] = "NOUN_FAMILY",
             ["TRABALHO"] = "NOUN_WORK",

@@ -58,5 +58,27 @@ describe('TutorHandOverlayComponent', () => {
     expect(el.querySelector('[data-testid="tutor-red-hints"]')?.textContent).toContain(
       'RightHandIndex1',
     );
+    expect(el.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent).toContain(
+      'Dedo Indicador',
+    );
+    expect(
+      el.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent,
+    ).not.toContain('RightHandIndex1');
+  });
+
+  it('shows Ainda não avaliado before hand detection or evaluation', async () => {
+    await TestBed.configureTestingModule({
+      imports: [TutorHandOverlayComponent],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TutorHandOverlayComponent);
+    fixture.componentRef.setInput('landmarks', []);
+    fixture.componentRef.setInput('evaluation', null);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="tutor-human-status"]')?.textContent?.trim()).toBe(
+      'Ainda não avaliado',
+    );
   });
 });

@@ -217,6 +217,11 @@ app.MapGet("/readyz", async (IServiceProvider sp, IHostApplicationLifetime lifet
         : Results.Json(new { status = "not-ready", databaseMode = dbMode }, statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 
+app.MapGet("/api/translate/phrases", () => Results.Ok(new
+{
+    phrases = PhraseValidationCatalog.Entries,
+}));
+
 app.MapPost("/api/translate/text-to-sign", async (
     TextToSignHttpRequest request,
     ITextToGlossService textToGloss,
@@ -247,13 +252,34 @@ app.MapPost("/api/translate/text-to-sign", async (
         : request.SourceLanguage.Trim();
 
     TextToGlossResult glossResult = await textToGloss
-        .SynthesizeAsync(new TextToGlossRequest(request.Text, sourceLang, targetLocale.Code), ct)
+        .SynthesizeAsync(
+            new TextToGlossRequest(request.Text, sourceLang, targetLocale.Code, request.DisambiguationChoice),
+            ct)
         .ConfigureAwait(false);
 
     string encodedLocale = Uri.EscapeDataString(targetLocale.Code);
     List<TextToSignPlaybackItemDto> playbackItems = new(glossResult.Items.Count);
     foreach (GlossSequenceItem item in glossResult.Items)
     {
+        if (item.TokenKind is TokenCoverageKinds.PreservedNumberTime or TokenCoverageKinds.UncoveredText)
+        {
+            playbackItems.Add(new TextToSignPlaybackItemDto(
+                ConceptId: item.ConceptId,
+                Gloss: item.Gloss,
+                IsFingerspelling: false,
+                FingerspellingWord: null,
+                DirectionalVector: DirectionalVerbCodes.None,
+                FacialExpressionHint: item.FacialExpressionHint,
+                ValidationStatus: LinguisticValidationStatus.PendingValidation,
+                UsedRegionalFallback: false,
+                ClipUrl: null,
+                LetterClipUrls: [],
+                TokenKind: item.TokenKind,
+                PreservedSurfaceText: item.PreservedSurfaceText ?? item.Gloss,
+                SemanticRole: item.SemanticRole));
+            continue;
+        }
+
         if (item.IsFingerspelling)
         {
             string word = item.FingerspellingWord ?? item.Gloss;
@@ -271,7 +297,10 @@ app.MapPost("/api/translate/text-to-sign", async (
                 ValidationStatus: LinguisticValidationStatus.PendingValidation,
                 UsedRegionalFallback: false,
                 ClipUrl: null,
-                LetterClipUrls: letterUrls));
+                LetterClipUrls: letterUrls,
+                TokenKind: item.TokenKind,
+                PreservedSurfaceText: item.PreservedSurfaceText,
+                SemanticRole: item.SemanticRole));
             continue;
         }
 
@@ -279,7 +308,9 @@ app.MapPost("/api/translate/text-to-sign", async (
             .ResolveVariantAsync(item.ConceptId, targetLocale, ct)
             .ConfigureAwait(false);
 
-        string resolvedGloss = variant?.Gloss ?? item.Gloss;
+        string resolvedGloss = string.IsNullOrWhiteSpace(item.SemanticRole)
+            ? (variant?.Gloss ?? item.Gloss)
+            : item.Gloss;
         string validationStatus = variant?.ValidationStatus ?? LinguisticValidationStatus.PendingValidation;
         string clipUrl = $"/api/clips/concepts/{item.ConceptId.ToLowerInvariant()}.glb?locale={encodedLocale}";
 
@@ -293,8 +324,13 @@ app.MapPost("/api/translate/text-to-sign", async (
             ValidationStatus: validationStatus,
             UsedRegionalFallback: usedRegionalFallback,
             ClipUrl: clipUrl,
-            LetterClipUrls: []));
+            LetterClipUrls: [],
+            TokenKind: item.TokenKind,
+            PreservedSurfaceText: item.PreservedSurfaceText,
+            SemanticRole: item.SemanticRole));
     }
+
+    PhraseCatalogEntry? matchedPhrase = PhraseValidationCatalog.FindMatchingEntry(request.Text, targetLocale.Code);
 
     var response = new TextToSignHttpResponse(
         NormalizedInput: glossResult.NormalizedInput,
@@ -305,7 +341,12 @@ app.MapPost("/api/translate/text-to-sign", async (
         CacheHit: glossResult.CacheHit,
         FallbackReason: glossResult.FallbackReason,
         CrossFadeSeconds: 0.22f,
-        Items: playbackItems);
+        Items: playbackItems,
+        CoverageStatus: glossResult.CoverageStatus,
+        UntranslatedSpans: glossResult.UntranslatedSpans ?? [],
+        AmbiguityPrompt: glossResult.Ambiguity,
+        ReviewedVideoUrl: matchedPhrase?.LibrasVideoUrl,
+        ReviewedCaptionVttUrl: matchedPhrase?.LibrasCaptionVttUrl);
 
     return Results.Ok(response);
 }).RequireRateLimiting("nlp-translate");
@@ -556,12 +597,20 @@ app.MapDelete("/api/training/participants/{participantId}", (
     }
 }).RequireRateLimiting("training-mutation");
 
-app.MapGet("/api/tutor/reference/{conceptId}", (string conceptId, bool leftHanded = false) =>
+app.MapGet("/api/tutor/reference/{conceptId}", (string conceptId, bool leftHanded = false, string? locale = null) =>
 {
     try
     {
-        float[] landmarks = TutorReferencePoseCatalog.GetReferenceHandMediaPipe(conceptId, leftHanded);
-        return Results.Ok(new TutorReferenceResponse(conceptId.Trim().ToUpperInvariant(), leftHanded, landmarks));
+        float[] landmarks = TutorReferencePoseCatalog.GetReferenceHandMediaPipe(conceptId, leftHanded, locale);
+        (string variantStatus, string provenanceNote, _) = TutorReferencePoseCatalog.DescribeLocaleProvenance(conceptId, locale);
+        string resolvedLocale = string.IsNullOrWhiteSpace(locale) ? SignLocale.LibrasBr : locale.Trim().ToUpperInvariant();
+        return Results.Ok(new TutorReferenceResponse(
+            conceptId.Trim().ToUpperInvariant(),
+            leftHanded,
+            landmarks,
+            resolvedLocale,
+            variantStatus,
+            provenanceNote));
     }
     catch (ArgumentException ex)
     {

@@ -44,6 +44,14 @@ export function expandPlaybackItemsToQueue(
   const localeQuery = targetLocale ? `?locale=${encodeURIComponent(targetLocale)}` : '';
 
   for (const item of items) {
+    if (
+      item.tokenKind === 'PRESERVED_NUMBER_TIME' ||
+      item.tokenKind === 'UNCOVERED_TEXT' ||
+      (!item.isFingerspelling && !item.clipUrl)
+    ) {
+      continue;
+    }
+
     if (!item.isFingerspelling && item.clipUrl) {
       queue.push({
         id: `clip-${seq++}-${item.conceptId}`,
@@ -105,6 +113,13 @@ export function mapFacialExpressionHintToBlendshapes(hint: string | null): numbe
       setBlendshape(weights, 'browOuterUpRight', 0.68);
       setBlendshape(weights, 'eyeWideLeft', 0.35);
       setBlendshape(weights, 'eyeWideRight', 0.35);
+      break;
+
+    case 'ASL_WH_FURROWED_BROWS':
+      setBlendshape(weights, 'browDownLeft', 0.7);
+      setBlendshape(weights, 'browDownRight', 0.7);
+      setBlendshape(weights, 'eyeSquintLeft', 0.28);
+      setBlendshape(weights, 'eyeSquintRight', 0.28);
       break;
 
     case 'PAIN_BROW_FURROW':

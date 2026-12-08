@@ -25,6 +25,7 @@ function createMockRoomService() {
   const latestTriageAlert = signal<RoomTriageAlert | null>(null);
   const lastPivotLatencyMs = signal(0);
   const degradationReason = signal<string | null>(null);
+  const chatMessages = signal<readonly import('./room.contracts').RoomChatMessage[]>([]);
 
   return {
     connectionStatus: connectionStatus.asReadonly(),
@@ -38,6 +39,7 @@ function createMockRoomService() {
     latestTriageAlert: latestTriageAlert.asReadonly(),
     lastPivotLatencyMs: lastPivotLatencyMs.asReadonly(),
     degradationReason: degradationReason.asReadonly(),
+    chatMessages: chatMessages.asReadonly(),
     joinRoom: jest.fn(async (): Promise<RoomJoined> => {
       connectionStatus.set('connected');
       roomId.set('sala-1');
@@ -63,6 +65,21 @@ function createMockRoomService() {
     sendConceptSign: jest.fn(async () => undefined),
     sendLiveBlendshapes: jest.fn((weights: readonly number[]) => {
       liveBlendshapePeak.set(Math.max(...weights));
+    }),
+    sendRoomMessage: jest.fn(async (text: string, kind: 'chat' | 'quick-cue' = 'chat') => {
+      chatMessages.update((prev) => [
+        ...prev,
+        {
+          messageId: `msg-${prev.length + 1}`,
+          roomId: 'sala-1',
+          senderId: 'conn-a',
+          senderName: 'Ana',
+          text,
+          kind,
+          originLabel: 'Original',
+          timestampMs: Date.now(),
+        },
+      ]);
     }),
     disconnect: jest.fn(async () => {
       connectionStatus.set('disconnected');
@@ -127,12 +144,33 @@ describe('BilingualCallRoomComponent', () => {
         crossFadeSeconds: 0.22,
         faceBlendshapes: buildLiveFacialBlendshapes('question'),
         subtitleText: 'HELP',
+        senderName: 'John',
+        originLabel: 'Tradução automática',
       });
       fixture.detectChanges();
 
       expect(
         fixture.nativeElement.querySelector('[data-testid="room-subtitle"]')?.textContent,
       ).toContain('HELP');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="room-caption-speaker"]')?.textContent,
+      ).toContain('John');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="room-caption-origin"]')?.textContent,
+      ).toContain('Tradução automática');
+
+      (
+        fixture.nativeElement.querySelector(
+          '[data-testid="room-shortcut-repeat"]',
+        ) as HTMLButtonElement
+      ).click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(mockRoomService.sendRoomMessage).toHaveBeenCalledWith('Pode repetir?', 'quick-cue');
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="room-chat-list"]')?.textContent,
+      ).toContain('Pode repetir?');
+
       const avatarHost = fixture.nativeElement.querySelector(
         '[data-testid="avatar-ready"]',
       ) as HTMLElement;
@@ -152,6 +190,17 @@ describe('BilingualCallRoomComponent', () => {
       expect(
         fixture.nativeElement.querySelector('[data-testid="room-degradation-banner"]')?.textContent,
       ).toContain('TURN');
+
+      (
+        fixture.nativeElement.querySelector(
+          '[data-testid="room-simulate-translator-down-btn"]',
+        ) as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+      expect(
+        fixture.nativeElement.querySelector('[data-testid="room-translator-down-banner"]')
+          ?.textContent,
+      ).toContain('chat de texto');
     } finally {
       fixture.destroy();
     }

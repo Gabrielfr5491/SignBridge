@@ -76,14 +76,18 @@ public sealed record TrainingCatalogResponse(
 public sealed record TutorReferenceResponse(
     string ConceptId,
     bool LeftHanded,
-    IReadOnlyList<float> HandWorldLandmarks);
+    IReadOnlyList<float> HandWorldLandmarks,
+    string Locale = "LIBRAS-BR",
+    string VariantStatus = "REVIEWED",
+    string ProvenanceNote = "Referência inicial do catálogo SignBridge (aguardando validação com revisor surdo)");
 
 public sealed record TutorEvaluateRequest(
     string ConceptId,
     IReadOnlyList<float> StudentHandWorldLandmarks,
     bool IsLeftHand = false,
     bool MirrorTargetForLeftHanded = false,
-    IReadOnlyList<float>? TargetHandWorldLandmarks = null);
+    IReadOnlyList<float>? TargetHandWorldLandmarks = null,
+    string? Locale = null);
 
 public sealed record TutorJointFeedbackDto(
     string JointName,
@@ -104,5 +108,11 @@ public sealed record TutorEvaluateResponse(
     string WorstJointName,
     double ServerEvaluationMs,
     IReadOnlyList<TutorJointFeedbackDto> Joints,
-    IReadOnlyList<string> RedHints);
+    IReadOnlyList<string> RedHints,
+    string HumanSummary = "",
+    string? PrimaryFingerToAdjust = null,
+    string? PrimaryFingerLabelPt = null,
+    string? PrimaryInstructionPt = null,
+    string VariantStatus = "REVIEWED",
+    string ProvenanceNote = "");
 

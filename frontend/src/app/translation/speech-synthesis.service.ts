@@ -4,7 +4,7 @@ import { Via1TargetSpokenLanguage } from './gloss-to-sentence.contracts';
 @Injectable({ providedIn: 'root' })
 export class SpeechSynthesisService {
   private readonly supportedSignal = signal(this.detectSupport());
-  private readonly enabledSignal = signal(true);
+  private readonly enabledSignal = signal(false);
   private readonly speakingSignal = signal(false);
   private readonly lastSpokenTextSignal = signal('');
   private readonly lastSpokenLanguageSignal = signal<Via1TargetSpokenLanguage>('pt-BR');
@@ -37,8 +37,16 @@ export class SpeechSynthesisService {
   }
 
   speak(text: string, language: Via1TargetSpokenLanguage): boolean {
+    if (!this.enabledSignal()) {
+      return false;
+    }
+
+    return this.speakNow(text, language);
+  }
+
+  speakNow(text: string, language: Via1TargetSpokenLanguage): boolean {
     const trimmed = text.trim();
-    if (!trimmed || !this.enabledSignal()) {
+    if (!trimmed) {
       return false;
     }
 

@@ -1,4 +1,5 @@
 using SignBridge.Core.Pivot;
+using SignBridge.Nlp;
 
 namespace SignBridge.Api.Via2;
 
@@ -8,10 +9,11 @@ namespace SignBridge.Api.Via2;
 public sealed record TextToSignHttpRequest(
     string Text,
     string? SourceLanguage = "pt-BR",
-    string? TargetSignLocale = SignLocale.LibrasBr);
+    string? TargetSignLocale = SignLocale.LibrasBr,
+    string? DisambiguationChoice = null);
 
 /// <summary>
-/// Single playable sign clip or fingerspelling word item returned to the Angular 3D avatar viewer.
+/// Single playable sign clip, fingerspelling word, or preserved uncovered span returned to the Angular viewer.
 /// </summary>
 public sealed record TextToSignPlaybackItemDto(
     string ConceptId,
@@ -23,7 +25,10 @@ public sealed record TextToSignPlaybackItemDto(
     string ValidationStatus,
     bool UsedRegionalFallback,
     string? ClipUrl,
-    IReadOnlyList<string> LetterClipUrls);
+    IReadOnlyList<string> LetterClipUrls,
+    string TokenKind = TokenCoverageKinds.Sign,
+    string? PreservedSurfaceText = null,
+    string? SemanticRole = null);
 
 /// <summary>
 /// HTTP response returned by <c>POST /api/translate/text-to-sign</c>.
@@ -37,4 +42,9 @@ public sealed record TextToSignHttpResponse(
     bool CacheHit,
     string? FallbackReason,
     float CrossFadeSeconds,
-    IReadOnlyList<TextToSignPlaybackItemDto> Items);
+    IReadOnlyList<TextToSignPlaybackItemDto> Items,
+    string CoverageStatus = PhraseCoverageStatuses.Covered,
+    IReadOnlyList<string>? UntranslatedSpans = null,
+    AmbiguityPrompt? AmbiguityPrompt = null,
+    string? ReviewedVideoUrl = null,
+    string? ReviewedCaptionVttUrl = null);

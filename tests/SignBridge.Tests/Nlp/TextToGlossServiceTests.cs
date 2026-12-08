@@ -179,6 +179,64 @@ public sealed class TextToGlossServiceTests
             "URGENCY_EMERGENCY", "ADJ_BAD", "NOUN_CHEST");
     }
 
+    [Fact]
+    public async Task SynthesizeAsync_VouAoBanco_ShouldRequestDisambiguationAndApplyChoice()
+    {
+        var service = new DeterministicTextToGlossService(chatClient: null);
+
+        TextToGlossResult ambiguous = await service.SynthesizeAsync(
+            new TextToGlossRequest("Vou ao banco", "pt-BR", SignLocale.LibrasBr));
+
+        ambiguous.CoverageStatus.Should().Be(PhraseCoverageStatuses.Ambiguous);
+        ambiguous.Ambiguity.Should().NotBeNull();
+        ambiguous.Ambiguity!.Options.Should().HaveCount(2);
+
+        TextToGlossResult bankFinancial = await service.SynthesizeAsync(
+            new TextToGlossRequest("Vou ao banco", "pt-BR", SignLocale.LibrasBr, DisambiguationChoice: "BANK_FINANCE"));
+        TextToGlossResult bankBench = await service.SynthesizeAsync(
+            new TextToGlossRequest("Vou ao banco", "pt-BR", SignLocale.LibrasBr, DisambiguationChoice: "BANK_SEAT"));
+
+        bankFinancial.Items.Should().Contain(static i => i.Gloss.Contains("Banco financeiro"));
+        bankBench.Items.Should().Contain(static i => i.Gloss.Contains("Banco para sentar"));
+        bankFinancial.CoverageStatus.Should().NotBe(PhraseCoverageStatuses.Ambiguous);
+    }
+
+    [Fact]
+    public async Task SynthesizeAsync_MeaningPairs_TimeRolesAndNegation_ShouldDifferentiateCleanly()
+    {
+        var service = new DeterministicTextToGlossService(chatClient: null);
+
+        TextToGlossResult time14 = await service.SynthesizeAsync(
+            new TextToGlossRequest("A reunião é às 14h", "pt-BR", SignLocale.LibrasBr));
+        TextToGlossResult time15 = await service.SynthesizeAsync(
+            new TextToGlossRequest("A reunião é às 15h", "pt-BR", SignLocale.LibrasBr));
+
+        time14.Items.Should().Contain(static i => i.TokenKind == TokenCoverageKinds.PreservedNumberTime && i.PreservedSurfaceText == "14h");
+        time15.Items.Should().Contain(static i => i.TokenKind == TokenCoverageKinds.PreservedNumberTime && i.PreservedSurfaceText == "15h");
+        time14.UntranslatedSpans.Should().NotBeEmpty();
+
+        TextToGlossResult sisterHelpsBrother = await service.SynthesizeAsync(
+            new TextToGlossRequest("Minha irmã ajuda meu irmão", "pt-BR", SignLocale.LibrasBr));
+        TextToGlossResult brotherHelpsSister = await service.SynthesizeAsync(
+            new TextToGlossRequest("Meu irmão ajuda minha irmã", "pt-BR", SignLocale.LibrasBr));
+
+        sisterHelpsBrother.Items.First(static i => i.ConceptId == "VERB_HELP").DirectionalVector
+            .Should().Be(DirectionalVerbCodes.LeftToRight);
+        brotherHelpsSister.Items.First(static i => i.ConceptId == "VERB_HELP").DirectionalVector
+            .Should().Be(DirectionalVerbCodes.RightToLeft);
+
+        TextToGlossResult wantWater = await service.SynthesizeAsync(
+            new TextToGlossRequest("Quero água", "pt-BR", SignLocale.LibrasBr));
+        TextToGlossResult dontWantWater = await service.SynthesizeAsync(
+            new TextToGlossRequest("Não quero água", "pt-BR", SignLocale.LibrasBr));
+
+        wantWater.Items.Select(static i => i.ConceptId).Should().NotContain("RESPONSE_NO");
+        dontWantWater.Items.Select(static i => i.ConceptId).Should().Contain("RESPONSE_NO");
+
+        PhraseValidationCatalog.Entries.Should().HaveCountGreaterThanOrEqualTo(20);
+        PhraseValidationCatalog.Entries.Select(static p => p.Category).Should().Contain(["greeting", "info", "campus"]);
+    }
+
     private sealed class RecordingStubChatClient(Func<CancellationToken, Task<ChatResponse>> handler) : IChatClient
     {
         public int CallCount { get; private set; }

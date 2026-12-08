@@ -213,6 +213,30 @@ public static class RuleBasedGlossToSentenceSynthesizer
                 isUrgent = true;
             }
 
+            if (string.Equals(conceptId, "RESPONSE_NO", StringComparison.Ordinal)
+                && i + 1 < request.Tokens.Count)
+            {
+                string nextConceptId = (request.Tokens[i + 1].ConceptId ?? string.Empty).Trim().ToUpperInvariant();
+                if (i + 2 < request.Tokens.Count)
+                {
+                    string thirdConceptId = (request.Tokens[i + 2].ConceptId ?? string.Empty).Trim().ToUpperInvariant();
+                    if (BigramPhrases.TryGetValue((nextConceptId, thirdConceptId, isEnglish), out string? negatedBigram))
+                    {
+                        clauses.Add(NegateClause(negatedBigram, isEnglish));
+                        i += 3;
+                        continue;
+                    }
+                }
+
+                if (NextTokenIncludesFirstPersonSubject(request.Tokens[i + 1]))
+                {
+                    string nextPhrase = ResolveSingleFragment(nextConceptId, request.Tokens[i + 1].Gloss, isEnglish);
+                    clauses.Add(NegateClause(nextPhrase, isEnglish));
+                    i += 2;
+                    continue;
+                }
+            }
+
             if (string.Equals(conceptId, "PRONOUN_I", StringComparison.Ordinal)
                 && i + 1 < request.Tokens.Count
                 && NextTokenIncludesFirstPersonSubject(request.Tokens[i + 1]))
@@ -263,6 +287,31 @@ public static class RuleBasedGlossToSentenceSynthesizer
             UsedFallback: true,
             CacheHit: false,
             FallbackReason: fallbackReason);
+    }
+
+    private static string NegateClause(string affirmativeClause, bool isEnglish)
+    {
+        if (isEnglish)
+        {
+            if (affirmativeClause.StartsWith("I am ", StringComparison.Ordinal))
+            {
+                return "I am not " + affirmativeClause["I am ".Length..];
+            }
+
+            if (affirmativeClause.StartsWith("I ", StringComparison.Ordinal))
+            {
+                return "I do not " + affirmativeClause["I ".Length..];
+            }
+
+            return "not " + affirmativeClause;
+        }
+
+        if (affirmativeClause.StartsWith("eu ", StringComparison.Ordinal))
+        {
+            return "eu não " + affirmativeClause["eu ".Length..];
+        }
+
+        return "não " + affirmativeClause;
     }
 
     private static bool NextTokenIncludesFirstPersonSubject(GlossTokenInput next)

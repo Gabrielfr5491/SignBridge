@@ -1,86 +1,96 @@
-<div class="sb-tutor-grid">
-  <div class="sb-tutor-canvas-wrap">
-    <canvas
-      #overlayCanvas
-      width="680"
-      height="440"
-      class="sb-tutor-canvas"
-      data-testid="tutor-canvas"
-      aria-label="Mapa biomecânico da mão com contorno e texto dos dedos"
-    ></canvas>
+<div class="sb-tutor-classroom">
+  <div class="sb-tutor-frames">
+    <figure class="sb-tutor-frame">
+      <figcaption class="sb-frame-caption">Referência</figcaption>
+      <canvas
+        #referenceCanvas
+        width="440"
+        height="360"
+        class="sb-tutor-canvas"
+        aria-label="Postura de mão de referência"
+      ></canvas>
+    </figure>
+
+    <figure class="sb-tutor-frame">
+      <figcaption class="sb-frame-caption">Sua tentativa</figcaption>
+      <canvas
+        #overlayCanvas
+        width="440"
+        height="360"
+        class="sb-tutor-canvas"
+        data-testid="tutor-canvas"
+        aria-label="Sua tentativa com contorno da referência e seta de ajuste"
+      ></canvas>
+    </figure>
   </div>
 
-  <div class="sb-tutor-feedback-col">
-    <div class="sb-tutor-summary-card">
-      <div class="sb-summary-row">
-        <span class="sb-summary-label">Resultado da postura</span>
-        <span
-          class="sb-band-pill"
-          [style.borderColor]="overallColor()"
-          [style.color]="overallColor()"
-          >{{ overallBandLabel() }}</span
+  <div class="sb-tutor-instruction-col">
+    <div class="sb-instruction-card">
+      <span class="sb-instruction-kicker">Avaliação atual</span>
+      <p class="sb-instruction-status" data-testid="tutor-human-status">
+        {{ humanStatusLabel() }}
+      </p>
+
+      @if (primaryAdjustment(); as adj) {
+        <div
+          class="sb-single-adjustment"
+          [class.sb-adjustment-red]="adj.band === 'Red'"
+          [class.sb-adjustment-amber]="adj.band === 'Amber'"
+          data-testid="tutor-primary-instruction"
         >
+          <span class="sb-arrow-badge" aria-hidden="true">→</span>
+          <div>
+            <strong>Dedo {{ adj.fingerLabel }}</strong>
+            <p class="sb-adjustment-copy">{{ primaryInstructionText() }}</p>
+          </div>
+        </div>
+      } @else {
+        <p class="sb-adjustment-copy" data-testid="tutor-primary-instruction">
+          {{ primaryInstructionText() }}
+        </p>
+      }
+    </div>
+
+    <p class="sb-scope-disclaimer" data-testid="tutor-scope-disclaimer">
+      Esta avaliação compara apenas a posição estática da mão. Uma postura parecida não prova que o
+      movimento, a expressão facial e o sinal inteiro estão corretos.
+    </p>
+
+    <details class="sb-drawer sb-tutor-tech-details" data-testid="tutor-tech-details">
+      <summary class="sb-drawer-summary">Detalhes técnicos (ângulos, código e latência)</summary>
+      <div class="sb-drawer-body sb-tech-body">
+        <dl class="sb-tutor-metrics">
+          <div>
+            <dt>Maior desvio angular</dt>
+            <dd data-testid="tutor-max-error">{{ maxErrorLabel() }}</dd>
+          </div>
+          <div>
+            <dt>Classificação</dt>
+            <dd>
+              <span data-testid="tutor-overall-band">{{ overallBand() }}</span>
+              <span class="sb-color-code" data-testid="tutor-overall-color">{{
+                overallColor()
+              }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Resposta (ms)</dt>
+            <dd data-testid="tutor-latency-ms">{{ latencyMs() }}</dd>
+          </div>
+        </dl>
+
+        <div role="status" aria-live="polite" class="sb-hints-box" data-testid="tutor-red-hints">
+          @if (redHints().length > 0) {
+            <ul class="sb-hints-list">
+              @for (hint of redHints(); track $index) {
+                <li>{{ hint }}</li>
+              }
+            </ul>
+          } @else {
+            <p class="sb-hints-empty">Nenhuma articulação acima de 25° detectada.</p>
+          }
+        </div>
       </div>
-      <dl class="sb-tutor-metrics">
-        <div>
-          <dt>Maior desvio angular</dt>
-          <dd data-testid="tutor-max-error">{{ maxErrorLabel() }}</dd>
-        </div>
-        <div>
-          <dt>Classificação</dt>
-          <dd>
-            <span data-testid="tutor-overall-band">{{ overallBand() }}</span>
-            <span class="sb-color-code" data-testid="tutor-overall-color">{{
-              overallColor()
-            }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Resposta (ms)</dt>
-          <dd data-testid="tutor-latency-ms">{{ latencyMs() }}</dd>
-        </div>
-      </dl>
-    </div>
-
-    <div class="sb-adjustments-box" aria-label="Orientação por dedo">
-      <h3 class="sb-adjustments-title">Ajustes necessários na mão</h3>
-
-      @if (fingerAdjustments().length > 0) {
-        <ul class="sb-adjustments-list">
-          @for (item of fingerAdjustments(); track item.fingerKey) {
-            <li
-              class="sb-adjustment-item"
-              [class.sb-adjustment-red]="item.band === 'Red'"
-              [class.sb-adjustment-amber]="item.band === 'Amber'"
-            >
-              <span class="sb-adjustment-badge">
-                {{ item.band === 'Red' ? 'Ajustar agora' : 'Atenção leve' }}
-              </span>
-              <span>{{ item.actionText }}</span>
-            </li>
-          }
-        </ul>
-      } @else {
-        <p class="sb-hints-empty">Todos os dedos estão alinhados com a referência.</p>
-      }
-    </div>
-
-    <div role="status" aria-live="polite" class="sb-hints-box" data-testid="tutor-red-hints">
-      @if (redHints().length > 0) {
-        <ul class="sb-hints-list">
-          @for (hint of redHints(); track $index) {
-            <li>{{ hint }}</li>
-          }
-        </ul>
-      } @else {
-        <p class="sb-hints-empty">Nenhuma articulação acima de 25° detectada.</p>
-      }
-    </div>
-
-    <ul class="sb-legend" aria-label="Legenda visual de precisão">
-      <li class="sb-legend-green">Contorno simples (&lt; 15°): Alinhado</li>
-      <li class="sb-legend-amber">Contorno claro (15°–25°): Atenção</li>
-      <li class="sb-legend-red">Contorno tracejado + texto (&gt; 25°): Ajustar</li>
-    </ul>
+    </details>
   </div>
 </div>

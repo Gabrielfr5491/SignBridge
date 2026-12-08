@@ -194,6 +194,35 @@ public sealed class GlossToSentenceServiceTests
         invalidFallback.Sentence.Should().Be("Eu te ajudo.");
     }
 
+    [Fact]
+    public async Task SynthesizeAsync_NegatedWantWater_ShouldProduceNegatedSentenceInPortugueseAndEnglish()
+    {
+        var service = new DeterministicGlossToSentenceService(chatClient: null);
+
+        GlossToSentenceResult ptNegated = await service.SynthesizeAsync(new GlossToSentenceRequest(
+            Tokens:
+            [
+                new GlossTokenInput("RESPONSE_NO", "NAO", DirectionalVerbCodes.None, "NEGATION"),
+                new GlossTokenInput("VERB_WANT", "QUERER", DirectionalVerbCodes.None, "NEGATION"),
+                new GlossTokenInput("NOUN_WATER", "AGUA", DirectionalVerbCodes.None, "NEGATION"),
+            ],
+            SourceSignLocale: SignLocale.LibrasBr,
+            TargetLanguage: "pt-BR"));
+
+        GlossToSentenceResult enNegated = await service.SynthesizeAsync(new GlossToSentenceRequest(
+            Tokens:
+            [
+                new GlossTokenInput("RESPONSE_NO", "NO", DirectionalVerbCodes.None, "NEGATION"),
+                new GlossTokenInput("VERB_WANT", "WANT", DirectionalVerbCodes.None, "NEGATION"),
+                new GlossTokenInput("NOUN_WATER", "WATER", DirectionalVerbCodes.None, "NEGATION"),
+            ],
+            SourceSignLocale: SignLocale.AslUs,
+            TargetLanguage: "en-US"));
+
+        ptNegated.Sentence.Should().Be("Eu não quero água.");
+        enNegated.Sentence.Should().Be("I do not want water.");
+    }
+
     private sealed class RecordingStubChatClient(Func<CancellationToken, Task<ChatResponse>> handler) : IChatClient
     {
         public int CallCount { get; private set; }

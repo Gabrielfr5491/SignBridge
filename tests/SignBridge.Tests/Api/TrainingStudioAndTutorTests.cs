@@ -313,5 +313,37 @@ public sealed class TrainingStudioAndTutorTests : IClassFixture<WebApplicationFa
 
         return copy;
     }
+
+    [Fact]
+    public async Task TutorEndpoints_ShouldExposeHumanGuidanceAndRegionalVariantTolerance()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        using HttpResponseMessage baRefResp = await client.GetAsync("/api/tutor/reference/GREETING_HELLO?locale=LIBRAS-BA");
+        baRefResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument baRefDoc = JsonDocument.Parse(await baRefResp.Content.ReadAsStringAsync());
+        baRefDoc.RootElement.GetProperty("variantStatus").GetString().Should().NotBeNullOrWhiteSpace();
+        baRefDoc.RootElement.GetProperty("provenanceNote").GetString().Should().Contain("Bahia");
+
+        float[] landmarks = baRefDoc.RootElement.GetProperty("handWorldLandmarks")
+            .EnumerateArray().Select(static x => x.GetSingle()).ToArray();
+        float[] slightlyVaried = RotateIndexFingerAroundMcp(landmarks, 20f);
+
+        using HttpResponseMessage baEvalResp = await client.PostAsJsonAsync(
+            "/api/tutor/evaluate",
+            new
+            {
+                conceptId = "GREETING_HELLO",
+                locale = "LIBRAS-BA",
+                isLeftHand = false,
+                studentHandWorldLandmarks = slightlyVaried,
+            });
+        baEvalResp.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        using JsonDocument baEvalDoc = JsonDocument.Parse(await baEvalResp.Content.ReadAsStringAsync());
+        baEvalDoc.RootElement.GetProperty("overallBand").GetString().Should().NotBe("Red");
+        baEvalDoc.RootElement.GetProperty("humanSummary").GetString().Should().NotBeNullOrWhiteSpace();
+    }
 }
 

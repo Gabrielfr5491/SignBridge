@@ -10,21 +10,29 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { Router } from '@angular/router';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
 import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { computePercentile } from '../telemetry/telemetry.utils';
-import { SignHubService } from '../transport/sign-hub.service';
+import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
   Via1TargetSpokenLanguage,
 } from './gloss-to-sentence.contracts';
+import {
+  FEATURED_DEMO_PHRASE,
+  resolveReviewedLibrasVideo,
+  SITUATION_PHRASE_GROUPS,
+} from './libras-demo-catalog';
 import { SpeechRecognitionService } from './speech-recognition.service';
 import {
+  AmbiguityPrompt,
+  PhraseCoverageStatus,
   TextToSignPlaybackItem,
   Via2SourceLanguage,
   Via2TargetSignLocale,
@@ -43,6 +51,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class TranslatorPageComponent implements OnInit, OnDestroy {
+  private readonly router = inject(Router, { optional: true });
   private readonly signHub = inject(SignHubService);
   private readonly captureService = inject(HolisticCaptureService);
   private readonly textToSign = inject(TextToSignService);
@@ -56,6 +65,27 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly translatorMode = signal<TranslatorMode>('text-to-sign');
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly latestVia1Update = this.signHub.latestTranslation;
+  readonly hubCameraStatus = this.signHub.latestCameraStatus;
+  readonly localCameraStatus = signal<CameraRecognitionStatusUpdate | null>(null);
+  readonly effectiveCameraStatus = computed(
+    () => this.localCameraStatus() ?? this.hubCameraStatus(),
+  );
+  readonly connectionStatus = this.signHub.connectionStatus;
+  readonly cameraConnectionLabel = computed(() => {
+    switch (this.connectionStatus()) {
+      case 'connected':
+        return 'Câmera: Conectado';
+      case 'connecting':
+        return 'Câmera: Conectando...';
+      case 'reconnecting':
+        return 'Câmera: Reconectando...';
+      case 'error':
+        return 'Câmera: Erro de conexão';
+      default:
+        return 'Câmera: Desconectado';
+    }
+  });
+
   readonly via1SourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly via1TargetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
   readonly workerStatus = this.captureSession.workerStatus;
@@ -71,7 +101,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly hasLeftHand = signal(false);
   readonly isMirrored = signal(true);
   readonly subtitleText = signal(
-    'Digite ou dite uma frase para acompanhar a tradução em sinais e legenda.',
+    'Escolha uma frase abaixo ou digite para ver a sinalização e legenda.',
   );
 
   // Text-to-sign state
@@ -85,21 +115,43 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly via2ActiveItem = signal('Aguardando sequência');
   readonly via2PlayedCount = signal(0);
   readonly via2TotalCount = signal(0);
+  readonly coverageStatus = signal<PhraseCoverageStatus>('COVERED');
+  readonly untranslatedSpans = signal<readonly string[]>([]);
+  readonly ambiguityPrompt = signal<AmbiguityPrompt | null>(null);
+  readonly preferVideoDemo = signal(false);
+  readonly fallbackVideoUrl = signal<string | null>(null);
+  readonly fallbackCaptionVttUrl = signal<string | null>(null);
+  readonly fallbackCoverageState = signal<'idle' | 'covered' | 'uncovered'>('idle');
+  readonly activeSituationId = signal<'campus' | 'info' | 'greeting'>('campus');
+  readonly situationGroups = SITUATION_PHRASE_GROUPS;
+  readonly activeQuickPhrases = computed(() => {
+    const group =
+      this.situationGroups.find((g) => g.id === this.activeSituationId()) ??
+      this.situationGroups[0];
+    return group.phrases;
+  });
+
+  readonly primaryCtaLabel = computed(() => {
+    if (this.via2IsTranslating()) {
+      return 'Traduzindo...';
+    }
+    return this.via2InputText().trim() ? 'Sinalizar frase' : 'Experimentar uma frase';
+  });
+
   readonly hasPendingValidation = computed(() =>
-    this.via2Items().some((item) => item.validationStatus === 'PENDENTE_VALIDACAO'),
+    this.via2Items().some(
+      (item) =>
+        item.validationStatus === 'PENDENTE_VALIDACAO' &&
+        item.tokenKind !== 'PRESERVED_NUMBER_TIME' &&
+        item.tokenKind !== 'UNCOVERED_TEXT',
+    ),
   );
-  readonly quickPhrases: readonly string[] = [
-    'Olá, preciso de ajuda',
-    'Quero água, por favor',
-    'Estou com dor de cabeça',
-    'Eu te ajudo',
-    'quero água Gabriel',
-  ];
 
   private pingTimerId: number | null = null;
   private readonly rttSamples: number[] = [];
   private readonly e2eSamples: number[] = [];
   private totalWorkerResults = 0;
+  private consecutiveNoHandFrames = 0;
   private readonly sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
 
   constructor() {
@@ -119,6 +171,11 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       this.translatorMode.set('sign-to-text');
       void this.startPipeline();
     }
+    const phraseParam = params?.get('phrase');
+    if (phraseParam) {
+      this.via2InputText.set(phraseParam);
+      void this.translateAndPlayVia2();
+    }
   }
 
   ngOnDestroy(): void {
@@ -135,15 +192,28 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
           ? `Sinais: ${this.via2Items()
               .map((item) => item.gloss)
               .join(' ')}`
-          : 'Digite ou dite uma frase para acompanhar a tradução em sinais e legenda.',
+          : 'Escolha uma frase abaixo ou digite para ver a sinalização e legenda.',
       );
     } else {
-      this.subtitleText.set('Inicie a câmera ou escolha um exemplo para traduzir sinais.');
+      this.subtitleText.set('Inicie a câmera ou teste um exemplo para traduzir sinais.');
     }
 
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
     }
+  }
+
+  setSituationGroup(id: 'campus' | 'info' | 'greeting'): void {
+    this.activeSituationId.set(id);
+  }
+
+  toggleVideoDemoMode(): void {
+    this.preferVideoDemo.update((current) => !current);
+  }
+
+  runFeaturedDemo(): void {
+    this.via2InputText.set(FEATURED_DEMO_PHRASE);
+    void this.translateAndPlayVia2();
   }
 
   toggleMirror(): void {
@@ -153,12 +223,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   onPulseLeftHand(): void {
     this.avatarViewer()?.pulseTestLeftHand();
     this.framesReceivedByAvatar.set(this.avatarViewer()?.framesReceived() ?? 0);
-    this.subtitleText.set('Pulso manual de mão esquerda aplicado no avatar 3D.');
+    this.subtitleText.set('Pulso manual de mão esquerda aplicado no avatar de sinais.');
   }
 
   onVia2TextInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.via2InputText.set(input.value);
+    if (this.ambiguityPrompt()) {
+      this.ambiguityPrompt.set(null);
+    }
   }
 
   onVia2SourceLanguageChange(event: Event): void {
@@ -178,12 +251,44 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   onTranslateTextSubmit(event: Event): void {
     event.preventDefault();
+    if (!this.via2InputText().trim()) {
+      this.via2InputText.set(FEATURED_DEMO_PHRASE);
+    }
     void this.translateAndPlayVia2();
   }
 
   playQuickPhrase(phrase: string): void {
     this.via2InputText.set(phrase);
     void this.translateAndPlayVia2();
+  }
+
+  chooseDisambiguation(optionId: string): void {
+    void this.translateAndPlayVia2(optionId);
+  }
+
+  practiceInTutor(conceptId: string): void {
+    if (!this.router) {
+      return;
+    }
+
+    const params =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams();
+    const queryParams: Record<string, string> = {
+      tab: 'tutor',
+      concept: conceptId,
+      locale: this.via2TargetLocale(),
+    };
+    const phrase = this.via2InputText().trim();
+    if (phrase) {
+      queryParams['fromPhrase'] = phrase;
+    }
+    const apiParam = params.get('api');
+    if (apiParam) {
+      queryParams['api'] = apiParam;
+    }
+    void this.router.navigate(['/training'], { queryParams });
   }
 
   onToggleVoiceInput(): void {
@@ -204,8 +309,14 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.via2ActiveItem.set('Interrompido');
   }
 
-  formatGlossStatus(status: string): string {
-    return status === 'PENDENTE_VALIDACAO' ? 'Em revisão' : 'Validado';
+  formatGlossStatus(item: TextToSignPlaybackItem): string {
+    if (item.tokenKind === 'PRESERVED_NUMBER_TIME') {
+      return 'Mantido em texto';
+    }
+    if (item.tokenKind === 'UNCOVERED_TEXT') {
+      return 'Sem sinal disponível';
+    }
+    return item.validationStatus === 'PENDENTE_VALIDACAO' ? 'Em revisão' : 'Validado';
   }
 
   formatDirectionLabel(direction: string): string {
@@ -215,13 +326,28 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (direction === '2S_TO_1S') {
       return 'Você → Eu';
     }
+    if (direction === 'LEFT_TO_RIGHT') {
+      return 'Esquerda → Direita';
+    }
+    if (direction === 'RIGHT_TO_LEFT') {
+      return 'Direita → Esquerda';
+    }
     return '';
   }
 
-  async translateAndPlayVia2(): Promise<void> {
+  isPracticeableSign(item: TextToSignPlaybackItem): boolean {
+    return (
+      !item.isFingerspelling &&
+      item.tokenKind !== 'PRESERVED_NUMBER_TIME' &&
+      item.tokenKind !== 'UNCOVERED_TEXT' &&
+      Boolean(item.clipUrl)
+    );
+  }
+
+  async translateAndPlayVia2(disambiguationChoice: string | null = null): Promise<void> {
     const trimmed = this.via2InputText().trim();
     if (!trimmed) {
-      this.via2Error.set('Digite ou dite uma frase para sinalizar no avatar.');
+      this.via2Error.set('Digite uma frase ou escolha um exemplo para sinalizar.');
       return;
     }
 
@@ -235,11 +361,56 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         text: trimmed,
         sourceLanguage: this.via2SourceLanguage(),
         targetSignLocale: this.via2TargetLocale(),
+        disambiguationChoice,
       });
 
       this.shellStatus.apiHealth.set('ready');
       this.via2Items.set(response.items);
       this.via2Engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
+
+      const status: PhraseCoverageStatus = response.coverageStatus ?? 'COVERED';
+      this.coverageStatus.set(status);
+      this.untranslatedSpans.set(response.untranslatedSpans ?? []);
+      this.ambiguityPrompt.set(response.ambiguityPrompt ?? null);
+
+      if (status === 'AMBIGUOUS' && response.ambiguityPrompt) {
+        this.fallbackVideoUrl.set(null);
+        this.fallbackCaptionVttUrl.set(null);
+        this.fallbackCoverageState.set('idle');
+        this.via2TotalCount.set(0);
+        this.avatarViewer()?.stopSequence();
+        this.subtitleText.set(`Precisamos de contexto: ${response.ambiguityPrompt.question}`);
+        return;
+      }
+
+      const resolvedVideo = resolveReviewedLibrasVideo(
+        trimmed,
+        response.targetSignLocale,
+        response.reviewedVideoUrl,
+        response.reviewedCaptionVttUrl,
+      );
+
+      if (status === 'UNCOVERED') {
+        this.fallbackVideoUrl.set(null);
+        this.fallbackCaptionVttUrl.set(null);
+        this.fallbackCoverageState.set('uncovered');
+        this.via2TotalCount.set(0);
+        this.avatarViewer()?.stopSequence();
+        this.subtitleText.set(
+          `Ainda não temos esta frase em Libras. Trecho preservado em texto: ${trimmed}`,
+        );
+        return;
+      }
+
+      if (resolvedVideo) {
+        this.fallbackVideoUrl.set(resolvedVideo.videoUrl);
+        this.fallbackCaptionVttUrl.set(resolvedVideo.vttUrl);
+        this.fallbackCoverageState.set('covered');
+      } else {
+        this.fallbackVideoUrl.set(null);
+        this.fallbackCaptionVttUrl.set(null);
+        this.fallbackCoverageState.set('uncovered');
+      }
 
       const queue = expandPlaybackItemsToQueue(
         response.items,
@@ -330,8 +501,6 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     try {
       await this.signHub.connect(apiBaseUrl);
       this.shellStatus.apiHealth.set('ready');
-      await this.measureRttOnce();
-      this.startPeriodicPing();
     } catch {
       this.shellStatus.apiHealth.set('offline');
       this.subtitleText.set(
@@ -350,7 +519,11 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     });
 
     if (started) {
-      this.subtitleText.set('Câmera ativa. Faça um sinal para ver a tradução.');
+      this.subtitleText.set('Câmera ativa. Enquadre tronco, mãos e rosto para sinalizar.');
+      // Warm up hub ping after MediaPipe graph initialization before sampling steady-state RTT
+      await this.signHub.ping().catch(() => 0);
+      await this.measureRttOnce();
+      this.startPeriodicPing();
     } else {
       this.subtitleText.set(this.workerStatus());
     }
@@ -363,6 +536,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.captureSession.stop(true);
+    this.consecutiveNoHandFrames = 0;
+    this.localCameraStatus.set(null);
     this.subtitleText.set('Câmera desligada.');
   }
 
@@ -374,7 +549,26 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.totalWorkerResults++;
     const e2eMs = Math.max(0, performance.now() - capturedAtMs);
 
-    this.hasLeftHand.set(payload.leftHandWorldLandmarks.length >= 63);
+    const hasLeft = payload.leftHandWorldLandmarks.length >= 63;
+    const hasRight = payload.rightHandWorldLandmarks.length >= 63;
+    this.hasLeftHand.set(hasLeft);
+
+    if (!hasLeft && !hasRight) {
+      this.consecutiveNoHandFrames++;
+      if (this.consecutiveNoHandFrames >= 3) {
+        this.localCameraStatus.set({
+          state: 'HANDS_OUT_OF_FRAME',
+          message: 'Mãos fora do quadro',
+          confidence: 0,
+        });
+      }
+    } else {
+      this.consecutiveNoHandFrames = 0;
+      if (this.localCameraStatus()?.state === 'HANDS_OUT_OF_FRAME') {
+        this.localCameraStatus.set(null);
+      }
+    }
+
     const viewer = this.avatarViewer();
     if (viewer) {
       viewer.applyLocalHolisticFrame(payload);
@@ -396,7 +590,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     this.pingTimerId = window.setInterval(() => {
       void this.measureRttOnce();
-    }, 2500);
+    }, 800);
   }
 
   private async measureRttOnce(): Promise<void> {
