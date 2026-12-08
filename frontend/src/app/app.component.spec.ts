@@ -21,9 +21,9 @@ describe('AppComponent', () => {
       'Estúdio de tradução em Libras e ASL',
     );
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
-    expect(compiled.querySelector('svg.sb-brand-svg')).not.toBeNull();
+    expect(compiled.querySelector('img.sb-brand-svg[src="favicon.svg"][alt=""]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="nav-landing-link"]')?.textContent).toContain(
-      'Demonstração',
+      'Início',
     );
     expect(compiled.querySelector('[data-testid="nav-translator-link"]')?.textContent).toContain(
       'Tradutor',

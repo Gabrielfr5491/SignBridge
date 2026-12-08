@@ -1,17 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Miniatura da demonstração em Libras">
-  <rect width="800" height="450" fill="#27384b" />
-  <rect x="24" y="24" width="752" height="402" rx="14" fill="#151f2e" stroke="#3d526e" stroke-width="2" />
-  <rect x="44" y="44" width="210" height="32" rx="8" fill="#162a3f" stroke="#37bceb" stroke-width="1.5" />
-  <text x="60" y="65" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">Demonstração em Libras</text>
-
-  <circle cx="400" cy="148" r="38" fill="#1c293d" stroke="#37bceb" stroke-width="3" />
-  <path d="M326 286 C326 232 356 206 400 206 C444 206 474 232 474 286" fill="#1c293d" stroke="#3d526e" stroke-width="3" />
-  <circle cx="326" cy="206" r="10" fill="#37bceb" />
-  <path d="M340 242 L326 206" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" />
-  <circle cx="474" cy="196" r="10" fill="#37bceb" />
-  <path d="M460 242 L474 196" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" />
-
-  <rect x="130" y="310" width="540" height="84" rx="10" fill="#0d1420" stroke="#29384d" stroke-width="1.5" />
-  <text x="400" y="346" text-anchor="middle" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="20" font-weight="700">Clipe revisado incluído em Libras</text>
-  <text x="400" y="374" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600">Reprodução local com legenda em Português (LIBRAS-BR)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Ilustração de abertura do vídeo">
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M0 0H32V32" fill="none" stroke="#37483d" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="450" fill="#17241d"/>
+  <rect width="800" height="450" fill="url(#grid)"/>
+  <path d="M34 74V34h40m652 0h40v40m0 302v40h-40m-652 0H34v-40" fill="none" stroke="#a7e3c5" stroke-width="2"/>
+  <g fill="none" stroke="#82a492" stroke-width="2" opacity=".65">
+    <circle cx="400" cy="220" r="120" stroke-dasharray="4 10"/>
+    <path d="M214 220h372m-186-174v348"/>
+  </g>
+  <g fill="none" stroke="#a7e3c5" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M300 278h200m-188 0V168l88 52 88-52v110"/>
+    <path d="M363 147v50m74-50v50"/>
+  </g>
+  <g fill="#e8c480">
+    <circle cx="312" cy="168" r="7"/>
+    <circle cx="488" cy="168" r="7"/>
+  </g>
+  <text x="56" y="395" fill="#c4cec6" font-family="monospace" font-size="19" letter-spacing="3">SIGNBRIDGE / LIBRAS</text>
+  <text x="743" y="395" text-anchor="end" fill="#c4cec6" font-family="monospace" font-size="19" letter-spacing="3"></text>
 </svg>

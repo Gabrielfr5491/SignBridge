@@ -35,7 +35,7 @@ describe('LandingPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('main#main-content')).not.toBeNull();
     expect(el.querySelector('[data-testid="landing-offline-badge"]')?.textContent).toContain(
-      'API desligada',
+      'Exemplos disponíveis offline',
     );
     expect(el.querySelector('[data-testid="landing-video-thumbnail"]')).not.toBeNull();
     expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);

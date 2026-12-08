@@ -1,71 +1,66 @@
 <main id="main-content" class="sb-landing-main">
-  <section class="sb-card sb-landing-hero" aria-label="Visão geral da demonstração SignBridge">
-    <div class="sb-hero-copy">
-      <div class="sb-hero-kicker-row">
-        <span class="sb-beta-tag">Percurso completo no navegador</span>
-        @if (isApiOffline()) {
-          <span class="sb-offline-ready-pill" data-testid="landing-offline-badge">
-            Modo demonstração ativo (API desligada)
-          </span>
-        }
-      </div>
-      <h2 class="sb-hero-title">
-        Veja uma frase em Libras, escolha o sinal no Tutor e teste uma correção guiada
-      </h2>
-      <p class="sb-hero-lead">
-        Todo o percurso abaixo usa clipes e referências já incluídos na página — sem precisar de
-        câmera, aceleração 3D ou servidor ativo.
-      </p>
-    </div>
-
-    <div class="sb-hero-shortcuts">
-      <button
-        type="button"
-        class="sb-btn sb-btn-primary"
-        data-testid="landing-cta-translator"
-        (click)="openRoute('/translator', { demoPhrase: activeDemo().phrase })"
-      >
-        Abrir no Tradutor
-      </button>
-      <button
-        type="button"
-        class="sb-btn"
-        data-testid="landing-cta-tutor"
-        (click)="
-          openRoute('/training', {
-            tab: 'tutor',
-            concept: selectedConceptId(),
-            demoCorrection: '1',
-          })
-        "
-      >
-        Ir para o Tutor
-      </button>
-      <button
-        type="button"
-        class="sb-outline-btn"
-        data-testid="landing-cta-room"
-        (click)="openRoute('/room')"
-      >
-        Testar câmera na Sala Beta
-      </button>
-    </div>
-  </section>
-
   <section
     class="sb-journey-grid"
     data-testid="landing-demo-journey"
     aria-label="Demonstração em 3 etapas"
   >
+    <div class="sb-landing-hero">
+      <div class="sb-hero-copy">
+        <div class="sb-hero-kicker-row">
+          <span class="sb-eyebrow">Libras e ASL</span>
+          @if (isApiOffline()) {
+            <span class="sb-offline-ready-pill" data-testid="landing-offline-badge">
+              Exemplos disponíveis offline
+            </span>
+          }
+        </div>
+        <h2 class="sb-hero-title">Traduza uma frase. Pratique um sinal.</h2>
+        <p class="sb-hero-lead">
+          No SignBridge, você pode assistir a exemplos em Libras e comparar seus movimentos com o
+          Tutor. Para começar, não precisa ligar a câmera.
+        </p>
+      </div>
+
+      <div class="sb-hero-shortcuts">
+        <button
+          type="button"
+          class="sb-btn sb-btn-primary"
+          data-testid="landing-cta-translator"
+          (click)="openRoute('/translator', { demoPhrase: activeDemo().phrase })"
+        >
+          Abrir tradutor
+        </button>
+        <button
+          type="button"
+          class="sb-btn"
+          data-testid="landing-cta-tutor"
+          (click)="
+            openRoute('/training', {
+              tab: 'tutor',
+              concept: selectedConceptId(),
+              demoCorrection: '1',
+            })
+          "
+        >
+          Abrir tutor
+        </button>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="landing-cta-room"
+          (click)="openRoute('/room')"
+        >
+          Testar câmera
+        </button>
+      </div>
+    </div>
+
     <article class="sb-card sb-step-card" data-testid="landing-step-video">
       <div class="sb-step-header">
-        <span class="sb-step-badge">Etapa 1</span>
-        <span class="sb-beta-tag">Demonstração em Libras</span>
+        <span class="sb-step-badge">01 / Demonstração em Libras</span>
       </div>
-      <h3 class="sb-step-title">Frase em vídeo revisado</h3>
-      <p class="sb-step-desc">
-        Escolha uma frase incluída e assista à sinalização em Libras com legenda em Português.
-      </p>
+      <h3 class="sb-step-title">Veja uma frase em Libras</h3>
+      <p class="sb-step-desc">Escolha uma frase para ver o vídeo com legenda em português.</p>
 
       <div class="sb-phrase-pills" role="group" aria-label="Frases de demonstração">
         @for (phrase of demoPhrases; track phrase) {
@@ -73,6 +68,7 @@
             type="button"
             class="sb-outline-btn"
             [class.sb-outline-active]="selectedPhrase() === phrase"
+            [attr.aria-pressed]="selectedPhrase() === phrase"
             [attr.data-testid]="'landing-phrase-' + $index"
             (click)="selectDemoPhrase(phrase)"
           >
@@ -161,7 +157,7 @@
             data-testid="landing-select-sign-btn"
             (click)="selectTutorConcept(activeDemo().featuredTutorConceptId, true)"
           >
-            2. Ver sinal {{ activeLesson().title }} no Tutor ↓
+            Ver {{ activeLesson().title }} no Tutor ↓
           </button>
           <button
             type="button"
@@ -177,10 +173,10 @@
 
     <article #landingTutorSection class="sb-card sb-step-card" data-testid="landing-step-tutor">
       <div class="sb-step-header">
-        <span class="sb-step-badge">Etapas 2 e 3</span>
+        <span class="sb-step-badge">02 / Tutor</span>
         <span class="sb-beta-tag">Simulação local sem câmera</span>
       </div>
-      <h3 class="sb-step-title">Sinal no Tutor e correção simulada</h3>
+      <h3 class="sb-step-title">Veja como o Tutor corrige um sinal</h3>
       <p class="sb-step-desc">
         Confira o sinal de referência e clique em <strong>Ver exemplo de correção</strong> para ver
         o desvio destacado dedo a dedo.
@@ -192,6 +188,7 @@
             type="button"
             class="sb-outline-btn"
             [class.sb-outline-active]="selectedConceptId() === lesson.conceptId"
+            [attr.aria-pressed]="selectedConceptId() === lesson.conceptId"
             [attr.data-testid]="'landing-tutor-sign-' + lesson.conceptId"
             (click)="selectTutorConcept(lesson.conceptId)"
           >
@@ -260,7 +257,7 @@
   </section>
 
   <section class="sb-destinations-grid" aria-label="Acessar áreas do SignBridge">
-    <div class="sb-card sb-dest-card">
+    <div class="sb-dest-card">
       <h3>Tradutor</h3>
       <p>
         Assista aos exemplos gravados em Libras ou envie texto livre quando a tradução ao vivo
@@ -271,18 +268,15 @@
       </button>
     </div>
 
-    <div class="sb-card sb-dest-card">
+    <div class="sb-dest-card">
       <h3>Tutor &amp; Estúdio</h3>
-      <p>
-        Pratique os 5 sinais revisados com referência local, simulação de correção ou câmera ao
-        vivo.
-      </p>
+      <p>Veja o movimento de referência e compare com a sua tentativa.</p>
       <button type="button" class="sb-btn" (click)="openRoute('/training', { tab: 'tutor' })">
         Abrir Tutor
       </button>
     </div>
 
-    <div class="sb-card sb-dest-card">
+    <div class="sb-dest-card">
       <div class="sb-title-row">
         <h3>Sala</h3>
         <span class="sb-beta-tag">Beta</span>

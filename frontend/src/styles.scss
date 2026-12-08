@@ -15,7 +15,6 @@ body {
   background-color: var(--sb-bg-canvas);
   color: var(--sb-text-primary);
   font-family:
-    'Plus Jakarta Sans',
     system-ui,
     -apple-system,
     'Segoe UI',
@@ -133,7 +132,7 @@ textarea {
 
   &:hover:not(:disabled) {
     border-color: var(--sb-border-strong);
-    background-color: #243047;
+    background-color: var(--sb-bg-subtle-accent);
   }
 
   &:active:not(:disabled) {
