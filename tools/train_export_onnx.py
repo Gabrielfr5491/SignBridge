@@ -17,6 +17,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from torch.utils.data import DataLoader, TensorDataset
 
 from dataset_miner import FEATURES_PER_FRAME, SEQUENCE_LENGTH
+from landmark_occlusion import SCENARIOS, mask_hands, mix_training_occlusion
 from mvp_catalog import MVP_CONCEPT_IDS
 
 
@@ -164,6 +165,7 @@ def train_and_export(
     tiny_fixture_output: Path | None = None,
     architecture: str = "bigru",
     dataset_source: str = "unknown",
+    train_occlusion: bool = False,
 ) -> dict[str, object]:
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
@@ -195,10 +197,18 @@ def train_and_export(
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
 
     x_val_t = torch.from_numpy(x_val)
+    train_rng = np.random.default_rng(seed + 1)
+    val_rng = np.random.default_rng(seed + 2)
+    val_occluded = [
+        torch.from_numpy(mask_hands(x_val, val_rng, scenario)) for scenario in SCENARIOS
+    ] if train_occlusion else []
+    best_val_score = -1.0
     for _epoch in range(epochs):
         model.train()
         for xb, yb in train_loader:
             optimizer.zero_grad(set_to_none=True)
+            if train_occlusion:
+                xb = torch.from_numpy(mix_training_occlusion(xb.numpy(), train_rng))
             logits = model(xb)
             loss = criterion(logits, yb)
             loss.backward()
@@ -208,8 +218,13 @@ def train_and_export(
         model.eval()
         with torch.no_grad():
             val_preds = model(x_val_t).argmax(dim=1).numpy()
+            masked_val_acc = [
+                accuracy_score(y_val, model(features).argmax(dim=1).numpy()) for features in val_occluded
+            ]
         val_acc = float(accuracy_score(y_val, val_preds))
-        if val_acc >= best_val_acc:
+        score = float(np.mean([val_acc, *masked_val_acc])) if train_occlusion else val_acc
+        if score >= best_val_score:
+            best_val_score = score
             best_val_acc = val_acc
             best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
 
@@ -259,6 +274,8 @@ def train_and_export(
         "language": str(df["language"].iloc[0]),
         "datasetSource": dataset_source,
         "architecture": architecture,
+        "trainOcclusion": train_occlusion,
+        "checkpointValidationScore": round(best_val_score, 4),
         "classesWithTrainSamples": int(train_df["class_index"].nunique()),
         "classesWithTestSamples": int(test_df["class_index"].nunique()),
         "sequenceLength": SEQUENCE_LENGTH,
@@ -302,6 +319,7 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--architecture", choices=("bigru", "temporal-conv"), default="bigru")
     parser.add_argument("--dataset-source", default="unknown", help="Document the actual source of the dataset.")
+    parser.add_argument("--train-occlusion", action="store_true", help="Train with simulated missing hands.")
     parser.add_argument("--cpu-threads", type=int, default=None, help="Limit PyTorch CPU threads.")
     return parser.parse_args(list(argv) if argv is not None else None)
 
@@ -324,6 +342,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         tiny_fixture_output=args.tiny_fixture,
         architecture=args.architecture,
         dataset_source=args.dataset_source,
+        train_occlusion=args.train_occlusion,
     )
     print(
         json.dumps(

@@ -9,16 +9,19 @@ import onnxruntime as ort
 import pandas as pd
 from sklearn.metrics import f1_score
 
+from landmark_occlusion import SCENARIOS, mask_hands
 from train_export_onnx import _extract_split_tensors, validate_no_person_leakage
 
 
-def evaluate_models(baseline: Path, candidate: Path, dataset: Path, rounds: int) -> dict:
+def evaluate_models(baseline: Path, candidate: Path, dataset: Path, rounds: int, occlusion_seed: int | None = None) -> dict:
     df = pd.read_parquet(dataset)
     train, val, test = (df[df["split"] == split] for split in ("train", "val", "test"))
     if any(part.empty for part in (train, val, test)):
         raise ValueError("All three signer splits must have samples.")
     validate_no_person_leakage(train, val, test)
     x, y = _extract_split_tensors(test)
+    rng = np.random.default_rng(occlusion_seed) if occlusion_seed is not None else None
+    masked = {name: mask_hands(x, rng, name) for name in SCENARIOS} if rng is not None else {}
     paths = {"baseline": baseline, "candidate": candidate}
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
@@ -39,6 +42,14 @@ def evaluate_models(baseline: Path, candidate: Path, dataset: Path, rounds: int)
             "accuracy": float(np.mean(prediction == y)),
             "macro_f1_supported": float(f1_score(y, prediction, labels=np.unique(y), average="macro", zero_division=0)),
         }
+        if masked:
+            metrics[name]["occlusion"] = {}
+            for scenario, features in masked.items():
+                prediction = session.run(["logits"], {"landmarks": features})[0].argmax(axis=1)
+                metrics[name]["occlusion"][scenario] = {
+                    "accuracy": float(np.mean(prediction == y)),
+                    "macro_f1_supported": float(f1_score(y, prediction, labels=np.unique(y), average="macro", zero_division=0)),
+                }
     for round_index in range(rounds):
         order = list(sessions) if round_index % 2 == 0 else list(reversed(sessions))
         for name in order:
@@ -65,11 +76,12 @@ def main() -> None:
     parser.add_argument("--baseline", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
     parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--occlusion-seed", type=int, default=None)
     parser.add_argument("--rounds", type=int, default=4)
     args = parser.parse_args()
     if args.rounds < 1:
         parser.error("--rounds must be at least 1")
-    print(json.dumps(evaluate_models(args.baseline, args.candidate, args.dataset, args.rounds), indent=2))
+    print(json.dumps(evaluate_models(args.baseline, args.candidate, args.dataset, args.rounds, args.occlusion_seed), indent=2))
 
 
 if __name__ == "__main__":
