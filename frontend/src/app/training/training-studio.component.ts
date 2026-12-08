@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
+import { FeatureGuideComponent } from '../guides/feature-guide.component';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
@@ -53,7 +54,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
 @Component({
   selector: 'sb-training-studio',
   standalone: true,
-  imports: [AvatarViewerComponent, TutorHandOverlayComponent],
+  imports: [FeatureGuideComponent, AvatarViewerComponent, TutorHandOverlayComponent],
   templateUrl: './training-studio.component.html',
   styleUrl: './training-studio.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

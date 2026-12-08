@@ -15,6 +15,7 @@ import {
   HAND_CONNECTIONS,
   TutorEvaluateResponse,
 } from '../training/training.contracts';
+import { FeatureGuideComponent } from '../guides/feature-guide.component';
 import { TutorHandOverlayComponent } from '../training/tutor-hand-overlay.component';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import {
@@ -30,7 +31,7 @@ import {
 @Component({
   selector: 'sb-landing-page',
   standalone: true,
-  imports: [TutorHandOverlayComponent],
+  imports: [FeatureGuideComponent, TutorHandOverlayComponent],
   templateUrl: './landing-page.component.html',
   styleUrl: './landing-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

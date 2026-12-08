@@ -40,6 +40,7 @@ import {
   Via2TargetSignLocale,
 } from './text-to-sign.contracts';
 import { TextToSignService } from './text-to-sign.service';
+import { FeatureGuideComponent } from '../guides/feature-guide.component';
 import { Via1PanelComponent } from './via1-panel.component';
 
 export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
@@ -47,7 +48,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
 @Component({
   selector: 'sb-translator-page',
   standalone: true,
-  imports: [AvatarViewerComponent, Via1PanelComponent],
+  imports: [FeatureGuideComponent, AvatarViewerComponent, Via1PanelComponent],
   templateUrl: './translator-page.component.html',
   styleUrl: './translator-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
