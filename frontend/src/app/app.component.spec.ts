@@ -22,6 +22,9 @@ describe('AppComponent', () => {
     );
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
     expect(compiled.querySelector('svg.sb-brand-svg')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="nav-landing-link"]')?.textContent).toContain(
+      'Demonstração',
+    );
     expect(compiled.querySelector('[data-testid="nav-translator-link"]')?.textContent).toContain(
       'Tradutor',
     );
@@ -55,6 +58,10 @@ describe('AppComponent', () => {
       'Serviço: Online',
     );
 
+    fixture.componentInstance.navigateTo('/translator');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeRoute()).toBe('translator');
+
     fixture.componentInstance.navigateTo('/training', 'tutor');
     fixture.detectChanges();
     expect(fixture.componentInstance.activeRoute()).toBe('training');
@@ -62,5 +69,9 @@ describe('AppComponent', () => {
     fixture.componentInstance.navigateTo('/room');
     fixture.detectChanges();
     expect(fixture.componentInstance.activeRoute()).toBe('room');
+
+    fixture.componentInstance.navigateTo('/');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeRoute()).toBe('landing');
   });
 });

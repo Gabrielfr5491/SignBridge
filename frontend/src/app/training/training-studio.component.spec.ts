@@ -152,4 +152,49 @@ describe('TrainingStudioComponent', () => {
       fixture.destroy();
     }
   }, 15_000);
+
+  it('loads local reference immediately and runs simulated correction offline without API errors', async () => {
+    const fetchMock = jest.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [TrainingStudioComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TrainingStudioComponent);
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);
+      expect(el.querySelector('[data-testid="training-error"]')).toBeNull();
+
+      const showCorrectionBtn = el.querySelector(
+        '[data-testid="tutor-show-correction-btn"]',
+      ) as HTMLButtonElement;
+      expect(showCorrectionBtn).not.toBeNull();
+
+      showCorrectionBtn.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.studentLandmarks().length).toBe(63);
+      expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
+        'Red',
+      );
+      expect(el.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent).toContain(
+        'Indicador',
+      );
+      expect(el.querySelector('[data-testid="tutor-simulated-tag"]')?.textContent).toContain(
+        'Simulação local',
+      );
+      expect(el.querySelector('[data-testid="training-error"]')).toBeNull();
+    } finally {
+      fixture.destroy();
+    }
+  });
 });

@@ -22,6 +22,11 @@ describe('AvatarViewerComponent', () => {
       'Avatar 3D indisponível',
     );
     expect(el.querySelector('[data-testid="avatar-unavailable-overlay"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="stage-demo-thumbnail"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="fallback-demo-btn"]')?.textContent?.trim()).toBe(
+      'Reproduzir exemplo',
+    );
+    expect(el.textContent).not.toContain('WebGL');
 
     fixture.componentRef.setInput('fallbackCoverageState', 'covered');
     fixture.componentRef.setInput(
@@ -70,6 +75,16 @@ describe('AvatarViewerComponent', () => {
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="libras-uncovered-notice"]')?.textContent).toContain(
       'Ainda não temos esta frase em Libras',
+    );
+    expect(
+      el.querySelectorAll('[data-testid="fallback-available-example-btn"]').length,
+    ).toBeGreaterThan(0);
+
+    fixture.componentRef.setInput('fallbackUncoveredKind', 'variant');
+    fixture.componentRef.setInput('fallbackTargetLocale', 'LIBRAS-BA');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="libras-uncovered-notice"]')?.textContent).toContain(
+      'Ainda não há clipe em vídeo para LIBRAS-BA',
     );
 
     viewer.stopSequence();

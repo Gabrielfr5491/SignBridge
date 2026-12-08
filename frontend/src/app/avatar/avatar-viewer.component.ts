@@ -159,6 +159,12 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         >
           @if (fallbackCoverageState() === 'covered' && fallbackVideoUrl(); as videoUrl) {
             <div class="sb-video-fallback-wrap">
+              @if (isLocalDemo()) {
+                <div class="sb-demo-video-banner" data-testid="stage-demo-video-label">
+                  <span class="sb-beta-tag">Demonstração em Libras</span>
+                  <span>{{ demoPhraseLabel() }}</span>
+                </div>
+              }
               <video
                 #fallbackVideo
                 controls
@@ -166,9 +172,10 @@ export type AvatarFramingMode = 'default' | 'hands-face';
                 preload="metadata"
                 class="sb-libras-video"
                 data-testid="libras-fallback-video"
+                [poster]="fallbackPosterUrl() ?? undefined"
                 [src]="videoUrl"
                 [playbackRate]="playbackSpeed()"
-                aria-label="Demonstração revisada em Libras"
+                aria-label="Demonstração em Libras"
               >
                 @if (fallbackCaptionVttUrl(); as vttUrl) {
                   <track kind="captions" srclang="pt-BR" label="Português" [src]="vttUrl" default />
@@ -176,35 +183,57 @@ export type AvatarFramingMode = 'default' | 'hands-face';
               </video>
             </div>
           } @else if (fallbackCoverageState() === 'uncovered') {
-            <p class="sb-overlay-title" data-testid="libras-uncovered-notice">
-              Ainda não temos esta frase em Libras
-            </p>
-            <p class="sb-overlay-sub">
-              Esta frase está fora da cobertura atual de sinais revisados em vídeo 2D. Escolha uma
-              frase sugerida ao lado ou pratique um dos sinais no Tutor.
-            </p>
+            @if (fallbackUncoveredKind() === 'variant') {
+              <p class="sb-overlay-title" data-testid="libras-uncovered-notice">
+                Ainda não há clipe em vídeo para {{ fallbackTargetLocale() }}
+              </p>
+              <p class="sb-overlay-sub">
+                Os clipes gravados estão disponíveis em LIBRAS (BR). Escolha um exemplo disponível
+                para assistir agora:
+              </p>
+            } @else {
+              <p class="sb-overlay-title" data-testid="libras-uncovered-notice">
+                Ainda não temos esta frase em Libras
+              </p>
+              <p class="sb-overlay-sub">
+                Não há clipe gravado para esta frase. Escolha um exemplo disponível abaixo:
+              </p>
+            }
+            <div class="sb-fallback-examples-row">
+              @for (example of availableExamplePhrases(); track example) {
+                <button
+                  type="button"
+                  class="sb-btn"
+                  [class.sb-btn-primary]="$first"
+                  data-testid="fallback-available-example-btn"
+                  (click)="onSelectAvailableExample(example)"
+                >
+                  Reproduzir: “{{ example }}”
+                </button>
+              }
+            </div>
           } @else {
-            <p class="sb-overlay-title">
-              {{
-                stageState() === 'unavailable'
-                  ? 'Avatar 3D indisponível — modo vídeo em Libras ativo'
-                  : 'Modo vídeo revisado em Libras (2D)'
-              }}
-            </p>
-            <p class="sb-overlay-sub">
-              {{
-                unavailableReason() ??
-                  'Você pode assistir às frases cobertas com sinalização revisada em vídeo 2D sem depender de WebGL.'
-              }}
-            </p>
-            <button
-              type="button"
-              class="sb-btn sb-btn-primary sb-retry-btn"
-              data-testid="fallback-demo-btn"
-              (click)="requestDefaultDemo.emit()"
-            >
-              Ver demonstração revisada em Libras
-            </button>
+            <div class="sb-demo-thumb-card" data-testid="stage-demo-thumbnail">
+              <img
+                class="sb-demo-thumb-img"
+                [src]="fallbackPosterUrl() ?? 'assets/videos/libras/poster-banheiro.svg'"
+                [alt]="'Miniatura da demonstração em Libras: ' + demoPhraseLabel()"
+              />
+              <div class="sb-demo-thumb-footer">
+                <div class="sb-demo-thumb-meta">
+                  <span class="sb-beta-tag">Demonstração em Libras</span>
+                  <strong class="sb-demo-thumb-phrase">“{{ demoPhraseLabel() }}”</strong>
+                </div>
+                <button
+                  type="button"
+                  class="sb-btn sb-btn-primary"
+                  data-testid="fallback-demo-btn"
+                  (click)="requestDefaultDemo.emit()"
+                >
+                  Reproduzir exemplo
+                </button>
+              </div>
+            </div>
           }
         </div>
       }
@@ -387,6 +416,67 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         margin-top: 6px;
       }
 
+      .sb-demo-thumb-card {
+        width: min(100%, 480px);
+        border-radius: var(--sb-radius-sm);
+        border: 1px solid var(--sb-border-strong);
+        background-color: var(--sb-bg-surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        text-align: left;
+      }
+
+      .sb-demo-thumb-img {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        max-height: 220px;
+        object-fit: cover;
+        display: block;
+        background-color: var(--sb-bg-canvas);
+      }
+
+      .sb-demo-thumb-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--sb-border-subtle);
+      }
+
+      .sb-demo-thumb-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+      }
+
+      .sb-demo-thumb-phrase {
+        font-size: 0.9375rem;
+        color: var(--sb-text-primary);
+      }
+
+      .sb-demo-video-banner {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 6px;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        color: var(--sb-text-primary);
+      }
+
+      .sb-fallback-examples-row {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+        margin-top: 6px;
+      }
+
       @media (max-width: 900px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
           height: clamp(230px, 36dvh, 320px);
@@ -411,13 +501,24 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly focusFraming = input<AvatarFramingMode>('default');
   readonly fallbackVideoUrl = input<string | null>(null);
   readonly fallbackCaptionVttUrl = input<string | null>(null);
+  readonly fallbackPosterUrl = input<string | null>('assets/videos/libras/poster-banheiro.svg');
   readonly fallbackCoverageState = input<'idle' | 'covered' | 'uncovered'>('idle');
+  readonly fallbackUncoveredKind = input<'phrase' | 'variant'>('phrase');
+  readonly fallbackTargetLocale = input<string>('LIBRAS-BR');
+  readonly isLocalDemo = input<boolean>(false);
+  readonly demoPhraseLabel = input<string>('Olá, onde fica o banheiro?');
+  readonly availableExamplePhrases = input<readonly string[]>([
+    'Olá, onde fica o banheiro?',
+    'Quero água, por favor',
+    'Eu te ajudo',
+  ]);
   readonly preferVideoDemo = input(false);
   readonly forceUnavailable = input(false);
 
   readonly isReady = signal(false);
   readonly isUnavailable = signal(false);
   readonly unavailableReason = signal<string | null>(null);
+  readonly webglDiagnostic = signal('Inicializando contexto 3D...');
   readonly canRetryLoad = signal(false);
   readonly framesReceived = signal(0);
   readonly avatarFps = signal(0);
@@ -459,8 +560,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   });
 
   readonly stageStateBadgeText = computed<string>(() => {
+    if (this.showVideoFallback() && this.fallbackCoverageState() === 'covered') {
+      return this.isLocalDemo() ? 'Demonstração em Libras' : 'Vídeo revisado em Libras';
+    }
     if (this.preferVideoDemo() && !this.isUnavailable()) {
-      return 'Demonstração 2D revisada';
+      return 'Demonstração em Libras';
     }
     switch (this.stageState()) {
       case 'loading':
@@ -470,9 +574,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         return clip ? `Reproduzindo · ${clip}` : 'Reproduzindo';
       }
       case 'unavailable':
-        return this.fallbackCoverageState() === 'covered'
-          ? 'Vídeo revisado em Libras'
-          : 'Avatar 3D indisponível';
+        return 'Avatar 3D indisponível';
       default:
         return 'Aguardando frase';
     }
@@ -486,7 +588,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly activeClipChanged = output<string | null>();
   readonly playedCountChanged = output<number>();
   readonly stageStateChanged = output<AvatarStageState>();
+  readonly webglDiagnosticChanged = output<string>();
   readonly requestDefaultDemo = output<void>();
+  readonly requestExamplePhrase = output<string>();
 
   private readonly queueController = new AnimationQueueController();
   private readonly clipLoader = new GLTFLoader();
@@ -529,9 +633,31 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
+      this.webglDiagnosticChanged.emit(this.webglDiagnostic());
+    });
+
+    effect(() => {
       const framing = this.activeFraming();
       const isCompact = this.compact();
       this.applyCameraFraming(framing, isCompact);
+    });
+  }
+
+  onSelectAvailableExample(phrase: string): void {
+    this.requestExamplePhrase.emit(phrase);
+    if (phrase === 'Olá, onde fica o banheiro?') {
+      this.requestDefaultDemo.emit();
+    }
+  }
+
+  autoplayFallbackVideo(): void {
+    queueMicrotask(() => {
+      const videoEl = this.fallbackVideoRef()?.nativeElement;
+      if (videoEl) {
+        videoEl.currentTime = 0;
+        videoEl.playbackRate = this.playbackSpeed();
+        void videoEl.play().catch(() => undefined);
+      }
     });
   }
 
@@ -749,8 +875,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       this.isWebGlUnavailable = true;
       this.isUnavailable.set(true);
       this.canRetryLoad.set(false);
+      this.webglDiagnostic.set(
+        disabledByQuery ? 'Desativado por parâmetro (?webgl=0)' : 'Indisponível neste navegador',
+      );
       this.unavailableReason.set(
-        'Visualização 3D indisponível neste dispositivo. As frases cobertas usam vídeo revisado em Libras.',
+        'Visualização 3D indisponível neste dispositivo. As frases cobertas usam vídeo em Libras.',
       );
       this.isReady.set(true);
       return;
@@ -762,8 +891,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       this.isWebGlUnavailable = true;
       this.isUnavailable.set(true);
       this.canRetryLoad.set(true);
+      this.webglDiagnostic.set('Indisponível neste navegador');
       this.unavailableReason.set(
-        'Não foi possível iniciar o contexto 3D WebGL neste navegador. Verifique a aceleração de hardware.',
+        'Não foi possível iniciar o avatar 3D neste navegador. Você pode usar os vídeos em Libras.',
       );
       this.isReady.set(true);
     }
@@ -1026,7 +1156,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       this.runInZone(() => {
         this.isUnavailable.set(true);
         this.canRetryLoad.set(true);
-        this.unavailableReason.set('O contexto gráfico 3D foi interrompido pelo navegador.');
+        this.webglDiagnostic.set('Contexto 3D interrompido');
+        this.unavailableReason.set('A visualização 3D foi interrompida pelo navegador.');
       });
     };
     this.contextRestoredListener = () => {
@@ -1120,6 +1251,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         this.runInZone(() => {
           this.isUnavailable.set(false);
           this.unavailableReason.set(null);
+          this.webglDiagnostic.set('Ativo (modelo 3D pronto)');
           this.isReady.set(true);
           if (this.hasPendingModelStart && this.isPlayingQueue()) {
             this.hasPendingModelStart = false;
@@ -1133,8 +1265,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         this.runInZone(() => {
           this.isUnavailable.set(true);
           this.canRetryLoad.set(true);
+          this.webglDiagnostic.set('Contexto 3D ativo (modelo 3D indisponível)');
           this.unavailableReason.set(
-            'Não foi possível carregar o modelo 3D do intérprete. Verifique a conexão e tente novamente.',
+            'Não foi possível carregar o modelo 3D do avatar. Você ainda pode ver os vídeos em Libras.',
           );
           this.isReady.set(true);
         });

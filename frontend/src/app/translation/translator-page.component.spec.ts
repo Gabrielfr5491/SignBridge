@@ -299,4 +299,49 @@ describe('TranslatorPageComponent', () => {
       fixture.nativeElement.querySelector('[data-testid="libras-uncovered-notice"]')?.textContent,
     ).toContain('Ainda não temos esta frase em Libras');
   });
+
+  it('opens local Libras demo without calling API and preserves free text with single offline warning', async () => {
+    const fetchMock = jest.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(
+      el.querySelector('[data-testid="webgl-diagnostic-status"]')?.textContent?.trim(),
+    ).toBeTruthy();
+
+    // 1. Click "Experimentar uma frase" -> plays bundled clip locally without hitting fetch
+    (el.querySelector('[data-testid="via2-demo-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="stage-demo-badge"]')?.textContent).toContain(
+      'Demonstração em Libras',
+    );
+    const video = el.querySelector('[data-testid="libras-fallback-video"]') as HTMLVideoElement;
+    expect(video).not.toBeNull();
+    expect(video.getAttribute('src')).toContain('ola-onde-fica-o-banheiro.webm');
+    expect(el.querySelector('[data-testid="via2-error"]')).toBeNull();
+
+    // 2. Submit custom free text when API is offline -> keeps input and shows single clean warning
+    const input = el.querySelector('[data-testid="via2-text-input"]') as HTMLInputElement;
+    input.value = 'Preciso falar com a secretaria amanhã';
+    input.dispatchEvent(new Event('input'));
+    await fixture.componentInstance.translateAndPlayVia2();
+    fixture.detectChanges();
+
+    expect(input.value).toBe('Preciso falar com a secretaria amanhã');
+    expect(el.querySelector('[data-testid="via2-error"]')?.textContent?.trim()).toBe(
+      'Tradução ao vivo indisponível. Você ainda pode ver os exemplos.',
+    );
+    expect(el.querySelector('.sb-caption-text')?.textContent).not.toContain('Failed to fetch');
+  });
 });

@@ -26,7 +26,9 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
   readonly title = signal('SignBridge 3D');
-  readonly activeRoute = signal<'translator' | 'training' | 'room'>(this.detectActiveRoute());
+  readonly activeRoute = signal<'landing' | 'translator' | 'training' | 'room'>(
+    this.detectActiveRoute(),
+  );
   readonly apiHealth = this.shellStatus.apiHealth;
 
   private routerSubscription: Subscription | null = null;
@@ -52,7 +54,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.routerSubscription = null;
   }
 
-  navigateTo(path: '/' | '/training' | '/room', tab?: string): void {
+  navigateTo(path: '/' | '/translator' | '/training' | '/room', tab?: string): void {
     this.activeRoute.set(this.classifyUrl(path));
     if (!this.router) {
       return;
@@ -62,12 +64,16 @@ export class AppComponent implements OnInit, OnDestroy {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)
         : new URLSearchParams();
+    params.delete('tab');
+    params.delete('concept');
+    params.delete('fromPhrase');
+    params.delete('demoPhrase');
+    params.delete('demoCorrection');
+    params.delete('phrase');
+    params.delete('mode');
+    params.delete('autostart');
     if (tab) {
       params.set('tab', tab);
-    } else {
-      params.delete('tab');
-      params.delete('concept');
-      params.delete('fromPhrase');
     }
     const serialized = params.toString();
     const targetUrl = serialized ? `${path}?${serialized}` : path;
@@ -85,23 +91,33 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  private detectActiveRoute(): 'translator' | 'training' | 'room' {
+  private detectActiveRoute(): 'landing' | 'translator' | 'training' | 'room' {
     if (this.router?.url) {
       return this.classifyUrl(this.router.url);
     }
 
     return typeof window !== 'undefined'
-      ? this.classifyUrl(window.location.pathname)
-      : 'translator';
+      ? this.classifyUrl(`${window.location.pathname}${window.location.search}`)
+      : 'landing';
   }
 
-  private classifyUrl(url: string): 'translator' | 'training' | 'room' {
+  private classifyUrl(url: string): 'landing' | 'translator' | 'training' | 'room' {
     if (url.startsWith('/training')) {
       return 'training';
     }
     if (url.startsWith('/room')) {
       return 'room';
     }
-    return 'translator';
+    if (url.startsWith('/translator')) {
+      return 'translator';
+    }
+    const queryStart = url.indexOf('?');
+    if (queryStart >= 0) {
+      const params = new URLSearchParams(url.slice(queryStart + 1));
+      if (params.has('autostart') || params.has('mode') || params.has('phrase')) {
+        return 'translator';
+      }
+    }
+    return 'landing';
   }
 }

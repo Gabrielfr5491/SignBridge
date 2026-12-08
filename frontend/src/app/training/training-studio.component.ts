@@ -14,6 +14,7 @@ import { Router } from '@angular/router';
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
+import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import {
@@ -27,6 +28,11 @@ import {
 import { TrainingStudioService } from './training-studio.service';
 import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from './tutor-lessons.catalog';
+import {
+  describeLocalTutorProvenance,
+  evaluateTutorPoseLocally,
+  getLocalReferenceHandMediaPipe,
+} from './tutor-local-evaluator';
 
 export interface TrainingTimingOptions {
   countdownStepMs: number;
@@ -56,6 +62,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router, { optional: true });
   private readonly studioService = inject(TrainingStudioService);
   private readonly captureService = inject(HolisticCaptureService);
+  private readonly shellStatus = inject(ShellStatusService);
   private readonly timingOptions = inject(TRAINING_TIMING_OPTIONS);
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly studioVideoRef = viewChild<ElementRef<HTMLVideoElement>>('studioVideo');
@@ -110,11 +117,14 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly deleteStatus = signal<string | null>(null);
 
   readonly isLeftHanded = signal(false);
-  readonly referenceLandmarks = signal<readonly number[]>([]);
+  readonly referenceLandmarks = signal<readonly number[]>(
+    getLocalReferenceHandMediaPipe('VERB_HELP', false, 'LIBRAS-BR'),
+  );
   readonly studentLandmarks = signal<readonly number[]>([]);
   readonly tutorEvaluation = signal<TutorEvaluateResponse | null>(null);
   readonly tutorLatencyMs = signal(0);
   readonly handLostInCamera = signal(false);
+  readonly isSimulatedAttempt = signal(false);
 
   private readonly pendingTimers = new Set<number>();
   private readonly capturedStudioFrames: TrainingFrameInput[] = [];
@@ -131,6 +141,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     const conceptParam = params?.get('concept');
     const localeParam = params?.get('locale');
     const fromPhraseParam = params?.get('fromPhrase');
+    const demoCorrectionParam = params?.get('demoCorrection');
 
     if (conceptParam) {
       this.selectedConceptId.set(conceptParam.trim().toUpperCase());
@@ -142,14 +153,19 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       localeParam === 'ASL-US'
     ) {
       this.selectedLocale.set(localeParam);
+      this.tutorLocale.set(localeParam);
     }
     if (fromPhraseParam) {
       this.fromPhrase.set(fromPhraseParam);
     }
-    if (tabParam === 'tutor' || Boolean(conceptParam)) {
+    if (tabParam === 'tutor' || Boolean(conceptParam) || demoCorrectionParam === '1') {
       this.activeTab.set('tutor');
     }
 
+    this.applyLocalTutorReference();
+    if (demoCorrectionParam === '1') {
+      void this.showCorrectionExample();
+    }
     void this.loadCatalogAndReference();
   }
 
@@ -174,13 +190,21 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     const queryParams: Record<string, string> = {};
     const phrase = this.fromPhrase();
     if (phrase) {
-      queryParams['phrase'] = phrase;
+      if (this.shellStatus.apiHealth() === 'offline') {
+        queryParams['demoPhrase'] = phrase;
+      } else {
+        queryParams['phrase'] = phrase;
+      }
     }
     const apiParam = params.get('api');
     if (apiParam) {
       queryParams['api'] = apiParam;
     }
-    void this.router.navigate(['/'], { queryParams });
+    const webglParam = params.get('webgl');
+    if (webglParam) {
+      queryParams['webgl'] = webglParam;
+    }
+    void this.router.navigate(['/translator'], { queryParams });
   }
 
   selectLesson(conceptId: string): void {
@@ -188,6 +212,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
     this.handLostInCamera.set(false);
+    this.isSimulatedAttempt.set(false);
+    this.applyLocalTutorReference();
     void this.loadTutorReference();
   }
 
@@ -263,6 +289,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
     this.handLostInCamera.set(false);
+    this.isSimulatedAttempt.set(false);
+    this.applyLocalTutorReference();
     void this.loadTutorReference();
   }
 
@@ -276,6 +304,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.tutorLocale.set(select.value);
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
+    this.isSimulatedAttempt.set(false);
+    this.applyLocalTutorReference();
     void this.loadTutorReference();
   }
 
@@ -398,29 +428,42 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.isLeftHanded.update((v) => !v);
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
+    this.isSimulatedAttempt.set(false);
+    this.applyLocalTutorReference();
     await this.loadTutorReference();
   }
 
-  async evaluateMatchedPose(): Promise<void> {
+  async showCorrectionExample(): Promise<void> {
+    this.studioError.set(null);
     this.handLostInCamera.set(false);
+    this.isSimulatedAttempt.set(true);
     await this.ensureReferenceLoaded();
-    await this.evaluateStudentPose(this.referenceLandmarks());
+    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 65), true);
+  }
+
+  async evaluateMatchedPose(): Promise<void> {
+    this.studioError.set(null);
+    this.handLostInCamera.set(false);
+    this.isSimulatedAttempt.set(true);
+    await this.ensureReferenceLoaded();
+    await this.evaluateStudentPose(this.referenceLandmarks(), true);
   }
 
   async evaluateAmberPose(): Promise<void> {
+    this.studioError.set(null);
     this.handLostInCamera.set(false);
+    this.isSimulatedAttempt.set(true);
     await this.ensureReferenceLoaded();
-    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 25));
+    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 25), true);
   }
 
   async evaluateDisplacedIndexPose(): Promise<void> {
-    this.handLostInCamera.set(false);
-    await this.ensureReferenceLoaded();
-    await this.evaluateStudentPose(displaceIndexFinger(this.referenceLandmarks(), 65));
+    await this.showCorrectionExample();
   }
 
   simulateHandLost(): void {
     this.handLostInCamera.set(true);
+    this.isSimulatedAttempt.set(true);
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
   }
@@ -434,6 +477,11 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   }
 
   async loadCatalogAndReference(): Promise<void> {
+    this.applyLocalTutorReference();
+    if (this.shellStatus.apiHealth() === 'offline') {
+      return;
+    }
+
     try {
       const catalog = await this.studioService.getCatalog(this.apiBaseUrl());
       if (catalog.concepts.length > 0) {
@@ -485,8 +533,9 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
       if (preferredHand.length >= 63) {
         this.handLostInCamera.set(false);
+        this.isSimulatedAttempt.set(false);
         this.lastTutorEvalAtMs = now;
-        void this.evaluateStudentPose(preferredHand);
+        void this.evaluateStudentPose(preferredHand, false);
       } else {
         this.handLostInCamera.set(true);
       }
@@ -507,13 +556,30 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     }
   }
 
+  private applyLocalTutorReference(): void {
+    const localLandmarks = getLocalReferenceHandMediaPipe(
+      this.selectedConceptId(),
+      this.isLeftHanded(),
+      this.tutorLocale(),
+    );
+    const provenance = describeLocalTutorProvenance(this.selectedConceptId(), this.tutorLocale());
+    this.referenceLandmarks.set(localLandmarks);
+    this.referenceProvenance.set(provenance.provenanceNote);
+  }
+
   private async ensureReferenceLoaded(): Promise<void> {
     if (this.referenceLandmarks().length < 63) {
+      this.applyLocalTutorReference();
       await this.loadTutorReference();
     }
   }
 
   private async loadTutorReference(): Promise<void> {
+    this.applyLocalTutorReference();
+    if (this.shellStatus.apiHealth() === 'offline') {
+      return;
+    }
+
     try {
       const ref = await this.studioService.getTutorReference(
         this.apiBaseUrl(),
@@ -526,26 +592,52 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         this.referenceProvenance.set(ref.provenanceNote);
       }
     } catch (err: unknown) {
-      this.studioError.set(err instanceof Error ? err.message : String(err));
+      const reason = err instanceof Error ? err.message : String(err);
+      if (!reason.includes('(HTTP ')) {
+        this.shellStatus.apiHealth.set('offline');
+        this.studioError.set(null);
+      } else {
+        this.studioError.set(reason);
+      }
     }
   }
 
-  private async evaluateStudentPose(landmarks63: readonly number[]): Promise<void> {
+  private async evaluateStudentPose(
+    landmarks63: readonly number[],
+    isSimulated = true,
+  ): Promise<void> {
     if (landmarks63.length < 63) {
+      return;
+    }
+
+    const requestPayload = {
+      conceptId: this.selectedConceptId(),
+      studentHandWorldLandmarks: landmarks63,
+      isLeftHand: this.isLeftHanded(),
+      mirrorTargetForLeftHanded: this.isLeftHanded(),
+      locale: this.tutorLocale(),
+    };
+
+    if (this.shellStatus.apiHealth() === 'offline') {
+      const t0 = performance.now();
+      const localEval = evaluateTutorPoseLocally(requestPayload);
+      this.isSimulatedAttempt.set(isSimulated);
+      this.studentLandmarks.set(landmarks63);
+      this.tutorEvaluation.set(localEval);
+      if (localEval.provenanceNote) {
+        this.referenceProvenance.set(localEval.provenanceNote);
+      }
+      this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
+      this.studioError.set(null);
       return;
     }
 
     this.tutorEvalInFlight = true;
     const t0 = performance.now();
     try {
-      const result = await this.studioService.evaluateTutorPose(this.apiBaseUrl(), {
-        conceptId: this.selectedConceptId(),
-        studentHandWorldLandmarks: landmarks63,
-        isLeftHand: this.isLeftHanded(),
-        mirrorTargetForLeftHanded: this.isLeftHanded(),
-        locale: this.tutorLocale(),
-      });
+      const result = await this.studioService.evaluateTutorPose(this.apiBaseUrl(), requestPayload);
 
+      this.isSimulatedAttempt.set(isSimulated);
       this.studentLandmarks.set(landmarks63);
       this.tutorEvaluation.set(result);
       if (result.provenanceNote) {
@@ -553,7 +645,21 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       }
       this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
     } catch (err: unknown) {
-      this.studioError.set(err instanceof Error ? err.message : String(err));
+      const reason = err instanceof Error ? err.message : String(err);
+      if (!reason.includes('(HTTP ')) {
+        this.shellStatus.apiHealth.set('offline');
+        const localEval = evaluateTutorPoseLocally(requestPayload);
+        this.isSimulatedAttempt.set(isSimulated);
+        this.studentLandmarks.set(landmarks63);
+        this.tutorEvaluation.set(localEval);
+        if (localEval.provenanceNote) {
+          this.referenceProvenance.set(localEval.provenanceNote);
+        }
+        this.tutorLatencyMs.set(Number((performance.now() - t0).toFixed(1)));
+        this.studioError.set(null);
+      } else {
+        this.studioError.set(reason);
+      }
     } finally {
       this.tutorEvalInFlight = false;
     }

@@ -13,9 +13,11 @@ import {
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
+import { ShellStatusService } from '../config/shell-status.service';
 import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
+import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { BilingualRoomService } from './bilingual-room.service';
 import {
@@ -52,6 +54,8 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
 })
 export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly roomService = inject(BilingualRoomService);
+  private readonly shellStatus = inject(ShellStatusService);
+  private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly speechSynthesis = inject(SpeechSynthesisService);
   private readonly captureService = inject(HolisticCaptureService);
 
@@ -94,6 +98,9 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly isAvatarExpanded = signal(false);
 
   readonly isJoined = computed(() => this.roomService.connectionStatus() === 'connected');
+  readonly apiHealth = this.shellStatus.apiHealth;
+  readonly isJoinServiceOffline = computed(() => this.apiHealth() === 'offline');
+  readonly isCheckingService = signal(false);
   readonly roomStatusLabel = computed(() => {
     switch (this.roomService.connectionStatus()) {
       case 'connected':
@@ -259,7 +266,33 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     this.scheduleAvatarResize();
   }
 
+  async recheckJoinService(): Promise<void> {
+    if (this.isCheckingService()) {
+      return;
+    }
+    this.isCheckingService.set(true);
+    try {
+      const normalized = this.apiBaseUrl().replace(/\/+$/, '');
+      const res = await this.fetchFn(`${normalized}/health`, { method: 'GET' });
+      this.shellStatus.apiHealth.set(res.ok ? 'ready' : 'offline');
+      if (res.ok) {
+        this.statusMessage.set('Serviço de entrada disponível. Você já pode entrar na sala.');
+      }
+    } catch {
+      this.shellStatus.apiHealth.set('offline');
+    } finally {
+      this.isCheckingService.set(false);
+    }
+  }
+
   async joinRoom(): Promise<void> {
+    if (this.isJoinServiceOffline()) {
+      this.statusMessage.set(
+        'Serviço de entrada indisponível no momento — a chamada não pode começar agora.',
+      );
+      return;
+    }
+
     try {
       this.stopLobbyCamera();
       this.statusMessage.set('Conectando à sala...');
@@ -269,6 +302,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
         this.displayNameInput(),
         this.selectedLocale(),
       );
+      this.shellStatus.apiHealth.set('ready');
       this.isTranslatorDown.set(false);
       this.statusMessage.set(
         `Conectado à sala ${joined.roomId} (${joined.participants.length} participante(s)).`,
@@ -276,7 +310,14 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
       this.scheduleAvatarResize();
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
-      this.statusMessage.set(`Não foi possível entrar na sala: ${reason}`);
+      if (!reason.includes('(HTTP ')) {
+        this.shellStatus.apiHealth.set('offline');
+        this.statusMessage.set(
+          'Serviço de entrada indisponível no momento — a chamada não pode começar agora.',
+        );
+      } else {
+        this.statusMessage.set(`Não foi possível entrar na sala: ${reason}`);
+      }
     }
   }
 

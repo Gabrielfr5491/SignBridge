@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="450" viewBox="0 0 800 450" role="img" aria-label="Miniatura da demonstração em Libras: Olá, onde fica o banheiro?">
+  <rect width="800" height="450" fill="#27384b" />
+  <rect x="24" y="24" width="752" height="402" rx="14" fill="#151f2e" stroke="#3d526e" stroke-width="2" />
+  <rect x="44" y="44" width="210" height="32" rx="8" fill="#162a3f" stroke="#37bceb" stroke-width="1.5" />
+  <text x="60" y="65" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700">Demonstração em Libras</text>
+
+  <!-- Stylized torso & signing posture silhouette -->
+  <circle cx="400" cy="148" r="38" fill="#1c293d" stroke="#37bceb" stroke-width="3" />
+  <path d="M326 286 C326 232 356 206 400 206 C444 206 474 232 474 286" fill="#1c293d" stroke="#3d526e" stroke-width="3" />
+  <!-- Raised hands in signing space -->
+  <circle cx="316" cy="196" r="18" fill="#37bceb" opacity="0.22" />
+  <circle cx="316" cy="196" r="10" fill="#37bceb" />
+  <path d="M332 238 L316 196" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" />
+
+  <circle cx="484" cy="176" r="18" fill="#37bceb" opacity="0.22" />
+  <circle cx="484" cy="176" r="10" fill="#37bceb" />
+  <path d="M468 238 L484 176" stroke="#f8fafc" stroke-width="4" stroke-linecap="round" />
+
+  <!-- Phrase caption card -->
+  <rect x="130" y="310" width="540" height="84" rx="10" fill="#0d1420" stroke="#29384d" stroke-width="1.5" />
+  <text x="400" y="344" text-anchor="middle" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">“Olá, onde fica o banheiro?”</text>
+  <text x="400" y="372" text-anchor="middle" fill="#cbd5e1" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600">OLÁ · BANHEIRO · ONDE? (LIBRAS-BR)</text>
+</svg>

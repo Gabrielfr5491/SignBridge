@@ -161,17 +161,21 @@ test.describe('Etapa 9: Qualidade, Desempenho em Dois Dispositivos e Auditoria W
 
     const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
     const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
-    const routesToAudit = ['/', '/training', '/room'];
+    const routesToAudit = ['/', '/translator', '/training', '/room'];
 
     for (const route of routesToAudit) {
       await page.setViewportSize({ width: 1280, height: 800 });
       await page.goto(`${frontendUrl}${route}?api=${encodeURIComponent(apiUrl)}`);
       await expect(page.locator('main#main-content')).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('[data-testid="avatar-ready"]')).toHaveAttribute(
-        'data-ready',
-        'true',
-        { timeout: 15_000 },
-      );
+      if (route === '/') {
+        await expect(page.getByTestId('landing-demo-journey')).toBeVisible({ timeout: 15_000 });
+      } else {
+        await expect(page.locator('[data-testid="avatar-ready"]')).toHaveAttribute(
+          'data-ready',
+          'true',
+          { timeout: 15_000 },
+        );
+      }
 
       const axeResults = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
@@ -215,7 +219,7 @@ test.describe('Etapa 9: Qualidade, Desempenho em Dois Dispositivos e Auditoria W
 
     // Validar ordem 1-coluna e alvo de toque (>= 44px) no Tradutor em 360px
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
     await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
       timeout: 15_000,
     });

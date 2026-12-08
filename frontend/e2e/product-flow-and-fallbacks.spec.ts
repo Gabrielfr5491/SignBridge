@@ -11,7 +11,7 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/translator?webgl=0&api=${encodeURIComponent(apiUrl)}`);
 
     // Marca, abas simples e renomeação para "Avatar de sinais" (sem "Intérprete 3D")
     await expect(page.locator('svg.sb-brand-svg')).toBeVisible();
@@ -21,6 +21,8 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await expect(page.getByTestId('avatar-stage-state')).toHaveText('Avatar 3D indisponível', {
       timeout: 15_000,
     });
+    await expect(page.getByTestId('stage-demo-thumbnail')).toBeVisible();
+    await expect(page.getByTestId('avatar-unavailable-overlay')).not.toContainText('WebGL');
 
     // Experimentar primeira demonstração sem WebGL -> vídeo 2D revisado com legenda .vtt
     await page.getByTestId('fallback-demo-btn').click();
@@ -101,7 +103,7 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
 
     await page.getByTestId('mode-sign-to-text').click();
     await expect(page.getByTestId('via1-speech-toggle')).toHaveAttribute('aria-pressed', 'false');

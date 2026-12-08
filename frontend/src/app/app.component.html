@@ -40,10 +40,20 @@
     <button
       type="button"
       class="sb-nav-tab"
+      [class.sb-nav-active]="activeRoute() === 'landing'"
+      [attr.aria-current]="activeRoute() === 'landing' ? 'page' : null"
+      data-testid="nav-landing-link"
+      (click)="navigateTo('/')"
+    >
+      Demonstração
+    </button>
+    <button
+      type="button"
+      class="sb-nav-tab"
       [class.sb-nav-active]="activeRoute() === 'translator'"
       [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
       data-testid="nav-translator-link"
-      (click)="navigateTo('/')"
+      (click)="navigateTo('/translator')"
     >
       Tradutor
     </button>

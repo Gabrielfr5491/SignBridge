@@ -391,6 +391,37 @@
       </div>
     }
 
+    <div class="sb-tutor-showcase-bar" data-testid="tutor-showcase-bar">
+      <div class="sb-tutor-showcase-copy">
+        <span class="sb-step-kicker">Exemplo interativo sem câmera</span>
+        <p class="sb-privacy-notice sb-tutor-showcase-hint">
+          Veja como o Tutor compara a referência e destaca ajustes dedo a dedo em uma simulação
+          local.
+        </p>
+      </div>
+      <div class="sb-tutor-showcase-actions">
+        @if (isSimulatedAttempt()) {
+          <span class="sb-beta-tag" data-testid="tutor-simulated-tag">Simulação local</span>
+        }
+        <button
+          type="button"
+          class="sb-btn sb-btn-primary"
+          data-testid="tutor-show-correction-btn"
+          (click)="showCorrectionExample()"
+        >
+          Ver exemplo de correção
+        </button>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="tutor-show-matched-btn"
+          (click)="evaluateMatchedPose()"
+        >
+          Ver postura alinhada
+        </button>
+      </div>
+    </div>
+
     <sb-tutor-hand-overlay
       [referenceLandmarks]="referenceLandmarks()"
       [landmarks]="studentLandmarks()"

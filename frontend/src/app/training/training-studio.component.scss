@@ -277,6 +277,36 @@
   background-color: var(--sb-bg-stage);
 }
 
+.sb-tutor-showcase-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px var(--sb-space-md);
+  padding: 12px 14px;
+  border-radius: var(--sb-radius-sm);
+  border: 1px solid var(--sb-border-strong);
+  background-color: var(--sb-bg-elevated);
+}
+
+.sb-tutor-showcase-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sb-tutor-showcase-hint {
+  margin: 0;
+}
+
+.sb-tutor-showcase-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 @media (max-width: 900px) {
   .sb-studio-shell {
     padding: var(--sb-space-md);

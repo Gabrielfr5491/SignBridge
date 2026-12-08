@@ -16,6 +16,8 @@ const MIME_TYPES = {
   '.task': 'application/octet-stream',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webm': 'video/webm',
+  '.vtt': 'text/vtt; charset=utf-8',
 };
 
 const server = http.createServer(async (req, res) => {

@@ -22,7 +22,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
 
     await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
       timeout: 20_000,
@@ -97,7 +97,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
     const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
 
-    await page.goto(`${frontendUrl}/?api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
 
     await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true', {
       timeout: 20_000,

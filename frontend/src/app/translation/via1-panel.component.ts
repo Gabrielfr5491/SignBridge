@@ -24,6 +24,8 @@ export interface Via1PresetScenario {
   label: string;
   provisionalGloss: string;
   directionalVector: string;
+  localPtBr: string;
+  localEnUs: string;
   tokens: readonly GlossToSentenceToken[];
 }
 
@@ -41,6 +43,8 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
     label: 'AJUDAR (Eu → Você)',
     provisionalGloss: 'AJUDAR',
     directionalVector: '1S_TO_2S',
+    localPtBr: 'Eu te ajudo.',
+    localEnUs: 'I help you.',
     tokens: [
       {
         conceptId: 'VERB_HELP',
@@ -56,6 +60,8 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
     label: 'AJUDAR (Você → Eu)',
     provisionalGloss: 'AJUDAR',
     directionalVector: '2S_TO_1S',
+    localPtBr: 'Você me ajuda.',
+    localEnUs: 'You help me.',
     tokens: [
       {
         conceptId: 'VERB_HELP',
@@ -71,6 +77,8 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
     label: 'QUERER + ÁGUA',
     provisionalGloss: 'QUERER AGUA',
     directionalVector: 'NONE',
+    localPtBr: 'Eu quero água.',
+    localEnUs: 'I want water.',
     tokens: [
       {
         conceptId: 'VERB_WANT',
@@ -92,6 +100,8 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
     label: 'DOR + CABEÇA',
     provisionalGloss: 'DOR CABECA',
     directionalVector: 'NONE',
+    localPtBr: 'Estou com dor de cabeça.',
+    localEnUs: 'I have a headache.',
     tokens: [
       {
         conceptId: 'SYMPTOM_PAIN',
@@ -307,6 +317,18 @@ export class Via1PanelComponent {
       this.speechSynthesis.speak(response.sentence, this.targetLanguage());
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
+      if (!reason.includes('(HTTP ')) {
+        const lang = this.targetLanguage();
+        const fallbackSentence = lang === 'en-US' ? scenario.localEnUs : scenario.localPtBr;
+        this.refinedSentence.set(fallbackSentence);
+        this.draftSentence.set(fallbackSentence);
+        this.engine.set('LOCAL_PRESET_DEMO');
+        this.recognitionState.set('RECOGNIZED');
+        this.stageStatus.set('Demonstração local');
+        this.subtitleEmitted.emit(`Via 1 (${lang}): ${fallbackSentence}`);
+        this.speechSynthesis.speak(fallbackSentence, lang);
+        return;
+      }
       this.errorMessage.set(reason);
       this.stageStatus.set('Erro');
     }

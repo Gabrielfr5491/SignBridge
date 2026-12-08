@@ -138,7 +138,7 @@ export class TutorHandOverlayComponent {
     }
     const ev = this.evaluation();
     if (!ev || this.landmarks().length < 63) {
-      return 'Ative a câmera ou use um exemplo abaixo para comparar sua mão com a referência.';
+      return 'Ative a câmera ou clique em "Ver exemplo de correção" acima para comparar com a referência.';
     }
     if (ev.overallBand === 'Green') {
       return (
@@ -282,8 +282,8 @@ export class TutorHandOverlayComponent {
 
     if (landmarks63.length < 63) {
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = 'bold 15px sans-serif';
-      ctx.fillText('Ainda não avaliado — ative a câmera ou teste abaixo', 24, height / 2);
+      ctx.font = 'bold 14px sans-serif';
+      ctx.fillText('Ainda não avaliado — clique em "Ver exemplo de correção"', 20, height / 2);
       return;
     }
 

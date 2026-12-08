@@ -53,16 +53,43 @@
             </select>
           </label>
 
-          <button
-            type="submit"
-            class="sb-btn sb-btn-primary sb-join-cta"
-            data-testid="room-join-btn"
-          >
-            Entrar na sala
-          </button>
+          <div class="sb-join-action-block">
+            <button
+              type="submit"
+              class="sb-btn sb-btn-primary sb-join-cta"
+              data-testid="room-join-btn"
+              [disabled]="isJoinServiceOffline()"
+              [attr.aria-describedby]="isJoinServiceOffline() ? 'room-join-offline-warning' : null"
+            >
+              Entrar na sala
+            </button>
+
+            @if (isJoinServiceOffline()) {
+              <div
+                id="room-join-offline-warning"
+                class="sb-join-offline-notice"
+                data-testid="room-join-offline-warning"
+              >
+                <p>
+                  <strong>A chamada não pode começar agora:</strong> o serviço de entrada está
+                  indisponível. Você ainda pode usar <strong>Testar câmera</strong> ao lado para
+                  conferir o enquadramento de mãos, rosto e tronco.
+                </p>
+                <button
+                  type="button"
+                  class="sb-outline-btn"
+                  data-testid="room-recheck-service-btn"
+                  [disabled]="isCheckingService()"
+                  (click)="recheckJoinService()"
+                >
+                  {{ isCheckingService() ? 'Verificando...' : 'Tentar reconectar' }}
+                </button>
+              </div>
+            }
+          </div>
         </form>
 
-        @if (roomService.connectionStatus() === 'error') {
+        @if (roomService.connectionStatus() === 'error' && !isJoinServiceOffline()) {
           <p class="sb-alert-error" role="alert">{{ statusMessage() }}</p>
         }
       </div>
@@ -70,7 +97,10 @@
       <div class="sb-card sb-lobby-preview-card" data-testid="room-lobby-preview">
         <div class="sb-lobby-preview-head">
           <div>
-            <h3 class="sb-section-title">Prévia da sua câmera</h3>
+            <div class="sb-title-row">
+              <h3 class="sb-section-title">Prévia da sua câmera</h3>
+              <span class="sb-beta-tag">Local no navegador</span>
+            </div>
             <p class="sb-section-hint">{{ lobbyCameraStatus() }}</p>
           </div>
           <button

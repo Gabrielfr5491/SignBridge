@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ShellStatusService } from '../config/shell-status.service';
 import { BilingualCallRoomComponent } from './bilingual-call-room.component';
 import { BilingualRoomService } from './bilingual-room.service';
 import {
@@ -205,4 +206,35 @@ describe('BilingualCallRoomComponent', () => {
       fixture.destroy();
     }
   }, 15_000);
+
+  it('keeps camera test enabled and warns next to Entrar na sala when join service is offline', async () => {
+    const mockRoomService = createMockRoomService();
+
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: mockRoomService }],
+    }).compileComponents();
+
+    const shellStatus = TestBed.inject(ShellStatusService);
+    shellStatus.apiHealth.set('offline');
+
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    try {
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const joinBtn = el.querySelector('[data-testid="room-join-btn"]') as HTMLButtonElement;
+      const cameraBtn = el.querySelector(
+        '[data-testid="room-lobby-camera-btn"]',
+      ) as HTMLButtonElement;
+      const offlineWarning = el.querySelector('[data-testid="room-join-offline-warning"]');
+
+      expect(joinBtn.disabled).toBe(true);
+      expect(cameraBtn.disabled).toBe(false);
+      expect(offlineWarning?.textContent).toContain('A chamada não pode começar agora');
+      expect(offlineWarning?.textContent).toContain('Testar câmera');
+    } finally {
+      fixture.destroy();
+    }
+  });
 });

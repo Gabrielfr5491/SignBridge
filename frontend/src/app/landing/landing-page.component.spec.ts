@@ -1,0 +1,61 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { routes } from '../app.routes';
+import { ShellStatusService } from '../config/shell-status.service';
+import { LandingPageComponent } from './landing-page.component';
+
+describe('LandingPageComponent', () => {
+  let getContextSpy: jest.SpyInstance;
+  let playSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    playSpy = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    getContextSpy = jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => null);
+  });
+
+  afterEach(() => {
+    getContextSpy.mockRestore();
+    playSpy.mockRestore();
+  });
+
+  it('runs the 3-step offline journey (video -> tutor sign -> simulated correction) with no API', async () => {
+    await TestBed.configureTestingModule({
+      imports: [LandingPageComponent],
+      providers: [provideRouter(routes)],
+    }).compileComponents();
+
+    const shellStatus = TestBed.inject(ShellStatusService);
+    shellStatus.apiHealth.set('offline');
+
+    const fixture = TestBed.createComponent(LandingPageComponent);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('main#main-content')).not.toBeNull();
+    expect(el.querySelector('[data-testid="landing-offline-badge"]')?.textContent).toContain(
+      'API desligada',
+    );
+    expect(el.querySelector('[data-testid="landing-video-thumbnail"]')).not.toBeNull();
+    expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);
+
+    (el.querySelector('[data-testid="landing-play-video-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const videoEl = el.querySelector('[data-testid="landing-demo-video"]') as HTMLVideoElement;
+    expect(videoEl).not.toBeNull();
+    expect(videoEl.getAttribute('src')).toContain('ola-onde-fica-o-banheiro.webm');
+    expect(playSpy).toHaveBeenCalledTimes(1);
+
+    (el.querySelector('[data-testid="landing-phrase-1"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedConceptId()).toBe('NOUN_WATER');
+
+    (el.querySelector('[data-testid="landing-show-correction-btn"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe('Red');
+    expect(el.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent).toContain(
+      'Indicador',
+    );
+  });
+});

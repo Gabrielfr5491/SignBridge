@@ -25,7 +25,9 @@ import {
   Via1TargetSpokenLanguage,
 } from './gloss-to-sentence.contracts';
 import {
+  AVAILABLE_VIDEO_DEMO_PHRASES,
   FEATURED_DEMO_PHRASE,
+  findLocalLibrasDemo,
   resolveReviewedLibrasVideo,
   SITUATION_PHRASE_GROUPS,
 } from './libras-demo-catalog';
@@ -119,9 +121,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly untranslatedSpans = signal<readonly string[]>([]);
   readonly ambiguityPrompt = signal<AmbiguityPrompt | null>(null);
   readonly preferVideoDemo = signal(false);
+  readonly isLocalDemoActive = signal(false);
+  readonly activeDemoPhraseLabel = signal(FEATURED_DEMO_PHRASE);
   readonly fallbackVideoUrl = signal<string | null>(null);
+  readonly fallbackPosterUrl = signal<string | null>('assets/videos/libras/poster-banheiro.svg');
   readonly fallbackCaptionVttUrl = signal<string | null>(null);
   readonly fallbackCoverageState = signal<'idle' | 'covered' | 'uncovered'>('idle');
+  readonly fallbackUncoveredKind = signal<'phrase' | 'variant'>('phrase');
+  readonly webglDiagnosticStatus = signal('Inicializando...');
+  readonly availableVideoExamples = AVAILABLE_VIDEO_DEMO_PHRASES;
   readonly activeSituationId = signal<'campus' | 'info' | 'greeting'>('campus');
   readonly situationGroups = SITUATION_PHRASE_GROUPS;
   readonly activeQuickPhrases = computed(() => {
@@ -131,12 +139,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     return group.phrases;
   });
 
-  readonly primaryCtaLabel = computed(() => {
-    if (this.via2IsTranslating()) {
-      return 'Traduzindo...';
-    }
-    return this.via2InputText().trim() ? 'Sinalizar frase' : 'Experimentar uma frase';
-  });
+  readonly primaryCtaLabel = computed(() =>
+    this.via2IsTranslating() ? 'Traduzindo...' : 'Sinalizar frase',
+  );
 
   readonly hasPendingValidation = computed(() =>
     this.via2Items().some(
@@ -171,10 +176,19 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       this.translatorMode.set('sign-to-text');
       void this.startPipeline();
     }
+    const demoPhraseParam = params?.get('demoPhrase');
+    if (demoPhraseParam) {
+      this.openLocalLibrasDemo(demoPhraseParam, true);
+      return;
+    }
     const phraseParam = params?.get('phrase');
     if (phraseParam) {
       this.via2InputText.set(phraseParam);
-      void this.translateAndPlayVia2();
+      if (this.shellStatus.apiHealth() === 'offline') {
+        this.openLocalLibrasDemo(phraseParam, false);
+      } else {
+        void this.translateAndPlayVia2();
+      }
     }
   }
 
@@ -212,8 +226,59 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   runFeaturedDemo(): void {
-    this.via2InputText.set(FEATURED_DEMO_PHRASE);
-    void this.translateAndPlayVia2();
+    this.openLocalLibrasDemo(FEATURED_DEMO_PHRASE, true);
+  }
+
+  onRequestExamplePhrase(phrase: string): void {
+    this.openLocalLibrasDemo(phrase, true);
+  }
+
+  openLocalLibrasDemo(phrase: string = FEATURED_DEMO_PHRASE, switchLocaleToLibrasBr = false): void {
+    if (switchLocaleToLibrasBr) {
+      this.via2TargetLocale.set('LIBRAS-BR');
+    }
+
+    const locale = this.via2TargetLocale();
+    const entry = findLocalLibrasDemo(phrase, locale);
+    this.via2Error.set(null);
+    this.ambiguityPrompt.set(null);
+    this.preferVideoDemo.set(true);
+
+    if (!entry) {
+      this.isLocalDemoActive.set(false);
+      this.fallbackVideoUrl.set(null);
+      this.fallbackCaptionVttUrl.set(null);
+      this.fallbackCoverageState.set('uncovered');
+      this.fallbackUncoveredKind.set(locale === 'LIBRAS-BR' ? 'phrase' : 'variant');
+      this.via2Items.set([]);
+      this.via2TotalCount.set(0);
+      this.via2ActiveItem.set('Sem clipe gravado');
+      this.subtitleText.set(
+        locale === 'LIBRAS-BR'
+          ? 'Sem clipe gravado para este exemplo. Escolha um dos exemplos disponíveis.'
+          : `Ainda não há clipe em vídeo para ${locale}. Escolha um exemplo disponível em LIBRAS (BR).`,
+      );
+      return;
+    }
+
+    this.isLocalDemoActive.set(true);
+    this.activeDemoPhraseLabel.set(entry.phrase);
+    this.fallbackVideoUrl.set(entry.videoUrl);
+    this.fallbackPosterUrl.set(entry.posterUrl);
+    this.fallbackCaptionVttUrl.set(entry.vttUrl);
+    this.fallbackCoverageState.set('covered');
+    this.fallbackUncoveredKind.set('phrase');
+    this.coverageStatus.set('COVERED');
+    this.untranslatedSpans.set([]);
+    this.via2Items.set(entry.items);
+    this.via2Engine.set('Demonstração em Libras (local)');
+    this.via2PlayedCount.set(0);
+    this.via2TotalCount.set(entry.items.length);
+    this.via2ActiveItem.set(entry.items[0]?.gloss ?? 'Demonstração');
+    this.subtitleText.set(
+      `Demonstração em Libras: “${entry.phrase}” · Sinais: ${entry.glossSummary}`,
+    );
+    this.avatarViewer()?.autoplayFallbackVideo();
   }
 
   toggleMirror(): void {
@@ -247,18 +312,33 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     } else {
       this.via2TargetLocale.set('LIBRAS-BR');
     }
+
+    if (this.isLocalDemoActive() && this.via2TargetLocale() !== 'LIBRAS-BR') {
+      this.openLocalLibrasDemo(this.activeDemoPhraseLabel(), false);
+    }
   }
 
   onTranslateTextSubmit(event: Event): void {
     event.preventDefault();
     if (!this.via2InputText().trim()) {
-      this.via2InputText.set(FEATURED_DEMO_PHRASE);
+      this.openLocalLibrasDemo(FEATURED_DEMO_PHRASE, true);
+      return;
     }
     void this.translateAndPlayVia2();
   }
 
   playQuickPhrase(phrase: string): void {
     this.via2InputText.set(phrase);
+    const shouldUseLocalDemo =
+      this.shellStatus.apiHealth() === 'offline' ||
+      this.preferVideoDemo() ||
+      this.shellStatus.avatarStageState() === 'unavailable';
+
+    if (shouldUseLocalDemo) {
+      this.openLocalLibrasDemo(phrase, false);
+      return;
+    }
+
     void this.translateAndPlayVia2();
   }
 
@@ -280,13 +360,18 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       concept: conceptId,
       locale: this.via2TargetLocale(),
     };
-    const phrase = this.via2InputText().trim();
+    const phrase =
+      this.via2InputText().trim() || (this.isLocalDemoActive() ? this.activeDemoPhraseLabel() : '');
     if (phrase) {
       queryParams['fromPhrase'] = phrase;
     }
     const apiParam = params.get('api');
     if (apiParam) {
       queryParams['api'] = apiParam;
+    }
+    const webglParam = params.get('webgl');
+    if (webglParam) {
+      queryParams['webgl'] = webglParam;
     }
     void this.router.navigate(['/training'], { queryParams });
   }
@@ -391,9 +476,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       );
 
       if (status === 'UNCOVERED') {
+        this.isLocalDemoActive.set(false);
         this.fallbackVideoUrl.set(null);
         this.fallbackCaptionVttUrl.set(null);
         this.fallbackCoverageState.set('uncovered');
+        this.fallbackUncoveredKind.set(
+          response.targetSignLocale === 'LIBRAS-BR' ? 'phrase' : 'variant',
+        );
         this.via2TotalCount.set(0);
         this.avatarViewer()?.stopSequence();
         this.subtitleText.set(
@@ -402,14 +491,21 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         return;
       }
 
+      this.isLocalDemoActive.set(false);
       if (resolvedVideo) {
+        this.activeDemoPhraseLabel.set(trimmed);
         this.fallbackVideoUrl.set(resolvedVideo.videoUrl);
+        this.fallbackPosterUrl.set(resolvedVideo.posterUrl);
         this.fallbackCaptionVttUrl.set(resolvedVideo.vttUrl);
         this.fallbackCoverageState.set('covered');
+        this.fallbackUncoveredKind.set('phrase');
       } else {
         this.fallbackVideoUrl.set(null);
         this.fallbackCaptionVttUrl.set(null);
         this.fallbackCoverageState.set('uncovered');
+        this.fallbackUncoveredKind.set(
+          response.targetSignLocale === 'LIBRAS-BR' ? 'phrase' : 'variant',
+        );
       }
 
       const queue = expandPlaybackItemsToQueue(
@@ -428,8 +524,18 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       this.avatarViewer()?.playSequence(queue);
     } catch (err: unknown) {
       const reason = err instanceof Error ? err.message : String(err);
-      this.via2Error.set(reason);
-      this.subtitleText.set(`Não foi possível traduzir a frase: ${reason}`);
+      const isHttpError = reason.includes('(HTTP ');
+      if (!isHttpError) {
+        this.shellStatus.apiHealth.set('offline');
+        this.via2Engine.set('Tradução ao vivo indisponível');
+        this.via2Error.set('Tradução ao vivo indisponível. Você ainda pode ver os exemplos.');
+        if (this.subtitleText().startsWith('Não foi possível')) {
+          this.subtitleText.set('Escolha um exemplo em Libras para assistir à demonstração.');
+        }
+      } else {
+        this.via2Error.set(reason);
+        this.subtitleText.set(`Não foi possível traduzir a frase: ${reason}`);
+      }
     } finally {
       this.via2IsTranslating.set(false);
     }
@@ -437,6 +543,10 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   onAvatarStageStateChanged(state: AvatarStageState): void {
     this.shellStatus.avatarStageState.set(state);
+  }
+
+  onWebglDiagnosticChanged(status: string): void {
+    this.webglDiagnosticStatus.set(status);
   }
 
   onActiveClipChanged(label: string | null): void {
