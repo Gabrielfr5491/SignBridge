@@ -12,7 +12,9 @@
     </figure>
 
     <figure class="sb-tutor-frame">
-      <figcaption class="sb-frame-caption">Sua tentativa</figcaption>
+      <figcaption class="sb-frame-caption">
+        {{ demoOnly() ? 'Tentativa simulada' : 'Sua tentativa' }}
+      </figcaption>
       <canvas
         #overlayCanvas
         width="440"

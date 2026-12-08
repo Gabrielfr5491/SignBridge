@@ -10,7 +10,11 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
-import { displaceIndexFinger, TutorEvaluateResponse } from '../training/training.contracts';
+import {
+  displaceIndexFinger,
+  HAND_CONNECTIONS,
+  TutorEvaluateResponse,
+} from '../training/training.contracts';
 import { TutorHandOverlayComponent } from '../training/tutor-hand-overlay.component';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import {
@@ -36,6 +40,7 @@ export class LandingPageComponent {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
+  private readonly demoSectionRef = viewChild<ElementRef<HTMLElement>>('landingDemoSection');
   private readonly demoVideoRef = viewChild<ElementRef<HTMLVideoElement>>('landingDemoVideo');
   private readonly tutorSectionRef = viewChild<ElementRef<HTMLElement>>('landingTutorSection');
 
@@ -60,10 +65,47 @@ export class LandingPageComponent {
   readonly referenceLandmarks = computed<readonly number[]>(() =>
     getLocalReferenceHandMediaPipe(this.selectedConceptId(), false, 'LIBRAS-BR'),
   );
+  readonly demoLesson = computed(
+    () => findTutorLesson(this.activeDemo().featuredTutorConceptId) ?? TUTOR_REVIEWED_LESSONS[0],
+  );
+
+  readonly handPreviewPoints = computed(() => {
+    const positions = getLocalReferenceHandMediaPipe(
+      this.demoLesson().conceptId,
+      false,
+      'LIBRAS-BR',
+    );
+    const points = Array.from({ length: 21 }, (_, i) => ({
+      x: positions[i * 3],
+      y: positions[i * 3 + 1],
+    }));
+    const xs = points.map((p) => p.x);
+    const ys = points.map((p) => p.y);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    const width = Math.max(...xs) - left;
+    const height = Math.max(...ys) - top;
+    const scale = Math.min(250 / Math.max(width, 0.001), 156 / Math.max(height, 0.001));
+    const x0 = (360 - width * scale) / 2;
+    const y0 = (210 - height * scale) / 2;
+    return points.map((p) => ({
+      x: x0 + (p.x - left) * scale,
+      y: y0 + (p.y - top) * scale,
+    }));
+  });
+
+  readonly handPreviewConnections = HAND_CONNECTIONS;
+
   readonly studentLandmarks = signal<readonly number[]>([]);
   readonly tutorEvaluation = signal<TutorEvaluateResponse | null>(null);
   readonly tutorLatencyMs = signal<number>(0);
   readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
+
+  focusDemo(): void {
+    const section = this.demoSectionRef()?.nativeElement;
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: 'start' });
+  }
 
   selectDemoPhrase(phrase: string): void {
     this.selectedPhrase.set(phrase);

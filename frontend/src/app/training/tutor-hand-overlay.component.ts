@@ -78,6 +78,7 @@ export class TutorHandOverlayComponent {
   readonly latencyMs = input<number>(0);
   readonly isLeftHanded = input<boolean>(false);
   readonly handLost = input<boolean>(false);
+  readonly demoOnly = input(false);
 
   readonly hasAttempt = computed(() => this.landmarks().length >= 63 && this.evaluation() !== null);
 
@@ -138,7 +139,9 @@ export class TutorHandOverlayComponent {
     }
     const ev = this.evaluation();
     if (!ev || this.landmarks().length < 63) {
-      return 'Ative a câmera ou clique em "Ver exemplo de correção" acima para comparar com a referência.';
+      return this.demoOnly()
+        ? 'Clique em "Ver exemplo de correção" para comparar uma tentativa simulada com a referência.'
+        : 'Ative a câmera ou clique em "Ver exemplo de correção" acima para comparar com a referência.';
     }
     if (ev.overallBand === 'Green') {
       return (
@@ -209,7 +212,7 @@ export class TutorHandOverlayComponent {
     const width = canvas.width;
     const height = canvas.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#27384b';
+    ctx.fillStyle = '#353d49';
     ctx.fillRect(0, 0, width, height);
 
     if (ref63.length < 63) {
@@ -221,7 +224,7 @@ export class TutorHandOverlayComponent {
 
     const points = this.projectPoints(ref63, width, height);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#37bceb';
+    ctx.strokeStyle = '#8eafd2';
     ctx.lineWidth = 5;
 
     for (const [aIdx, bIdx] of HAND_CONNECTIONS) {
@@ -238,7 +241,7 @@ export class TutorHandOverlayComponent {
 
     for (let j = 0; j < points.length; j++) {
       const pt = points[j];
-      ctx.fillStyle = j === 0 ? '#f8fafc' : '#37bceb';
+      ctx.fillStyle = j === 0 ? '#f8fafc' : '#8eafd2';
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, j === 0 ? 7 : 5, 0, Math.PI * 2);
       ctx.fill();
@@ -270,7 +273,7 @@ export class TutorHandOverlayComponent {
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#27384b';
+    ctx.fillStyle = '#353d49';
     ctx.fillRect(0, 0, width, height);
 
     if (handLost) {
@@ -425,8 +428,8 @@ export class TutorHandOverlayComponent {
     const angle = Math.atan2(dy, dx);
 
     ctx.save();
-    ctx.strokeStyle = '#37bceb';
-    ctx.fillStyle = '#37bceb';
+    ctx.strokeStyle = '#8eafd2';
+    ctx.fillStyle = '#8eafd2';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(fromX, fromY);

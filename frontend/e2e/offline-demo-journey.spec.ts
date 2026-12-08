@@ -111,6 +111,14 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible();
+    await page.getByRole('button', { name: 'Experimentar a demo' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('landing-step-video')).toBeFocused();
+    await expect(page.locator('.sb-hand-joint')).toHaveCount(21);
+    await page.getByTestId('landing-phrase-1').click();
+    await expect(page.getByTestId('landing-hand-preview')).toHaveText('ÁGUA');
+    await page.getByTestId('landing-phrase-0').click();
+    await expect(page.getByTestId('landing-hand-preview')).toHaveText('OLÁ');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);

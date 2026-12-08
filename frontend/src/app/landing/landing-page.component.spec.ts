@@ -39,6 +39,10 @@ describe('LandingPageComponent', () => {
     );
     expect(el.querySelector('[data-testid="landing-video-thumbnail"]')).not.toBeNull();
     expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);
+    expect(el.querySelector('[data-testid="landing-hand-preview"]')?.textContent?.trim()).toBe(
+      'OLÁ',
+    );
+    expect(el.querySelectorAll('.sb-hand-joint')).toHaveLength(21);
 
     (el.querySelector('[data-testid="landing-play-video-btn"]') as HTMLButtonElement).click();
     fixture.detectChanges();
