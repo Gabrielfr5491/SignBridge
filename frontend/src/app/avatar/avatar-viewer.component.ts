@@ -31,6 +31,8 @@ import {
   solveLimbQuaternions,
 } from './left-hand-kinematics';
 
+import { AvatarHandClearance } from './avatar-hand-clearance';
+
 export type AvatarStageState = 'loading' | 'idle' | 'playing' | 'unavailable';
 export type AvatarFramingMode = 'default' | 'hands-face';
 
@@ -602,6 +604,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private camera: THREE.PerspectiveCamera | null = null;
   private controls: OrbitControls | null = null;
   private avatarRoot: THREE.Object3D | null = null;
+  private handClearance: AvatarHandClearance | null = null;
   private mixer: THREE.AnimationMixer | null = null;
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
@@ -914,6 +917,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.mixer?.stopAllAction();
     this.mixer = null;
     this.clipCache.clear();
+    this.handClearance?.restore();
+    this.handClearance = null;
     this.bones.clear();
     this.morphMeshes.length = 0;
 
@@ -1227,6 +1232,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         });
 
         this.avatarRoot = gltf.scene;
+        this.handClearance = new AvatarHandClearance(gltf.scene, (name) => this.findBone(name));
         const mixer = new THREE.AnimationMixer(gltf.scene);
         this.mixerFinishedListener = (event) => {
           if (
@@ -1296,6 +1302,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         }
         this.lastFrameTimestamp = now;
 
+        this.handClearance?.restore();
         if (this.mixer && this.avatarRoot) {
           this.mixer.update(deltaSeconds);
 
@@ -1330,6 +1337,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         }
 
         if (this.canvasHost()?.nativeElement.offsetParent !== null) {
+          this.handClearance?.apply();
           controls.update();
           renderer.render(scene, camera);
         }
