@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
+import torch
 
 from dataset_miner import (
     FEATURES_PER_FRAME,
@@ -15,13 +18,14 @@ from dataset_miner import (
     augment_sequence,
     convert_mediapipe_to_gltf,
     generate_bootstrap_dataset,
+    mine_studio_directory,
     normalize_anatomical_frame,
     rotation_matrix_euler_deg,
     save_parquet,
     split_by_person,
 )
 from mvp_catalog import MVP_CONCEPT_IDS
-from train_export_onnx import TinyTestSignClassifier, export_verified_onnx
+from train_export_onnx import TemporalConvSignClassifier, TinyTestSignClassifier, export_verified_onnx
 
 
 def test_mvp_catalog_has_40_unique_concepts() -> None:
@@ -104,3 +108,43 @@ def test_tiny_onnx_export_passes_checker_and_ort_parity(tmp_path: Path) -> None:
     max_diff = export_verified_onnx(model, onnx_file)
     assert onnx_file.exists()
     assert max_diff < 1e-4
+
+def test_studio_import_requires_explicit_consent_identity_and_locale(tmp_path: Path) -> None:
+    pose = np.zeros((33, 3), dtype=np.float32)
+    pose[11, 0] = -0.2
+    pose[12, 0] = 0.2
+    frame = {"poseWorldLandmarks": pose.reshape(-1).tolist()}
+    good = {
+        "locale": "LIBRAS-BA",
+        "conceptId": "VERB_HELP",
+        "consentAccepted": True,
+        "consentVersion": "v1",
+        "landmarksOnly": True,
+        "frames": [frame, frame],
+    }
+    records = [
+        {**good, "signerId": f"signer-{idx}"} for idx in range(5)
+    ] + [
+        {**good, "signerId": " SIGNER-0 "},
+        {**good, "signerId": "no-consent", "consentAccepted": False},
+        {**good, "signerId": "no-version", "consentVersion": ""},
+        {**good, "signerId": "wrong-locale", "locale": "LIBRAS-SP"},
+        {**good, "signerId": "not-landmarks", "landmarksOnly": False},
+        good,
+    ]
+    for i, record in enumerate(records):
+        (tmp_path / f"{i}.json").write_text(json.dumps(record), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="No eligible consented studio captures"):
+        mine_studio_directory(tmp_path)
+    result = mine_studio_directory(tmp_path, locale="LIBRAS-BA", augmentations_per_train_sample=0)
+    assert len(result) == 6
+    assert result["signer_id"].nunique() == 5
+    assert result.groupby("signer_id")["split"].nunique().eq(1).all()
+    assert set(result["locale"]) == {"LIBRAS-BA"}
+
+
+def test_temporal_conv_onnx_retains_input_and_output_contract(tmp_path: Path) -> None:
+    model = TemporalConvSignClassifier()
+    assert model(torch.zeros(2, SEQUENCE_LENGTH, FEATURES_PER_FRAME)).shape == (2, len(MVP_CONCEPT_IDS))
+    assert export_verified_onnx(model, tmp_path / "conv.onnx") < 1e-4

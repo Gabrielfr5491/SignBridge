@@ -415,8 +415,13 @@ def mine_studio_directory(
     language: str = "LIBRAS",
     augmentations_per_train_sample: int = 2,
     seed: int = 42,
+    locale: str | None = None,
 ) -> pd.DataFrame:
-    """Ingests LGPD landmarks-only JSON captures produced by the /training studio (Etapa 7)."""
+    """Ingest only consented studio landmarks with an explicit signer and matching locale."""
+    language = language.strip().upper()
+    expected_locale = (locale or {"LIBRAS": "LIBRAS-BR", "ASL": "ASL-US"}[language]).strip().upper()
+    if expected_locale not in {"LIBRAS-BR", "LIBRAS-BA", "LIBRAS-SP", "ASL-US"} or not expected_locale.startswith(language + "-"):
+        raise ValueError("Studio locale must be a supported variant of the requested language.")
     rows: list[dict[str, object]] = []
     json_files = sorted(input_dir.rglob("*.json"))
     if not json_files:
@@ -424,11 +429,28 @@ def mine_studio_directory(
 
     for idx, json_path in enumerate(json_files):
         payload = json.loads(json_path.read_text(encoding="utf-8"))
-        concept_id = str(payload["conceptId"]).strip().upper()
-        if concept_id not in CONCEPT_TO_INDEX:
+        if not isinstance(payload, dict):
             continue
-        signer_id = str(payload.get("signerId", payload.get("participantId", f"studio_{idx:03d}")))
-        frames_raw = payload["frames"]
+        if (
+            payload.get("consentAccepted") is not True
+            or payload.get("landmarksOnly") is not True
+            or not isinstance(payload.get("consentVersion"), str)
+            or not payload["consentVersion"].strip()
+            or str(payload.get("locale", "")).strip().upper() != expected_locale
+        ):
+            continue
+        concept_id = str(payload.get("conceptId", "")).strip().upper()
+        raw_signer = payload.get("signerId") or payload.get("participantId")
+        frames_raw = payload.get("frames")
+        if (
+            concept_id not in CONCEPT_TO_INDEX
+            or not isinstance(raw_signer, str)
+            or not raw_signer.strip()
+            or not isinstance(frames_raw, list)
+            or len(frames_raw) < 2
+        ):
+            continue
+        signer_id = raw_signer.strip().casefold()
         seq_list: list[np.ndarray] = []
         for frame in frames_raw:
             pose = convert_mediapipe_to_gltf(np.asarray(frame["poseWorldLandmarks"], dtype=np.float32).reshape(-1, 3))
@@ -439,11 +461,14 @@ def mine_studio_directory(
             seq_list.append(normalize_anatomical_frame(pose, left_arr, right_arr))
 
         seq = resample_sequence(np.stack(seq_list, axis=0), SEQUENCE_LENGTH)
+        if not np.isfinite(seq).all():
+            continue
         rows.append(
             {
                 "sample_id": f"studio_{idx:05d}",
                 "signer_id": signer_id,
-                "language": language.strip().upper(),
+                "language": language,
+                "locale": expected_locale,
                 "concept_id": concept_id,
                 "class_index": CONCEPT_TO_INDEX[concept_id],
                 "is_augmented": False,
@@ -451,6 +476,8 @@ def mine_studio_directory(
             }
         )
 
+    if not rows:
+        raise ValueError(f"No eligible consented studio captures for {expected_locale}.")
     df = pd.DataFrame(rows)
     train_df, val_df, test_df = split_by_person(df, seed=seed)
     rng = np.random.default_rng(seed)
@@ -586,6 +613,7 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--mode", choices=("bootstrap-synthetic", "studio", "video"), required=True)
     parser.add_argument("--language", default="LIBRAS", choices=("LIBRAS", "ASL"))
     parser.add_argument("--input-dir", type=Path, default=None)
+    parser.add_argument("--studio-locale", help="Exact studio variant, e.g. LIBRAS-BA (default: language standard).")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--signers", type=int, default=12)
     parser.add_argument("--reps", type=int, default=6)
@@ -607,7 +635,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     elif args.mode == "studio":
         if args.input_dir is None:
             raise SystemExit("--input-dir is required for studio mode.")
-        df = mine_studio_directory(args.input_dir, args.language, args.augmentations, args.seed)
+        df = mine_studio_directory(args.input_dir, args.language, args.augmentations, args.seed, args.studio_locale)
     else:
         if args.input_dir is None:
             raise SystemExit("--input-dir is required for video mode.")

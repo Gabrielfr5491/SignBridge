@@ -53,6 +53,27 @@ class TemporalSignClassifier(nn.Module):
         return self.head(pooled)
 
 
+class TemporalConvSignClassifier(nn.Module):
+    """Experimental parallel temporal network with the existing ONNX input/output contract."""
+
+    def __init__(self, input_dim: int = FEATURES_PER_FRAME, num_classes: int = len(MVP_CONCEPT_IDS)) -> None:
+        super().__init__()
+        self.temporal = nn.Sequential(
+            nn.Conv1d(input_dim, 64, kernel_size=1),
+            nn.ReLU(),
+            nn.Conv1d(64, 64, kernel_size=5, padding=2),
+            nn.ReLU(),
+            nn.Conv1d(64, 64, kernel_size=5, dilation=2, padding=4),
+            nn.ReLU(),
+        )
+        self.head = nn.Linear(192, num_classes)
+
+    def forward(self, landmarks: torch.Tensor) -> torch.Tensor:
+        x = self.temporal(landmarks.transpose(1, 2))
+        direction = x[:, :, -1] - x[:, :, 0]
+        return self.head(torch.cat((x.mean(dim=2), x.amax(dim=2), direction), dim=1))
+
+
 class TinyTestSignClassifier(nn.Module):
     """Compact deterministic ONNX model matching [B, 30, 162] -> [B, 40] contract for CI tests."""
 
@@ -141,6 +162,8 @@ def train_and_export(
     learning_rate: float = 1.5e-3,
     seed: int = 42,
     tiny_fixture_output: Path | None = None,
+    architecture: str = "bigru",
+    dataset_source: str = "unknown",
 ) -> dict[str, object]:
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
@@ -160,7 +183,10 @@ def train_and_export(
         shuffle=True,
     )
 
-    model = TemporalSignClassifier(FEATURES_PER_FRAME, len(MVP_CONCEPT_IDS))
+    architectures = {"bigru": TemporalSignClassifier, "temporal-conv": TemporalConvSignClassifier}
+    if architecture not in architectures:
+        raise ValueError(f"Unknown architecture: {architecture}")
+    model = architectures[architecture](FEATURES_PER_FRAME, len(MVP_CONCEPT_IDS))
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
     criterion = nn.CrossEntropyLoss()
@@ -231,7 +257,10 @@ def train_and_export(
 
     metrics = {
         "language": str(df["language"].iloc[0]),
-        "datasetSource": "bootstrap-synthetic (pre-training studio placeholder until Etapa 7 /training & MINDS-Libras videos)",
+        "datasetSource": dataset_source,
+        "architecture": architecture,
+        "classesWithTrainSamples": int(train_df["class_index"].nunique()),
+        "classesWithTestSamples": int(test_df["class_index"].nunique()),
         "sequenceLength": SEQUENCE_LENGTH,
         "featuresPerFrame": FEATURES_PER_FRAME,
         "trainRows": int(len(train_df)),
@@ -271,11 +300,18 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--lr", type=float, default=1.5e-3)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--architecture", choices=("bigru", "temporal-conv"), default="bigru")
+    parser.add_argument("--dataset-source", default="unknown", help="Document the actual source of the dataset.")
+    parser.add_argument("--cpu-threads", type=int, default=None, help="Limit PyTorch CPU threads.")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.cpu_threads is not None:
+        if args.cpu_threads < 1:
+            raise SystemExit("--cpu-threads must be positive.")
+        torch.set_num_threads(args.cpu_threads)
     metrics = train_and_export(
         dataset_path=args.dataset,
         onnx_output=args.output,
@@ -286,6 +322,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         learning_rate=args.lr,
         seed=args.seed,
         tiny_fixture_output=args.tiny_fixture,
+        architecture=args.architecture,
+        dataset_source=args.dataset_source,
     )
     print(
         json.dumps(
