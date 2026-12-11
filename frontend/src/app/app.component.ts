@@ -25,7 +25,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
-  readonly title = signal('SignBridge 3D');
+  readonly title = signal('SignBridge');
   readonly activeRoute = signal<'landing' | 'translator' | 'training' | 'room'>(
     this.detectActiveRoute(),
   );

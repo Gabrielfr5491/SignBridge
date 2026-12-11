@@ -7,34 +7,49 @@
     <div class="sb-landing-hero">
       <div class="sb-hero-copy">
         <div class="sb-hero-kicker-row">
-          <span class="sb-eyebrow">SignBridge / Línguas de sinais</span>
+          <span class="sb-eyebrow">
+            SignBridge <span aria-hidden="true">/</span> Comunicação sem barreiras
+          </span>
           @if (isApiOffline()) {
             <span class="sb-offline-ready-pill" data-testid="landing-offline-badge">
               Exemplos disponíveis offline
             </span>
           }
         </div>
-        <h2 class="sb-hero-title">Libras na prática</h2>
+        <h2 class="sb-hero-title">Mais perto, em qualquer língua.</h2>
         <p class="sb-hero-lead">
-          Assista a uma frase ilustrada em Libras. Depois, abra o Tutor para comparar a posição da
-          mão com uma referência.
+          Explore Libras com demonstrações visuais e pratique no seu ritmo. Um espaço para aprender,
+          entender e se conectar.
+        </p>
+        <div class="sb-hero-shortcuts">
+          <button type="button" class="sb-btn sb-btn-primary" (click)="focusDemo()">
+            Explorar a demonstração <span aria-hidden="true">↓</span>
+          </button>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="landing-cta-translator"
+            (click)="openRoute('/translator')"
+          >
+            Abrir tradutor <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+        <p class="sb-hero-note">
+          Sem câmera para começar <span aria-hidden="true">·</span> Libras e ASL
         </p>
       </div>
-
-      <div class="sb-hero-shortcuts">
-        <button type="button" class="sb-btn sb-btn-primary" (click)="focusDemo()">
-          Experimentar a demo <span aria-hidden="true">↓</span>
-        </button>
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="landing-cta-translator"
-          (click)="openRoute('/translator')"
-        >
-          Abrir tradutor <span aria-hidden="true">↗</span>
-        </button>
-      </div>
-      <p class="sb-hero-note">A demo não precisa de câmera. O tradutor também oferece ASL.</p>
+      <figure class="sb-hero-image-wrap">
+        <img
+          class="sb-hero-image"
+          src="assets/signbridge-conversation.png"
+          alt="Duas pessoas conversam com atenção; uma delas usa língua de sinais."
+          fetchpriority="high"
+        />
+        <figcaption class="sb-hero-image-caption">
+          <span class="sb-hero-image-mark" aria-hidden="true">S</span>
+          <span>Aprender é também se aproximar.</span>
+        </figcaption>
+      </figure>
     </div>
 
     <article

@@ -15,14 +15,18 @@
 }
 
 .sb-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px var(--sb-space-md);
-  padding: 10px max(var(--sb-space-lg), calc((100vw - 1264px) / 2));
-  background-color: var(--sb-bg-canvas);
+  padding: 12px max(var(--sb-space-lg), calc((100vw - 1264px) / 2));
   border-bottom: 1px solid var(--sb-border-subtle);
+  background-color: rgb(255 255 255 / 94%);
+  backdrop-filter: blur(16px);
 }
 
 .sb-brand {

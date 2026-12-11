@@ -15,8 +15,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.title()).toBe('SignBridge 3D');
-    expect(compiled.querySelector('h1')?.textContent).toContain('SignBridge 3D');
+    expect(fixture.componentInstance.title()).toBe('SignBridge');
+    expect(compiled.querySelector('h1')?.textContent).toContain('SignBridge');
     expect(compiled.querySelector('.sb-subtitle')?.textContent?.trim()).toBe(
       'Estúdio de tradução em Libras e ASL',
     );
