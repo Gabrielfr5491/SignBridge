@@ -125,3 +125,26 @@ use o resultado de sinais isolados como medida de conversação.
       --shared-labels "$base/expanded-12.labels.json" \
       --model "guardado12=$raiz/minds-kinect-expand12-reject/expanded-12.onnx" \
       --model "expandido=$novo/expanded-16.onnx"
+
+### Resultado da rodada e comparação com peso por classe
+
+No experimento adicional, só mudou a função de perda: cada classe
+observada passou a ter peso inverso à frequência nas janelas de treino
+(`train_and_export(..., balance_classes=True)`). Mantivemos as mesmas
+32 épocas, lote 32, semente, oclusão, rejeição de pose e divisões. Os
+checkpoints continuaram a ser escolhidos pela validação, não pelo teste.
+
+| Teste com três pessoas reservadas | 16, original | 16, peso por classe |
+| --- | ---: | ---: |
+| Primeiro palpite correto, 48 clipes | 33 | 31 |
+| Erros aceitos no limiar 0,55, 48 clipes | 13 | 16 |
+| Primeiro palpite correto, só os 36 clipes das classes anteriores | 24 | 22 |
+| Pose estática sem mãos acima do limiar, 48 simulações | 0 | 0 |
+| Quadro de sinal congelado acima do limiar, 48 simulações | 36 | 36 |
+
+Nos dois candidatos: Acontecer 3/3, Esquina 2/3, Filho 1/3, Sapo 3/3.
+O candidato de 12 sinais com rejeição acertou 24/36 e aceitou seis
+erros no recorte compartilhado, contra 11 do candidato de 16 original.
+Assim, nenhum foi promovido: ampliar o vocabulário manteve os acertos
+no recorte antigo, mas aumentou as respostas erradas aceitas. Esses
+resultados não medem webcam real ou tradução contínua.

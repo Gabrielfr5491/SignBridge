@@ -164,6 +164,17 @@ def uniform_negative_loss(logits: torch.Tensor) -> torch.Tensor:
     return -torch.log_softmax(logits, dim=-1).mean()
 
 
+def inverse_frequency_weights(labels: np.ndarray, num_classes: int) -> torch.Tensor:
+    """Equalize total training influence per observed sign, not per recording."""
+    counts = np.bincount(labels, minlength=num_classes)
+    if counts.size != num_classes or counts.sum() == 0:
+        raise ValueError("Class weights require at least one valid training label.")
+    observed = counts > 0
+    weights = np.zeros(num_classes, dtype=np.float32)
+    weights[observed] = len(labels) / (observed.sum() * counts[observed])
+    return torch.from_numpy(weights)
+
+
 def train_and_export(
     dataset_path: Path,
     onnx_output: Path,
@@ -179,6 +190,7 @@ def train_and_export(
     train_occlusion: bool = False,
     experimental_vocabulary: tuple[str, ...] | None = None,
     train_pose_rejection: bool = False,
+    balance_classes: bool = False,
 ) -> dict[str, object]:
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
@@ -211,7 +223,8 @@ def train_and_export(
     model = architectures[architecture](FEATURES_PER_FRAME, len(vocabulary))
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
-    criterion = nn.CrossEntropyLoss()
+    weights = inverse_frequency_weights(y_train, len(vocabulary)) if balance_classes else None
+    criterion = nn.CrossEntropyLoss(weight=weights)
 
     best_val_acc = -1.0
     best_state = {k: v.detach().clone() for k, v in model.state_dict().items()}
@@ -299,6 +312,7 @@ def train_and_export(
         "architecture": architecture,
         "trainOcclusion": train_occlusion,
         "trainPoseRejection": train_pose_rejection,
+        "balanceClasses": balance_classes,
         "checkpointValidationScore": round(best_val_score, 4),
         "classesWithTrainSamples": int(train_df["class_index"].nunique()),
         "classesWithTestSamples": int(test_df["class_index"].nunique()),

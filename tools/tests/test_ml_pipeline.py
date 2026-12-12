@@ -148,3 +148,11 @@ def test_temporal_conv_onnx_retains_input_and_output_contract(tmp_path: Path) ->
     model = TemporalConvSignClassifier()
     assert model(torch.zeros(2, SEQUENCE_LENGTH, FEATURES_PER_FRAME)).shape == (2, len(MVP_CONCEPT_IDS))
     assert export_verified_onnx(model, tmp_path / "conv.onnx") < 1e-4
+
+
+def test_inverse_frequency_weights_use_only_observed_training_labels():
+    from train_export_onnx import inverse_frequency_weights
+
+    weights = inverse_frequency_weights(np.array([0, 0, 0, 1, 2, 2]), num_classes=4)
+    torch.testing.assert_close(weights, torch.tensor([2. / 3., 2., 1., 0.]))
+    torch.testing.assert_close(weights[:3] * torch.tensor([3., 1., 2.]), torch.full((3,), 2.))
