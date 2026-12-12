@@ -106,8 +106,7 @@ test('Tutor mantém as etapas legíveis a 320 px e permite iniciar a prática pe
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR');
 
-  const titles = await page.locator('.sb-tutor-phase h2').allTextContents();
-  expect(titles).toEqual([
+  await expect(page.locator('.sb-tutor-phase h2')).toHaveText([
     'Observe a demonstração',
     'Experimente a postura',
     'Acompanhe seu progresso',
