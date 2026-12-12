@@ -104,7 +104,10 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
 
     await page.getByTestId('mode-sign-to-text').click();
-    await expect(page.getByText('O áudio só é solicitado', { exact: false })).toBeVisible();
+    await expect(page.getByTestId('via1-speak-confirmed-btn')).toHaveText(
+      'Confirmar e falar em voz',
+    );
+    await expect(page.getByTestId('via1-speak-confirmed-btn')).toBeDisabled();
 
     // Estados explícitos quando a câmera não deve afirmar tradução completa
     await page.getByTestId('via1-camera-states-summary').click();
@@ -118,6 +121,7 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await expect(page.getByTestId('via1-recognition-state')).toHaveText('Resultado parcial');
 
     // Corrigir rascunho ("Quero água." -> "Não quero água.") antes de confirmar
+    await page.getByTestId('via1-examples-drawer').locator('summary').click();
     await page.getByTestId('via1-demo-want-water').click();
     await expect(page.getByTestId('via1-refined-sentence')).toContainText('Eu quero água.', {
       timeout: 15_000,
