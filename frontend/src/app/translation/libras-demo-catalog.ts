@@ -78,7 +78,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     phrase: 'Olá, onde fica o banheiro?',
     videoUrl: 'assets/videos/libras/ola-onde-fica-o-banheiro.webm',
     vttUrl: 'assets/videos/libras/ola-onde-fica-o-banheiro.vtt',
-    posterUrl: 'assets/videos/libras/poster-banheiro.svg',
+    posterUrl: 'assets/videos/libras/poster-ola-onde-fica-o-banheiro.jpg',
     glossSummary: 'OLÁ BANHEIRO ONDE?',
     featuredTutorConceptId: 'GREETING_HELLO',
     items: [
@@ -93,7 +93,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     phrase: 'Sou aluno e preciso de ajuda na aula',
     videoUrl: 'assets/videos/libras/preciso-de-ajuda-na-aula.webm',
     vttUrl: 'assets/videos/libras/preciso-de-ajuda-na-aula.vtt',
-    posterUrl: 'assets/videos/libras/poster-generico.svg',
+    posterUrl: 'assets/videos/libras/poster-preciso-de-ajuda-na-aula.jpg',
     glossSummary: 'ALUNO PRECISAR AJUDAR',
     featuredTutorConceptId: 'VERB_HELP',
     items: [
@@ -111,7 +111,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     phrase: 'Quero água, por favor',
     videoUrl: 'assets/videos/libras/quero-agua-por-favor.webm',
     vttUrl: 'assets/videos/libras/quero-agua-por-favor.vtt',
-    posterUrl: 'assets/videos/libras/poster-generico.svg',
+    posterUrl: 'assets/videos/libras/poster-quero-agua-por-favor.jpg',
     glossSummary: 'QUERER ÁGUA POR_FAVOR',
     featuredTutorConceptId: 'NOUN_WATER',
     items: [
@@ -127,7 +127,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     phrase: 'Não quero água',
     videoUrl: 'assets/videos/libras/nao-quero-agua.webm',
     vttUrl: 'assets/videos/libras/nao-quero-agua.vtt',
-    posterUrl: 'assets/videos/libras/poster-generico.svg',
+    posterUrl: 'assets/videos/libras/poster-nao-quero-agua.jpg',
     glossSummary: 'NÃO QUERER ÁGUA',
     featuredTutorConceptId: 'VERB_WANT',
     items: [
@@ -146,7 +146,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     phrase: 'Eu te ajudo',
     videoUrl: 'assets/videos/libras/eu-te-ajudo.webm',
     vttUrl: 'assets/videos/libras/eu-te-ajudo.vtt',
-    posterUrl: 'assets/videos/libras/poster-generico.svg',
+    posterUrl: 'assets/videos/libras/poster-eu-te-ajudo.jpg',
     glossSummary: 'AJUDAR (Eu → Você)',
     featuredTutorConceptId: 'VERB_HELP',
     items: [

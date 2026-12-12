@@ -13,9 +13,9 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${frontendUrl}/translator?webgl=0&api=${encodeURIComponent(apiUrl)}`);
 
-    // Marca, abas simples e renomeação para "Avatar de sinais" (sem "Intérprete 3D")
-    await expect(page.locator('svg.sb-brand-svg')).toBeVisible();
-    await expect(page.locator('body')).toContainText('Avatar de sinais');
+    // Marca e título do palco sem confundir o avatar com um intérprete.
+    await expect(page.locator('img.sb-brand-svg')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Palco de sinais' })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Intérprete 3D');
 
     await expect(page.getByTestId('avatar-stage-state')).toHaveText('Avatar 3D indisponível', {
@@ -132,6 +132,7 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await expect(page.getByTestId('room-lobby-preview')).toBeVisible();
 
     await page.getByTestId('room-name-input').fill('Dra. Ana');
+    await page.getByTestId('room-id-input').fill('produto-' + Date.now());
     await page.getByTestId('room-join-btn').click();
     await expect(page.getByTestId('room-subtitle')).toBeVisible({ timeout: 15_000 });
 

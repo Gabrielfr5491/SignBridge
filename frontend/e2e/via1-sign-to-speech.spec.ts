@@ -40,22 +40,24 @@ test.describe('Via 1: Sinais para Texto e Voz', () => {
     await expect(page.getByTestId('via1-refined-sentence')).toHaveText('Eu te ajudo.', {
       timeout: 10_000,
     });
-    await expect(page.locator('[role="status"]')).toContainText('Eu te ajudo.');
+    await expect(page.getByTestId('via1-draft-input')).toHaveValue('Eu te ajudo.');
 
     await page.getByTestId('via1-demo-help-2s1s').click();
     await expect(page.getByTestId('via1-directional-vector')).toHaveText('2S_TO_1S');
     await expect(page.getByTestId('via1-refined-sentence')).toHaveText('Você me ajuda.', {
       timeout: 10_000,
     });
-    await expect(page.locator('[role="status"]')).toContainText('Você me ajuda.');
+    await expect(page.getByTestId('via1-draft-input')).toHaveValue('Você me ajuda.');
 
     await page.getByTestId('via1-target-lang').selectOption('en-US');
     await page.getByTestId('via1-demo-help-1s2s').click();
     await expect(page.getByTestId('via1-refined-sentence')).toHaveText('I help you.', {
       timeout: 10_000,
     });
-    await expect(page.locator('[role="status"]')).toContainText('I help you.');
+    await expect(page.getByTestId('via1-draft-input')).toHaveValue('I help you.');
 
+    await page.getByTestId('via1-confirm-btn').click();
+    await expect(page.getByTestId('via1-confirmed-list')).toContainText('I help you.');
     expect(pageErrors).toEqual([]);
   });
 });

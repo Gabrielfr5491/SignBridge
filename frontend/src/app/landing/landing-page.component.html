@@ -14,7 +14,7 @@
             </span>
           }
         </div>
-        <h2 class="sb-hero-title">Libras na prática</h2>
+        <h1 class="sb-hero-title">Libras na prática</h1>
         <p class="sb-hero-lead">
           Veja um exemplo ilustrado de Libras e pratique no Tutor a posição da mão de um dos sinais
           da frase.
@@ -22,6 +22,16 @@
       </div>
 
       <div class="sb-hero-shortcuts">
+        @if (!isVideoPlayingVisible()) {
+          <button
+            type="button"
+            class="sb-btn sb-btn-primary"
+            data-testid="landing-play-video-btn"
+            (click)="playDemoVideo()"
+          >
+            Ver frase em Libras
+          </button>
+        }
         <button
           type="button"
           class="sb-outline-btn"
@@ -135,41 +145,15 @@
           </div>
         } @else {
           <div class="sb-landing-thumb-wrap" data-testid="landing-video-thumbnail">
-            <div class="sb-hand-preview">
-              <span class="sb-hand-label">Tutor / posição da mão</span>
-              <svg class="sb-hand-diagram" viewBox="0 0 360 210" aria-hidden="true">
-                <g class="sb-hand-guide" fill="none">
-                  <path d="M22 42V22h20m276 0h20v20m0 126v20h-20m-276 0H22v-20" />
-                  <circle cx="180" cy="105" r="75" stroke-dasharray="2 6" />
-                  <path d="M180 12v186M55 105h250" />
-                </g>
-                @for (segment of handPreviewConnections; track $index) {
-                  <line
-                    class="sb-hand-bone"
-                    [attr.x1]="handPreviewPoints()[segment[0]].x"
-                    [attr.y1]="handPreviewPoints()[segment[0]].y"
-                    [attr.x2]="handPreviewPoints()[segment[1]].x"
-                    [attr.y2]="handPreviewPoints()[segment[1]].y"
-                  />
-                }
-                @for (point of handPreviewPoints(); track $index) {
-                  <circle class="sb-hand-joint" [attr.cx]="point.x" [attr.cy]="point.y" r="3.25" />
-                }
-              </svg>
-              <span class="sb-hand-name" data-testid="landing-hand-preview">{{
-                demoLesson().title
-              }}</span>
-            </div>
+            <img
+              class="sb-landing-poster"
+              [src]="activeDemo().posterUrl"
+              alt=""
+              width="640"
+              height="400"
+            />
             <div class="sb-landing-thumb-bar">
               <p class="sb-thumb-phrase">“{{ activeDemo().phrase }}”</p>
-              <button
-                type="button"
-                class="sb-btn sb-btn-primary"
-                data-testid="landing-play-video-btn"
-                (click)="playDemoVideo()"
-              >
-                Reproduzir exemplo
-              </button>
             </div>
           </div>
         }
@@ -196,6 +180,31 @@
     </article>
 
     <article #landingTutorSection class="sb-card sb-step-card" data-testid="landing-step-tutor">
+      <div class="sb-hand-preview">
+        <span class="sb-hand-label">Tutor / posição da mão</span>
+        <svg class="sb-hand-diagram" viewBox="0 0 360 210" aria-hidden="true">
+          <g class="sb-hand-guide" fill="none">
+            <path d="M22 42V22h20m276 0h20v20m0 126v20h-20m-276 0H22v-20" />
+            <circle cx="180" cy="105" r="75" stroke-dasharray="2 6" />
+            <path d="M180 12v186M55 105h250" />
+          </g>
+          @for (segment of handPreviewConnections; track $index) {
+            <line
+              class="sb-hand-bone"
+              [attr.x1]="handPreviewPoints()[segment[0]].x"
+              [attr.y1]="handPreviewPoints()[segment[0]].y"
+              [attr.x2]="handPreviewPoints()[segment[1]].x"
+              [attr.y2]="handPreviewPoints()[segment[1]].y"
+            />
+          }
+          @for (point of handPreviewPoints(); track $index) {
+            <circle class="sb-hand-joint" [attr.cx]="point.x" [attr.cy]="point.y" r="3.25" />
+          }
+        </svg>
+        <span class="sb-hand-name" data-testid="landing-hand-preview">{{
+          demoLesson().title
+        }}</span>
+      </div>
       <div class="sb-tutor-brief">
         <div class="sb-step-header">
           <span class="sb-step-badge">02 / Tutor</span>

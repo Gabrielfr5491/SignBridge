@@ -142,7 +142,7 @@ async function auditRouteSemanticsAndContrast(page: Page): Promise<SemanticAudit
       mainCount: document.querySelectorAll('main#main-content').length,
       h1Count: document.querySelectorAll('h1').length,
       hasSkipLink: document.querySelector('a.skip-link[href="#main-content"]') !== null,
-      hasActiveAriaCurrent: document.querySelector('nav button[aria-current="page"]') !== null,
+      hasActiveAriaCurrent: document.querySelector('nav a[aria-current="page"]') !== null,
       duplicateIds,
       unlabeledControls,
       contrastViolations,
@@ -169,12 +169,12 @@ test.describe('Etapa 9: Qualidade, Desempenho em Dois Dispositivos e Auditoria W
       await expect(page.locator('main#main-content')).toBeVisible({ timeout: 15_000 });
       if (route === '/') {
         await expect(page.getByTestId('landing-demo-journey')).toBeVisible({ timeout: 15_000 });
-      } else {
-        await expect(page.locator('[data-testid="avatar-ready"]')).toHaveAttribute(
-          'data-ready',
-          'true',
-          { timeout: 15_000 },
-        );
+      } else if (route === '/translator') {
+        await expect(page.getByTestId('avatar-ready')).toHaveAttribute('data-ready', 'true');
+      } else if (route === '/training') {
+        await expect(page.getByTestId('tutor-show-correction-btn')).toBeVisible();
+      } else if (route === '/room') {
+        await expect(page.getByTestId('room-lobby-preview')).toBeVisible();
       }
 
       const axeResults = await new AxeBuilder({ page })

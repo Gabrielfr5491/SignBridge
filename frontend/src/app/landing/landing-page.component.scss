@@ -338,3 +338,17 @@
     white-space: normal;
   }
 }
+
+.sb-landing-poster {
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 10;
+  block-size: auto;
+  object-fit: contain;
+  background-color: var(--sb-surface, #232830);
+}
+
+.sb-step-card > .sb-hand-preview {
+  max-inline-size: 20rem;
+  margin-block-end: 1rem;
+}

@@ -20,6 +20,7 @@ test('home, translator, practice and room fit narrow screens without API or came
       await page.goto(url(path));
       const main = page.locator('main');
       await expect(main).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       const sizes = await page.evaluate(() => ({
         actual: document.documentElement.scrollWidth,
         screen: document.documentElement.clientWidth,

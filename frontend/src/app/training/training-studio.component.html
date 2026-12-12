@@ -1,7 +1,7 @@
 <main id="main-content" class="sb-studio-shell">
   <div class="sb-studio-top">
     <div>
-      <h2 class="sb-studio-heading">Tutor de sinais</h2>
+      <h1 class="sb-studio-heading">Tutor de sinais</h1>
       <p class="sb-studio-lead">
         Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional.
       </p>
@@ -498,10 +498,16 @@
             </p>
           } @else {
             <video
+              #tutorVideo
               controls
               playsinline
               preload="none"
-              (error)="videoFailed.set(true)"
+              [loop]="tutorVideoLoop()"
+              (loadedmetadata)="updateTutorSeekability(tutorVideo)"
+              (progress)="updateTutorSeekability(tutorVideo)"
+              (loadeddata)="updateTutorSeekability(tutorVideo)"
+              (emptied)="tutorMediaReady.set(false)"
+              (error)="videoFailed.set(true); tutorMediaReady.set(false)"
               class="sb-lesson-video"
               [src]="lesson.videoUrl"
               [attr.aria-label]="'Demonstração do piloto: ' + lesson.title"
@@ -514,6 +520,60 @@
                 default
               />
             </video>
+            <div
+              class="sb-tutor-video-controls"
+              role="group"
+              aria-label="Rever detalhes do movimento"
+            >
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="!tutorMediaReady()"
+                (click)="jumpTutorVideo(tutorVideo, 'start')"
+              >
+                Início
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="!tutorMediaReady()"
+                (click)="jumpTutorVideo(tutorVideo, 'middle')"
+              >
+                Meio
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="!tutorMediaReady()"
+                (click)="jumpTutorVideo(tutorVideo, 'end')"
+              >
+                Fim
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="!tutorMediaReady()"
+                (click)="stepTutorVideo(tutorVideo, -0.1)"
+              >
+                Voltar 0,1 s
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="!tutorMediaReady()"
+                (click)="stepTutorVideo(tutorVideo, 0.1)"
+              >
+                Avançar 0,1 s
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [attr.aria-pressed]="tutorVideoLoop()"
+                (click)="tutorVideoLoop.set(!tutorVideoLoop())"
+              >
+                Repetir em ciclo
+              </button>
+            </div>
           }
           <p class="sb-privacy-notice">
             Demonstração em vídeo do piloto, com legendas.

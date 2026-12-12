@@ -47,7 +47,7 @@ export class LandingPageComponent {
   readonly demoPhrases = AVAILABLE_VIDEO_DEMO_PHRASES;
   readonly reviewedLessons = TUTOR_REVIEWED_LESSONS;
 
-  readonly selectedPhrase = signal<string>(FEATURED_DEMO_PHRASE);
+  readonly selectedPhrase = signal<string>(this.restoreDemoPhrase());
   readonly isVideoPlayingVisible = signal(false);
   readonly hasDemoVideoError = signal(false);
   readonly demoPlaying = signal(false);
@@ -60,7 +60,7 @@ export class LandingPageComponent {
       findLocalLibrasDemo(FEATURED_DEMO_PHRASE, 'LIBRAS-BR')!,
   );
 
-  readonly selectedConceptId = signal<string>('GREETING_HELLO');
+  readonly selectedConceptId = signal<string>(this.activeDemo().featuredTutorConceptId);
   readonly activeLesson = computed(
     () => findTutorLesson(this.selectedConceptId()) ?? TUTOR_REVIEWED_LESSONS[0],
   );
@@ -104,8 +104,23 @@ export class LandingPageComponent {
   readonly tutorLatencyMs = signal<number>(0);
   readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
 
+  private restoreDemoPhrase(): string {
+    try {
+      const saved = sessionStorage.getItem('signbridge:home-example');
+      if (saved && AVAILABLE_VIDEO_DEMO_PHRASES.includes(saved)) return saved;
+    } catch {
+      /* storage is optional */
+    }
+    return FEATURED_DEMO_PHRASE;
+  }
+
   selectDemoPhrase(phrase: string): void {
     this.selectedPhrase.set(phrase);
+    try {
+      sessionStorage.setItem('signbridge:home-example', phrase);
+    } catch {
+      /* storage is optional */
+    }
     const demo = findLocalLibrasDemo(phrase, 'LIBRAS-BR');
     if (demo) {
       this.selectedConceptId.set(demo.featuredTutorConceptId);
@@ -135,7 +150,7 @@ export class LandingPageComponent {
       video.currentTime = 0;
     }
     this.applyPlaybackOptions(video);
-    if (moveFocus) video.focus({ preventScroll: true });
+    if (moveFocus) video.focus();
     void video.play().catch(() => {
       // A rejected autoplay attempt is not a file error; leave manual controls usable.
       if (video.error) this.onDemoVideoError();

@@ -136,6 +136,27 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly deleteCandidate = signal<string | null>(null);
   readonly isDeleting = signal(false);
   readonly videoFailed = signal(false);
+  readonly tutorMediaReady = signal(false);
+  readonly tutorVideoLoop = signal(false);
+
+  updateTutorSeekability(video: HTMLVideoElement): void {
+    this.tutorMediaReady.set(
+      Number.isFinite(video.duration) && video.seekable.length > 0 && video.seekable.end(0) > 0,
+    );
+  }
+
+  jumpTutorVideo(video: HTMLVideoElement, point: 'start' | 'middle' | 'end'): void {
+    if (!this.tutorMediaReady() || !Number.isFinite(video.duration)) return;
+    video.pause();
+    const end = Math.max(0, video.duration - 0.05);
+    video.currentTime = point === 'start' ? 0 : point === 'middle' ? end / 2 : end;
+  }
+
+  stepTutorVideo(video: HTMLVideoElement, deltaSeconds: number): void {
+    if (!this.tutorMediaReady() || !Number.isFinite(video.duration)) return;
+    video.pause();
+    video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + deltaSeconds));
+  }
   readonly selectedConceptInSearch = computed(() =>
     this.filteredConcepts().some((item) => item.conceptId === this.selectedConceptId()),
   );
@@ -257,6 +278,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   selectLesson(conceptId: string): void {
     this.selectedConceptId.set(conceptId);
     this.videoFailed.set(false);
+    this.tutorMediaReady.set(false);
+    this.tutorVideoLoop.set(false);
     this.resetAttempt();
     this.applyLocalTutorReference();
   }
@@ -526,6 +549,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.stopCamera();
     this.tutorLocale.set((event.target as HTMLSelectElement).value);
     this.videoFailed.set(false);
+    this.tutorMediaReady.set(false);
+    this.tutorVideoLoop.set(false);
     this.tutorSearch.set('');
     this.resetAttempt();
     this.applyLocalTutorReference();

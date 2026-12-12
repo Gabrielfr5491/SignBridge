@@ -80,3 +80,21 @@ test('contribuição fica separada, sem captura fictícia e com exclusão confir
   await expect(page.getByTestId('training-delete-status')).toContainText('removeu 0');
   expect(deleteCount).toBe(1);
 });
+
+test('Tutor lets learners pause and revisit the example in small steps', async ({ page }) => {
+  await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR&webgl=0');
+  const video = page.locator('.sb-lesson-video');
+  const forward = page.getByRole('button', { name: 'Avançar 0,1 s' });
+  await expect(forward).toBeDisabled();
+  await video.evaluate((node: HTMLVideoElement) => node.load());
+  await expect(forward).toBeEnabled();
+  await page.getByRole('button', { name: 'Meio', exact: true }).click();
+  const middle = await video.evaluate((node: HTMLVideoElement) => node.currentTime);
+  expect(middle).toBeGreaterThan(0);
+  await forward.click();
+  await expect
+    .poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
+    .toBeGreaterThan(middle);
+  await page.getByRole('button', { name: 'Repetir em ciclo' }).click();
+  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.loop)).toBe(true);
+});

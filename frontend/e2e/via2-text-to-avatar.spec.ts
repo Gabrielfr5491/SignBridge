@@ -32,7 +32,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     // Formulário, avatar e legenda devem estar visíveis juntos acima da dobra no desktop
     const inputBox = await page.getByTestId('via2-text-input').boundingBox();
     const avatarBox = await page.getByTestId('avatar-ready').boundingBox();
-    const captionBox = await page.locator('[role="status"]').boundingBox();
+    const captionBox = await page.locator('.sb-captions [role="status"]').boundingBox();
     expect(inputBox).not.toBeNull();
     expect(avatarBox).not.toBeNull();
     expect(captionBox).not.toBeNull();

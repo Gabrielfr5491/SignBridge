@@ -221,7 +221,9 @@
       <div class="sb-call-bar-info">
         <div>
           <div class="sb-title-row">
-            <h1 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h1>
+            @if (hasEntered()) {
+              <h1 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h1>
+            }
             <span class="sb-beta-tag">Beta</span>
           </div>
           <p class="sb-section-hint" role="status">

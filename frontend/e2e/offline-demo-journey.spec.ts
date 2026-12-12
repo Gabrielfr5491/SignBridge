@@ -28,7 +28,8 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
 
     // Etapa 2 & 3: selecionar sinal e ver correção simulada localmente
     await page.getByTestId('landing-select-sign-btn').click();
-    await page.getByTestId('landing-show-correction-btn').click();
+    await expect(page).toHaveURL(/\/training\?[^#]*concept=GREETING_HELLO/);
+    await page.getByTestId('tutor-show-correction-btn').click();
     await expect(page.getByTestId('tutor-overall-band')).toHaveText('Red');
     await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
     await expect(page.locator('body')).not.toContainText('Failed to fetch');
@@ -111,18 +112,20 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible();
-    await page.getByRole('button', { name: 'Experimentar a demo' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('landing-step-video')).toBeFocused();
     await expect(page.locator('.sb-hand-joint')).toHaveCount(21);
     await page.getByTestId('landing-phrase-1').click();
     await expect(page.getByTestId('landing-hand-preview')).toHaveText('ÁGUA');
+    await expect(page.getByTestId('landing-video-thumbnail').locator('img')).toHaveAttribute(
+      'src',
+      /poster-quero-agua-por-favor\.jpg$/,
+    );
     await page.getByTestId('landing-phrase-0').click();
     await expect(page.getByTestId('landing-hand-preview')).toHaveText('OLÁ');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
-    await page.getByTestId('landing-play-video-btn').click();
+    await page.getByTestId('landing-play-video-btn').focus();
+    await page.keyboard.press('Enter');
     const error = page.getByTestId('landing-video-error');
     await expect(error).toContainText('Não foi possível carregar o vídeo');
 
@@ -135,7 +138,8 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
       .toBeGreaterThan(0.1);
 
     await page.getByTestId('landing-select-sign-btn').click();
-    await page.getByTestId('landing-show-correction-btn').click();
+    await expect(page).toHaveURL(/\/training\?[^#]*concept=GREETING_HELLO/);
+    await page.getByTestId('tutor-show-correction-btn').click();
     await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
