@@ -231,3 +231,30 @@ Nenhum modelo foi atualizado em produção.
 
     PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_camera_conditions.py \
       --output tools/data/experiments/minds-camera-conditions
+
+### Treino voltado a oscilações nas coordenadas das mãos
+
+Com o conjunto de ritmo congelado, comparamos dois candidatos de 32
+épocas e lote 32. O primeiro deslocou suavemente os 21 pontos da mão
+juntos em parte do treino, sem mudar o formato dos dedos ou restaurar
+mãos ausentes (`train_hand_drift=True`). O segundo limitou a oclusão de
+treino a 6–12 quadros de uma só mão, sem acrescentar deriva
+(`train_short_hand_gaps=True`). Ambos mantiveram a rejeição de janelas
+sem as mãos, a divisão por pessoa e a validação anteriores.
+
+| Primeiro palpite, mesmos 48 clipes | Referência de ritmo | Deriva no treino | Só perdas breves no treino |
+| --- | ---: | ---: | ---: |
+| Sem alteração | 38 | 35 | 40 |
+| Deriva simulada nas coordenadas | 36 | 34 | 39 |
+| Perda breve de uma mão | 36 | 34 | 35 |
+| Perda longa de uma mão | 37 | 34 | 30 |
+| Perda breve e deriva juntas | 36 | 33 | 36 |
+
+No cenário de deriva, o candidato de perdas breves reduziu erros aceitos
+a 0,55 de 12 para 8. Nos seis clipes reservados adicionais, os primeiros
+palpites foram 2, 3 e 3, respectivamente. Em perda longa, esse candidato
+acertou menos e recusou mais. Isso não é treino do detector de mãos:
+testamos o classificador de sinais sobre coordenadas artificialmente
+alteradas, não webcam ao vivo. Não promovemos nenhum modelo.
+
+    PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_hand_drift.py

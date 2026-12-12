@@ -58,3 +58,31 @@ def test_uniform_negative_loss_penalizes_confident_predictions():
     assert uniform_negative_loss(torch.tensor([[0., 0., 0.]])) < uniform_negative_loss(
         torch.tensor([[12., 0., -12.]])
     )
+
+
+def test_hand_drift_changes_tracking_without_distorting_fingers_or_restoring_missing_points():
+    from landmark_occlusion import drift_hands
+
+    raw = np.random.default_rng(31).normal(size=(2, 30, 162)).astype(np.float32)
+    raw[:, 3:10, 36:99] = 0
+    initial = raw.copy()
+    altered = drift_hands(raw, np.random.default_rng(12), 0.055)
+    np.testing.assert_array_equal(raw, initial)
+    np.testing.assert_array_equal(altered[..., :36], raw[..., :36])
+    np.testing.assert_array_equal(altered[:, 3:10, 36:99], 0)
+    assert np.any(altered[..., 99:] != raw[..., 99:])
+    for hand in HAND_SLICES:
+        points = raw[..., hand].reshape(2, 30, 21, 3)
+        new_points = altered[..., hand].reshape(2, 30, 21, 3)
+        np.testing.assert_allclose(points - points[..., :1, :], new_points - new_points[..., :1, :],
+                                   atol=1e-6, rtol=1e-6)
+
+
+def test_short_gap_training_never_hides_both_hands_or_a_whole_hand_window():
+    source = np.ones((128, 30, 162), dtype=np.float32)
+    modified = mix_training_occlusion(source, np.random.default_rng(31), short_gaps_only=True)
+    holes = np.stack([(modified[..., h] == 0).all(axis=-1).sum(axis=-1) for h in HAND_SLICES], axis=1)
+    assert (holes > 0).any()
+    assert (holes.sum(axis=-1) == 0).any()
+    assert (holes > 0).sum(axis=-1).max() == 1
+    assert holes.max() <= 12

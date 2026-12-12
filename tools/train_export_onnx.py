@@ -17,7 +17,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from torch.utils.data import DataLoader, TensorDataset
 
 from dataset_miner import FEATURES_PER_FRAME, POSE_UPPER_COUNT, SEQUENCE_LENGTH
-from landmark_occlusion import SCENARIOS, mask_hands, mix_training_occlusion
+from landmark_occlusion import SCENARIOS, drift_hands, mask_hands, mix_training_occlusion
 from mvp_catalog import MVP_CONCEPT_IDS
 
 
@@ -191,7 +191,11 @@ def train_and_export(
     experimental_vocabulary: tuple[str, ...] | None = None,
     train_pose_rejection: bool = False,
     balance_classes: bool = False,
+    train_hand_drift: bool = False,
+    train_short_hand_gaps: bool = False,
 ) -> dict[str, object]:
+    if train_short_hand_gaps and not train_occlusion:
+        raise ValueError("Short hand gaps require occlusion training.")
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
     vocabulary = MVP_CONCEPT_IDS if experimental_vocabulary is None else experimental_vocabulary
@@ -232,6 +236,7 @@ def train_and_export(
     x_val_t = torch.from_numpy(x_val)
     train_rng = np.random.default_rng(seed + 1)
     val_rng = np.random.default_rng(seed + 2)
+    drift_rng = np.random.default_rng(seed + 3) if train_hand_drift else None
     val_occluded = [
         torch.from_numpy(mask_hands(x_val, val_rng, scenario)) for scenario in SCENARIOS
     ] if train_occlusion else []
@@ -242,7 +247,14 @@ def train_and_export(
             optimizer.zero_grad(set_to_none=True)
             body_only = pose_only_windows(xb) if train_pose_rejection else None
             if train_occlusion:
-                xb = torch.from_numpy(mix_training_occlusion(xb.numpy(), train_rng))
+                xb = torch.from_numpy(mix_training_occlusion(xb.numpy(), train_rng, short_gaps_only=train_short_hand_gaps))
+            if drift_rng is not None:
+                batch = xb.numpy()
+                selected = drift_rng.random(len(batch)) < 0.50
+                if np.any(selected):
+                    batch = batch.copy()
+                    batch[selected] = drift_hands(batch[selected], drift_rng, magnitude=0.055)
+                    xb = torch.from_numpy(batch)
             logits = model(xb)
             loss = criterion(logits, yb)
             if body_only is not None:
@@ -313,6 +325,8 @@ def train_and_export(
         "trainOcclusion": train_occlusion,
         "trainPoseRejection": train_pose_rejection,
         "balanceClasses": balance_classes,
+        "trainHandDrift": train_hand_drift,
+        "trainShortHandGaps": train_short_hand_gaps,
         "checkpointValidationScore": round(best_val_score, 4),
         "classesWithTrainSamples": int(train_df["class_index"].nunique()),
         "classesWithTestSamples": int(test_df["class_index"].nunique()),
