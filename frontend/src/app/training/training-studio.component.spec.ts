@@ -193,4 +193,62 @@ describe('TrainingStudioComponent', () => {
       fixture.destroy();
     }
   });
+  it('offers captioned study paths with explicit marking, resume and deletion without saving camera data', async () => {
+    const fetchMock = jest.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    await TestBed.configureTestingModule({
+      imports: [TrainingStudioComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+    const key = 'signbridge-tutor-progress-v1';
+    const first = TestBed.createComponent(TrainingStudioComponent);
+    try {
+      first.detectChanges();
+      await first.whenStable();
+      const component = first.componentInstance;
+      const root = first.nativeElement as HTMLElement;
+      expect(root.querySelectorAll('.sb-study-path-option')).toHaveLength(3);
+      root.querySelector<HTMLButtonElement>('[data-testid="tutor-path-pedir-agua"]')!.click();
+      first.detectChanges();
+      expect(component.activeStudyStep()?.conceptId).toBe('VERB_WANT');
+      expect(root.querySelector('.sb-study-phrase video')?.getAttribute('src')).toContain(
+        'quero-agua-por-favor.webm',
+      );
+      expect(root.querySelector('.sb-study-phrase track')?.getAttribute('src')).toContain(
+        'quero-agua-por-favor.vtt',
+      );
+      expect(root.textContent).toContain('Revisão linguística independente não confirmada');
+      await component.evaluateMatchedPose();
+      expect(component.activeStudyProgress()?.practiced).toEqual([]);
+      component.markStudyStep();
+      component.changeStudyStep(1);
+      expect(component.activeStudyStep()?.conceptId).toBe('NOUN_WATER');
+      expect(JSON.parse(window.localStorage.getItem(key)!).paths).toEqual([
+        { pathId: 'pedir-agua', stepId: 'NOUN_WATER', practiced: ['VERB_WANT'] },
+      ]);
+    } finally {
+      first.destroy();
+    }
+    const resumed = TestBed.createComponent(TrainingStudioComponent);
+    try {
+      resumed.detectChanges();
+      await resumed.whenStable();
+      const component = resumed.componentInstance;
+      const root = resumed.nativeElement as HTMLElement;
+      expect(component.resumeStudyPathId()).toBe('pedir-agua');
+      component.startStudyPath('pedir-agua');
+      expect(component.activeStudyStep()?.conceptId).toBe('NOUN_WATER');
+      component.markStudyStep();
+      resumed.detectChanges();
+      expect(root.querySelector('[data-testid="tutor-path-complete"]')).not.toBeNull();
+      expect(root.textContent).toContain('O que ainda rever');
+      component.clearProgress();
+      expect(component.activeStudyPathId()).toBeNull();
+      expect(component.resumeStudyPathId()).toBeNull();
+      expect(window.localStorage.getItem(key)).toBeNull();
+    } finally {
+      resumed.destroy();
+    }
+  });
 });

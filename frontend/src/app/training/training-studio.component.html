@@ -465,6 +465,101 @@
       }
     </div>
 
+    <section
+      class="sb-study-paths"
+      aria-labelledby="tutor-path-title"
+      data-testid="tutor-study-paths"
+    >
+      <div class="sb-study-path-top">
+        <div>
+          <h4 id="tutor-path-title" class="sb-subsection-title">
+            Percursos curtos em Libras do Brasil
+          </h4>
+          <p class="sb-privacy-notice">
+            Observe uma frase ilustrada do piloto e pratique até três posturas, uma de cada vez.
+          </p>
+        </div>
+      </div>
+      <div class="sb-study-path-options" role="group" aria-label="Escolha um percurso">
+        @for (path of studyPaths; track path.id) {
+          <button
+            class="sb-outline-btn sb-study-path-option"
+            type="button"
+            [attr.aria-pressed]="activeStudyPathId() === path.id"
+            [attr.data-testid]="'tutor-path-' + path.id"
+            (click)="startStudyPath(path.id)"
+          >
+            <strong>{{ path.title }}</strong>
+            <span
+              >{{ path.steps.length }} {{ path.steps.length === 1 ? 'postura' : 'posturas' }}</span
+            >
+          </button>
+        }
+      </div>
+      @if (activeStudyPath(); as path) {
+        <div class="sb-study-path-detail">
+          <div>
+            <p class="sb-step-kicker">Seu percurso</p>
+            <h5>{{ path.title }}</h5>
+            @if (activeStudyStep(); as step) {
+              <p class="sb-study-step-status" aria-live="polite">
+                Etapa {{ studyStepIndex() + 1 }} de {{ path.steps.length }} ·
+                <strong>{{ titleForLesson(step.conceptId) }}</strong>.
+                {{ step.objective }}
+              </p>
+            }
+            <ol class="sb-study-steps">
+              @for (step of path.steps; track step.conceptId; let index = $index) {
+                <li [attr.aria-current]="index === studyStepIndex() ? 'step' : null">
+                  {{ titleForLesson(step.conceptId) }}
+                  @if (activeStudyProgress()?.practiced?.includes(step.conceptId)) {
+                    <small>Praticado</small>
+                  } @else {
+                    <small>A praticar</small>
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+          @if (activeStudyDemo(); as demo) {
+            <div class="sb-study-phrase">
+              <p class="sb-step-kicker">Frase do percurso</p>
+              <p>
+                <strong>{{ demo.phrase }}</strong>
+              </p>
+              @if (studyVideoFailed()) {
+                <p class="sb-privacy-notice">
+                  O clipe não carregou. Você ainda pode praticar a postura e voltar à ilustração
+                  depois.
+                </p>
+              } @else {
+                <video
+                  controls
+                  playsinline
+                  preload="none"
+                  [poster]="demo.posterUrl"
+                  [attr.aria-label]="'Frase ilustrada do piloto: ' + demo.phrase"
+                  [src]="demo.videoUrl"
+                  (error)="studyVideoFailed.set(true)"
+                >
+                  <track
+                    kind="captions"
+                    srclang="pt-BR"
+                    label="Português"
+                    [src]="demo.vttUrl"
+                    default
+                  />
+                </video>
+              }
+              <p class="sb-privacy-notice">
+                Clipe ilustrado do piloto. Revisão linguística independente não confirmada.
+              </p>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
     <p class="sb-provenance-note" data-testid="tutor-variant-provenance">
       {{ referenceProvenance() }}
     </p>
@@ -612,9 +707,15 @@
       <summary class="sb-drawer-summary">Meus sinais para revisar</summary>
       <div class="sb-drawer-body">
         <p class="sb-privacy-notice">
-          Somente as escolhas ficam guardadas neste navegador. Outras pessoas neste dispositivo
-          podem ver sua lista. Imagens, pontos da mão e notas não são guardados.
+          Somente identificadores de sinais, percursos e etapas ficam neste navegador. Outras
+          pessoas neste dispositivo podem ver seu progresso. Imagens, pontos da mão e notas não são
+          guardados.
         </p>
+        @if (resumeStudyPathId(); as lastPath) {
+          <button type="button" class="sb-outline-btn" (click)="startStudyPath(lastPath)">
+            Retomar percurso: {{ studyPathTitle(lastPath) }}
+          </button>
+        }
         @if (resumeLesson(); as last) {
           <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(last)">
             Retomar {{ titleForLesson(last) }}
@@ -632,7 +733,7 @@
         <button
           type="button"
           class="sb-outline-btn"
-          [disabled]="!resumeLesson() && savedLessons().length === 0"
+          [disabled]="!resumeLesson() && !resumeStudyPathId() && savedLessons().length === 0"
           (click)="clearProgress()"
         >
           Apagar progresso local
@@ -688,6 +789,57 @@
         [simulatedAttempt]="isSimulatedAttempt()"
         [cameraHand]="cameraHand()"
       />
+
+      @if (activeStudyPath(); as path) {
+        <section class="sb-study-outcome" aria-label="Progresso do percurso">
+          <h4 class="sb-subsection-title">Seu progresso no percurso</h4>
+          <p class="sb-privacy-notice">
+            {{ activeStudyProgress()?.practiced?.length ?? 0 }} de {{ path.steps.length }}
+            {{ path.steps.length === 1 ? 'postura praticada' : 'posturas praticadas' }}. Marcar uma
+            etapa é um registro pessoal, não uma validação do sinal.
+          </p>
+          <div class="sb-lesson-strip">
+            <button
+              type="button"
+              class="sb-outline-btn"
+              [disabled]="studyStepIndex() < 1"
+              (click)="changeStudyStep(-1)"
+            >
+              Etapa anterior
+            </button>
+            <button
+              type="button"
+              class="sb-btn sb-btn-primary"
+              data-testid="tutor-confirm-study-step"
+              [disabled]="
+                activeStudyProgress()?.practiced?.includes(activeStudyProgress()?.stepId ?? '')
+              "
+              (click)="markStudyStep()"
+            >
+              Marcar postura praticada
+            </button>
+            <button
+              type="button"
+              class="sb-outline-btn"
+              [disabled]="studyStepIndex() >= path.steps.length - 1"
+              (click)="changeStudyStep(1)"
+            >
+              Próxima etapa
+            </button>
+          </div>
+          @if (studyGoalsRemaining().length) {
+            <p class="sb-privacy-notice">
+              Posturas a praticar:
+              @for (step of studyGoalsRemaining(); track step.conceptId; let last = $last) {
+                {{ titleForLesson(step.conceptId) }}{{ last ? '.' : ', ' }}
+              }
+            </p>
+          } @else {
+            <p data-testid="tutor-path-complete"><strong>Percurso concluído.</strong></p>
+          }
+          <p class="sb-privacy-notice"><strong>O que ainda rever:</strong> {{ path.review }}</p>
+        </section>
+      }
 
       <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
         <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">

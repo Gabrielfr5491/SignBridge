@@ -6,12 +6,12 @@ software e produto, não de tradução contínua ou de fluência em Libras.
 | Fluxo | Trabalho implementado | Limites a verificar |
 | --- | --- | --- |
 | Home e exemplos | Exemplo local com reprodução, pausa, repetição, redução de velocidade e legendas; acesso direto à prática do sinal correspondente. | Os clipes existentes são material ilustrativo; não houve nova revisão linguística ou gravação. |
-| Tradutor | As respostas atrasadas não substituem a solicitação atual; ocultação e pausa do palco no modo câmera; rascunho preservado; cobertura e alternativa sem avatar; exemplos simulados identificados. | A câmera não valida uma frase completa. Cobertura varia por língua, direção e material disponível. |
+| Tradutor | As respostas atrasadas não substituem a solicitação atual; ocultação e pausa do palco no modo câmera; rascunho preservado; cobertura antes da tentativa, aviso de modelo indisponível e alternativa sem avatar; exemplos simulados identificados. | A câmera não valida uma frase completa. Cobertura varia por língua, direção e material disponível. |
 | Conversa no mesmo dispositivo | Turnos, frases de apoio em português, confirmação manual, leitura opcional e apresentação/cópia/correção de uma mensagem. | Conversa desta sessão, sem sincronizar pelo modo local. Uma correção não reproduz áudio automaticamente. |
-| Tutor | Busca, referência por variante, postura perto da tentativa, progresso local apagável e prática sem envio das imagens ou pontos ao serviço de avaliação. | Não valida trajetória, expressão, ASL ou variantes sem referência; os clipes do piloto não são certificação. |
+| Tutor | Busca, referência por variante, postura perto da tentativa, três percursos ilustrados com progresso local apagável e prática sem envio das imagens ou pontos ao serviço de avaliação. | Não valida trajetória, expressão, ASL ou variantes sem referência; os clipes do piloto não são certificação. |
 | Contribuição | Fluxo separado, captura voluntária, descarte ou envio explícito e exclusão com confirmação. | Apenas a contribuição captura pontos para envio. A exclusão não recolhe cópias que terceiros já tenham obtido de um link. |
 | Sala | Prévia local, convite por código, entrada sem vídeo, ativação explícita de vídeo, legendas separadas e chat com recuperação do rascunho. | Verificar vídeo e reconexão em dois dispositivos físicos antes de lançar. |
-| Navegação e diagnóstico | Link de salto na própria rota, navegação e abas por teclado, resumo conferível sem frases ou identificadores de sala. | Scanner automático não substitui leitor de tela manual. |
+| Navegação e diagnóstico | Link de salto na própria rota, navegação e abas por teclado, resumo conferível e relato opcional copiável sem anexar frases ou identificadores de sala. | Scanner automático não substitui leitor de tela manual. |
 
 ## Testes locais sem dados pessoais
 
@@ -45,3 +45,15 @@ latência da câmera e tradução de frases.
 Verifique página, arquivo de mídia e API separadamente antes da publicação;
 um build saudável da Vercel não comprova API ou câmera em funcionamento.
 Não troque o artefato do modelo ativo junto com a publicação de interface.
+
+## Checagem rápida após cada push
+
+Com Node.js, rode:
+
+    node scripts/check-product.mjs URL_DO_SITE URL_DA_API
+
+Sem o segundo argumento, o script confirma só as rotas, um vídeo e sua
+legenda. Com a URL da API, faz separadamente um teste de saúde e uma tradução
+controlada da frase fixa “Quero água”. Ele não usa câmera, frases de pessoas
+ou dados de salas. Uma falha na API não invalida o que foi aprovado no site.
+A checagem é manual, sem agendamento nem coleta de visitas.

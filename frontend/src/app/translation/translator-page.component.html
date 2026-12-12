@@ -38,6 +38,46 @@
     </div>
   </div>
 
+  <details class="sb-drawer" data-testid="translator-coverage">
+    <summary class="sb-drawer-summary">O que está disponível nesta direção?</summary>
+    <div class="sb-drawer-body">
+      @if (translatorMode() === 'text-to-sign') {
+        <p>
+          <strong>Avatar:</strong> a cobertura depende da frase, do idioma e da variante. Trechos
+          sem sinal aparecem como texto.
+        </p>
+        @if (canUseIllustratedDemo()) {
+          <p>
+            <strong>Vídeos ilustrados em Libras do Brasil:</strong>
+            {{ availableVideoExamples.join(' · ') }}
+          </p>
+          <p><strong>Prática de postura no Tutor:</strong> {{ practiceExamples.join(', ') }}.</p>
+        } @else {
+          <p>
+            Os vídeos ilustrados deste piloto são de português para Libras do Brasil; não há
+            demonstração nesta combinação.
+          </p>
+        }
+      } @else {
+        @if (cameraModelAvailable() === false) {
+          <p>
+            <strong>Câmera:</strong> não há um modelo carregado para esta língua. O rascunho manual
+            e as simulações continuam disponíveis.
+          </p>
+        } @else {
+          <p>
+            <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
+            disponível não significa cobertura validada de um sinal ou frase.
+          </p>
+        }
+        <p>
+          <strong>Texto:</strong> revise a sugestão antes de confirmar. Se mudar quem fez a ação ou
+          houver dúvida sobre uma negação, corrija no rascunho antes de falar.
+        </p>
+      }
+    </div>
+  </details>
+
   <div
     class="sb-translator-grid"
     [class.sb-translator-grid-camera]="translatorMode() === 'sign-to-text'"
@@ -457,6 +497,45 @@
       </details>
     </div>
   </div>
+
+  <details class="sb-drawer" data-testid="translation-report">
+    <summary class="sb-drawer-summary">Preparar um relato de erro de tradução</summary>
+    <div class="sb-drawer-body sb-report-fields">
+      <p>
+        Confira a prévia antes de copiar. Nenhuma conversa, imagem, código de sala ou gravação é
+        anexada ou enviada.
+      </p>
+      <label for="translation-report-type">Tipo de problema</label>
+      <select
+        class="sb-select"
+        id="translation-report-type"
+        #reportProblem
+        [value]="reportType()"
+        (change)="reportType.set(reportProblem.value); reportStatus.set('')"
+      >
+        @for (kind of reportTypes; track kind) {
+          <option [value]="kind">{{ kind }}</option>
+        }
+      </select>
+      <label for="translation-report-note">Descrição opcional, sem informações pessoais</label>
+      <textarea
+        class="sb-input"
+        id="translation-report-note"
+        #reportNote
+        rows="3"
+        maxlength="280"
+        [value]="reportDraft()"
+        (input)="reportDraft.set(reportNote.value); reportStatus.set('')"
+      ></textarea>
+      <pre data-testid="translation-report-preview" class="sb-report-preview">{{
+        reportPreview()
+      }}</pre>
+      <button type="button" class="sb-outline-btn" (click)="copyTranslationReport()">
+        Copiar relato
+      </button>
+      <p role="status">{{ reportStatus() }}</p>
+    </div>
+  </details>
 
   <details class="sb-drawer" data-testid="diagnostics-drawer">
     <summary class="sb-drawer-summary" data-testid="diagnostics-summary">

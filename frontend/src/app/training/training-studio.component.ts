@@ -31,6 +31,13 @@ import { TrainingStudioService } from './training-studio.service';
 import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from './tutor-lessons.catalog';
 import { evaluateTutorPoseLocally, getLocalReferenceHandMediaPipe } from './tutor-local-evaluator';
+import {
+  findTutorStudyPath,
+  restoreStudyPaths,
+  StudyPathProgress,
+  studyPathDemo,
+  TUTOR_STUDY_PATHS,
+} from './tutor-study-paths';
 
 export interface TrainingTimingOptions {
   countdownStepMs: number;
@@ -132,6 +139,38 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly savedLessons = signal<readonly string[]>([]);
   readonly resumeLesson = signal<string | null>(null);
   readonly progressStatus = signal('');
+  readonly studyPaths = TUTOR_STUDY_PATHS;
+  readonly activeStudyPathId = signal<string | null>(null);
+  readonly resumeStudyPathId = signal<string | null>(null);
+  readonly studyPathsProgress = signal<readonly StudyPathProgress[]>([]);
+  readonly studyVideoFailed = signal(false);
+  readonly activeStudyPath = computed(() => findTutorStudyPath(this.activeStudyPathId()));
+  readonly activeStudyDemo = computed(() => {
+    const path = this.activeStudyPath();
+    return path ? studyPathDemo(path) : null;
+  });
+  readonly activeStudyProgress = computed(
+    () =>
+      this.studyPathsProgress().find(({ pathId }) => pathId === this.activeStudyPathId()) ?? null,
+  );
+  readonly studyStepIndex = computed(
+    () =>
+      this.activeStudyPath()?.steps.findIndex(
+        ({ conceptId }) => conceptId === this.activeStudyProgress()?.stepId,
+      ) ?? -1,
+  );
+  readonly activeStudyStep = computed(
+    () => this.activeStudyPath()?.steps[this.studyStepIndex()] ?? null,
+  );
+  readonly studyGoalsRemaining = computed(() => {
+    const state = this.activeStudyProgress();
+    return (
+      this.activeStudyPath()?.steps.filter(
+        ({ conceptId }) => !state?.practiced.includes(conceptId),
+      ) ?? []
+    );
+  });
+
   readonly pendingSample = signal<TrainingSampleUploadRequest | null>(null);
   readonly deleteCandidate = signal<string | null>(null);
   readonly isDeleting = signal(false);
@@ -275,7 +314,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/translator'], { queryParams });
   }
 
-  selectLesson(conceptId: string): void {
+  selectLesson(conceptId: string, fromStudyPath = false): void {
+    if (!fromStudyPath) this.activeStudyPathId.set(null);
     this.selectedConceptId.set(conceptId);
     this.videoFailed.set(false);
     this.tutorMediaReady.set(false);
@@ -369,16 +409,75 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         : [...existing, lesson.conceptId],
     );
     this.resumeLesson.set(lesson.conceptId);
+    this.persistProgress(
+      this.savedLessons().includes(lesson.conceptId)
+        ? 'Sinal salvo para revisão neste navegador.'
+        : 'Sinal removido da lista de revisão.',
+    );
+  }
+
+  startStudyPath(id: string): void {
+    const path = findTutorStudyPath(id);
+    if (!path) return;
+    this.stopCamera();
+    this.tutorLocale.set('LIBRAS-BR');
+    this.tutorSearch.set('');
+    this.activeStudyPathId.set(id);
+    this.resumeStudyPathId.set(id);
+    this.studyVideoFailed.set(false);
+    const state = this.activeStudyProgress() ?? {
+      pathId: id,
+      stepId: path.steps[0].conceptId,
+      practiced: [],
+    };
+    this.updateStudyProgress(state);
+    this.selectLesson(state.stepId, true);
+    this.persistProgress('Percurso aberto neste navegador.');
+  }
+
+  changeStudyStep(offset: -1 | 1): void {
+    const step = this.activeStudyPath()?.steps[this.studyStepIndex() + offset];
+    const state = this.activeStudyProgress();
+    if (!step || !state) return;
+    this.updateStudyProgress({ ...state, stepId: step.conceptId });
+    this.selectLesson(step.conceptId, true);
+    this.persistProgress('Etapa selecionada.');
+  }
+
+  markStudyStep(): void {
+    const state = this.activeStudyProgress();
+    if (!state || state.practiced.includes(state.stepId)) return;
+    this.updateStudyProgress({ ...state, practiced: [...state.practiced, state.stepId] });
+    this.persistProgress(
+      this.studyGoalsRemaining().length
+        ? 'Etapa marcada para seu histórico.'
+        : 'Percurso concluído. Revise os aspectos não avaliados no resumo.',
+    );
+  }
+
+  studyPathTitle(id: string): string {
+    return findTutorStudyPath(id)?.title ?? '';
+  }
+
+  private updateStudyProgress(state: StudyPathProgress): void {
+    this.studyPathsProgress.update((items) => [
+      ...items.filter(({ pathId }) => pathId !== state.pathId),
+      state,
+    ]);
+  }
+
+  private persistProgress(message: string): void {
     try {
       window.localStorage.setItem(
         this.progressKey,
-        JSON.stringify({ saved: this.savedLessons(), resume: this.resumeLesson() }),
+        JSON.stringify({
+          saved: this.savedLessons(),
+          resume: this.resumeLesson(),
+          lastPath: this.resumeStudyPathId(),
+          paths: this.studyPathsProgress(),
+        }),
       );
-      this.progressStatus.set(
-        this.savedLessons().includes(lesson.conceptId)
-          ? 'Sinal salvo para revisão neste navegador.'
-          : 'Sinal removido da lista de revisão.',
-      );
+      this.progressStatus.set(message);
     } catch {
       this.progressStatus.set('Não foi possível guardar o progresso neste navegador.');
     }
@@ -389,6 +488,9 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       window.localStorage.removeItem(this.progressKey);
       this.savedLessons.set([]);
       this.resumeLesson.set(null);
+      this.activeStudyPathId.set(null);
+      this.resumeStudyPathId.set(null);
+      this.studyPathsProgress.set([]);
       this.progressStatus.set('Progresso local apagado.');
     } catch {
       this.progressStatus.set('Não foi possível apagar o progresso neste navegador.');
@@ -398,6 +500,13 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   private restoreProgress(): void {
     try {
       const saved = JSON.parse(window.localStorage.getItem(this.progressKey) ?? 'null');
+      this.studyPathsProgress.set(restoreStudyPaths(saved?.paths));
+      if (
+        typeof saved?.lastPath === 'string' &&
+        this.studyPathsProgress().some(({ pathId }) => pathId === saved.lastPath)
+      ) {
+        this.resumeStudyPathId.set(saved.lastPath);
+      }
       if (Array.isArray(saved?.saved)) {
         this.savedLessons.set(
           this.reviewedLessons
@@ -548,6 +657,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   onTutorLocaleChange(event: Event): void {
     this.stopCamera();
     this.tutorLocale.set((event.target as HTMLSelectElement).value);
+    this.activeStudyPathId.set(null);
     this.videoFailed.set(false);
     this.tutorMediaReady.set(false);
     this.tutorVideoLoop.set(false);

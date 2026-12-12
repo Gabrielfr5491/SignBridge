@@ -130,3 +130,38 @@ test('two browser sessions exchange text in the same room without starting video
     await Promise.all(contexts.map((context) => context.close()));
   }
 });
+
+test('coverage and report distinguish installed models without sending a user draft', async ({
+  page,
+}) => {
+  const health = 'http://127.0.0.1:59999/health';
+  await page.route(health, (route) =>
+    route.fulfill({
+      json: { status: 'ok', onnx: { librasLoaded: false, aslLoaded: true } },
+      headers: { 'Access-Control-Allow-Origin': '*' },
+    }),
+  );
+  const apiCalls: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().startsWith('http://127.0.0.1:59999/')) apiCalls.push(request.url());
+  });
+  await page.goto(url('/translator'));
+  await page.getByTestId('via2-text-input').fill('Esta frase não faz parte do relato.');
+  await page.getByTestId('translator-coverage').locator('summary').click();
+  await expect(page.getByTestId('translator-coverage')).toContainText('Vídeos ilustrados');
+  await page.getByTestId('mode-sign-to-text').click();
+  await expect(page.getByTestId('translator-coverage')).toContainText('não há um modelo carregado');
+  await page.getByTestId('start-btn').click();
+  await expect(
+    page.getByText('Não há um modelo carregado para esta língua.', { exact: false }).last(),
+  ).toBeVisible();
+  await page.getByTestId('translation-report').locator('summary').click();
+  await page
+    .getByLabel('Descrição opcional, sem informações pessoais')
+    .fill('A ordem apareceu invertida.');
+  await expect(page.getByTestId('translation-report-preview')).toContainText(
+    'A ordem apareceu invertida.',
+  );
+  await expect(page.getByTestId('translation-report-preview')).not.toContainText('Esta frase');
+  expect(apiCalls).toEqual([health]);
+});

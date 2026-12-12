@@ -147,13 +147,23 @@ export class AppComponent implements OnInit, OnDestroy {
     const request = new AbortController();
     this.healthRequest = request;
     this.shellStatus.apiHealth.set('checking');
+    this.shellStatus.cameraModels.set({ libras: null, asl: null });
     let timeout: ReturnType<typeof setTimeout> | undefined;
     const stillChecking = () =>
       this.healthRequest === request && this.shellStatus.apiHealth() === 'checking';
     try {
       const normalized = resolveSignBridgeApiBaseUrl().replace(/\/+$/, '');
       const result = await Promise.race([
-        this.fetchFn(normalized + '/health', { method: 'GET', signal: request.signal }),
+        this.fetchFn(normalized + '/health', { method: 'GET', signal: request.signal }).then(
+          async (res) => {
+            if (!res.ok || typeof res.json !== 'function') return { ok: res.ok, onnx: null };
+            const payload: unknown = await res.json().catch(() => null);
+            const raw = payload as {
+              onnx?: { librasLoaded?: unknown; aslLoaded?: unknown };
+            } | null;
+            return { ok: res.ok, onnx: raw?.onnx ?? null };
+          },
+        ),
         new Promise<null>((resolve) => {
           timeout = setTimeout(() => {
             request.abort();
@@ -161,6 +171,13 @@ export class AppComponent implements OnInit, OnDestroy {
           }, 6000);
         }),
       ]);
+      if (this.healthRequest === request && result?.ok) {
+        const asFlag = (value: unknown) => (typeof value === 'boolean' ? value : null);
+        this.shellStatus.cameraModels.set({
+          libras: asFlag(result.onnx?.librasLoaded),
+          asl: asFlag(result.onnx?.aslLoaded),
+        });
+      }
       if (stillChecking()) this.shellStatus.apiHealth.set(result?.ok ? 'ready' : 'offline');
     } catch {
       if (stillChecking()) this.shellStatus.apiHealth.set('offline');

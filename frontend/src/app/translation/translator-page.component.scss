@@ -441,3 +441,21 @@
   margin: 0.75rem 0;
   line-height: 1.5;
 }
+
+.sb-report-fields {
+  display: grid;
+  gap: 0.5rem;
+
+  textarea {
+    resize: vertical;
+  }
+
+  button {
+    justify-self: start;
+  }
+}
+
+.sb-report-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

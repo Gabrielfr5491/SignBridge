@@ -17,7 +17,7 @@ import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { computePercentile } from '../telemetry/telemetry.utils';
-import { findTutorLesson } from '../training/tutor-lessons.catalog';
+import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import {
@@ -94,6 +94,49 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   readonly via1SourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly via1TargetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
+  readonly cameraModelAvailable = computed(() =>
+    this.via1SourceLocale() === 'ASL-US'
+      ? this.shellStatus.cameraModels().asl
+      : this.shellStatus.cameraModels().libras,
+  );
+  readonly canUseIllustratedDemo = computed(
+    () => this.via2TargetLocale() === 'LIBRAS-BR' && this.via2SourceLanguage() === 'pt-BR',
+  );
+  readonly practiceExamples = TUTOR_REVIEWED_LESSONS.map((lesson) => lesson.title);
+  readonly reportTypes = [
+    'Sinal não reconhecido',
+    'Resultado incorreto',
+    'Direção ou negação incorreta',
+    'Outro problema',
+  ] as const;
+  readonly reportType = signal<string>(this.reportTypes[0]);
+  readonly reportDraft = signal('');
+  readonly reportStatus = signal('');
+  readonly reportPreview = computed(() => {
+    const camera = this.translatorMode() === 'sign-to-text';
+    const direction = camera ? 'Sinais → texto' : 'Texto → sinais';
+    const languages = camera
+      ? [this.via1SourceLocale(), this.via1TargetLanguage()]
+      : [this.via2SourceLanguage(), this.via2TargetLocale()];
+    return [
+      'Relato de tradução · SignBridge',
+      'Direção: ' + direction,
+      'Idiomas: ' + languages.join(' → '),
+      'Problema: ' + this.reportType(),
+      ...(this.reportDraft().trim() ? ['Descrição: ' + this.reportDraft().trim()] : []),
+    ].join('\n');
+  });
+
+  async copyTranslationReport(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.reportPreview());
+      this.reportStatus.set('Relato copiado. Nada foi enviado.');
+    } catch {
+      this.reportStatus.set(
+        'Não foi possível copiar. Selecione o texto da prévia e copie manualmente.',
+      );
+    }
+  }
   readonly workerStatus = this.captureSession.workerStatus;
   readonly workerFps = this.captureSession.workerFps;
   readonly isStreaming = this.captureSession.isStreaming;
@@ -698,6 +741,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   async startPipeline(): Promise<void> {
     if (this.translatorMode() !== 'sign-to-text' || this.isStreaming() || this.isStartingCamera()) {
+      return;
+    }
+
+    if (this.cameraModelAvailable() === false) {
+      this.cameraNotice.set(
+        'Não há um modelo carregado para esta língua. Você ainda pode digitar ou experimentar uma simulação.',
+      );
       return;
     }
 

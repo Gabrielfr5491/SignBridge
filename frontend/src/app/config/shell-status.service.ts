@@ -8,5 +8,9 @@ export type ApiHealthState = 'checking' | 'ready' | 'offline';
 export class ShellStatusService {
   readonly apiBaseUrl = signal(resolveSignBridgeApiBaseUrl());
   readonly apiHealth = signal<ApiHealthState>('checking');
+  readonly cameraModels = signal<Readonly<{ libras: boolean | null; asl: boolean | null }>>({
+    libras: null,
+    asl: null,
+  });
   readonly avatarStageState = signal<AvatarStageState>('loading');
 }
