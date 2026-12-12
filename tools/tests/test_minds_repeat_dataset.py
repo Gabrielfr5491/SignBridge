@@ -85,3 +85,15 @@ def test_shared_comparison_keeps_old_classes_and_refuses_reordered_manifests():
     assert shared_label_rows(clips, ["A", "B", "C"], ["A", "B"]).index.tolist() == [0, 2, 3]
     with pytest.raises(ValueError, match="order"):
         shared_label_rows(clips, ["A", "B", "C"], ["B", "A"])
+
+
+def test_focus_uses_new_repetitions_from_separate_people():
+    from train_minds_focus import TARGETS, assignment
+    from train_minds_expanded import VOCABULARIES
+
+    assert set(TARGETS.values()) <= set(VOCABULARIES["16"])
+    assert all(assignment(signer, "cinco") == 3 for signer in range(1, 8))
+    assert all(assignment(signer, "filho") == 2 for signer in range(1, 8))
+    assert all(assignment(signer, gloss) is None for signer in (8, 9) for gloss in TARGETS)
+    assert all(assignment(signer, "cinco") == 4 for signer in (10, 11, 12))
+    assert all(assignment(signer, "filho") == 3 for signer in (10, 11, 12))

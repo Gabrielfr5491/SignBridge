@@ -128,7 +128,7 @@ def main():
             list(pool.map(work, signers))
 
 
-def download_signer(signer, *, files, output, per_concept, concepts):
+def download_signer(signer, *, files, output, per_concept, concepts, repetitions=None):
     item = files[f"Sinalizador{signer:02d}.zip"]
     with RangeReader(item["links"]["self"], item["size"]) as reader, zipfile.ZipFile(reader) as archive:
         if output is None:
@@ -138,10 +138,14 @@ def download_signer(signer, *, files, output, per_concept, concepts):
             return
         for name, concept in concepts.items():
             matches = select_rgb_members(archive, signer, name)
-            for index, member in enumerate(matches[:per_concept]):
+            numbers = tuple(range(1, per_concept + 1)) if repetitions is None else repetitions
+            if not numbers or len(set(numbers)) != len(numbers) or any(n not in range(1, 6) for n in numbers):
+                raise ValueError("Expected distinct recording numbers in 1–5")
+            for number in numbers:
+                member = matches[number - 1]
                 if member.file_size > MAX_MEMBER_BYTES or member.compress_size > MAX_MEMBER_BYTES:
                     raise ValueError("Refusing unusually large RGB clip")
-                target = output / f"minds-{signer:02d}" / concept / f"{index + 1:02d}.mp4"
+                target = output / f"minds-{signer:02d}" / concept / f"{number:02d}.mp4"
                 if target.is_file() and target.stat().st_size == member.file_size:
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)

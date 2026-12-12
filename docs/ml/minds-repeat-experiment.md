@@ -148,3 +148,31 @@ erros no recorte compartilhado, contra 11 do candidato de 16 original.
 Assim, nenhum foi promovido: ampliar o vocabulário manteve os acertos
 no recorte antigo, mas aumentou as respostas erradas aceitas. Esses
 resultados não medem webcam real ou tradução contínua.
+
+### Variação de ritmo para 16 sinais e auditoria independente de clipes
+
+O ensaio de ritmo acrescentou duas variações monotônicas a cada um dos
+182 clipes originais de treino (364 janelas), sem modificar nenhum clipe
+de validação ou teste. Mantivemos modelo temporal, 32 épocas, lote 32,
+semente, oclusão e rejeição sem mãos.
+
+| Mesmos 48 clipes, três sinalizantes reservados | Base de 16 | Com ritmo |
+| --- | ---: | ---: |
+| Primeiro palpite correto | 33 | 38 |
+| Acertos aceitos a 0,55 | 32 | 37 |
+| Erros aceitos a 0,55 | 13 | 10 |
+| Janelas recusadas | 3 | 1 |
+| F1 macro | 0,668 | 0,788 |
+| Ativações de pose estática sem mãos, 48 simulações | 0 | 0 |
+| Ativações em quadro congelado, 48 simulações | 36 | 35 |
+
+Cinco passou de 0/3 para 2/3 e Vacina de 2/3 para 3/3. Filho ficou
+em 1/3. A avaliação ainda não cobre webcam real, frases ou pessoas de
+outra base. Nenhum modelo foi promovido.
+
+O script `tools/train_minds_focus.py` testa separadamente o efeito de
+gravações reais adicionais de Cinco e Filho. Em cada sinal, incorpora
+uma nova gravação de cada uma das sete pessoas de treino. Reserva outras
+três gravações por sinal, de pessoas ausentes do treino e já presentes
+no grupo de teste da base; são **clipes** novos, não três novos
+sinalizantes. A auditoria não altera a seleção dos checkpoints.
