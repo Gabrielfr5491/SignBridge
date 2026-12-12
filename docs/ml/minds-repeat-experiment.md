@@ -64,3 +64,37 @@ Com os 120 clipes e pontos do experimento v2 preparados:
 A avaliação mede classes isoladas e a saída do classificador. A validação
 de webcam comum, sinais desconhecidos reais, variantes e conversação segue
 fora do escopo destes clipes.
+
+## Resultados com novas repetições
+
+Nas mesmas 30 gravações de três pessoas ausentes de treino e validação,
+o v2 acertou 22/30, o candidato de ritmo 23/30 e o v3 24/30 (F1 macro 0,794
+nas 10 classes). Com confiança mínima de 0,55, o v3 aceitou 22 acertos e
+cinco erros; também aceitou 30/30 janelas sintéticas de pose sem as mãos.
+O treino opcional `--train-pose-rejection` preservou 24/30 acertos e
+reduziu a aceitação sintética de pose sem mãos para 0/30. Ainda aceitou
+seis classificações incorretas de sinais reais e 28/30 janelas de um
+quadro congelado, contra 29/30 antes. Pose sem mãos não equivale a
+negativos naturais de câmera.
+
+## Expansão experimental: Amarelo e Espelho
+
+Acrescentamos a primeira repetição dos dois sinais do mesmo corpus Kinect
+RGB, em 24 gravações. O candidato usa 12 classes com um manifesto separado
+e incompatível com a ordem de 40 classes em produção:
+
+- Treino: 154 gravações de 7 pessoas e 924 aumentos somente do treino.
+- Validação: 24 gravações de 2 outras pessoas.
+- Teste: 36 gravações de 3 outras pessoas; 30 da segunda repetição das
+  classes anteriores e 6 da primeira repetição das classes novas.
+- Resultado: 24/36 (66,7%; F1 macro 0,629). Amarelo: 2/3; Espelho: 2/3.
+  Nas 10 classes anteriores o mesmo candidato acertou 20/30; Cinco e
+  Vacina tiveram 0/3 cada. A ampliação ainda não substitui o v3.
+- A entrada continua sendo mãos e pose do tronco; o novo modelo não aprende
+  expressões faciais. Os testes não medem frases contínuas, webcam ao vivo,
+  pessoas de outras bases nem variantes regionais. Nenhum peso foi promovido.
+
+Com a base v3 pronta, as opções dos scripts de expansão estão disponíveis
+em `tools/minds_added_signs.py --help` e `tools/train_minds_expanded.py --help`.
+Mantenha os clipes, coordenadas e pesos no diretório ignorado
+`tools/data/experiments/`.

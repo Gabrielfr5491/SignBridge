@@ -16,7 +16,7 @@ import torch.nn as nn
 from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, f1_score
 from torch.utils.data import DataLoader, TensorDataset
 
-from dataset_miner import FEATURES_PER_FRAME, SEQUENCE_LENGTH
+from dataset_miner import FEATURES_PER_FRAME, POSE_UPPER_COUNT, SEQUENCE_LENGTH
 from landmark_occlusion import SCENARIOS, mask_hands, mix_training_occlusion
 from mvp_catalog import MVP_CONCEPT_IDS
 
@@ -153,6 +153,17 @@ def export_verified_onnx(model: nn.Module, onnx_path: Path) -> float:
     return max_abs_diff
 
 
+def pose_only_windows(landmarks: torch.Tensor) -> torch.Tensor:
+    """Synthetic negatives lack both tracked hands; static valid signs are not labeled negative."""
+    body_only = landmarks.clone()
+    body_only[:, :, POSE_UPPER_COUNT * 3:] = 0
+    return body_only
+
+
+def uniform_negative_loss(logits: torch.Tensor) -> torch.Tensor:
+    return -torch.log_softmax(logits, dim=-1).mean()
+
+
 def train_and_export(
     dataset_path: Path,
     onnx_output: Path,
@@ -166,9 +177,18 @@ def train_and_export(
     architecture: str = "bigru",
     dataset_source: str = "unknown",
     train_occlusion: bool = False,
+    experimental_vocabulary: tuple[str, ...] | None = None,
+    train_pose_rejection: bool = False,
 ) -> dict[str, object]:
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
+    vocabulary = MVP_CONCEPT_IDS if experimental_vocabulary is None else experimental_vocabulary
+    if experimental_vocabulary is not None:
+        if len(vocabulary) < 2 or len(set(vocabulary)) != len(vocabulary):
+            raise ValueError("Experimental vocabulary requires at least two unique IDs.")
+        for label, index in df[["concept_id", "class_index"]].drop_duplicates().itertuples(index=False):
+            if not 0 <= index < len(vocabulary) or vocabulary[index] != label:
+                raise ValueError("Dataset label/index does not match the experimental vocabulary.")
 
     train_df = df[df["split"] == "train"].copy()
     val_df = df[df["split"] == "val"].copy()
@@ -188,7 +208,7 @@ def train_and_export(
     architectures = {"bigru": TemporalSignClassifier, "temporal-conv": TemporalConvSignClassifier}
     if architecture not in architectures:
         raise ValueError(f"Unknown architecture: {architecture}")
-    model = architectures[architecture](FEATURES_PER_FRAME, len(MVP_CONCEPT_IDS))
+    model = architectures[architecture](FEATURES_PER_FRAME, len(vocabulary))
     optimizer = torch.optim.AdamW(model.parameters(), lr=learning_rate, weight_decay=1e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, epochs))
     criterion = nn.CrossEntropyLoss()
@@ -207,10 +227,13 @@ def train_and_export(
         model.train()
         for xb, yb in train_loader:
             optimizer.zero_grad(set_to_none=True)
+            body_only = pose_only_windows(xb) if train_pose_rejection else None
             if train_occlusion:
                 xb = torch.from_numpy(mix_training_occlusion(xb.numpy(), train_rng))
             logits = model(xb)
             loss = criterion(logits, yb)
+            if body_only is not None:
+                loss = loss + 0.35 * uniform_negative_loss(model(body_only))
             loss.backward()
             optimizer.step()
         scheduler.step()
@@ -237,12 +260,12 @@ def train_and_export(
 
     test_acc = float(accuracy_score(y_test, test_preds))
     macro_f1 = float(f1_score(y_test, test_preds, average="macro"))
-    label_indices = list(range(len(MVP_CONCEPT_IDS)))
+    label_indices = list(range(len(vocabulary)))
     report = classification_report(
         y_test,
         test_preds,
         labels=label_indices,
-        target_names=list(MVP_CONCEPT_IDS),
+        target_names=list(vocabulary),
         output_dict=True,
         zero_division=0,
     )
@@ -256,7 +279,7 @@ def train_and_export(
 
     labels_output.parent.mkdir(parents=True, exist_ok=True)
     labels_output.write_text(
-        json.dumps({"conceptIds": list(MVP_CONCEPT_IDS)}, indent=2) + "\n",
+        json.dumps({"conceptIds": list(vocabulary), **({"experimental": True} if experimental_vocabulary is not None else {})}, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -267,7 +290,7 @@ def train_and_export(
             "f1": round(float(report[concept_id]["f1-score"]), 4),
             "support": int(report[concept_id]["support"]),
         }
-        for concept_id in MVP_CONCEPT_IDS
+        for concept_id in vocabulary
     }
 
     metrics = {
@@ -275,6 +298,7 @@ def train_and_export(
         "datasetSource": dataset_source,
         "architecture": architecture,
         "trainOcclusion": train_occlusion,
+        "trainPoseRejection": train_pose_rejection,
         "checkpointValidationScore": round(best_val_score, 4),
         "classesWithTrainSamples": int(train_df["class_index"].nunique()),
         "classesWithTestSamples": int(test_df["class_index"].nunique()),
@@ -320,6 +344,7 @@ def parse_args(argv: Iterable[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--architecture", choices=("bigru", "temporal-conv"), default="bigru")
     parser.add_argument("--dataset-source", default="unknown", help="Document the actual source of the dataset.")
     parser.add_argument("--train-occlusion", action="store_true", help="Train with simulated missing hands.")
+    parser.add_argument("--train-pose-rejection", action="store_true", help="Train low confidence on synthetic windows with both hands missing.")
     parser.add_argument("--minimum-test-accuracy", type=float, default=0.85,
                         help="CLI acceptance threshold; use 0 only for reporting exploratory experiments.")
     parser.add_argument("--cpu-threads", type=int, default=None, help="Limit PyTorch CPU threads.")
@@ -347,6 +372,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         architecture=args.architecture,
         dataset_source=args.dataset_source,
         train_occlusion=args.train_occlusion,
+        train_pose_rejection=args.train_pose_rejection,
     )
     print(
         json.dumps(

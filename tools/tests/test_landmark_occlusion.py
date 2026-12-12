@@ -35,3 +35,26 @@ def test_training_mix_keeps_clean_examples_and_never_fills_missing_hands():
 def test_mask_rejects_incorrect_input_shape():
     with pytest.raises(ValueError, match="Expected landmarks"):
         mask_hands(np.ones((30, 162)), np.random.default_rng(1), "one-hand-gap")
+
+
+def test_pose_only_negative_preserves_body_and_original_hands():
+    import torch
+
+    from train_export_onnx import pose_only_windows
+
+    source = torch.ones((2, 30, 162))
+    source[..., :36] = 0.25
+    negative = pose_only_windows(source)
+    torch.testing.assert_close(negative[..., :36], source[..., :36])
+    assert torch.count_nonzero(negative[..., 36:]).item() == 0
+    assert torch.all(source[..., 36:] == 1)
+
+
+def test_uniform_negative_loss_penalizes_confident_predictions():
+    import torch
+
+    from train_export_onnx import uniform_negative_loss
+
+    assert uniform_negative_loss(torch.tensor([[0., 0., 0.]])) < uniform_negative_loss(
+        torch.tensor([[12., 0., -12.]])
+    )

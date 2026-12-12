@@ -507,8 +507,10 @@ def _mine_video_clip(
     *,
     language: str,
     model_path: Path,
+    concept_indices: dict[str, int] | None = None,
 ) -> dict[str, object] | None:
     idx, video_path = item
+    mapping = CONCEPT_TO_INDEX if concept_indices is None else concept_indices
     try:
         import cv2
         import mediapipe as mp
@@ -529,7 +531,7 @@ def _mine_video_clip(
 
     concept_id = video_path.parent.name.strip().upper()
     signer_id = video_path.parent.parent.name.strip().casefold()
-    if concept_id not in CONCEPT_TO_INDEX or not signer_id:
+    if concept_id not in mapping or not signer_id:
         return None
     seq_frames: list[np.ndarray] = []
     cap = cv2.VideoCapture(str(video_path))
@@ -583,7 +585,7 @@ def _mine_video_clip(
         "signer_id": signer_id,
         "language": language.strip().upper(),
         "concept_id": concept_id,
-        "class_index": CONCEPT_TO_INDEX[concept_id],
+        "class_index": mapping[concept_id],
         "is_augmented": False,
         "features": resampled.reshape(FLAT_SEQUENCE_FLOATS).tolist(),
     }
