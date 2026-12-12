@@ -35,7 +35,7 @@ describe('LandingPageComponent', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('main#main-content')).not.toBeNull();
     expect(el.querySelector('[data-testid="landing-offline-badge"]')?.textContent).toContain(
-      'Exemplos disponíveis offline',
+      'O serviço está offline',
     );
     expect(el.querySelector('[data-testid="landing-video-thumbnail"]')).not.toBeNull();
     expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);
@@ -62,6 +62,10 @@ describe('LandingPageComponent', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedConceptId()).toBe('NOUN_WATER');
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    (el.querySelector('[data-testid="landing-cta-translator"]') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenCalledWith(['/translator'], {
+      queryParams: { mode: 'sign-to-text' },
+    });
     (el.querySelector('[data-testid="landing-select-sign-btn"]') as HTMLButtonElement).click();
     expect(navigate).toHaveBeenCalledWith(['/training'], {
       queryParams: { tab: 'tutor', concept: 'NOUN_WATER' },

@@ -115,10 +115,8 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await expect(page.locator('.sb-hand-joint')).toHaveCount(21);
     await page.getByTestId('landing-phrase-1').click();
     await expect(page.getByTestId('landing-hand-preview')).toHaveText('ÁGUA');
-    await expect(page.getByTestId('landing-video-thumbnail').locator('img')).toHaveAttribute(
-      'src',
-      /poster-quero-agua-por-favor\.jpg$/,
-    );
+    await expect(page.getByTestId('landing-video-thumbnail')).toContainText('Câmera desligada');
+    await expect(page.getByTestId('landing-sample-text')).toContainText('Quero água, por favor');
     await page.getByTestId('landing-phrase-0').click();
     await expect(page.getByTestId('landing-hand-preview')).toHaveText('OLÁ');
     await expect
@@ -133,6 +131,7 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.getByTestId('landing-video-retry-btn').click();
     await expect(error).toBeHidden();
     const video = page.getByTestId('landing-demo-video');
+    await expect(video).toHaveAttribute('poster', /poster-ola-onde-fica-o-banheiro\.jpg$/);
     await expect
       .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
       .toBeGreaterThan(0.1);
@@ -145,4 +144,30 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
   });
+});
+
+test('the home opens camera-to-text on mobile without requesting camera access', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: () => {
+        sessionStorage.setItem('landing-requested-camera', 'yes');
+        return Promise.reject(new Error('No camera permission expected.'));
+      },
+    });
+  });
+  const frontend = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
+  await page.goto(frontend + '/?webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999');
+  const start = page.getByTestId('landing-cta-translator');
+  const bounds = await start.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.y + bounds!.height).toBeLessThan(844);
+  await start.focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/mode=sign-to-text/);
+  await expect(page.getByRole('button', { name: 'Digitar sem câmera' })).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem('landing-requested-camera'))).toBeNull();
 });

@@ -6,44 +6,48 @@
   >
     <div class="sb-landing-hero">
       <div class="sb-hero-copy">
-        <div class="sb-hero-kicker-row">
-          <span class="sb-eyebrow sb-lesson-label">Oficina de Libras</span>
-          @if (isApiOffline()) {
-            <span class="sb-offline-ready-pill" data-testid="landing-offline-badge">
-              Exemplos disponíveis offline
-            </span>
-          }
-        </div>
-        <h1 class="sb-hero-title">Veja um exemplo em Libras.<span>Depois, pratique.</span></h1>
+        <h1 class="sb-hero-title">Converse em <span>Libras</span> e português.</h1>
         <p class="sb-hero-lead">
-          Veja uma frase ilustrada e pratique a posição da mão de um dos sinais no Tutor.
+          Use a câmera para receber sugestões em português ou digite uma frase para ver em sinais.
+          Você pode revisar o texto antes de mostrar ou falar.
         </p>
       </div>
-
       <div class="sb-hero-shortcuts">
-        @if (!isVideoPlayingVisible()) {
-          <button
-            type="button"
-            class="sb-btn sb-btn-primary"
-            data-testid="landing-play-video-btn"
-            (click)="playDemoVideo()"
+        <button
+          type="button"
+          class="sb-btn sb-btn-primary"
+          data-testid="landing-cta-translator"
+          (click)="openRoute('/translator', { mode: 'sign-to-text' })"
+        >
+          Abrir tradutor
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            width="17"
+            height="17"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
           >
-            <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="14" height="14">
-              <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" />
-            </svg>
-            Reproduzir exemplo
-          </button>
-        }
+            <path d="M4 10h11m-4-4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
         <button
           type="button"
           class="sb-outline-btn"
-          data-testid="landing-cta-translator"
-          (click)="openRoute('/translator')"
+          (click)="openRoute('/translator', { mode: 'text-to-sign' })"
         >
-          Abrir tradutor <span aria-hidden="true">↗</span>
+          Texto para Libras
         </button>
       </div>
-      <p class="sb-hero-note">Sem câmera para assistir ao exemplo.</p>
+      <p class="sb-hero-note">
+        Abrir o tradutor não liga a câmera. O reconhecimento é experimental.
+      </p>
+      @if (isApiOffline()) {
+        <p class="sb-offline-ready-pill" data-testid="landing-offline-badge">
+          O serviço está offline. Você ainda pode ver os exemplos e praticar no Tutor.
+        </p>
+      }
     </div>
 
     <article
@@ -52,25 +56,28 @@
       data-testid="landing-step-video"
       tabindex="-1"
     >
-      <div class="sb-step-header">
-        <span class="sb-step-badge"><span aria-hidden="true">01</span> Exemplo ilustrado</span>
-        <span class="sb-folio-language" aria-label="Português para Libras"
-          >PT <span aria-hidden="true">→</span> Libras</span
-        >
-      </div>
-      <h2 class="sb-step-title">Escolha uma frase</h2>
-
-      <div class="sb-phrase-pills" role="group" aria-label="Frases de demonstração">
-        @for (phrase of demoPhrases; track phrase) {
+      <div class="sb-preview-header">
+        <div>
+          <h2 class="sb-step-title">
+            {{ isVideoPlayingVisible() ? 'Texto para Libras' : 'Prévia do tradutor' }}
+          </h2>
+          <p class="sb-step-desc">
+            {{
+              isVideoPlayingVisible() ? 'Exemplo ilustrado, sem câmera' : 'Um exemplo, sem captura'
+            }}
+          </p>
+        </div>
+        @if (!isVideoPlayingVisible()) {
           <button
             type="button"
             class="sb-outline-btn"
-            [class.sb-outline-active]="selectedPhrase() === phrase"
-            [attr.aria-pressed]="selectedPhrase() === phrase"
-            [attr.data-testid]="'landing-phrase-' + $index"
-            (click)="selectDemoPhrase(phrase)"
+            data-testid="landing-play-video-btn"
+            (click)="playDemoVideo()"
           >
-            {{ phrase }}
+            <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14">
+              <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" />
+            </svg>
+            Reproduzir exemplo
           </button>
         }
       </div>
@@ -149,25 +156,49 @@
             }
           </div>
         } @else {
-          <div class="sb-landing-thumb-wrap" data-testid="landing-video-thumbnail">
-            <img
-              class="sb-landing-poster"
-              [src]="activeDemo().posterUrl"
-              alt=""
-              width="640"
-              height="400"
-            />
-            <div class="sb-landing-thumb-bar">
-              <p class="sb-thumb-phrase">“{{ activeDemo().phrase }}”</p>
-            </div>
+          <div class="sb-landing-standby" data-testid="landing-video-thumbnail">
+            <span class="sb-standby-tag">Câmera desligada</span>
+            <svg
+              class="sb-standby-frame"
+              viewBox="0 0 248 150"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M20 44V20h24m160 0h24v24M20 106v24h24m160 0h24v-24" stroke-linecap="round" />
+              <rect x="103" y="60" width="29" height="21" rx="4" />
+              <path d="m132 67 11-6v19l-11-6" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="m106 96 37-47" stroke-width="2" stroke-linecap="round" />
+            </svg>
+            <p>A câmera só é ligada se você escolher.</p>
           </div>
+        }
+      </div>
+
+      <div class="sb-landing-thumb-bar">
+        <span>{{ isVideoPlayingVisible() ? 'Frase em português' : 'Exemplo de texto' }}</span>
+        <p class="sb-thumb-phrase" data-testid="landing-sample-text">“{{ activeDemo().phrase }}”</p>
+      </div>
+
+      <div class="sb-phrase-pills" role="group" aria-label="Frases de demonstração">
+        @for (phrase of demoPhrases; track phrase) {
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [class.sb-outline-active]="selectedPhrase() === phrase"
+            [attr.aria-pressed]="selectedPhrase() === phrase"
+            [attr.data-testid]="'landing-phrase-' + $index"
+            (click)="selectDemoPhrase(phrase)"
+          >
+            {{ phrase }}
+          </button>
         }
       </div>
 
       <div class="sb-step-next-row">
         <p class="sb-step-desc">
-          Ilustração com legenda em português. O diagrama do Tutor abaixo mostra apenas uma postura
-          da mão, não o sinal completo.
+          Este vídeo é ilustrativo. O Tutor ajuda a praticar a posição da mão.
         </p>
         <div class="sb-step-next-actions">
           <button
@@ -184,7 +215,24 @@
       </div>
     </article>
 
-    <article #landingTutorSection class="sb-card sb-step-card" data-testid="landing-step-tutor">
+    <nav class="sb-home-paths" aria-label="Outras ferramentas do SignBridge">
+      <a href="#pratica">
+        <span>Tutor de Libras</span>
+        <small>Pratique posições da mão no seu ritmo.</small>
+      </a>
+      <a href="#sala-bilingue">
+        <span>Sala bilíngue</span>
+        <small>Converse por texto ou por vídeo com outra pessoa.</small>
+      </a>
+    </nav>
+
+    <article
+      id="pratica"
+      #landingTutorSection
+      class="sb-card sb-step-card"
+      data-testid="landing-step-tutor"
+      tabindex="-1"
+    >
       <div class="sb-hand-preview">
         <span class="sb-hand-label">Tutor / posição da mão</span>
         <svg class="sb-hand-diagram" viewBox="0 0 360 210" aria-hidden="true">
@@ -212,7 +260,6 @@
       </div>
       <div class="sb-tutor-brief">
         <div class="sb-step-header">
-          <span class="sb-step-badge">02 / Tutor</span>
           <span class="sb-beta-tag">Simulação local sem câmera</span>
         </div>
         <h2 class="sb-step-title">Compare a posição da mão</h2>
@@ -298,10 +345,14 @@
     </article>
   </section>
 
-  <section class="sb-landing-room" aria-labelledby="landing-room-title">
+  <section
+    id="sala-bilingue"
+    class="sb-landing-room"
+    aria-labelledby="landing-room-title"
+    tabindex="-1"
+  >
     <div>
-      <p class="sb-eyebrow">Sala bilíngue · Beta</p>
-      <h3 id="landing-room-title">Teste a câmera antes da chamada</h3>
+      <h2 id="landing-room-title">Sala bilíngue <span class="sb-beta-tag">Beta</span></h2>
       <p class="sb-step-desc">
         A prévia da câmera é local. Para entrar na sala, o serviço precisa estar online.
       </p>
@@ -312,7 +363,7 @@
       data-testid="landing-cta-room"
       (click)="openRoute('/room')"
     >
-      Abrir sala <span aria-hidden="true">↗</span>
+      Abrir sala
     </button>
   </section>
 </main>
