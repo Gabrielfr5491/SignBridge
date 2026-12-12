@@ -1,31 +1,66 @@
 <main id="main-content" class="sb-home" tabindex="-1">
   <div class="sb-home-inner">
-    <section class="sb-intro" aria-labelledby="home-title">
-      <h1 id="home-title">Libras e português<span> no mesmo lugar.</span></h1>
-      <p>Use a câmera para sinais ou o teclado para texto.</p>
-      <button
-        type="button"
-        class="sb-home-cta"
-        data-testid="landing-cta-translator"
-        (click)="openRoute('/translator', { mode: 'sign-to-text' })"
-      >
-        Abrir tradutor
-        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" width="19" height="19">
-          <path
-            d="M3 10h13m-5-5 5 5-5 5"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          />
-        </svg>
-      </button>
-      @if (isApiOffline()) {
-        <p class="sb-home-status" data-testid="landing-offline-badge">
-          O serviço está offline. Ainda dá para digitar e ver os exemplos.
+    <div class="sb-product-row">
+      <section class="sb-intro" aria-labelledby="home-title">
+        <h1 id="home-title">Sinalize em Libras. <span>Revise em português.</span></h1>
+        <p>
+          Receba sugestões de texto pela câmera e confira a mensagem antes de mostrar ou ler em voz
+          alta.
         </p>
-      }
-    </section>
+        <button
+          type="button"
+          class="sb-home-cta"
+          data-testid="landing-cta-translator"
+          (click)="openRoute('/translator', { mode: 'sign-to-text' })"
+        >
+          Abrir tradutor
+          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" width="19" height="19">
+            <path
+              d="M3 10h13m-5-5 5 5-5 5"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+        @if (isApiOffline()) {
+          <p class="sb-home-status" data-testid="landing-offline-badge">
+            O serviço está offline. Ainda dá para digitar e ver os exemplos.
+          </p>
+        }
+      </section>
+
+      <section
+        class="sb-message-example"
+        aria-labelledby="home-example-title"
+        data-testid="landing-message-example"
+      >
+        <header class="sb-message-heading">
+          <h2 id="home-example-title">Experimente revisar</h2>
+          <p>Simulação sem câmera</p>
+        </header>
+        <form (submit)="confirmExample($event)">
+          <label for="home-suggestion">Sugestão em português</label>
+          <input
+            id="home-suggestion"
+            type="text"
+            maxlength="100"
+            [value]="exampleDraft()"
+            (input)="editExample(exampleText.value)"
+            #exampleText
+          />
+          <button class="sb-message-confirm" type="submit" [disabled]="!exampleDraft().trim()">
+            Confirmar texto
+          </button>
+          <p class="sb-message-output" role="status">
+            @if (exampleConfirmed(); as message) {
+              <strong>Mensagem confirmada:</strong> {{ message }}
+            }
+          </p>
+        </form>
+      </section>
+    </div>
 
     <details
       #examplePanel
@@ -47,7 +82,7 @@
           <circle cx="10" cy="10" r="8" />
           <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
         </svg>
-        <span>Ver um exemplo sem câmera</span>
+        <span>Ver vídeo de exemplo em Libras</span>
         <svg
           class="sb-example-chevron"
           aria-hidden="true"

@@ -170,3 +170,102 @@
   outline: 2px solid #284f73;
   outline-offset: 4px;
 }
+
+.sb-product-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(17rem, 1fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5.5rem);
+  padding-bottom: clamp(2.75rem, 7vw, 5rem);
+}
+
+.sb-product-row .sb-intro {
+  padding: 0;
+}
+
+.sb-product-row .sb-intro h1 {
+  font-size: clamp(2.85rem, 5.1vw, 4.75rem);
+}
+
+.sb-message-example {
+  align-self: center;
+  border: 1px solid var(--home-line);
+  border-radius: 14px;
+  background: var(--home-example-surface, #faf8f2);
+  padding: clamp(1rem, 2.6vw, 1.6rem);
+}
+
+.sb-message-heading h2 {
+  margin: 0;
+  font-size: 1.09rem;
+  font-weight: 680;
+}
+
+.sb-message-heading p,
+.sb-message-example label {
+  display: block;
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: var(--home-muted);
+}
+
+.sb-message-example form {
+  margin-top: 1.3rem;
+}
+
+.sb-home .sb-message-example input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 46px;
+  margin: 0.28rem 0 0.75rem;
+  padding: 0.6rem 0.7rem;
+  font: inherit;
+  color: var(--home-ink);
+  background: var(--home-paper);
+  border: 1px solid var(--home-example-field, #768495);
+  border-radius: 7px;
+}
+
+.sb-message-confirm {
+  min-height: 44px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid var(--home-example-field, #768495);
+  background: transparent;
+  color: var(--home-ink);
+}
+
+.sb-message-confirm:not(:disabled):hover {
+  background: var(--home-paper);
+}
+
+.sb-message-confirm:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.sb-message-output {
+  margin: 0.7rem 0 0;
+  color: var(--home-ink);
+  overflow-wrap: anywhere;
+}
+
+.sb-message-output:empty {
+  margin: 0;
+}
+
+.sb-home .sb-message-example input:focus-visible {
+  outline: 2px solid var(--home-focus, #284f73);
+  outline-offset: 3px;
+}
+
+@media (max-width: 720px) {
+  .sb-product-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sb-message-example {
+    max-width: 31rem;
+    width: 100%;
+  }
+}

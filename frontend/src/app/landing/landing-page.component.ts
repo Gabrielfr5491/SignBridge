@@ -31,6 +31,20 @@ export class LandingPageComponent {
 
   private readonly demoVideoRef = viewChild<ElementRef<HTMLVideoElement>>('landingDemoVideo');
 
+  readonly exampleDraft = signal('Quero água, por favor.');
+  readonly exampleConfirmed = signal('');
+
+  editExample(value: string): void {
+    this.exampleDraft.set(value);
+    this.exampleConfirmed.set('');
+  }
+
+  confirmExample(event: Event): void {
+    event.preventDefault();
+    const message = this.exampleDraft().trim();
+    if (message) this.exampleConfirmed.set(message);
+  }
+
   readonly demoPhrases = AVAILABLE_VIDEO_DEMO_PHRASES;
 
   readonly selectedPhrase = signal<string>(this.restoreDemoPhrase());

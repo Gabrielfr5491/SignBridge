@@ -174,3 +174,28 @@ test('the home opens camera-to-text on mobile without requesting camera access',
   await expect(page.getByRole('button', { name: 'Digitar sem câmera' })).toBeVisible();
   expect(await page.evaluate(() => sessionStorage.getItem('landing-requested-camera'))).toBeNull();
 });
+
+test('the home demonstrates reviewing text without camera or API', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: () => {
+        sessionStorage.setItem('example-opened-camera', 'yes');
+        return Promise.reject(new Error('The example should never access the camera'));
+      },
+    });
+  });
+  await page.goto(`${frontendUrl}/?api=${encodeURIComponent(offlineApiUrl)}`);
+  const example = page.getByTestId('landing-message-example');
+  const suggestion = example.getByRole('textbox', { name: 'Sugestão em português' });
+  await expect(suggestion).toHaveValue('Quero água, por favor.');
+  await suggestion.fill('Não quero água agora.');
+  await example.getByRole('button', { name: 'Confirmar texto' }).click();
+  await expect(example.getByRole('status')).toHaveText(
+    'Mensagem confirmada: Não quero água agora.',
+  );
+  await suggestion.fill('');
+  await expect(example.getByRole('button', { name: 'Confirmar texto' })).toBeDisabled();
+  expect(await page.evaluate(() => sessionStorage.getItem('example-opened-camera'))).toBeNull();
+});
