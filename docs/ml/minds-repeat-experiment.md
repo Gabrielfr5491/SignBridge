@@ -176,3 +176,31 @@ uma nova gravação de cada uma das sete pessoas de treino. Reserva outras
 três gravações por sinal, de pessoas ausentes do treino e já presentes
 no grupo de teste da base; são **clipes** novos, não três novos
 sinalizantes. A auditoria não altera a seleção dos checkpoints.
+
+### Ritmo com novas gravações e regra experimental de concordância
+
+Após o treino focado, acrescentamos duas variações de ritmo a cada um
+dos 196 clipes originais de treino (392 novas janelas). O candidato
+combinado usa o mesmo modelo temporal, a mesma divisão, oclusão e
+rejeição de pose. Os seis clipes da auditoria não foram usados no
+treino nem para seleção do checkpoint. São gravações novas de três
+pessoas do grupo de teste já conhecido, apenas dos sinais Cinco e Filho.
+
+| Comparação | Ritmo | Combinado | Só aceita se os dois concordarem |
+| --- | ---: | ---: | ---: |
+| Primeiro palpite correto no teste de 48 | 38 | 35 | n/a |
+| Acertos aceitos no teste de 48 | 37 | 34 | 32 |
+| Erros aceitos no teste de 48 | 10 | 10 | 6 |
+| Recusas no teste de 48 | 1 | 4 | 10 |
+| Acertos aceitos nos seis clipes novos | 2 | 3 | 2 |
+| Erros aceitos nos seis clipes novos | 4 | 3 | 2 |
+| Recusas nos seis clipes novos | 0 | 0 | 2 |
+
+A concordância exige a mesma classe e confiança mínima de 0,55 em
+ambos. Ela troca parte da cobertura por menos respostas erradas, sem
+provar melhora na câmera real. O candidato combinado acertou mais um
+clipe novo, mas perdeu três acertos no teste maior. Nenhum modelo ou
+regra de produção foi alterado. Os quatro modelos congelados e a
+comparação ficam separados do site.
+
+    PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_minds_candidates.py

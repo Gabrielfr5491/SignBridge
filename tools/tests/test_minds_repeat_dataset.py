@@ -97,3 +97,13 @@ def test_focus_uses_new_repetitions_from_separate_people():
     assert all(assignment(signer, gloss) is None for signer in (8, 9) for gloss in TARGETS)
     assert all(assignment(signer, "cinco") == 4 for signer in (10, 11, 12))
     assert all(assignment(signer, "filho") == 3 for signer in (10, 11, 12))
+
+
+def test_disagreement_and_weak_confidence_are_rejected_not_counted_as_correct():
+    from evaluate_minds_candidates import summarize_agreement
+
+    first = np.array([[5., 0.], [5., 0.], [5., 0.], [0., 5.]])
+    second = np.array([[5., 0.], [0., 5.], [0.1, 0.], [0., 5.]])
+    assert summarize_agreement(first, second, np.array([0, 0, 0, 0])) == {
+        "correct_accepted": 1, "incorrect_accepted": 1, "rejected": 2, "disagreed": 1,
+    }
