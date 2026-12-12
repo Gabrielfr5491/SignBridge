@@ -56,3 +56,32 @@ def test_tempo_warps_training_only_and_preserves_window_endpoints():
     augmented = with_tempo(original)
     assert augmented[augmented["is_augmented"]]["split"].tolist() == ["train", "train"]
     pd.testing.assert_frame_equal(augmented.iloc[:3], original)
+
+
+def test_sixteen_sign_candidate_extends_existing_label_order_without_production_aliases():
+    from minds_added_signs import COHORTS
+    from minds_repeat_dataset import SIGNERS
+    from mvp_catalog import MVP_CONCEPT_IDS
+    from train_minds_expanded import EXPECTED_COUNTS, VOCABULARIES
+
+    previous, expanded = VOCABULARIES["12"], VOCABULARIES["16"]
+    new = tuple(COHORTS["16"].values())
+    assert expanded == previous + new
+    assert len(set(expanded)) == 16
+    assert not set(new).intersection(MVP_CONCEPT_IDS)
+    assert len(SIGNERS) * len(new) == 48
+    assert EXPECTED_COUNTS["16"] == {
+        split: count + len(new) * n_signers
+        for (split, count), n_signers in zip(EXPECTED_COUNTS["12"].items(), (7, 2, 3), strict=True)
+    }
+
+
+def test_shared_comparison_keeps_old_classes_and_refuses_reordered_manifests():
+    import pandas as pd
+
+    from evaluate_repeat_confidence import shared_label_rows
+
+    clips = pd.DataFrame({"class_index": [0, 2, 1, 0]})
+    assert shared_label_rows(clips, ["A", "B", "C"], ["A", "B"]).index.tolist() == [0, 2, 3]
+    with pytest.raises(ValueError, match="order"):
+        shared_label_rows(clips, ["A", "B", "C"], ["B", "A"])

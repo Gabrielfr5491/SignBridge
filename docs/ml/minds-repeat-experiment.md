@@ -98,3 +98,30 @@ Com a base v3 pronta, as opções dos scripts de expansão estão disponíveis
 em `tools/minds_added_signs.py --help` e `tools/train_minds_expanded.py --help`.
 Mantenha os clipes, coordenadas e pesos no diretório ignorado
 `tools/data/experiments/`.
+
+## Protocolo de ampliação para 16 sinais
+
+A coorte nova contém Acontecer, Esquina, Filho e Sapo. Usa a primeira
+repetição de cada rótulo nos mesmos 12 sinalizantes do corpus, acrescentando
+48 gravações: 28 de treino, 8 de validação e 12 de teste. O teste dos 12 sinais
+anteriores permanece inalterado. O catálogo experimental mantém os primeiros
+12 índices na mesma ordem, sem alterar os 40 rótulos em produção.
+
+O treinamento combina a oclusão simulada das mãos com rejeição de janelas
+sem mãos. Os pesos, coordenadas e clipes ficam no diretório ignorado. Não
+use o resultado de sinais isolados como medida de conversação.
+
+    raiz=tools/data/experiments
+    base="$raiz/minds-kinect-expand12"
+    novo="$raiz/minds-kinect-expand16"
+    umask 077
+    tools/.venv/bin/python tools/minds_added_signs.py --cohort 16 --output "$novo/clips" --workers 4
+    tools/.venv/bin/python tools/train_minds_expanded.py --cohort 16 \
+      --base "$base/expanded-12.parquet" --output "$novo"
+    tools/.venv/bin/python tools/evaluate_repeat_confidence.py \
+      --dataset "$novo/expanded-16.parquet" --model "expandido=$novo/expanded-16.onnx"
+    tools/.venv/bin/python tools/evaluate_repeat_confidence.py \
+      --dataset "$novo/expanded-16.parquet" --expanded-labels "$novo/expanded-16.labels.json" \
+      --shared-labels "$base/expanded-12.labels.json" \
+      --model "guardado12=$raiz/minds-kinect-expand12-reject/expanded-12.onnx" \
+      --model "expandido=$novo/expanded-16.onnx"

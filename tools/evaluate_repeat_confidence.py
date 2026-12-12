@@ -45,16 +45,37 @@ def idle_probes(windows: np.ndarray) -> dict[str, np.ndarray]:
     return {"pose_only_static": pose_only, "frozen_mid_sign": steady}
 
 
+def shared_label_rows(
+    test: pd.DataFrame, expanded_labels: list[str], shared_labels: list[str]
+) -> pd.DataFrame:
+    if not shared_labels or len(set(shared_labels)) != len(shared_labels):
+        raise ValueError("Shared labels must be nonempty and unique.")
+    if expanded_labels[: len(shared_labels)] != shared_labels:
+        raise ValueError("The expanded label order does not preserve the comparison prefix.")
+    subset = test[test["class_index"] < len(shared_labels)]
+    if set(subset["class_index"]) != set(range(len(shared_labels))):
+        raise ValueError("The test split does not cover all shared classes.")
+    return subset
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset", required=True, type=Path)
     parser.add_argument("--model", action="append", required=True, help="LABEL=PATH")
+    parser.add_argument("--expanded-labels", type=Path, help="Label manifest for the dataset in use.")
+    parser.add_argument("--shared-labels", type=Path, help="Older ordered label manifest; test only shared classes.")
     args = parser.parse_args()
+    if bool(args.expanded_labels) != bool(args.shared_labels):
+        parser.error("Pass both manifests to compare the shared vocabulary.")
     table = pd.read_parquet(args.dataset)
     train, val, test = (table[table["split"] == split] for split in ("train", "val", "test"))
     if any(part.empty for part in (train, val, test)):
         raise ValueError("All three signer groups are required for overlap validation.")
     validate_no_person_leakage(train, val, test)
+    if args.shared_labels:
+        expanded = json.loads(args.expanded_labels.read_text(encoding="utf-8"))
+        shared = json.loads(args.shared_labels.read_text(encoding="utf-8"))
+        test = shared_label_rows(test, expanded["conceptIds"], shared["conceptIds"])
     windows, expected = _extract_split_tensors(test)
     probes = idle_probes(windows)
     options = ort.SessionOptions()

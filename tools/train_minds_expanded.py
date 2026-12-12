@@ -1,4 +1,4 @@
-"""Train a local 12-sign MINDS research candidate, never the production label order."""
+"""Train local MINDS research candidates, never using the production label order."""
 from __future__ import annotations
 
 import argparse
@@ -12,19 +12,27 @@ import pandas as pd
 import torch
 
 from dataset_miner import _mine_video_clip, assemble_video_dataset, save_parquet
-from minds_added_signs import ADDED_CONCEPTS
+from minds_added_signs import ADDED_CONCEPTS, COHORTS, EXPANSION_CONCEPTS
 from minds_repeat_dataset import SIGNERS, read_features, write_features
 from minds_rgb_subset import MVP_OVERLAP
 from train_export_onnx import train_and_export
 
 VOCABULARY = tuple(MVP_OVERLAP.values()) + tuple(ADDED_CONCEPTS.values())
-INDEX = {concept: idx for idx, concept in enumerate(VOCABULARY)}
+VOCABULARIES = {"12": VOCABULARY, "16": VOCABULARY + tuple(EXPANSION_CONCEPTS.values())}
+EXPECTED_COUNTS = {
+    "12": {"train": 154, "val": 24, "test": 36},
+    "16": {"train": 182, "val": 32, "test": 48},
+}
 
 
-def data_for_training(base: Path, new_rows: list[dict]) -> pd.DataFrame:
+
+def data_for_training(
+    base: Path, new_rows: list[dict], vocabulary: tuple[str, ...] = VOCABULARY
+) -> pd.DataFrame:
+    indices = {concept: idx for idx, concept in enumerate(vocabulary)}
     source = pd.read_parquet(base)
     original = source[~source["is_augmented"]].copy()
-    original["class_index"] = original["concept_id"].map(INDEX)
+    original["class_index"] = original["concept_id"].map(indices)
     if original["class_index"].isna().any():
         raise ValueError("An original recording uses a label outside this experiment.")
     combined = pd.concat([original, pd.DataFrame(new_rows)], ignore_index=True)
@@ -34,16 +42,20 @@ def data_for_training(base: Path, new_rows: list[dict]) -> pd.DataFrame:
     return assemble_video_dataset(combined, 6, 42, SIGNERS[7:9], SIGNERS[9:])
 
 
-def run(base: Path, output: Path, wait: int = 2400) -> dict:
+def run(base: Path, output: Path, wait: int = 2400, cohort: str = "12") -> dict:
+    vocabulary = VOCABULARIES[cohort]
+    indices = {concept: idx for idx, concept in enumerate(vocabulary)}
+    if not base.is_file():
+        raise FileNotFoundError("The frozen base parquet is required for this expansion.")
     output.mkdir(parents=True, exist_ok=True)
     store = output / "original-landmarks"
     store.mkdir(exist_ok=True)
-    keys = [(signer, concept, "01") for signer in SIGNERS for concept in ADDED_CONCEPTS.values()]
+    keys = [(signer, concept, "01") for signer in SIGNERS for concept in COHORTS[cohort].values()]
     deadline = time.monotonic() + wait
     clip_root = output / "clips"
     parse = partial(_mine_video_clip, language="LIBRAS",
                     model_path=Path("frontend/public/assets/mediapipe/holistic_landmarker.task"),
-                    concept_indices=INDEX)
+                    concept_indices=indices)
     jobs = {}
     pending = set(keys)
     for key in keys:
@@ -80,22 +92,22 @@ def run(base: Path, output: Path, wait: int = 2400) -> dict:
                 last = count
             if pending or jobs:
                 time.sleep(3)
-    while not base.is_file() and time.monotonic() < deadline:
-        time.sleep(5)
-    if not base.is_file():
-        raise FileNotFoundError("The frozen repeat dataset must complete before the expansion.")
     rows = [read_features(store / ("_".join(key) + ".json"), key) for key in keys]
-    dataset = data_for_training(base, rows)
-    expected = {"train": 154, "val": 24, "test": 36}
+    dataset = data_for_training(base, rows, vocabulary)
+    expected = EXPECTED_COUNTS[cohort]
     if dataset[~dataset["is_augmented"]].groupby("split").size().to_dict() != expected:
         raise ValueError("Unexpected signer or dataset counts; will not train from incomplete splits.")
-    parquet = output / "expanded-12.parquet"
+    stem = f"expanded-{cohort}"
+    parquet = output / f"{stem}.parquet"
     save_parquet(dataset, parquet)
     torch.set_num_threads(2)
-    return train_and_export(parquet, output / "expanded-12.onnx", output / "expanded-12.labels.json",
-                            output / "expanded-12.metrics.json", epochs=32, batch_size=32,
-                            architecture="temporal-conv", dataset_source="minds-kinect-expanded12",
-                            train_occlusion=True, experimental_vocabulary=VOCABULARY)
+    return train_and_export(
+        parquet, output / f"{stem}.onnx", output / f"{stem}.labels.json",
+        output / f"{stem}.metrics.json", epochs=32, batch_size=32,
+        architecture="temporal-conv", dataset_source=f"minds-kinect-expanded{cohort}",
+        train_occlusion=True, train_pose_rejection=cohort == "16",
+        experimental_vocabulary=vocabulary,
+    )
 
 
 if __name__ == "__main__":
@@ -103,6 +115,7 @@ if __name__ == "__main__":
     parser.add_argument("--base", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--wait", type=int, default=2400)
+    parser.add_argument("--cohort", choices=VOCABULARIES, default="12")
     args = parser.parse_args()
-    metrics = run(args.base, args.output, args.wait)
+    metrics = run(args.base, args.output, args.wait, args.cohort)
     print(json.dumps({key: metrics[key] for key in ("testRows", "testAccuracyUnseenSigners", "perClassMetrics")}, indent=2))
