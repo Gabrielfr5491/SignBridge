@@ -16,15 +16,12 @@
         </div>
         <h2 class="sb-hero-title">Libras na prática</h2>
         <p class="sb-hero-lead">
-          Assista a uma frase ilustrada em Libras. Depois, abra o Tutor para comparar a posição da
-          mão com uma referência.
+          Veja um exemplo ilustrado de Libras e pratique no Tutor a posição da mão de um dos sinais
+          da frase.
         </p>
       </div>
 
       <div class="sb-hero-shortcuts">
-        <button type="button" class="sb-btn sb-btn-primary" (click)="focusDemo()">
-          Experimentar a demo <span aria-hidden="true">↓</span>
-        </button>
         <button
           type="button"
           class="sb-outline-btn"
@@ -38,7 +35,6 @@
     </div>
 
     <article
-      #landingDemoSection
       id="demonstracao"
       class="sb-card sb-step-card"
       data-testid="landing-step-video"
@@ -73,14 +69,18 @@
             </div>
             <video
               #landingDemoVideo
-              controls
               playsinline
+              tabindex="0"
               preload="metadata"
               class="sb-landing-video"
               data-testid="landing-demo-video"
               [poster]="activeDemo().posterUrl"
               [src]="activeDemo().videoUrl"
               (error)="onDemoVideoError()"
+              (loadedmetadata)="applyPlaybackOptions()"
+              (play)="demoPlaying.set(true)"
+              (pause)="demoPlaying.set(false)"
+              (ended)="demoPlaying.set(false)"
               [attr.aria-label]="'Vídeo ilustrado em Libras: ' + activeDemo().phrase"
             >
               <track
@@ -91,6 +91,32 @@
                 default
               />
             </video>
+            @if (!hasDemoVideoError()) {
+              <div class="sb-demo-controls" role="group" aria-label="Controles do exemplo">
+                <button type="button" class="sb-outline-btn" (click)="toggleDemoPlayback()">
+                  {{ demoPlaying() ? 'Pausar' : 'Reproduzir' }}
+                </button>
+                <button type="button" class="sb-outline-btn" (click)="playDemoVideo(false)">
+                  Repetir
+                </button>
+                <button
+                  type="button"
+                  class="sb-outline-btn"
+                  [attr.aria-pressed]="demoSlow()"
+                  (click)="toggleDemoSpeed()"
+                >
+                  Modo lento (0,5×)
+                </button>
+                <button
+                  type="button"
+                  class="sb-outline-btn"
+                  [attr.aria-pressed]="demoCaptions()"
+                  (click)="toggleDemoCaptions()"
+                >
+                  Legenda em português
+                </button>
+              </div>
+            }
             @if (hasDemoVideoError()) {
               <p role="alert" data-testid="landing-video-error">
                 Não foi possível carregar o vídeo. Tente novamente ou escolha outra frase.
@@ -159,21 +185,14 @@
             type="button"
             class="sb-btn"
             data-testid="landing-select-sign-btn"
-            (click)="selectTutorConcept(activeDemo().featuredTutorConceptId, true)"
+            (click)="
+              openRoute('/training', { tab: 'tutor', concept: activeDemo().featuredTutorConceptId })
+            "
           >
-            Praticar {{ demoLesson().title }} ↓
-          </button>
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="landing-open-translator-btn"
-            (click)="openRoute('/translator', { demoPhrase: activeDemo().phrase })"
-          >
-            Abrir no Tradutor →
+            Praticar {{ demoLesson().title }} no Tutor →
           </button>
         </div>
       </div>
-      <sb-feature-guide guide="demo" />
     </article>
 
     <article #landingTutorSection class="sb-card sb-step-card" data-testid="landing-step-tutor">
@@ -260,6 +279,7 @@
         [handLost]="false"
         [demoOnly]="true"
       />
+      <sb-feature-guide class="sb-landing-tutor-guide" guide="demo" />
       <sb-feature-guide class="sb-landing-tutor-guide" guide="tutor" />
     </article>
   </section>

@@ -6,7 +6,7 @@ import {
   ElementRef,
   inject,
   OnDestroy,
-  OnInit,
+  HostListener,
   signal,
   viewChild,
 } from '@angular/core';
@@ -52,7 +52,7 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
   styleUrl: './bilingual-call-room.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class BilingualCallRoomComponent implements OnInit, OnDestroy {
+export class BilingualCallRoomComponent implements OnDestroy {
   readonly roomService = inject(BilingualRoomService);
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
@@ -66,7 +66,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   private readonly captureSession = this.captureService.createSession();
 
   readonly apiBaseUrl = signal(resolveSignBridgeApiBaseUrl());
-  readonly roomIdInput = signal(this.resolveQueryParam('room', 'sala-bilíngue-01'));
+  readonly roomIdInput = signal(this.resolveQueryParam('room', this.createRoomCode()));
   readonly displayNameInput = signal(this.resolveQueryParam('name', 'Participante'));
   readonly selectedLocale = signal<RoomSignLocale>(this.resolveInitialLocale());
 
@@ -79,13 +79,34 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   readonly holisticWorkerFps = this.captureSession.workerFps;
 
   readonly isLobbyCameraActive = signal(false);
+  readonly isLobbyCameraPending = signal(false);
+  readonly isLocalVideoPending = signal(false);
+  readonly isLocalVideoActive = signal(false);
+  readonly startCameraOnJoin = signal(false);
+  readonly captionLarge = signal(false);
+  readonly localVideoHidden = signal(false);
+  readonly isBrowserOffline = signal(
+    typeof navigator !== 'undefined' && navigator.onLine === false,
+  );
+  readonly hasEntered = signal(false);
+  readonly isJoining = signal(false);
+  readonly isSendingChat = signal(false);
+  readonly inviteFeedback = signal('');
+  readonly inviteUrl = computed(() => {
+    const code = (this.roomService.roomId() ?? this.roomIdInput()).trim();
+    if (typeof window === 'undefined' || !code) return '';
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.hash = '';
+    url.searchParams.set('room', code);
+    return url.toString();
+  });
   readonly lobbyCameraStatus = signal('Prévia da câmera desligada');
   readonly isTranslatorDown = signal(false);
   readonly chatDraft = signal('');
-  readonly localFallbackMessages = signal<readonly RoomChatMessage[]>([]);
   readonly allChatMessages = computed<readonly RoomChatMessage[]>(() => {
     const serviceMessages = this.roomService.chatMessages?.() ?? [];
-    return serviceMessages.length > 0 ? serviceMessages : this.localFallbackMessages();
+    return serviceMessages;
   });
 
   readonly captionSpeaker = signal('Sistema');
@@ -99,12 +120,15 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
 
   readonly isJoined = computed(() => this.roomService.connectionStatus() === 'connected');
   readonly apiHealth = this.shellStatus.apiHealth;
-  readonly isJoinServiceOffline = computed(() => this.apiHealth() === 'offline');
+  readonly isJoinServiceOffline = computed(
+    () => this.isBrowserOffline() || this.apiHealth() === 'offline',
+  );
   readonly isCheckingService = signal(false);
   readonly roomStatusLabel = computed(() => {
+    if (this.isBrowserOffline()) return 'Sem conexão com a internet';
     switch (this.roomService.connectionStatus()) {
       case 'connected':
-        return 'Sala: Conectada';
+        return this.peerTargets().length ? 'Sala conectada' : 'Aguardando outra pessoa';
       case 'connecting':
         return 'Sala: Conectando...';
       case 'reconnecting':
@@ -120,6 +144,10 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     return this.roomService.participants().filter((p) => p.connectionId !== selfId);
   });
 
+  private destroyed = false;
+  private lobbyAttempt = 0;
+  private mediaAttempt = 0;
+  private joinAttempt = 0;
   private lobbyStream: MediaStream | null = null;
   private localStream: MediaStream | null = null;
   private lastCommandId = '';
@@ -127,6 +155,17 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   private lastChatMessageId = '';
 
   constructor() {
+    effect(() => {
+      const status = this.roomService.connectionStatus();
+      if (
+        this.hasEntered() &&
+        (status === 'reconnecting' || status === 'error' || status === 'disconnected') &&
+        (this.isLocalVideoActive() || this.isLocalVideoPending())
+      ) {
+        this.stopLocalMedia();
+      }
+    });
+
     effect(() => {
       const cmd = this.roomService.latestAvatarCommand();
       if (!cmd || cmd.commandId === this.lastCommandId) {
@@ -160,16 +199,21 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     });
   }
 
-  ngOnInit(): void {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('autojoin') === '1') {
-        void this.joinRoom();
-      }
-    }
+  @HostListener('window:offline')
+  onBrowserOffline(): void {
+    this.isBrowserOffline.set(true);
+    if (this.hasEntered()) this.stopLocalMedia();
+  }
+
+  @HostListener('window:online')
+  onBrowserOnline(): void {
+    this.isBrowserOffline.set(false);
+    if (this.isJoinServiceOffline()) void this.recheckJoinService();
   }
 
   ngOnDestroy(): void {
+    this.destroyed = true;
+    this.joinAttempt++;
     this.stopLobbyCamera();
     this.stopLocalMedia();
     this.speechSynthesis.cancel();
@@ -178,6 +222,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
 
   onRoomIdInput(event: Event): void {
     this.roomIdInput.set((event.target as HTMLInputElement).value);
+    this.inviteFeedback.set('');
   }
 
   onDisplayNameInput(event: Event): void {
@@ -189,30 +234,86 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   }
 
   async toggleLobbyCamera(): Promise<void> {
-    if (this.isLobbyCameraActive()) {
+    if (this.isLobbyCameraActive() || this.isLobbyCameraPending()) {
       this.stopLobbyCamera();
       return;
     }
-
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      this.lobbyCameraStatus.set('Câmera indisponível neste navegador.');
+      this.lobbyCameraStatus.set(
+        'Câmera indisponível neste navegador. Você pode entrar sem vídeo.',
+      );
       return;
     }
-
+    const attempt = ++this.lobbyAttempt;
+    this.isLobbyCameraPending.set(true);
+    this.lobbyCameraStatus.set('Aguardando permissão da câmera…');
     try {
-      this.lobbyStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 640 }, height: { ideal: 480 } },
         audio: false,
       });
+      if (this.destroyed || attempt !== this.lobbyAttempt) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.lobbyStream = stream;
+      stream.getVideoTracks().forEach((track) =>
+        track.addEventListener(
+          'ended',
+          () => {
+            if (this.lobbyStream === stream) {
+              this.stopLobbyCamera();
+              this.lobbyCameraStatus.set(
+                'A prévia foi interrompida. Teste de novo ou entre sem vídeo.',
+              );
+            }
+          },
+          { once: true },
+        ),
+      );
       const el = this.lobbyVideoRef()?.nativeElement;
       if (el) {
-        el.srcObject = this.lobbyStream;
-        await el.play().catch(() => undefined);
+        el.srcObject = stream;
+        void el.play().catch(() => undefined);
       }
       this.isLobbyCameraActive.set(true);
-      this.lobbyCameraStatus.set('Prévia ativa — enquadre tronco, mãos e rosto');
+      this.lobbyCameraStatus.set('Prévia ativa. Enquadre mãos, rosto e tronco.');
+    } catch (error) {
+      if (attempt === this.lobbyAttempt && !this.destroyed) {
+        this.lobbyCameraStatus.set(this.cameraError(error));
+      }
+    } finally {
+      if (attempt === this.lobbyAttempt) this.isLobbyCameraPending.set(false);
+    }
+  }
+
+  async copyInvite(link: boolean): Promise<void> {
+    const value = link
+      ? this.inviteUrl()
+      : (this.roomService.roomId() ?? this.roomIdInput()).trim();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      this.inviteFeedback.set(link ? 'Link copiado.' : 'Código copiado.');
     } catch {
-      this.lobbyCameraStatus.set('Não foi possível abrir a prévia da câmera.');
+      this.inviteFeedback.set(
+        'Não foi possível copiar. Selecione o código ou o link e copie manualmente.',
+      );
+    }
+  }
+
+  private cameraError(error: unknown): string {
+    const name = error instanceof Error ? error.name : '';
+    switch (name) {
+      case 'NotAllowedError':
+      case 'SecurityError':
+        return 'O navegador não autorizou a câmera. Revise a permissão do site ou continue sem vídeo.';
+      case 'NotFoundError':
+        return 'Nenhuma câmera foi encontrada. Você ainda pode entrar e usar o chat.';
+      case 'NotReadableError':
+        return 'A câmera está ocupada ou inacessível. Feche outros aplicativos e tente novamente.';
+      default:
+        return 'Não foi possível abrir a câmera. Tente novamente ou continue sem vídeo.';
     }
   }
 
@@ -246,6 +347,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   toggleLgpdPrivacyMode(): void {
     const next = !this.lgpdPrivacyMode();
     this.lgpdPrivacyMode.set(next);
+    this.stopLocalMedia();
     this.roomService.setLgpdPrivacyMode(next);
 
     if (next) {
@@ -254,7 +356,7 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
         remoteEl.srcObject = null;
       }
       this.statusMessage.set(
-        'Modo Privacidade LGPD ativo: nenhum vídeo facial P2P é transmitido (somente Avatar de sinais e 52 blendshapes).',
+        'Modo LGPD ativado. A câmera foi desligada. Se iniciar o avatar, apenas dados de movimento são compartilhados, não vídeo ou microfone.',
       );
     } else {
       this.statusMessage.set('Modo Privacidade LGPD desativado (chamada WebRTC P2P permitida).');
@@ -285,40 +387,60 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     }
   }
 
-  async joinRoom(): Promise<void> {
+  async joinRoom(withVideo = this.startCameraOnJoin()): Promise<void> {
+    if (this.isJoining() || this.roomService.connectionStatus() === 'reconnecting') return;
+    const code = this.roomIdInput().trim();
+    const name = this.displayNameInput().trim();
+    if (!code || !name) {
+      this.statusMessage.set('Preencha seu nome e o código da sala.');
+      return;
+    }
     if (this.isJoinServiceOffline()) {
       this.statusMessage.set(
-        'Serviço de entrada indisponível no momento — a chamada não pode começar agora.',
+        'Serviço de entrada indisponível. Seus dados continuam no formulário.',
       );
       return;
     }
 
+    const attempt = ++this.joinAttempt;
+    this.isJoining.set(true);
     try {
       this.stopLobbyCamera();
-      this.statusMessage.set('Conectando à sala...');
+      this.statusMessage.set('Conectando à sala…');
       const joined = await this.roomService.joinRoom(
         this.apiBaseUrl(),
-        this.roomIdInput(),
-        this.displayNameInput(),
+        code,
+        name,
         this.selectedLocale(),
       );
+      if (this.destroyed || attempt !== this.joinAttempt) return;
       this.shellStatus.apiHealth.set('ready');
+      this.hasEntered.set(true);
       this.isTranslatorDown.set(false);
-      this.statusMessage.set(
-        `Conectado à sala ${joined.roomId} (${joined.participants.length} participante(s)).`,
-      );
+      this.statusMessage.set(`Conectado à sala ${joined.roomId}.`);
       this.scheduleAvatarResize();
-    } catch (err: unknown) {
-      const reason = err instanceof Error ? err.message : String(err);
-      if (!reason.includes('(HTTP ')) {
+      if (withVideo) await this.startWebRtcVideo();
+    } catch (error) {
+      if (this.destroyed || attempt !== this.joinAttempt) return;
+      this.statusMessage.set(
+        'Não foi possível entrar. Confira a conexão ou o código e tente novamente. Seus dados foram mantidos.',
+      );
+      const reason = error instanceof Error ? error.message : '';
+      if (/failed to fetch|networkerror|network request|internet/i.test(reason)) {
         this.shellStatus.apiHealth.set('offline');
-        this.statusMessage.set(
-          'Serviço de entrada indisponível no momento — a chamada não pode começar agora.',
-        );
-      } else {
-        this.statusMessage.set(`Não foi possível entrar na sala: ${reason}`);
       }
+    } finally {
+      if (attempt === this.joinAttempt) this.isJoining.set(false);
     }
+  }
+
+  cancelJoin(): void {
+    this.joinAttempt++;
+    this.isJoining.set(false);
+    this.stopLobbyCamera();
+    this.stopLocalMedia();
+    void this.roomService.disconnect();
+    this.statusMessage.set('Entrada cancelada. Seus dados foram mantidos.');
   }
 
   private scheduleAvatarResize(): void {
@@ -328,65 +450,94 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   }
 
   async leaveRoom(): Promise<void> {
+    this.joinAttempt++;
+    this.isJoining.set(false);
+    this.hasEntered.set(false);
     this.stopLocalMedia();
     await this.roomService.disconnect();
     this.isTranslatorDown.set(false);
-    this.localFallbackMessages.set([]);
     this.statusMessage.set('Você saiu da sala bilíngue.');
   }
 
   async startWebRtcVideo(): Promise<void> {
-    if (!this.isJoined()) {
-      this.statusMessage.set('Ingresse na sala antes de iniciar o vídeo.');
+    if (this.isLocalVideoPending() || this.isLocalVideoActive()) {
+      this.stopLocalMedia();
+      this.statusMessage.set('Câmera e microfone desligados. O chat continua disponível.');
       return;
     }
-
-    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
-      try {
-        this.localStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
-          audio: !this.lgpdPrivacyMode(),
-        });
-        const localEl = this.localVideoRef()?.nativeElement;
-        if (localEl) {
-          localEl.srcObject = this.localStream;
-          await localEl.play().catch(() => undefined);
-        }
-
-        await this.captureSession.start({
-          videoElement: localEl ?? null,
-          existingStream: this.localStream,
-          audio: false,
-          sessionId: this.roomService.selfConnectionId() ?? 'room-local',
-          getSourceLanguage: () => this.selectedLocale(),
-          getIsMirrored: () => true,
-          onFrame: (payload) => {
-            if (!this.isTranslatorDown()) {
-              this.roomService.sendRoomFrame(payload);
+    if (!this.isJoined() || this.isBrowserOffline()) {
+      this.statusMessage.set('Conecte-se à sala antes de iniciar o vídeo.');
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      this.statusMessage.set('Câmera indisponível neste navegador. Use o chat de texto.');
+      return;
+    }
+    const attempt = ++this.mediaAttempt;
+    this.isLocalVideoPending.set(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        audio: !this.lgpdPrivacyMode(),
+      });
+      if (this.destroyed || attempt !== this.mediaAttempt || !this.isJoined()) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      this.localStream = stream;
+      this.isLocalVideoActive.set(true);
+      stream.getVideoTracks().forEach((track) =>
+        track.addEventListener(
+          'ended',
+          () => {
+            if (this.localStream === stream) {
+              this.stopLocalMedia();
+              this.statusMessage.set(
+                'Sua câmera foi interrompida. Você pode reativá-la ou continuar por texto.',
+              );
             }
           },
-        });
-      } catch {
-        this.statusMessage.set(
-          'Câmera/microfone indisponível; mantendo chat de texto e legendas sem mídia local.',
+          { once: true },
+        ),
+      );
+      const localEl = this.localVideoRef()?.nativeElement;
+      if (localEl) {
+        localEl.srcObject = stream;
+        void localEl.play().catch(() => undefined);
+      }
+      const capture = this.captureSession.start({
+        videoElement: localEl ?? null,
+        existingStream: stream,
+        audio: false,
+        sessionId: this.roomService.selfConnectionId() ?? 'room-local',
+        getSourceLanguage: () => this.selectedLocale(),
+        getIsMirrored: () => true,
+        onFrame: (payload) => {
+          if (attempt === this.mediaAttempt && this.isJoined() && !this.isTranslatorDown()) {
+            this.roomService.sendRoomFrame(payload);
+          }
+        },
+      });
+      void capture.catch(() => {
+        if (attempt === this.mediaAttempt && !this.destroyed) {
+          this.statusMessage.set('A tradução pela câmera não iniciou. O chat continua disponível.');
+        }
+      });
+      if (!this.lgpdPrivacyMode()) {
+        await this.roomService.startWebRtcCall(
+          this.peerTargets()[0]?.connectionId ?? null,
+          stream,
+          this.remoteVideoRef()?.nativeElement ?? null,
         );
       }
+    } catch (error) {
+      if (attempt === this.mediaAttempt && !this.destroyed) {
+        this.stopLocalMedia();
+        this.statusMessage.set(this.cameraError(error));
+      }
+    } finally {
+      if (attempt === this.mediaAttempt) this.isLocalVideoPending.set(false);
     }
-
-    if (this.lgpdPrivacyMode()) {
-      this.roomService.setLgpdPrivacyMode(true);
-      this.statusMessage.set(
-        'Modo Privacidade LGPD ativo: câmera processada localmente e apenas landmarks + 52 blendshapes transmitidos.',
-      );
-      return;
-    }
-
-    const firstPeer = this.peerTargets()[0]?.connectionId ?? null;
-    await this.roomService.startWebRtcCall(
-      firstPeer,
-      this.localStream,
-      this.remoteVideoRef()?.nativeElement ?? null,
-    );
   }
 
   simulateTurnFailure(): void {
@@ -421,8 +572,14 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     if (!text) {
       return;
     }
-    this.chatDraft.set('');
-    await this.sendMessageInternal(text, 'chat');
+    if (this.isSendingChat()) return;
+    this.isSendingChat.set(true);
+    try {
+      const sent = await this.sendMessageInternal(text, 'chat');
+      if (sent && this.chatDraft().trim() === text) this.chatDraft.set('');
+    } finally {
+      this.isSendingChat.set(false);
+    }
   }
 
   async dispatchConceptSign(): Promise<void> {
@@ -457,44 +614,26 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     this.pipPlayedCount.set(count);
   }
 
-  private async sendMessageInternal(text: string, kind: 'chat' | 'quick-cue'): Promise<void> {
+  private async sendMessageInternal(text: string, kind: 'chat' | 'quick-cue'): Promise<boolean> {
     const clean = text.trim();
-    if (!clean) {
-      return;
+    if (!clean) return false;
+    if (!this.isJoined() || this.isBrowserOffline()) {
+      this.statusMessage.set('Sem conexão com a sala. A mensagem não foi enviada.');
+      return false;
     }
-
     const sender = this.displayNameInput().trim() || 'Participante';
     try {
-      if (typeof this.roomService.sendRoomMessage === 'function' && this.isJoined()) {
-        await this.roomService.sendRoomMessage(clean, kind);
-      } else {
-        this.appendLocalChatMessage(sender, clean, kind);
-      }
+      await this.roomService.sendRoomMessage(clean, kind);
     } catch {
-      this.appendLocalChatMessage(sender, clean, kind);
+      this.statusMessage.set(
+        'Não foi possível enviar. Seu texto continua no campo; tente novamente ao reconectar.',
+      );
+      return false;
     }
-
     this.captionSpeaker.set(sender);
     this.captionOrigin.set('Original');
     this.subtitleText.set(clean);
-  }
-
-  private appendLocalChatMessage(
-    senderName: string,
-    text: string,
-    kind: 'chat' | 'quick-cue',
-  ): void {
-    const msg: RoomChatMessage = {
-      messageId: `local-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      roomId: this.roomService.roomId() ?? this.roomIdInput(),
-      senderId: this.roomService.selfConnectionId() ?? 'local',
-      senderName,
-      text,
-      kind,
-      originLabel: 'Original',
-      timestampMs: Date.now(),
-    };
-    this.localFallbackMessages.update((current) => [...current.slice(-29), msg]);
+    return true;
   }
 
   private handleIncomingAvatarCommand(cmd: TargetAvatarCommand): void {
@@ -549,6 +688,8 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   }
 
   private stopLobbyCamera(): void {
+    this.lobbyAttempt++;
+    this.isLobbyCameraPending.set(false);
     if (this.lobbyStream) {
       for (const track of this.lobbyStream.getTracks()) {
         track.stop();
@@ -564,6 +705,10 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
   }
 
   private stopLocalMedia(): void {
+    this.mediaAttempt++;
+    this.isLocalVideoPending.set(false);
+    this.isLocalVideoActive.set(false);
+    this.roomService.stopWebRtcVideo?.();
     this.captureSession.stop(false);
     if (this.localStream) {
       for (const track of this.localStream.getTracks()) {
@@ -575,6 +720,18 @@ export class BilingualCallRoomComponent implements OnInit, OnDestroy {
     if (localEl) {
       localEl.srcObject = null;
     }
+  }
+
+  private createRoomCode(): string {
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      return (
+        'sala-' +
+        Array.from(crypto.getRandomValues(new Uint8Array(5)), (value) =>
+          value.toString(16).padStart(2, '0'),
+        ).join('')
+      );
+    }
+    return 'sala-' + Math.random().toString(36).slice(2, 12);
   }
 
   private resolveQueryParam(name: string, fallback: string): string {

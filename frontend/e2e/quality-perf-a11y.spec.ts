@@ -286,7 +286,8 @@ test.describe('Etapa 9: Qualidade, Desempenho em Dois Dispositivos e Auditoria W
       });
 
       try {
-        await page.goto(`${frontendUrl}/?autostart=1&api=${encodeURIComponent(apiUrl)}`);
+        await page.goto(`${frontendUrl}/?mode=sign-to-text&api=${encodeURIComponent(apiUrl)}`);
+        await page.getByTestId('start-btn').click();
         await expect(page.getByTestId('connection-status')).toContainText('Conectado', {
           timeout: 20_000,
         });

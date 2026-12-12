@@ -328,3 +328,22 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.sb-sample-review {
+  padding: 12px;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: var(--sb-radius-sm);
+  margin: 8px 0;
+  background: var(--sb-bg-elevated);
+
+  button {
+    margin: 4px 8px 4px 0;
+  }
+}
+
+.sb-local-progress {
+  margin-block: 12px;
+}
+.sb-tutor-panel .sb-studio-camera-bar {
+  margin-block: 14px;
+}

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { routes } from '../app.routes';
 import { ShellStatusService } from '../config/shell-status.service';
 import { LandingPageComponent } from './landing-page.component';
@@ -50,10 +50,22 @@ describe('LandingPageComponent', () => {
     expect(videoEl).not.toBeNull();
     expect(videoEl.getAttribute('src')).toContain('ola-onde-fica-o-banheiro.webm');
     expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(videoEl.querySelector('track')?.getAttribute('src')).toContain(
+      'ola-onde-fica-o-banheiro.vtt',
+    );
+    fixture.componentInstance.toggleDemoSpeed();
+    expect(videoEl.playbackRate).toBe(0.5);
+    fixture.componentInstance.toggleDemoCaptions();
+    expect(fixture.componentInstance.demoCaptions()).toBe(false);
 
     (el.querySelector('[data-testid="landing-phrase-1"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.selectedConceptId()).toBe('NOUN_WATER');
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    (el.querySelector('[data-testid="landing-select-sign-btn"]') as HTMLButtonElement).click();
+    expect(navigate).toHaveBeenCalledWith(['/training'], {
+      queryParams: { tab: 'tutor', concept: 'NOUN_WATER' },
+    });
 
     (el.querySelector('[data-testid="landing-show-correction-btn"]') as HTMLButtonElement).click();
     fixture.detectChanges();

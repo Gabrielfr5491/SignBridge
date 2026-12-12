@@ -19,9 +19,64 @@
     </span>
   </div>
 
+  <div class="sb-local-conversation">
+    <button
+      type="button"
+      class="sb-outline-btn"
+      [attr.aria-pressed]="conversationMode()"
+      (click)="conversationMode.set(!conversationMode())"
+    >
+      Conversar neste dispositivo
+    </button>
+    @if (conversationMode()) {
+      <p role="status">Vez da pessoa {{ conversationTurn() }}. As mensagens ficam nesta sessão.</p>
+      <a
+        class="sb-outline-btn"
+        href="#via1-draft-input"
+        (click)="$event.preventDefault(); conversationDraft.focus()"
+        >Digitar resposta</a
+      >
+      <a
+        class="sb-outline-btn"
+        href="#start-btn"
+        (click)="$event.preventDefault(); requestCameraFocus.emit()"
+        >Responder com sinais</a
+      >
+      <details>
+        <summary>Frases úteis em português, sem câmera</summary>
+        <ul>
+          @for (message of quickMessages; track message.text) {
+            <li>
+              <span>{{ message.place }}:</span>
+              <button
+                type="button"
+                class="sb-outline-btn"
+                (click)="useQuickMessage(message.text); conversationDraft.focus()"
+              >
+                {{ message.text }}
+              </button>
+            </li>
+          }
+        </ul>
+      </details>
+    }
+  </div>
+
   <div class="sb-via1-result-card">
     <div class="sb-result-top">
-      <span class="sb-result-label">Rascunho reconhecido</span>
+      <span class="sb-result-label">
+        @switch (origin()) {
+          @case ('simulação') {
+            Rascunho de simulação
+          }
+          @case ('câmera') {
+            Sugestão da câmera
+          }
+          @default {
+            Rascunho editável
+          }
+        }
+      </span>
       <span class="sb-stage-sub" data-testid="via1-stage-status">{{ stageStatus() }}</span>
     </div>
 
@@ -33,6 +88,7 @@
       >
       <input
         id="via1-draft-input"
+        #conversationDraft
         type="text"
         class="sb-input"
         data-testid="via1-draft-input"
@@ -47,6 +103,7 @@
         type="button"
         class="sb-btn sb-btn-primary"
         data-testid="via1-confirm-btn"
+        [disabled]="!canConfirm()"
         (click)="confirmDraft(false)"
       >
         Confirmar mensagem
@@ -55,26 +112,35 @@
         type="button"
         class="sb-btn"
         data-testid="via1-speak-confirmed-btn"
+        [disabled]="!canConfirm()"
         (click)="confirmDraft(true)"
       >
         Confirmar e falar em voz
       </button>
     </div>
 
-    <div class="sb-result-meta">
-      <span class="sb-result-chip">
-        Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
-      </span>
-      <span class="sb-result-chip">
-        Direção:
-        <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
-      </span>
-      @if (lowConfidenceWarning()) {
-        <span class="sb-result-chip sb-result-chip-warn" data-testid="via1-low-confidence">
-          Resultado parcial — confirme o rascunho
+    <p role="status" aria-live="polite">{{ confirmationStatus() }}</p>
+    @if (directionalVector() === '1S_TO_2S' || directionalVector() === '2S_TO_1S') {
+      <p>
+        {{ directionalVector() === '1S_TO_2S' ? 'Eu ajudo você' : 'Você me ajuda' }} (direção do
+        sinal)
+      </p>
+    }
+    @if (lowConfidenceWarning()) {
+      <p data-testid="via1-low-confidence">Resultado parcial. Revise antes de confirmar.</p>
+    }
+    <details>
+      <summary>Detalhes do reconhecimento</summary>
+      <div class="sb-result-meta">
+        <span class="sb-result-chip">
+          Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
         </span>
-      }
-    </div>
+        <span class="sb-result-chip">
+          Direção:
+          <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
+        </span>
+      </div>
+    </details>
   </div>
 
   <div class="sb-confirmed-box" aria-label="Mensagens enviadas e confirmadas">
@@ -83,9 +149,30 @@
       <ul class="sb-confirmed-list" data-testid="via1-confirmed-list">
         @for (msg of confirmedMessages(); track msg.id) {
           <li class="sb-confirmed-item">
-            <span>{{ msg.text }}</span>
+            <span class="sb-message-text">{{ msg.text }}</span>
+            <div class="sb-message-actions">
+              <button
+                class="sb-outline-btn"
+                type="button"
+                (click)="presentMessage(msg.text, $event)"
+              >
+                Mostrar em tela cheia
+              </button>
+              <button class="sb-outline-btn" type="button" (click)="copyMessage(msg.text)">
+                Copiar mensagem
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                (click)="editConfirmed(msg); conversationDraft.focus()"
+              >
+                Corrigir mensagem
+              </button>
+            </div>
             <span class="sb-confirmed-meta"
-              >{{ msg.language }}{{ msg.spoken ? ' · Falada' : '' }}</span
+              >{{ msg.language }}{{ msg.turn ? ' · Pessoa ' + msg.turn : ''
+              }}{{ msg.edited ? ' · Corrigida' : ''
+              }}{{ msg.spoken ? ' · Leitura solicitada' : '' }}</span
             >
           </li>
         }
@@ -96,6 +183,32 @@
       </p>
     }
   </div>
+
+  <p aria-live="polite" role="status">{{ copyingStatus() }}</p>
+  <dialog
+    #messageDialog
+    class="sb-message-dialog"
+    aria-labelledby="sb-message-dialog-title"
+    (close)="closePresentation()"
+  >
+    <h3 id="sb-message-dialog-title">Mensagem para mostrar</h3>
+    <p class="sb-message-text" [class.sb-message-large]="largerPresentation()">
+      {{ presentation() }}
+    </p>
+    <div class="sb-message-actions">
+      <button
+        type="button"
+        class="sb-outline-btn"
+        [attr.aria-pressed]="largerPresentation()"
+        (click)="largerPresentation.set(!largerPresentation())"
+      >
+        Ampliar texto
+      </button>
+      <button type="button" class="sb-btn sb-btn-primary" (click)="messageDialog.close()">
+        Voltar
+      </button>
+    </div>
+  </dialog>
 
   <div class="sb-via1-controls">
     <div class="sb-field">
@@ -126,25 +239,18 @@
       </select>
     </div>
 
-    <button
-      type="button"
-      class="sb-btn sb-btn-block-mobile"
-      data-testid="via1-speech-toggle"
-      [attr.aria-pressed]="speechSynthesis.isEnabled()"
-      (click)="onToggleSpeech()"
-    >
-      {{ speechSynthesis.isEnabled() ? 'Fala automática: Ativa' : 'Fala automática: Desligada' }}
-    </button>
+    <p>O áudio só é solicitado se você escolher “Confirmar e falar em voz”.</p>
   </div>
 
   <div class="sb-presets-block">
-    <span class="sb-label">Exemplos rápidos de sinais</span>
+    <span class="sb-label">Exemplos simulados, sem câmera</span>
     <div class="sb-via1-presets" role="group" aria-label="Exemplos de sinais reconhecidos">
       @for (preset of presets; track preset.id) {
         <button
           type="button"
           class="sb-outline-btn"
           [attr.data-testid]="preset.testId"
+          [disabled]="isRealCapture()"
           (click)="runPreset(preset)"
         >
           {{ preset.label }}
@@ -162,6 +268,7 @@
         type="button"
         class="sb-outline-btn"
         data-testid="via1-sim-out-of-frame"
+        [disabled]="isRealCapture()"
         (click)="simulateCameraState('HANDS_OUT_OF_FRAME')"
       >
         Simular: Mãos fora do quadro
@@ -170,6 +277,7 @@
         type="button"
         class="sb-outline-btn"
         data-testid="via1-sim-unrecognized"
+        [disabled]="isRealCapture()"
         (click)="simulateCameraState('UNRECOGNIZED_SIGN')"
       >
         Simular: Não reconheci este sinal
@@ -178,6 +286,7 @@
         type="button"
         class="sb-outline-btn"
         data-testid="via1-sim-partial"
+        [disabled]="isRealCapture()"
         (click)="simulateCameraState('PARTIAL_RESULT')"
       >
         Simular: Resultado parcial

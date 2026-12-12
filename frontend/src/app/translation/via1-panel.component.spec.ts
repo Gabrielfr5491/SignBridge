@@ -159,7 +159,7 @@ describe('Via1PanelComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
-      'Mãos fora do quadro',
+      'Aguardando sinal',
     );
 
     fixture.componentRef.setInput('cameraStatus', {
@@ -169,7 +169,7 @@ describe('Via1PanelComponent', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
-      'Não reconheci este sinal',
+      'Aguardando sinal',
     );
 
     const draftInput = el.querySelector('[data-testid="via1-draft-input"]') as HTMLInputElement;
@@ -177,8 +177,12 @@ describe('Via1PanelComponent', () => {
     draftInput.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    (el.querySelector('[data-testid="via1-confirm-btn"]') as HTMLButtonElement).click();
+    const confirm = el.querySelector('[data-testid="via1-confirm-btn"]') as HTMLButtonElement;
+    confirm.click();
+    confirm.click();
     fixture.detectChanges();
+    expect(fixture.componentInstance.confirmedMessages()).toHaveLength(1);
+    expect(confirm.disabled).toBe(true);
 
     expect(el.querySelector('[data-testid="via1-confirmed-list"]')?.textContent).toContain(
       'Não quero água.',

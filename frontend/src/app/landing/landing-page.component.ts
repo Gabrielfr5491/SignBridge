@@ -41,7 +41,6 @@ export class LandingPageComponent {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
-  private readonly demoSectionRef = viewChild<ElementRef<HTMLElement>>('landingDemoSection');
   private readonly demoVideoRef = viewChild<ElementRef<HTMLVideoElement>>('landingDemoVideo');
   private readonly tutorSectionRef = viewChild<ElementRef<HTMLElement>>('landingTutorSection');
 
@@ -51,6 +50,9 @@ export class LandingPageComponent {
   readonly selectedPhrase = signal<string>(FEATURED_DEMO_PHRASE);
   readonly isVideoPlayingVisible = signal(false);
   readonly hasDemoVideoError = signal(false);
+  readonly demoPlaying = signal(false);
+  readonly demoSlow = signal(false);
+  readonly demoCaptions = signal(true);
 
   readonly activeDemo = computed(
     () =>
@@ -102,12 +104,6 @@ export class LandingPageComponent {
   readonly tutorLatencyMs = signal<number>(0);
   readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
 
-  focusDemo(): void {
-    const section = this.demoSectionRef()?.nativeElement;
-    section?.focus({ preventScroll: true });
-    section?.scrollIntoView({ block: 'start' });
-  }
-
   selectDemoPhrase(phrase: string): void {
     this.selectedPhrase.set(phrase);
     const demo = findLocalLibrasDemo(phrase, 'LIBRAS-BR');
@@ -138,6 +134,7 @@ export class LandingPageComponent {
     } else if (wasVisible && video.currentTime > 0) {
       video.currentTime = 0;
     }
+    this.applyPlaybackOptions(video);
     if (moveFocus) video.focus({ preventScroll: true });
     void video.play().catch(() => {
       // A rejected autoplay attempt is not a file error; leave manual controls usable.
@@ -145,7 +142,37 @@ export class LandingPageComponent {
     });
   }
 
+  toggleDemoPlayback(): void {
+    const video = this.demoVideoRef()?.nativeElement;
+    if (!video || this.hasDemoVideoError()) return;
+    if (!video.paused) {
+      video.pause();
+    } else {
+      void video.play().catch(() => {
+        if (video.error) this.onDemoVideoError();
+      });
+    }
+  }
+
+  toggleDemoSpeed(): void {
+    this.demoSlow.update((value) => !value);
+    this.applyPlaybackOptions();
+  }
+
+  toggleDemoCaptions(): void {
+    this.demoCaptions.update((value) => !value);
+    this.applyPlaybackOptions();
+  }
+
+  applyPlaybackOptions(video = this.demoVideoRef()?.nativeElement): void {
+    if (!video) return;
+    video.playbackRate = this.demoSlow() ? 0.5 : 1;
+    const captions = video.textTracks[0];
+    if (captions) captions.mode = this.demoCaptions() ? 'showing' : 'hidden';
+  }
+
   onDemoVideoError(): void {
+    this.demoPlaying.set(false);
     this.hasDemoVideoError.set(true);
   }
 

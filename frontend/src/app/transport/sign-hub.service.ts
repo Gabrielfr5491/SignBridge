@@ -34,12 +34,17 @@ export class SignHubService {
   readonly latestTranslation = this.latestTranslationSignal.asReadonly();
   readonly latestCameraStatus = this.latestCameraStatusSignal.asReadonly();
 
+  private connectionVersion = 0;
+
   async connect(apiBaseUrl: string): Promise<void> {
     if (this.connection?.state === HubConnectionState.Connected) {
       return;
     }
 
-    await this.disconnect();
+    const stopPrevious = this.disconnect();
+    const version = this.connectionVersion;
+    await stopPrevious;
+    if (version !== this.connectionVersion) return;
     this.statusSignal.set('connecting');
     this.errorMessageSignal.set(null);
 
@@ -53,23 +58,27 @@ export class SignHubService {
       .configureLogging(LogLevel.Warning)
       .build();
 
+    const isCurrent = () => this.connection === conn && this.connectionVersion === version;
     conn.onreconnecting(() => {
+      if (!isCurrent()) return;
       this.statusSignal.set('reconnecting');
     });
 
     conn.onreconnected(() => {
+      if (!isCurrent()) return;
       this.statusSignal.set('connected');
     });
 
     conn.on('TranslationUpdate', (update: UnifiedTranslationResult) => {
-      this.latestTranslationSignal.set(update);
+      if (isCurrent()) this.latestTranslationSignal.set(update);
     });
 
     conn.on('CameraStatusUpdate', (status: CameraRecognitionStatusUpdate) => {
-      this.latestCameraStatusSignal.set(status);
+      if (isCurrent()) this.latestCameraStatusSignal.set(status);
     });
 
     conn.onclose((err) => {
+      if (!isCurrent()) return;
       if (err) {
         this.statusSignal.set('error');
         this.errorMessageSignal.set(err.message);
@@ -78,11 +87,14 @@ export class SignHubService {
       }
     });
 
+    this.connection = conn;
     try {
       await conn.start();
-      this.connection = conn;
+      if (!isCurrent()) return;
       this.statusSignal.set('connected');
     } catch (err: unknown) {
+      if (!isCurrent()) return;
+      this.connection = null;
       this.statusSignal.set('error');
       this.errorMessageSignal.set(err instanceof Error ? err.message : String(err));
       throw err;
@@ -133,11 +145,12 @@ export class SignHubService {
   }
 
   async disconnect(): Promise<void> {
-    if (this.connection) {
-      const existing = this.connection;
-      this.connection = null;
-      await existing.stop();
-    }
+    this.connectionVersion++;
+    const existing = this.connection;
+    this.connection = null;
+    this.latestCameraStatusSignal.set(null);
+    this.latestTranslationSignal.set(null);
     this.statusSignal.set('disconnected');
+    if (existing) await existing.stop();
   }
 }

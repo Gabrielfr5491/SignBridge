@@ -1,16 +1,13 @@
-<main id="main-content" class="sb-room-layout">
-  @if (!isJoined()) {
+<main id="main-content" class="sb-room-layout" tabindex="-1">
+  @if (!hasEntered()) {
     <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
       <div class="sb-card sb-prejoin-card">
         <div class="sb-prejoin-head">
           <div class="sb-title-row">
-            <h2 class="sb-section-title">Sala Bilíngue LIBRAS ↔ ASL</h2>
+            <h1 class="sb-section-title">Sala bilíngue LIBRAS ↔ ASL</h1>
             <span class="sb-beta-tag">Beta</span>
           </div>
-          <p class="sb-section-hint">
-            Em validação para chamadas entre 2 pessoas e rede instável. Confira sua câmera antes de
-            entrar.
-          </p>
+          <p class="sb-section-hint">Conversem por texto, vídeo ou sinais. A câmera é opcional.</p>
         </div>
 
         <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
@@ -21,18 +18,22 @@
               class="sb-input"
               data-testid="room-name-input"
               placeholder="Ex.: Ana"
+              required
+              autocomplete="nickname"
               [value]="displayNameInput()"
               (input)="onDisplayNameInput($event)"
             />
           </label>
 
           <label class="sb-field">
-            <span class="sb-label">Sala</span>
+            <span class="sb-label">Código da sala</span>
             <input
               type="text"
               class="sb-input"
               data-testid="room-id-input"
               placeholder="Ex.: sala-01"
+              required
+              aria-describedby="room-invite-disclosure"
               [value]="roomIdInput()"
               (input)="onRoomIdInput($event)"
             />
@@ -53,16 +54,87 @@
             </select>
           </label>
 
+          <section class="sb-room-invite" aria-label="Convite para a sala">
+            <p id="room-invite-disclosure" class="sb-section-hint">
+              O link contém apenas o código da sala. Quem tiver o código pode tentar entrar;
+              compartilhe apenas com quem você quer convidar.
+            </p>
+            <label class="sb-field">
+              <span class="sb-label">Link do convite</span>
+              <input
+                class="sb-input"
+                readonly
+                [value]="inviteUrl()"
+                data-testid="room-invite-url"
+              />
+            </label>
+            <div class="sb-room-small-actions">
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="!inviteUrl()"
+                (click)="copyInvite(false)"
+              >
+                Copiar código
+              </button>
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="!inviteUrl()"
+                (click)="copyInvite(true)"
+              >
+                Copiar link
+              </button>
+            </div>
+            <p class="sb-section-hint" role="status">{{ inviteFeedback() }}</p>
+          </section>
+          <div class="sb-room-sharing" id="room-sharing-info">
+            <p class="sb-section-hint">
+              Ao entrar, seu nome e língua de sinais ficam visíveis para os participantes. Mensagens
+              são compartilhadas quando você as envia. A prévia ao lado fica neste aparelho.
+            </p>
+            <label class="sb-checkbox">
+              <input
+                type="checkbox"
+                [checked]="startCameraOnJoin()"
+                (change)="startCameraOnJoin.set(!startCameraOnJoin())"
+              />
+              <span>Solicitar câmera e microfone depois de entrar</span>
+            </label>
+            <p class="sb-section-hint">
+              Ao iniciar vídeo, a outra pessoa pode receber sua imagem e voz; o tradutor também pode
+              enviar dados derivados dos movimentos para gerar legendas e animação.
+            </p>
+          </div>
+
           <div class="sb-join-action-block">
             <button
               type="submit"
               class="sb-btn sb-btn-primary sb-join-cta"
               data-testid="room-join-btn"
-              [disabled]="isJoinServiceOffline()"
-              [attr.aria-describedby]="isJoinServiceOffline() ? 'room-join-offline-warning' : null"
+              [disabled]="isJoinServiceOffline() || isJoining()"
+              [attr.aria-describedby]="
+                isJoinServiceOffline()
+                  ? 'room-sharing-info room-join-offline-warning'
+                  : 'room-sharing-info'
+              "
             >
-              Entrar na sala
+              {{ isJoining() ? 'Entrando…' : 'Entrar na sala' }}
             </button>
+            @if (isJoining()) {
+              <button type="button" class="sb-outline-btn" (click)="cancelJoin()">
+                Cancelar entrada
+              </button>
+            } @else if (startCameraOnJoin()) {
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="isJoinServiceOffline()"
+                (click)="joinRoom(false)"
+              >
+                Entrar sem vídeo
+              </button>
+            }
 
             @if (isJoinServiceOffline()) {
               <div
@@ -71,15 +143,19 @@
                 data-testid="room-join-offline-warning"
               >
                 <p>
-                  <strong>A chamada não pode começar agora:</strong> o serviço de entrada está
-                  indisponível. Você ainda pode usar <strong>Testar câmera</strong> ao lado para
-                  conferir o enquadramento de mãos, rosto e tronco.
+                  <strong>{{
+                    isBrowserOffline()
+                      ? 'Seu aparelho está sem conexão.'
+                      : 'O serviço de entrada está indisponível.'
+                  }}</strong>
+                  A chamada não pode começar agora. Seus dados continuam neste formulário. Use
+                  <strong>Testar câmera</strong> para conferir a prévia local.
                 </p>
                 <button
                   type="button"
                   class="sb-outline-btn"
                   data-testid="room-recheck-service-btn"
-                  [disabled]="isCheckingService()"
+                  [disabled]="isCheckingService() || isBrowserOffline()"
                   (click)="recheckJoinService()"
                 >
                   {{ isCheckingService() ? 'Verificando...' : 'Tentar reconectar' }}
@@ -89,9 +165,7 @@
           </div>
         </form>
 
-        @if (roomService.connectionStatus() === 'error' && !isJoinServiceOffline()) {
-          <p class="sb-alert-error" role="alert">{{ statusMessage() }}</p>
-        }
+        <p class="sb-section-hint" role="status">{{ statusMessage() }}</p>
       </div>
 
       <div class="sb-card sb-lobby-preview-card" data-testid="room-lobby-preview">
@@ -101,7 +175,7 @@
               <h3 class="sb-section-title">Prévia da sua câmera</h3>
               <span class="sb-beta-tag">Local no navegador</span>
             </div>
-            <p class="sb-section-hint">{{ lobbyCameraStatus() }}</p>
+            <p class="sb-section-hint" role="status">{{ lobbyCameraStatus() }}</p>
           </div>
           <button
             type="button"
@@ -110,7 +184,13 @@
             [attr.aria-pressed]="isLobbyCameraActive()"
             (click)="toggleLobbyCamera()"
           >
-            {{ isLobbyCameraActive() ? 'Desligar prévia' : 'Testar câmera' }}
+            {{
+              isLobbyCameraPending()
+                ? 'Cancelar prévia'
+                : isLobbyCameraActive()
+                  ? 'Desligar prévia'
+                  : 'Testar câmera'
+            }}
           </button>
         </div>
 
@@ -127,7 +207,7 @@
             <div class="sb-lobby-placeholder">
               <p class="sb-call-placeholder-title">Enquadre tronco, mãos e rosto</p>
               <p class="sb-call-placeholder-sub">
-                O vídeo P2P só é compartilhado após entrar na sala (ou desabilitado no Modo LGPD).
+                Esta prévia não usa microfone, não envia vídeo e não impede a entrada.
               </p>
             </div>
           }
@@ -136,19 +216,16 @@
     </section>
   }
 
-  <div class="sb-call-workspace" [hidden]="!isJoined()">
+  <div class="sb-call-workspace" [hidden]="!hasEntered()">
     <section class="sb-card sb-call-bar" aria-label="Controles da chamada">
       <div class="sb-call-bar-info">
         <div>
           <div class="sb-title-row">
-            <h2 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h2>
+            <h1 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h1>
             <span class="sb-beta-tag">Beta</span>
           </div>
-          <p class="sb-section-hint">
+          <p class="sb-section-hint" role="status">
             {{ roomStatusLabel() }} · {{ roomService.participants().length }} participante(s)
-            @if (isHolisticActive()) {
-              · Visão {{ holisticWorkerFps() }} FPS
-            }
           </p>
         </div>
       </div>
@@ -157,14 +234,18 @@
         <button
           type="button"
           class="sb-btn"
-          [class.sb-btn-primary]="roomService.webrtcState() === 'idle' && !isHolisticActive()"
+          [class.sb-btn-primary]="!isLocalVideoActive() && !isLocalVideoPending()"
+          [attr.aria-pressed]="isLocalVideoActive()"
+          [disabled]="!isJoined() && !isLocalVideoActive() && !isLocalVideoPending()"
           data-testid="room-start-video-btn"
           (click)="startWebRtcVideo()"
         >
-          @if (lgpdPrivacyMode()) {
-            {{ isHolisticActive() ? 'Avatar LGPD ativo' : 'Iniciar avatar LGPD' }}
+          @if (isLocalVideoPending()) {
+            Cancelar câmera
+          } @else if (isLocalVideoActive()) {
+            Desligar câmera
           } @else {
-            {{ roomService.webrtcState() === 'idle' ? 'Iniciar vídeo' : 'Vídeo ativo' }}
+            {{ lgpdPrivacyMode() ? 'Iniciar avatar LGPD' : 'Iniciar vídeo' }}
           }
         </button>
 
@@ -199,6 +280,48 @@
       </div>
     </section>
 
+    @if (hasEntered()) {
+      <p class="sb-section-hint" role="status" data-testid="room-call-feedback">
+        {{ statusMessage() }}
+      </p>
+    }
+    @if (hasEntered() && !isJoined() && !isBrowserOffline()) {
+      <div class="sb-degradation-banner" role="status">
+        @if (roomService.connectionStatus() === 'reconnecting') {
+          Reconectando. Seu texto continua no campo. O vídeo ficará desligado até você reativá-lo.
+        } @else {
+          A conexão caiu. Seu texto foi mantido.
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [disabled]="isJoining()"
+            (click)="joinRoom(false)"
+          >
+            Tentar entrar novamente
+          </button>
+        }
+      </div>
+    }
+    @if (hasEntered() && isBrowserOffline()) {
+      <p class="sb-degradation-banner" role="status">
+        Sem internet. Seu texto continua no campo; aguarde a internet voltar ou saia da sala.
+      </p>
+    }
+    @if (hasEntered() && isJoined() && peerTargets().length === 0) {
+      <div class="sb-degradation-banner sb-room-invite" data-testid="room-waiting-invite">
+        <strong>Aguardando outra pessoa</strong>
+        <label class="sb-field"
+          ><span class="sb-label">Link do convite</span
+          ><input class="sb-input" readonly [value]="inviteUrl()"
+        /></label>
+        <p class="sb-section-hint">
+          O link contém apenas o código da sala. Envie só para a pessoa convidada.
+        </p>
+        <button type="button" class="sb-outline-btn" (click)="copyInvite(true)">Copiar link</button>
+        <p class="sb-section-hint" role="status">{{ inviteFeedback() }}</p>
+      </div>
+    }
+
     @if (roomService.degradationReason(); as reason) {
       <p class="sb-degradation-banner" role="status" data-testid="room-degradation-banner">
         {{ reason }}
@@ -217,8 +340,8 @@
 
     @if (lgpdPrivacyMode()) {
       <p class="sb-privacy-banner" role="status" data-testid="room-lgpd-banner">
-        Modo Privacidade LGPD ativo: nenhum vídeo facial é enviado pela rede — apenas coordenadas
-        anonimizadas, sinais traduzidos e 52 blendshapes numéricos.
+        Modo Privacidade LGPD ativo: nenhum vídeo facial é enviado pela rede — apenas coordenadas de
+        mãos, rosto e postura, sinais traduzidos e 52 blendshapes numéricos.
       </p>
     }
 
@@ -228,7 +351,8 @@
           @if (
             lgpdPrivacyMode() ||
             roomService.webrtcState() === 'idle' ||
-            roomService.webrtcState() === 'degraded-subtitles-only'
+            roomService.webrtcState() === 'degraded-subtitles-only' ||
+            !roomService.hasRemoteVideo()
           ) {
             <div class="sb-call-placeholder">
               <p class="sb-call-placeholder-title">
@@ -236,6 +360,10 @@
                   Modo Privacidade LGPD: vídeo remoto bloqueado
                 } @else if (roomService.webrtcState() === 'degraded-subtitles-only') {
                   Modo legendas, chat e Avatar de sinais ativo
+                } @else if (roomService.webrtcState() === 'negotiating') {
+                  Conectando o vídeo…
+                } @else if (roomService.webrtcState() === 'connected') {
+                  O vídeo da outra pessoa está desligado ou interrompido
                 } @else {
                   Chamada pronta · inicie o vídeo quando quiser
                 }
@@ -249,9 +377,10 @@
           <video
             #remoteVideo
             autoplay
+            controls
             playsinline
             class="sb-remote-video"
-            [hidden]="lgpdPrivacyMode()"
+            [hidden]="lgpdPrivacyMode() || !roomService.hasRemoteVideo()"
             aria-label="Vídeo do outro participante"
           ></video>
           <video
@@ -260,8 +389,19 @@
             playsinline
             muted
             class="sb-local-video"
+            [hidden]="!isLocalVideoActive() || localVideoHidden()"
             aria-label="Prévia da sua câmera"
           ></video>
+          @if (isLocalVideoActive()) {
+            <button
+              type="button"
+              class="sb-outline-btn sb-local-preview-toggle"
+              [attr.aria-pressed]="localVideoHidden()"
+              (click)="localVideoHidden.set(!localVideoHidden())"
+            >
+              {{ localVideoHidden() ? 'Mostrar minha miniatura' : 'Ocultar minha miniatura' }}
+            </button>
+          }
         </div>
 
         <div
@@ -294,8 +434,7 @@
 
       <div
         class="sb-solid-caption-bar"
-        role="status"
-        aria-live="polite"
+        [class.sb-caption-large]="captionLarge()"
         data-testid="room-subtitle"
       >
         <div class="sb-caption-meta">
@@ -303,8 +442,18 @@
             captionSpeaker()
           }}</strong>
           <span class="sb-beta-tag" data-testid="room-caption-origin">{{ captionOrigin() }}</span>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [attr.aria-pressed]="captionLarge()"
+            (click)="captionLarge.set(!captionLarge())"
+          >
+            {{ captionLarge() ? 'Reduzir legenda' : 'Ampliar legenda' }}
+          </button>
         </div>
-        <p class="sb-caption-value">{{ subtitleText() }}</p>
+        <p class="sb-caption-value" role="status" aria-live="polite" aria-atomic="true">
+          {{ captionSpeaker() }} · {{ captionOrigin() }}: {{ subtitleText() }}
+        </p>
       </div>
 
       <div class="sb-call-shortcuts-chat">
@@ -315,6 +464,7 @@
               type="button"
               class="sb-outline-btn"
               data-testid="room-shortcut-repeat"
+              [disabled]="!isJoined() || isBrowserOffline()"
               (click)="sendVisualShortcut('Pode repetir?')"
             >
               Pode repetir?
@@ -323,6 +473,7 @@
               type="button"
               class="sb-outline-btn"
               data-testid="room-shortcut-slower"
+              [disabled]="!isJoined() || isBrowserOffline()"
               (click)="sendVisualShortcut('Mais devagar')"
             >
               Mais devagar
@@ -331,6 +482,7 @@
               type="button"
               class="sb-outline-btn"
               data-testid="room-shortcut-not-understood"
+              [disabled]="!isJoined() || isBrowserOffline()"
               (click)="sendVisualShortcut('Não entendi')"
             >
               Não entendi
@@ -339,6 +491,9 @@
         </div>
 
         <div class="sb-room-chat" data-testid="room-chat-panel">
+          <p class="sb-section-hint">
+            O chat funciona sem câmera. Mensagens enviadas ficam visíveis para os participantes.
+          </p>
           <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
             <label class="sb-label" for="room-chat-input">Chat de texto da sala</label>
             <div class="sb-chat-row">
@@ -351,7 +506,16 @@
                 [value]="chatDraft()"
                 (input)="onChatInput($event)"
               />
-              <button type="submit" class="sb-btn" data-testid="room-chat-send">Enviar</button>
+              <button
+                type="submit"
+                class="sb-btn"
+                data-testid="room-chat-send"
+                [disabled]="
+                  !isJoined() || isBrowserOffline() || isSendingChat() || !chatDraft().trim()
+                "
+              >
+                Enviar
+              </button>
             </div>
           </form>
           @if (allChatMessages().length > 0) {

@@ -167,6 +167,60 @@ describe('BilingualRoomService', () => {
     expect(service.lastPivotLatencyMs()).toBeLessThan(250);
   });
 
+  it('waits for explicit video start before applying an incoming media offer', async () => {
+    const fakePc = {
+      createOffer: jest.fn(),
+      createAnswer: jest.fn(async () => ({ type: 'answer', sdp: 'answer' })),
+      setLocalDescription: jest.fn(async () => undefined),
+      setRemoteDescription: jest.fn(async () => undefined),
+      addIceCandidate: jest.fn(async () => undefined),
+      close: jest.fn(),
+    };
+    const createPc = jest.fn(() => fakePc as unknown as RTCPeerConnection);
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: SIGNBRIDGE_FETCH_FN,
+          useValue: async () => ({
+            ok: true,
+            json: async () => ({ iceServers: [], turnConfigured: false }),
+          }),
+        },
+        { provide: SIGNBRIDGE_RTC_FACTORY, useValue: createPc },
+      ],
+    });
+    const service = TestBed.inject(BilingualRoomService);
+    const hub = createFakeHubConnection();
+    const internal = service as unknown as {
+      connection: unknown;
+      roomIdSignal: { set: (v: string) => void };
+      bindHubHandlers: (conn: unknown, roomId: string) => void;
+    };
+    internal.connection = hub;
+    internal.roomIdSignal.set('room-opt-in');
+    internal.bindHubHandlers(hub, 'room-opt-in');
+    hub.handlers.get('RoomParticipantsChanged')?.([
+      { connectionId: 'conn-b', displayName: 'Maria', locale: 'LIBRAS-BR' },
+    ]);
+    hub.handlers.get('ReceiveWebRtcSignal')?.({
+      roomId: 'room-opt-in',
+      fromConnectionId: 'conn-b',
+      signalType: 'offer',
+      payloadJson: JSON.stringify({ type: 'offer', sdp: 'offered' }),
+    });
+    expect(createPc).not.toHaveBeenCalled();
+    expect(hub.invoke).not.toHaveBeenCalled();
+    await service.startWebRtcCall('conn-b', null, null);
+    expect(fakePc.setRemoteDescription).toHaveBeenCalledWith({ type: 'offer', sdp: 'offered' });
+    expect(fakePc.createOffer).not.toHaveBeenCalled();
+    expect(hub.invoke).toHaveBeenCalledWith(
+      'SendAnswer',
+      'room-opt-in',
+      'conn-b',
+      JSON.stringify({ type: 'answer', sdp: 'answer' }),
+    );
+  });
+
   it('resolves WebRTC offer collision (glare) via Polite Peer and blocks P2P in LGPD Privacy Mode', async () => {
     const mockConfig: IceConfigResponse = {
       iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],

@@ -1,8 +1,8 @@
-<main id="main-content" class="sb-main">
+<main id="main-content" tabindex="-1" class="sb-main">
   <div class="sb-workspace-head">
     <div>
       <p class="sb-workspace-kicker">Libras e ASL</p>
-      <h2 class="sb-workspace-title">Tradutor</h2>
+      <h1 class="sb-workspace-title">Tradutor</h1>
     </div>
     <div class="sb-mode-bar">
       <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
@@ -13,7 +13,9 @@
           class="sb-underline-tab"
           data-testid="mode-text-to-sign"
           [attr.aria-selected]="translatorMode() === 'text-to-sign'"
+          [attr.tabindex]="translatorMode() === 'text-to-sign' ? 0 : -1"
           aria-controls="panel-text-to-sign"
+          (keydown)="onModeKeydown($event)"
           (click)="setTranslatorMode('text-to-sign')"
         >
           Texto e voz → sinais
@@ -25,7 +27,9 @@
           class="sb-underline-tab"
           data-testid="mode-sign-to-text"
           [attr.aria-selected]="translatorMode() === 'sign-to-text'"
+          [attr.tabindex]="translatorMode() === 'sign-to-text' ? 0 : -1"
           aria-controls="panel-sign-to-text"
+          (keydown)="onModeKeydown($event)"
           (click)="setTranslatorMode('sign-to-text')"
         >
           Sinais → texto e voz
@@ -48,7 +52,9 @@
       <div class="sb-card-head">
         <div>
           <h3 class="sb-section-title">Sua frase</h3>
-          <p class="sb-section-hint">Digite, use o microfone ou escolha um exemplo.</p>
+          <p class="sb-section-hint">
+            Digite, use o microfone ou escolha um exemplo. O vocabulário é limitado.
+          </p>
         </div>
       </div>
 
@@ -57,6 +63,7 @@
           <label class="sb-label" for="via2-text-input">Frase em Português ou Inglês</label>
           <input
             id="via2-text-input"
+            #textInput
             type="text"
             class="sb-input"
             data-testid="via2-text-input"
@@ -102,7 +109,6 @@
           type="submit"
           class="sb-btn sb-btn-primary sb-cta-full"
           data-testid="via2-translate-btn"
-          [disabled]="via2IsTranslating()"
         >
           {{ primaryCtaLabel() }}
         </button>
@@ -165,6 +171,9 @@
 
       @if (via2Error(); as errMsg) {
         <p role="alert" class="sb-alert-error" data-testid="via2-error">{{ errMsg }}</p>
+        <button type="button" class="sb-outline-btn" (click)="runFeaturedDemo()">
+          Ver vídeo de exemplo
+        </button>
       }
       @if (speechRecognition.errorMessage(); as voiceErr) {
         <p role="alert" class="sb-alert-error">{{ voiceErr }}</p>
@@ -200,24 +209,34 @@
         ></video>
         @if (!isStreaming()) {
           <div class="sb-video-overlay">
-            <p class="sb-video-overlay-title">Câmera desligada</p>
+            <p class="sb-video-overlay-title">
+              {{ isStartingCamera() ? 'Preparando câmera' : 'Câmera desligada' }}
+            </p>
             <p class="sb-video-overlay-sub">
-              Clique em "Iniciar câmera" para capturar seus sinais com privacidade no navegador.
+              Ao iniciar, a imagem é processada no navegador e os pontos detectados são enviados ao
+              serviço para reconhecimento.
             </p>
           </div>
         }
       </div>
 
+      @if (cameraInstruction(); as instruction) {
+        <p role="status" class="sb-camera-instruction">{{ instruction }}</p>
+      }
       <div class="sb-camera-actions">
         <button
           type="button"
           class="sb-btn sb-cta-full"
           [class.sb-btn-primary]="!isStreaming()"
+          id="start-btn"
+          #cameraStart
           data-testid="start-btn"
-          [disabled]="isStreaming()"
+          [disabled]="isStreaming() || isStartingCamera()"
           (click)="startPipeline()"
         >
-          {{ isStreaming() ? 'Câmera ativa' : 'Iniciar câmera' }}
+          {{
+            isStreaming() ? 'Câmera ativa' : isStartingCamera() ? 'Preparando…' : 'Iniciar câmera'
+          }}
         </button>
 
         <div class="sb-secondary-actions">
@@ -225,10 +244,10 @@
             type="button"
             class="sb-btn sb-btn-ghost"
             data-testid="stop-btn"
-            [disabled]="!isStreaming()"
+            [disabled]="!isStreaming() && !isStartingCamera()"
             (click)="stopPipeline()"
           >
-            Parar câmera
+            {{ isStartingCamera() ? 'Cancelar início' : 'Parar câmera' }}
           </button>
           <label class="sb-checkbox">
             <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
@@ -239,21 +258,29 @@
     </section>
 
     <div class="sb-stage-area">
-      @if (translatorMode() === 'sign-to-text') {
-        <section class="sb-card sb-camera-result-card" aria-label="Resposta da tradução de sinais">
-          <sb-via1-panel
-            [apiBaseUrl]="apiBaseUrl()"
-            [liveUpdate]="latestVia1Update()"
-            [cameraStatus]="effectiveCameraStatus()"
-            (subtitleEmitted)="onVia1Subtitle($event)"
-            (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
-            (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
-            (presetTriggered)="onVia1PresetTriggered($event)"
-          />
-        </section>
-      }
+      <section
+        class="sb-card sb-camera-result-card"
+        aria-label="Resposta da tradução de sinais"
+        [hidden]="translatorMode() !== 'sign-to-text'"
+      >
+        <sb-via1-panel
+          [apiBaseUrl]="apiBaseUrl()"
+          [isRealCapture]="isStreaming()"
+          [liveUpdate]="latestVia1Update()"
+          [cameraStatus]="effectiveCameraStatus()"
+          (requestCameraFocus)="cameraStart.focus()"
+          (subtitleEmitted)="onVia1Subtitle($event)"
+          (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
+          (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
+          (presetTriggered)="onVia1PresetTriggered($event)"
+        />
+      </section>
 
-      <section class="sb-stage-unit" aria-label="Palco do avatar de sinais e legenda">
+      <section
+        class="sb-stage-unit"
+        aria-label="Palco do avatar de sinais e legenda"
+        [hidden]="translatorMode() !== 'text-to-sign'"
+      >
         <div class="sb-stage-header">
           <div class="sb-stage-title-wrap">
             <h3 class="sb-section-title">Palco de sinais</h3>
@@ -268,7 +295,7 @@
             [attr.aria-pressed]="preferVideoDemo()"
             (click)="toggleVideoDemoMode()"
           >
-            {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Ver vídeo' }}
+            {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Ver opções de vídeo' }}
           </button>
         </div>
 
@@ -331,13 +358,17 @@
 
         @if (coverageStatus() === 'UNCOVERED') {
           <p class="sb-coverage-notice" data-testid="via2-coverage-notice">
-            Ainda não temos esta frase em Libras. O texto original foi mantido sem inventar sinais.
+            Ainda não temos sinais para esta frase. Seu texto foi mantido.
           </p>
         } @else if (coverageStatus() === 'PARTIAL' && untranslatedSpans().length > 0) {
           <p class="sb-coverage-notice" data-testid="via2-coverage-notice">
             Trecho sem sinal disponível (mantido em texto):
             <strong>{{ untranslatedSpans().join(', ') }}</strong>
           </p>
+        }
+
+        @if (coverageStatus() === 'UNCOVERED' || coverageStatus() === 'PARTIAL') {
+          <button type="button" class="sb-outline-btn" (click)="editPhrase()">Editar frase</button>
         }
 
         @if (via2TargetLocale() === 'ASL-US') {
@@ -348,7 +379,7 @@
         }
 
         <div class="sb-sequence-block">
-          <span class="sb-label">Sinais da frase (toque para praticar no Tutor)</span>
+          <span class="sb-label">Sinais e trechos da frase</span>
           @if (via2Items().length > 0) {
             <ol class="sb-gloss-list" data-testid="via2-gloss-list">
               @for (item of via2Items(); track $index) {
@@ -385,7 +416,7 @@
             </ol>
             @if (hasPendingValidation()) {
               <p class="sb-validation-note" data-testid="via2-validation-note">
-                Sequência em revisão por especialistas surdos em sinais.
+                Esta sequência está em revisão e não deve ser usada como referência definitiva.
               </p>
             }
           } @else {
@@ -406,15 +437,15 @@
             <div class="sb-limits-card">
               <h4>Só para traduzir</h4>
               <p>
-                A câmera processa movimentos no navegador em tempo real; nenhum vídeo ou áudio é
-                salvo.
+                A câmera processa a imagem no navegador e envia os pontos detectados ao serviço de
+                tradução. Este fluxo não envia o vídeo ou o áudio da câmera.
               </p>
             </div>
             <div class="sb-limits-card">
               <h4>Contribuir com gravação</h4>
               <p>
-                No Estúdio, mediante termo LGPD, são salvas apenas coordenadas 3D anonimizadas
-                (excluíveis a qualquer momento).
+                A contribuição é opcional e separada da prática. Veja no Estúdio quais dados são
+                enviados e como pedir a exclusão.
               </p>
             </div>
           </div>

@@ -19,7 +19,8 @@ test('walking skeleton streams simulated camera through Worker and SignalR Messa
   const apiUrl = process.env['E2E_API_URL'] ?? 'http://127.0.0.1:5050';
 
   try {
-    await page.goto(`${frontendUrl}/?autostart=1&api=${encodeURIComponent(apiUrl)}`);
+    await page.goto(`${frontendUrl}/?mode=sign-to-text&api=${encodeURIComponent(apiUrl)}`);
+    await page.getByTestId('start-btn').click();
 
     await expect(page.getByTestId('connection-status')).toContainText('Conectado', {
       timeout: 20_000,

@@ -17,6 +17,7 @@ import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { computePercentile } from '../telemetry/telemetry.utils';
+import { findTutorLesson } from '../training/tutor-lessons.catalog';
 import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import {
@@ -67,11 +68,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   readonly translatorMode = signal<TranslatorMode>('text-to-sign');
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
-  readonly latestVia1Update = this.signHub.latestTranslation;
+  readonly latestVia1Update = computed(() =>
+    this.isStreaming() ? this.signHub.latestTranslation() : null,
+  );
   readonly hubCameraStatus = this.signHub.latestCameraStatus;
   readonly localCameraStatus = signal<CameraRecognitionStatusUpdate | null>(null);
-  readonly effectiveCameraStatus = computed(
-    () => this.localCameraStatus() ?? this.hubCameraStatus(),
+  readonly effectiveCameraStatus = computed(() =>
+    this.isStreaming() ? (this.localCameraStatus() ?? this.hubCameraStatus()) : null,
   );
   readonly connectionStatus = this.signHub.connectionStatus;
   readonly cameraConnectionLabel = computed(() => {
@@ -94,6 +97,18 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly workerStatus = this.captureSession.workerStatus;
   readonly workerFps = this.captureSession.workerFps;
   readonly isStreaming = this.captureSession.isStreaming;
+  readonly isStartingCamera = signal(false);
+  readonly cameraNotice = signal<string | null>(null);
+  readonly cameraInstruction = computed(() => {
+    switch (this.effectiveCameraStatus()?.state) {
+      case 'HANDS_OUT_OF_FRAME':
+        return 'Mãos fora do quadro. Mantenha rosto, tronco e mãos visíveis.';
+      case 'UNRECOGNIZED_SIGN':
+        return 'Não reconhecemos esse sinal. Repita mais devagar.';
+      default:
+        return this.cameraNotice();
+    }
+  });
   readonly avatarFps = signal(0);
   readonly lastRttMs = signal(0);
   readonly p50RttMs = signal(0);
@@ -153,6 +168,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     ),
   );
 
+  private textRequest: AbortController | null = null;
+  private cameraVersion = 0;
   private pingTimerId: number | null = null;
   private readonly rttSamples: number[] = [];
   private readonly e2eSamples: number[] = [];
@@ -175,15 +192,14 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
     if (params?.get('autostart') === '1') {
       this.translatorMode.set('sign-to-text');
-      void this.startPipeline();
     }
     const demoPhraseParam = params?.get('demoPhrase');
-    if (demoPhraseParam) {
+    if (demoPhraseParam && this.translatorMode() === 'text-to-sign') {
       this.openLocalLibrasDemo(demoPhraseParam, true);
       return;
     }
     const phraseParam = params?.get('phrase');
-    if (phraseParam) {
+    if (phraseParam && this.translatorMode() === 'text-to-sign') {
       this.via2InputText.set(phraseParam);
       if (this.shellStatus.apiHealth() === 'offline') {
         this.openLocalLibrasDemo(phraseParam, false);
@@ -194,12 +210,17 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelTextRequest();
     this.speechRecognition.stop();
     this.stopPipeline();
-    void this.signHub.disconnect();
   }
 
   setTranslatorMode(mode: TranslatorMode): void {
+    if (this.translatorMode() === mode) return;
+    this.cancelTextRequest();
+    this.speechRecognition.stop();
+    this.avatarViewer()?.stopSequence();
+    this.stopPipeline();
     this.translatorMode.set(mode);
     if (mode === 'text-to-sign') {
       this.subtitleText.set(
@@ -216,6 +237,57 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (typeof requestAnimationFrame === 'function') {
       requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
     }
+  }
+
+  onModeKeydown(event: KeyboardEvent): void {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const current = this.translatorMode();
+    const mode: TranslatorMode =
+      event.key === 'Home'
+        ? 'text-to-sign'
+        : event.key === 'End'
+          ? 'sign-to-text'
+          : current === 'text-to-sign'
+            ? 'sign-to-text'
+            : 'text-to-sign';
+    this.setTranslatorMode(mode);
+    (event.currentTarget as HTMLElement).parentElement
+      ?.querySelector<HTMLElement>('#tab-' + mode)
+      ?.focus();
+  }
+
+  editPhrase(): void {
+    this.textInputRef()?.nativeElement.focus();
+  }
+
+  private readonly textInputRef = viewChild<ElementRef<HTMLInputElement>>('textInput');
+
+  private cancelTextRequest(): void {
+    const previous = this.textRequest;
+    this.textRequest = null;
+    previous?.abort();
+    this.via2IsTranslating.set(false);
+  }
+
+  private clearTextResult(): void {
+    this.cancelTextRequest();
+    this.avatarViewer()?.stopSequence();
+    this.via2Error.set(null);
+    this.via2Items.set([]);
+    this.via2ActiveItem.set('Aguardando sequência');
+    this.via2TotalCount.set(0);
+    this.via2PlayedCount.set(0);
+    this.via2Engine.set('Aguardando entrada');
+    this.ambiguityPrompt.set(null);
+    this.coverageStatus.set('COVERED');
+    this.untranslatedSpans.set([]);
+    this.isLocalDemoActive.set(false);
+    this.fallbackVideoUrl.set(null);
+    this.fallbackPosterUrl.set(null);
+    this.fallbackCaptionVttUrl.set(null);
+    this.fallbackCoverageState.set('idle');
+    this.subtitleText.set('Digite uma frase ou escolha um exemplo.');
   }
 
   setSituationGroup(id: 'campus' | 'info' | 'greeting'): void {
@@ -235,6 +307,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   openLocalLibrasDemo(phrase: string = FEATURED_DEMO_PHRASE, switchLocaleToLibrasBr = false): void {
+    if (this.translatorMode() !== 'text-to-sign') return;
+    this.clearTextResult();
     if (switchLocaleToLibrasBr) {
       this.via2TargetLocale.set('LIBRAS-BR');
     }
@@ -295,14 +369,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   onVia2TextInput(event: Event): void {
     const input = event.target as HTMLInputElement;
     this.via2InputText.set(input.value);
-    if (this.ambiguityPrompt()) {
-      this.ambiguityPrompt.set(null);
-    }
+    this.clearTextResult();
   }
 
   onVia2SourceLanguageChange(event: Event): void {
     const select = event.target as HTMLSelectElement;
     this.via2SourceLanguage.set(select.value === 'en-US' ? 'en-US' : 'pt-BR');
+    this.clearTextResult();
   }
 
   onVia2TargetLocaleChange(event: Event): void {
@@ -316,15 +389,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     if (this.isLocalDemoActive() && this.via2TargetLocale() !== 'LIBRAS-BR') {
       this.openLocalLibrasDemo(this.activeDemoPhraseLabel(), false);
+    } else {
+      this.clearTextResult();
     }
   }
 
   onTranslateTextSubmit(event: Event): void {
     event.preventDefault();
-    if (!this.via2InputText().trim()) {
-      this.openLocalLibrasDemo(FEATURED_DEMO_PHRASE, true);
-      return;
-    }
     void this.translateAndPlayVia2();
   }
 
@@ -385,6 +456,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     this.via2Error.set(null);
     this.speechRecognition.start(this.via2SourceLanguage(), (finalTranscript) => {
+      if (this.translatorMode() !== 'text-to-sign') return;
       this.via2InputText.set(finalTranscript);
       void this.translateAndPlayVia2();
     });
@@ -426,12 +498,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       !item.isFingerspelling &&
       item.tokenKind !== 'PRESERVED_NUMBER_TIME' &&
       item.tokenKind !== 'UNCOVERED_TEXT' &&
-      Boolean(item.clipUrl)
+      this.via2TargetLocale() === 'LIBRAS-BR' &&
+      findTutorLesson(item.conceptId) !== null
     );
   }
 
   async translateAndPlayVia2(disambiguationChoice: string | null = null): Promise<void> {
+    if (this.translatorMode() !== 'text-to-sign') return;
     const trimmed = this.via2InputText().trim();
+    this.clearTextResult();
     if (!trimmed) {
       this.via2Error.set('Digite uma frase ou escolha um exemplo para sinalizar.');
       return;
@@ -442,13 +517,29 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.via2PlayedCount.set(0);
 
     const apiBaseUrl = this.resolveApiBaseUrl();
+    const request = new AbortController();
+    this.textRequest = request;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      const response = await this.textToSign.translate(apiBaseUrl, {
-        text: trimmed,
-        sourceLanguage: this.via2SourceLanguage(),
-        targetSignLocale: this.via2TargetLocale(),
-        disambiguationChoice,
-      });
+      const response = await Promise.race([
+        this.textToSign.translate(
+          apiBaseUrl,
+          {
+            text: trimmed,
+            sourceLanguage: this.via2SourceLanguage(),
+            targetSignLocale: this.via2TargetLocale(),
+            disambiguationChoice,
+          },
+          request.signal,
+        ),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => {
+            request.abort();
+            reject(new Error('Tempo limite de tradução'));
+          }, 10000);
+        }),
+      ]);
+      if (this.textRequest !== request) return;
 
       this.shellStatus.apiHealth.set('ready');
       this.via2Items.set(response.items);
@@ -524,6 +615,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
       this.avatarViewer()?.playSequence(queue);
     } catch (err: unknown) {
+      if (this.textRequest !== request) return;
       const reason = err instanceof Error ? err.message : String(err);
       const isHttpError = reason.includes('(HTTP ');
       if (!isHttpError) {
@@ -534,11 +626,14 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
           this.subtitleText.set('Escolha um exemplo em Libras para assistir à demonstração.');
         }
       } else {
-        this.via2Error.set(reason);
-        this.subtitleText.set(`Não foi possível traduzir a frase: ${reason}`);
+        this.via2Error.set('Não foi possível traduzir. Seu texto foi mantido. Tente novamente.');
       }
     } finally {
-      this.via2IsTranslating.set(false);
+      clearTimeout(timeout);
+      if (this.textRequest === request) {
+        this.textRequest = null;
+        this.via2IsTranslating.set(false);
+      }
     }
   }
 
@@ -578,7 +673,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   onVia1PresetTriggered(tokens: readonly GlossToSentenceToken[]): void {
-    if (tokens.length === 0) {
+    if (this.translatorMode() !== 'sign-to-text' || tokens.length === 0) {
       return;
     }
 
@@ -602,20 +697,27 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   async startPipeline(): Promise<void> {
-    if (this.isStreaming()) {
+    if (this.translatorMode() !== 'sign-to-text' || this.isStreaming() || this.isStartingCamera()) {
       return;
     }
 
-    this.subtitleText.set('Conectando câmera e reconhecimento de sinais...');
+    const version = ++this.cameraVersion;
+    const isCurrent = () => version === this.cameraVersion;
+    this.isStartingCamera.set(true);
+    this.cameraNotice.set('Conectando ao serviço de reconhecimento...');
 
     const apiBaseUrl = this.resolveApiBaseUrl();
     try {
       await this.signHub.connect(apiBaseUrl);
+      if (!isCurrent()) return;
       this.shellStatus.apiHealth.set('ready');
+      this.cameraNotice.set('Aguardando permissão da câmera...');
     } catch {
+      if (!isCurrent()) return;
       this.shellStatus.apiHealth.set('offline');
-      this.subtitleText.set(
-        `Não foi possível conectar ao serviço em ${apiBaseUrl}. Verifique se a API está ativa.`,
+      this.isStartingCamera.set(false);
+      this.cameraNotice.set(
+        'Serviço de reconhecimento indisponível. Você pode digitar ou experimentar uma simulação.',
       );
       return;
     }
@@ -626,21 +728,29 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       sessionId: this.sessionId,
       getSourceLanguage: () => this.via1SourceLocale(),
       getIsMirrored: () => this.isMirrored(),
-      onFrame: (payload, capturedAtMs) => this.handleCapturedFrame(payload, capturedAtMs),
+      onFrame: (payload, capturedAtMs) => {
+        if (isCurrent()) this.handleCapturedFrame(payload, capturedAtMs);
+      },
     });
 
+    if (!isCurrent()) return;
+    this.isStartingCamera.set(false);
     if (started) {
-      this.subtitleText.set('Câmera ativa. Enquadre tronco, mãos e rosto para sinalizar.');
+      this.cameraNotice.set('Câmera ativa. Enquadre tronco, mãos e rosto para sinalizar.');
       // Warm up hub ping after MediaPipe graph initialization before sampling steady-state RTT
       await this.signHub.ping().catch(() => 0);
-      await this.measureRttOnce();
-      this.startPeriodicPing();
+      if (isCurrent()) await this.measureRttOnce();
+      if (isCurrent()) this.startPeriodicPing();
     } else {
-      this.subtitleText.set(this.workerStatus());
+      this.cameraNotice.set(this.workerStatus());
+      void this.signHub.disconnect().catch(() => undefined);
     }
   }
 
   stopPipeline(): void {
+    this.cameraVersion++;
+    this.isStartingCamera.set(false);
+    this.cameraNotice.set(null);
     if (this.pingTimerId !== null) {
       window.clearInterval(this.pingTimerId);
       this.pingTimerId = null;
@@ -649,7 +759,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.captureSession.stop(true);
     this.consecutiveNoHandFrames = 0;
     this.localCameraStatus.set(null);
-    this.subtitleText.set('Câmera desligada.');
+    void this.signHub.disconnect().catch(() => undefined);
   }
 
   onAvatarFpsChanged(fps: number): void {

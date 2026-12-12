@@ -319,3 +319,22 @@
 .sb-landing-tutor-guide {
   grid-column: 1 / -1;
 }
+
+.sb-demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sb-demo-controls button {
+  min-block-size: 44px;
+}
+.sb-demo-controls button[aria-pressed='true'] {
+  border-color: currentColor;
+  text-decoration: underline;
+}
+@media (max-width: 360px) {
+  .sb-demo-controls button {
+    flex: 1 0 8rem;
+    white-space: normal;
+  }
+}

@@ -1,11 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
 import {
-  TrainingCatalogResponse,
-  TrainingSampleResponse,
-  TutorEvaluateResponse,
-  TutorReferenceResponse,
-} from './training.contracts';
+  HolisticCaptureService,
+  HolisticCaptureStartOptions,
+} from '../vision/holistic-capture.service';
 import { TRAINING_TIMING_OPTIONS, TrainingStudioComponent } from './training-studio.component';
 
 describe('TrainingStudioComponent', () => {
@@ -15,87 +14,58 @@ describe('TrainingStudioComponent', () => {
     getContextSpy = jest
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockImplementation(() => null);
+    window.localStorage.removeItem('signbridge-tutor-progress-v1');
   });
 
   afterEach(() => {
     getContextSpy.mockRestore();
+    window.localStorage.removeItem('signbridge-tutor-progress-v1');
   });
 
-  it('enforces LGPD consent, records dual-purpose clip, and evaluates Green/Red tutor bands', async () => {
-    const mockCatalog: TrainingCatalogResponse = {
-      concepts: [
-        {
-          conceptId: 'VERB_HELP',
-          category: 'DirectionalVerb',
-          librasGloss: 'AJUDAR',
-          aslGloss: 'HELP',
-        },
-      ],
-      locales: ['LIBRAS-BR', 'LIBRAS-BA', 'LIBRAS-SP', 'ASL-US'],
+  it('requires a real capture, prepares it locally, and sends only on a separate action', async () => {
+    let camera: HolisticCaptureStartOptions | undefined;
+    const streaming = signal(false);
+    const fakeCapture = {
+      isStreaming: streaming,
+      workerStatus: signal('Pronto'),
+      start: async (options: HolisticCaptureStartOptions) => {
+        camera = options;
+        streaming.set(true);
+        return true;
+      },
+      stop: () => streaming.set(false),
     };
-
-    const refLandmarks = new Array<number>(63)
-      .fill(0)
-      .map((_, i) => (i % 3 === 1 ? -0.05 * Math.floor(i / 3) : 0.01));
-    const mockRef: TutorReferenceResponse = {
-      conceptId: 'VERB_HELP',
-      leftHanded: false,
-      handWorldLandmarks: refLandmarks,
-    };
-
-    const mockUpload: TrainingSampleResponse = {
-      sampleId: 'trn_mock_01',
-      participantId: 'signer-jest',
-      conceptId: 'VERB_HELP',
-      locale: 'LIBRAS-BA',
-      frameCount: 90,
-      durationSeconds: 3.0,
-      glbValid: true,
-      landmarksOnly: true,
-      clipUrl: '/api/training/clips/trn_mock_01.glb',
-      datasetFilePath: '/tmp/trn_mock_01.json',
-      recordedAtUtc: new Date().toISOString(),
-    };
-
+    const json = (value: unknown, status = 200) =>
+      ({ ok: status < 400, status, json: async () => value }) as Response;
     const fetchMock = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       const target = String(url);
-      if (target.endsWith('/api/training/catalog')) {
-        return { ok: true, status: 200, json: async () => mockCatalog } as Response;
-      }
-      if (target.includes('/api/tutor/reference/')) {
-        return { ok: true, status: 200, json: async () => mockRef } as Response;
-      }
-      if (target.includes('/api/training/samples?')) {
-        return { ok: true, status: 200, json: async () => [] } as Response;
-      }
+      if (target.endsWith('/api/training/catalog')) return json({ concepts: [], locales: [] });
+      if (target.includes('/api/training/samples?')) return json([]);
       if (target.endsWith('/api/training/samples') && init?.method === 'POST') {
-        return { ok: true, status: 201, json: async () => mockUpload } as Response;
+        return json(
+          {
+            sampleId: 'trn_test',
+            participantId: 'signer-jest',
+            conceptId: 'VERB_HELP',
+            locale: 'LIBRAS-BR',
+            frameCount: 2,
+            durationSeconds: 3,
+            clipUrl: '/api/training/clips/trn_test.glb',
+            recordedAtUtc: new Date().toISOString(),
+          },
+          201,
+        );
       }
-      if (target.endsWith('/api/tutor/evaluate') && init?.method === 'POST') {
-        const evalPayload: TutorEvaluateResponse = {
-          conceptId: 'VERB_HELP',
-          mirrorTargetForLeftHanded: false,
-          overallBand: 'Green',
-          overallColorHex: '#10B981',
-          averageErrorDegrees: 0,
-          maxErrorDegrees: 0,
-          worstJointName: 'RightHandThumb1',
-          serverEvaluationMs: 0.4,
-          joints: [],
-          redHints: [],
-        };
-        return { ok: true, status: 200, json: async () => evalPayload } as Response;
-      }
-      return { ok: false, status: 404, text: async () => 'Not found' } as Response;
+      return json({}, 404);
     });
-
     await TestBed.configureTestingModule({
       imports: [TrainingStudioComponent],
       providers: [
         { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock },
+        { provide: HolisticCaptureService, useValue: { createSession: () => fakeCapture } },
         {
           provide: TRAINING_TIMING_OPTIONS,
-          useValue: { countdownStepMs: 1, recordingDurationMs: 5 },
+          useValue: { countdownStepMs: 1, recordingDurationMs: 30 },
         },
       ],
     }).compileComponents();
@@ -104,95 +74,121 @@ describe('TrainingStudioComponent', () => {
     try {
       fixture.detectChanges();
       await fixture.whenStable();
-      fixture.detectChanges();
-
-      const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('[data-testid="tutor-human-status"]')?.textContent?.trim()).toBe(
-        'Ainda não avaliado',
+      const component = fixture.componentInstance;
+      const root = fixture.nativeElement as HTMLElement;
+      const sendRequests = () =>
+        fetchMock.mock.calls.filter(
+          ([url, init]) => String(url).endsWith('/api/training/samples') && init?.method === 'POST',
+        );
+      expect(component.activeTab()).toBe('tutor');
+      expect(root.querySelectorAll('[data-testid="tutor-reviewed-lessons"] button')).toHaveLength(
+        5,
       );
-      expect(el.querySelectorAll('[data-testid="tutor-reviewed-lessons"] button').length).toBe(5);
+      await component.startRecording();
+      expect(sendRequests()).toHaveLength(0);
 
-      const recordBtn = el.querySelector(
-        '[data-testid="training-record-btn"]',
-      ) as HTMLButtonElement;
-      expect(recordBtn.disabled).toBe(true);
-      expect(el.querySelector('[data-testid="training-lock-reason"]')?.textContent).toContain(
-        'Confirmar consentimento',
+      component.setTab('record');
+      component.participantId.set('signer-jest');
+      component.consentChecked.set(true);
+      await component.onAcceptConsent();
+      await component.startRecording();
+      expect(component.pendingSample()).toBeNull(); // no synthetic fallback
+      await component.toggleLiveCamera();
+      await component.startRecording();
+      expect(component.pendingSample()).toBeNull(); // camera, but no detected points
+      fixture.detectChanges();
+
+      const timer = window.setInterval(
+        () =>
+          camera?.onFrame(
+            {
+              sessionId: 'test-session',
+              timestampMs: performance.now(),
+              sourceLanguage: 'LIBRAS-BR',
+              isMirrored: true,
+              poseWorldLandmarks: [],
+              leftHandWorldLandmarks: [],
+              rightHandWorldLandmarks: [...component.referenceLandmarks()],
+              faceBlendshapes: [],
+            },
+            performance.now(),
+          ),
+        2,
       );
-
-      const testModeDrawer = el.querySelector(
-        '[data-testid="tutor-test-mode"]',
-      ) as HTMLDetailsElement;
-      expect(testModeDrawer.open).toBe(false);
-
-      const checkbox = el.querySelector(
-        '[data-testid="training-consent-checkbox"]',
-      ) as HTMLInputElement;
-      checkbox.checked = true;
-      checkbox.dispatchEvent(new Event('change'));
-      await fixture.componentInstance.onAcceptConsent();
+      try {
+        await component.startRecording();
+      } finally {
+        window.clearInterval(timer);
+      }
+      const captured = component.pendingSample();
+      expect(captured?.frames.length).toBeGreaterThanOrEqual(2);
+      expect(sendRequests()).toHaveLength(0);
       fixture.detectChanges();
+      expect(root.querySelector('[data-testid="training-sample-review"]')).not.toBeNull();
+      await component.sendSample();
+      expect(sendRequests()).toHaveLength(1);
+      expect(JSON.parse(String(sendRequests()[0][1]?.body))).toEqual(captured);
+      expect(component.pendingSample()).toBeNull();
 
-      expect(recordBtn.disabled).toBe(false);
-
-      await fixture.componentInstance.startRecording();
+      component.setTab('tutor');
+      await component.evaluateMatchedPose();
       fixture.detectChanges();
-
-      expect(el.querySelector('[data-testid="training-samples-list"]')?.textContent).toContain(
-        'VERB_HELP',
-      );
-
-      await fixture.componentInstance.evaluateMatchedPose();
-      fixture.detectChanges();
-
-      expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
+      expect(root.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
         'Green',
       );
+      expect(
+        fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/tutor/evaluate')),
+      ).toBe(false);
     } finally {
       fixture.destroy();
     }
   }, 15_000);
 
-  it('loads local reference immediately and runs simulated correction offline without API errors', async () => {
+  it('offers local simulation, accent-insensitive search, honest variant status and local progress', async () => {
     const fetchMock = jest.fn(async () => {
       throw new TypeError('Failed to fetch');
     });
-
     await TestBed.configureTestingModule({
       imports: [TrainingStudioComponent],
       providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
     }).compileComponents();
-
     const fixture = TestBed.createComponent(TrainingStudioComponent);
     try {
       fixture.detectChanges();
       await fixture.whenStable();
       fixture.detectChanges();
-
-      const el = fixture.nativeElement as HTMLElement;
-      expect(fixture.componentInstance.referenceLandmarks().length).toBe(63);
-      expect(el.querySelector('[data-testid="training-error"]')).toBeNull();
-
-      const showCorrectionBtn = el.querySelector(
-        '[data-testid="tutor-show-correction-btn"]',
-      ) as HTMLButtonElement;
-      expect(showCorrectionBtn).not.toBeNull();
-
-      showCorrectionBtn.click();
-      await fixture.whenStable();
+      const root = fixture.nativeElement as HTMLElement;
+      expect(fixture.componentInstance.referenceLandmarks()).toHaveLength(63);
+      root.querySelector<HTMLButtonElement>('[data-testid="tutor-show-correction-btn"]')!.click();
       fixture.detectChanges();
-
-      expect(fixture.componentInstance.studentLandmarks().length).toBe(63);
-      expect(el.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
+      expect(root.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
         'Red',
       );
-      expect(el.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent).toContain(
-        'Indicador',
-      );
-      expect(el.querySelector('[data-testid="tutor-simulated-tag"]')?.textContent).toContain(
+      expect(
+        root.querySelector('[data-testid="tutor-primary-instruction"]')?.textContent,
+      ).toContain('Indicador');
+      expect(root.querySelector('[data-testid="tutor-simulated-tag"]')?.textContent).toContain(
         'Simulação local',
       );
-      expect(el.querySelector('[data-testid="training-error"]')).toBeNull();
+      expect(root.textContent).toContain('Tentativa simulada');
+
+      fixture.componentInstance.tutorSearch.set('agua');
+      fixture.detectChanges();
+      expect(fixture.componentInstance.filteredConcepts().map((item) => item.conceptId)).toEqual([
+        'NOUN_WATER',
+      ]);
+      fixture.componentInstance.selectLesson('NOUN_WATER');
+      fixture.componentInstance.rememberLesson();
+      expect(window.localStorage.getItem('signbridge-tutor-progress-v1')).toContain('NOUN_WATER');
+      fixture.componentInstance.clearProgress();
+      expect(window.localStorage.getItem('signbridge-tutor-progress-v1')).toBeNull();
+      const variant = root.querySelector<HTMLSelectElement>('#tutor-locale-select')!;
+      variant.value = 'ASL-US';
+      variant.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="tutor-movement-guide"]')).toBeNull();
+      expect(root.querySelector('[data-testid="tutor-unavailable"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="training-error"]')).toBeNull();
     } finally {
       fixture.destroy();
     }

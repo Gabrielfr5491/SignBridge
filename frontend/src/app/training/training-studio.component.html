@@ -1,26 +1,13 @@
 <main id="main-content" class="sb-studio-shell">
   <div class="sb-studio-top">
     <div>
-      <h2 class="sb-studio-heading">Tutor &amp; Estúdio de Sinais</h2>
+      <h2 class="sb-studio-heading">Tutor de sinais</h2>
       <p class="sb-studio-lead">
-        Compare sua tentativa lado a lado com a referência ou contribua com gravações 3D sob termo
-        LGPD.
+        Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional.
       </p>
     </div>
 
     <div class="sb-underline-tabs" role="tablist" aria-label="Modos do estúdio">
-      <button
-        id="tab-studio-record"
-        type="button"
-        role="tab"
-        class="sb-underline-tab"
-        data-testid="studio-tab-record"
-        [attr.aria-selected]="activeTab() === 'record'"
-        aria-controls="panel-studio-record"
-        (click)="setTab('record')"
-      >
-        Gravar sinal
-      </button>
       <button
         id="tab-studio-tutor"
         type="button"
@@ -28,10 +15,26 @@
         class="sb-underline-tab"
         data-testid="studio-tab-tutor"
         [attr.aria-selected]="activeTab() === 'tutor'"
+        [attr.tabindex]="activeTab() === 'tutor' ? 0 : -1"
         aria-controls="panel-studio-tutor"
         (click)="setTab('tutor')"
+        (keydown)="onTabKey($event, 'tutor')"
       >
         Praticar com o tutor
+      </button>
+      <button
+        id="tab-studio-record"
+        type="button"
+        role="tab"
+        class="sb-underline-tab"
+        data-testid="studio-tab-record"
+        [attr.aria-selected]="activeTab() === 'record'"
+        [attr.tabindex]="activeTab() === 'record' ? 0 : -1"
+        aria-controls="panel-studio-record"
+        (click)="setTab('record')"
+        (keydown)="onTabKey($event, 'record')"
+      >
+        Contribuir com amostra
       </button>
     </div>
   </div>
@@ -49,39 +52,50 @@
     </div>
   }
 
-  <section class="sb-card sb-studio-camera-bar" aria-label="Captura local da câmera">
-    <div class="sb-studio-camera-info">
-      <video
-        #studioVideo
-        autoplay
-        playsinline
-        muted
-        class="sb-studio-video-thumb"
-        [class.sb-studio-video-active]="isCameraActive()"
-        aria-label="Prévia local da câmera no estúdio (processamento apenas no navegador)"
-      ></video>
-      <div>
-        <p class="sb-studio-camera-title">
-          {{ isCameraActive() ? 'Captura pela webcam ativa' : 'Captura pela webcam (opcional)' }}
-        </p>
-        <p class="sb-privacy-notice sb-studio-camera-hint" data-testid="training-camera-status">
-          {{ cameraStatusLabel() }} · Só para praticar/traduzir nada é salvo; gravação só após termo
-          LGPD.
-        </p>
+  <ng-template #cameraControls>
+    <section class="sb-card sb-studio-camera-bar" aria-label="Captura local da câmera">
+      <div class="sb-studio-camera-info">
+        <video
+          #studioVideo
+          autoplay
+          playsinline
+          muted
+          class="sb-studio-video-thumb"
+          [class.sb-studio-video-active]="isCameraActive()"
+          aria-label="Prévia local da câmera no estúdio (processamento apenas no navegador)"
+        ></video>
+        <div>
+          <p class="sb-studio-camera-title">
+            {{ isCameraActive() ? 'Captura pela webcam ativa' : 'Captura pela webcam (opcional)' }}
+          </p>
+          <p class="sb-privacy-notice sb-studio-camera-hint" data-testid="training-camera-status">
+            {{ cameraStatusLabel() }}
+            @if (activeTab() === 'tutor') {
+              · A imagem e os pontos da mão são processados no navegador e não são enviados na
+              prática.
+            } @else {
+              · A câmera só prepara a captura aqui. O envio dos pontos depende de um botão separado.
+            }
+          </p>
+        </div>
       </div>
-    </div>
 
-    <button
-      type="button"
-      class="sb-btn sb-btn-block-mobile"
-      [class.sb-btn-primary]="!isCameraActive()"
-      data-testid="training-toggle-camera-btn"
-      [attr.aria-pressed]="isCameraActive()"
-      (click)="toggleLiveCamera()"
-    >
-      {{ isCameraActive() ? 'Desligar câmera' : 'Ativar câmera ao vivo' }}
-    </button>
-  </section>
+      <button
+        type="button"
+        class="sb-btn sb-btn-block-mobile"
+        [class.sb-btn-primary]="!isCameraActive()"
+        data-testid="training-toggle-camera-btn"
+        [attr.aria-pressed]="isCameraActive()"
+        [disabled]="
+          captureStartPending() ||
+          (activeTab() === 'record' && (!consentAccepted() || isRecording()))
+        "
+        (click)="toggleLiveCamera()"
+      >
+        {{ isCameraActive() ? 'Desligar câmera' : 'Ativar câmera ao vivo' }}
+      </button>
+    </section>
+  </ng-template>
 
   @if (studioError(); as errMsg) {
     <p class="sb-alert-error" role="alert" data-testid="training-error">{{ errMsg }}</p>
@@ -96,10 +110,17 @@
   >
     <div class="sb-card sb-record-controls-card">
       <div class="sb-consent-block" data-testid="consent-section" aria-label="Consentimento LGPD">
-        <h3 class="sb-card-title">1. Autorização de privacidade (LGPD)</h3>
+        <h3 class="sb-card-title">Antes de contribuir</h3>
         <p class="sb-privacy-notice">
-          Ao contribuir com uma gravação, este estúdio salva exclusivamente
-          <strong>coordenadas 3D</strong> dos movimentos. Nenhum vídeo ou áudio pessoal é salvo.
+          Esta contribuição é opcional. Ao tocar em <strong>Enviar amostra</strong>, você envia
+          pontos 3D de mãos e corpo, valores de expressão facial, o código de participante, o sinal,
+          a língua e os dados da autorização. O servidor guarda a amostra e gera um clipe 3D para
+          visualização. Não envia vídeo, foto nem áudio.
+        </p>
+        <p class="sb-privacy-notice">
+          Use um código que não identifique você, sem nome, e-mail ou documento. O código agrupa
+          amostras e uma chave desta sessão permite consultar ou excluir o conjunto. O clipe é
+          acessível a quem tiver seu link. Guarde acesso à sessão se quiser excluir depois.
         </p>
 
         <div class="sb-consent-form">
@@ -112,6 +133,9 @@
               type="text"
               class="sb-input"
               data-testid="training-participant-id"
+              maxlength="64"
+              placeholder="Ex.: estudo_7f24"
+              [disabled]="isRecording() || isUploading() || isDeleting()"
               [value]="participantId()"
               (input)="onParticipantInput($event)"
             />
@@ -122,10 +146,12 @@
               id="training-consent-checkbox"
               type="checkbox"
               data-testid="training-consent-checkbox"
+              [disabled]="isUploading()"
               [checked]="consentChecked()"
               (change)="onConsentCheckboxChange($event)"
             />
-            Li e aceito gravar somente coordenadas 3D anonimizadas (LGPD)
+            Autorizo a preparação de uma captura e o envio dos dados descritos, caso eu confirme o
+            envio.
           </label>
 
           <div class="sb-consent-actions">
@@ -134,7 +160,7 @@
               class="sb-btn sb-btn-block-mobile"
               [class.sb-btn-primary]="!consentAccepted()"
               data-testid="training-consent-accept"
-              [disabled]="!consentChecked() || !participantId().trim()"
+              [disabled]="!consentChecked() || !participantValid() || isUploading()"
               (click)="onAcceptConsent()"
             >
               {{ consentAccepted() ? 'Consentimento confirmado' : 'Confirmar consentimento' }}
@@ -144,10 +170,10 @@
               type="button"
               class="sb-btn sb-btn-danger sb-btn-block-mobile"
               data-testid="training-delete-data-btn"
-              [disabled]="!participantId().trim()"
-              (click)="deleteParticipantData()"
+              [disabled]="!participantValid() || isRecording() || isUploading() || isDeleting()"
+              (click)="requestDeleteParticipantData()"
             >
-              Excluir meus dados (LGPD)
+              Solicitar exclusão
             </button>
           </div>
         </div>
@@ -161,6 +187,26 @@
           {{ consentStatus() }}
         </p>
 
+        @if (deleteCandidate(); as candidate) {
+          <div class="sb-sample-review" aria-label="Confirmar exclusão" role="group">
+            <p>
+              Remover todas as amostras e clipes do código <strong>{{ candidate }}</strong> no
+              servidor?
+            </p>
+            <button
+              type="button"
+              class="sb-btn sb-btn-danger"
+              data-testid="training-confirm-delete-btn"
+              (click)="deleteParticipantData()"
+            >
+              Confirmar exclusão
+            </button>
+            <button type="button" class="sb-outline-btn" (click)="deleteCandidate.set(null)">
+              Cancelar
+            </button>
+          </div>
+        }
+
         @if (deleteStatus(); as delMsg) {
           <p class="sb-status-line sb-status-ok" role="status" data-testid="training-delete-status">
             {{ delMsg }}
@@ -171,7 +217,7 @@
       <hr class="sb-divider" />
 
       <div class="sb-capture-block" aria-label="Configuração de gravação">
-        <h3 class="sb-card-title">2. Gravar sinal (3 segundos)</h3>
+        <h3 class="sb-card-title">Preparar amostra (3 segundos)</h3>
 
         <div class="sb-studio-controls">
           <div class="sb-field">
@@ -181,6 +227,7 @@
               class="sb-select"
               data-testid="training-concept-select"
               [value]="selectedConceptId()"
+              [disabled]="isRecording() || isUploading() || !!pendingSample()"
               (change)="onConceptChange($event)"
             >
               @for (concept of concepts(); track concept.conceptId) {
@@ -198,34 +245,79 @@
               class="sb-select"
               data-testid="training-locale-select"
               [value]="selectedLocale()"
+              [disabled]="isRecording() || isUploading() || !!pendingSample()"
               (change)="onLocaleChange($event)"
             >
               @for (loc of locales(); track loc) {
-                <option [value]="loc">{{ loc }}</option>
+                <option [value]="loc">{{ localeLabel(loc) }}</option>
               }
             </select>
           </div>
         </div>
 
+        @if (activeTab() === 'record') {
+          <ng-container [ngTemplateOutlet]="cameraControls" />
+        }
         <button
           type="button"
           class="sb-btn sb-cta-full"
           [class.sb-btn-primary]="consentAccepted()"
           data-testid="training-record-btn"
-          [disabled]="!consentAccepted() || isRecording() || isUploading()"
+          [disabled]="
+            !consentAccepted() ||
+            !isCameraActive() ||
+            isRecording() ||
+            isUploading() ||
+            !!pendingSample()
+          "
           [attr.aria-describedby]="!consentAccepted() ? 'training-lock-reason' : null"
           (click)="startRecording()"
         >
-          {{ isRecording() ? 'Gravando...' : 'Gravar sinal (3s)' }}
+          {{ isRecording() ? 'Capturando…' : 'Capturar amostra (3 s)' }}
         </button>
 
         @if (!consentAccepted()) {
           <p id="training-lock-reason" class="sb-lock-reason" data-testid="training-lock-reason">
-            Botão bloqueado: preencha o identificador, marque o termo LGPD acima e clique em
-            <strong>Confirmar consentimento</strong> para liberar a gravação.
+            Para liberar a câmera, preencha o código, marque a autorização e clique em
+            <strong>Confirmar consentimento</strong>.
           </p>
         } @else {
           <p class="sb-countdown" data-testid="training-countdown">{{ countdownLabel() }}</p>
+          @if (!isCameraActive() && !pendingSample()) {
+            <p class="sb-privacy-notice">Ative a câmera para preparar uma amostra real.</p>
+          }
+        }
+        @if (pendingSample(); as amostra) {
+          <div
+            class="sb-sample-review"
+            aria-label="Revisar amostra"
+            role="group"
+            data-testid="training-sample-review"
+          >
+            <p>
+              <strong>Captura ainda neste navegador.</strong> {{ amostra.frames.length }} quadros ·
+              {{ amostra.conceptId }} · {{ localeLabel(amostra.locale) }} · código
+              {{ amostra.participantId }}.
+            </p>
+            <p class="sb-privacy-notice">O avatar é gerado somente depois do envio.</p>
+            <button
+              type="button"
+              class="sb-btn sb-btn-primary"
+              data-testid="training-send-sample"
+              [disabled]="!consentAccepted() || isUploading()"
+              (click)="sendSample()"
+            >
+              {{ isUploading() ? 'Enviando…' : 'Enviar amostra' }}
+            </button>
+            <button
+              type="button"
+              class="sb-outline-btn"
+              [disabled]="isUploading()"
+              (click)="discardSample()"
+            >
+              Descartar captura
+            </button>
+          </div>
         }
       </div>
     </div>
@@ -282,31 +374,52 @@
   >
     <div class="sb-tutor-header">
       <div>
-        <h3 class="sb-card-title">Aula de prática em Libras</h3>
+        <h3 class="sb-card-title">{{ localeLabel(tutorLocale()) }}: {{ selectedLessonTitle() }}</h3>
         <p class="sb-privacy-notice">
-          Escolha um dos 5 sinais revisados abaixo ou qualquer conceito do catálogo para praticar.
+          Encontre um sinal no catálogo. As demonstrações do piloto não substituem material revisado
+          por sinalizantes.
         </p>
       </div>
 
       <div class="sb-tutor-primary-controls">
         <div class="sb-field">
-          <label class="sb-label" for="tutor-concept-select">Sinal praticado</label>
+          <label class="sb-label" for="tutor-search">Buscar sinais</label>
+          <input
+            id="tutor-search"
+            type="search"
+            class="sb-input"
+            autocomplete="off"
+            placeholder="Ex.: água"
+            [value]="tutorSearch()"
+            (input)="onSearch($event)"
+          />
+        </div>
+        <div class="sb-field">
+          <label class="sb-label" for="tutor-concept-select">Sinal escolhido</label>
           <select
             id="tutor-concept-select"
             class="sb-select"
             [value]="selectedConceptId()"
             (change)="onConceptChange($event)"
           >
-            @for (concept of concepts(); track concept.conceptId) {
-              <option [value]="concept.conceptId">
-                {{ concept.librasGloss }} ({{ concept.aslGloss }})
+            @if (!selectedConceptInSearch()) {
+              <option value="" disabled selected>
+                {{ filteredConcepts().length ? 'Escolha um resultado' : 'Nenhum sinal encontrado' }}
+              </option>
+            }
+            @for (concept of filteredConcepts(); track concept.conceptId) {
+              <option
+                [value]="concept.conceptId"
+                [selected]="selectedConceptId() === concept.conceptId"
+              >
+                {{ conceptLabel(concept) }}
               </option>
             }
           </select>
         </div>
 
         <div class="sb-field">
-          <label class="sb-label" for="tutor-locale-select">Região / Variante</label>
+          <label class="sb-label" for="tutor-locale-select">Língua ou variante regional</label>
           <select
             id="tutor-locale-select"
             class="sb-select"
@@ -324,6 +437,7 @@
           type="button"
           class="sb-outline-btn sb-btn-block-mobile"
           data-testid="tutor-lefthanded-toggle"
+          [disabled]="!activeLesson()"
           [attr.aria-pressed]="isLeftHanded()"
           (click)="onToggleLeftHanded()"
         >
@@ -335,15 +449,16 @@
     <div
       class="sb-lesson-strip"
       data-testid="tutor-reviewed-lessons"
-      aria-label="5 sinais revisados"
+      aria-label="Cinco sinais do piloto em Libras do Brasil"
     >
       @for (lesson of reviewedLessons; track lesson.conceptId) {
         <button
           type="button"
           class="sb-outline-btn"
-          [class.sb-outline-active]="selectedConceptId() === lesson.conceptId"
+          [class.sb-outline-active]="activeLesson()?.conceptId === lesson.conceptId"
+          [attr.aria-pressed]="activeLesson()?.conceptId === lesson.conceptId"
           [attr.data-testid]="'tutor-lesson-' + lesson.conceptId"
-          (click)="selectLesson(lesson.conceptId)"
+          (click)="resumeSavedLesson(lesson.conceptId)"
         >
           {{ lesson.title }}
         </button>
@@ -354,7 +469,13 @@
       {{ referenceProvenance() }}
     </p>
 
+    <p class="sb-scope-disclaimer" data-testid="tutor-scope-before-attempt">
+      O Tutor compara apenas a postura estática da mão. Não avalia o movimento, o rosto nem a
+      realização do sinal completo.
+    </p>
+
     @if (activeLesson(); as lesson) {
+      <h4 class="sb-subsection-title">Observe a demonstração: {{ lesson.title }}</h4>
       <div class="sb-lesson-guide" data-testid="tutor-movement-guide">
         <div class="sb-lesson-steps">
           <div class="sb-lesson-step">
@@ -371,109 +492,185 @@
           </div>
         </div>
         <div class="sb-lesson-video-box">
-          <video
-            controls
-            playsinline
-            preload="none"
-            class="sb-lesson-video"
-            [src]="lesson.videoUrl"
-            [attr.aria-label]="'Exemplo em vídeo do sinal ' + lesson.title"
-          >
-            <track
-              kind="captions"
-              srclang="pt-BR"
-              label="Português"
-              [src]="lesson.vttUrl"
-              default
-            />
-          </video>
+          @if (videoFailed()) {
+            <p class="sb-privacy-notice" role="status">
+              O vídeo não carregou. Use o guia em texto como apoio.
+            </p>
+          } @else {
+            <video
+              controls
+              playsinline
+              preload="none"
+              (error)="videoFailed.set(true)"
+              class="sb-lesson-video"
+              [src]="lesson.videoUrl"
+              [attr.aria-label]="'Demonstração do piloto: ' + lesson.title"
+            >
+              <track
+                kind="captions"
+                srclang="pt-BR"
+                label="Português"
+                [src]="lesson.vttUrl"
+                default
+              />
+            </video>
+          }
+          <p class="sb-privacy-notice">
+            Demonstração em vídeo do piloto, com legendas.
+            {{
+              isLeftHanded()
+                ? 'O desenho comparativo está espelhado; o vídeo mantém a perspectiva original.'
+                : ''
+            }}
+          </p>
         </div>
       </div>
-    }
-
-    <div class="sb-tutor-showcase-bar" data-testid="tutor-showcase-bar">
-      <div class="sb-tutor-showcase-copy">
-        <span class="sb-step-kicker">Exemplo interativo sem câmera</span>
-        <p class="sb-privacy-notice sb-tutor-showcase-hint">
-          Veja como o Tutor compara a referência e destaca ajustes dedo a dedo em uma simulação
-          local.
+      @if (lesson.conceptId === 'VERB_HELP') {
+        <p class="sb-privacy-notice">
+          <strong>Quem ajuda:</strong> pessoa que inicia o sinal.
+          <strong>Quem recebe:</strong> pessoa indicada pela direção do gesto. A direção não é
+          avaliada no desenho.
         </p>
-      </div>
-      <div class="sb-tutor-showcase-actions">
-        @if (isSimulatedAttempt()) {
-          <span class="sb-beta-tag" data-testid="tutor-simulated-tag">Simulação local</span>
+      }
+      <button
+        type="button"
+        class="sb-outline-btn"
+        [attr.aria-pressed]="savedLessons().includes(lesson.conceptId)"
+        (click)="rememberLesson()"
+      >
+        {{
+          savedLessons().includes(lesson.conceptId) ? 'Remover da revisão' : 'Salvar para revisar'
+        }}
+      </button>
+    } @else {
+      <p class="sb-empty-hint" data-testid="tutor-unavailable">
+        Vídeo e comparação indisponíveis para esta combinação. Escolha um sinal do piloto em Libras
+        (Brasil) para testar a postura.
+      </p>
+    }
+    <details class="sb-drawer sb-local-progress">
+      <summary class="sb-drawer-summary">Meus sinais para revisar</summary>
+      <div class="sb-drawer-body">
+        <p class="sb-privacy-notice">
+          Somente as escolhas ficam guardadas neste navegador. Outras pessoas neste dispositivo
+          podem ver sua lista. Imagens, pontos da mão e notas não são guardados.
+        </p>
+        @if (resumeLesson(); as last) {
+          <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(last)">
+            Retomar {{ titleForLesson(last) }}
+          </button>
         }
-        <button
-          type="button"
-          class="sb-btn sb-btn-primary"
-          data-testid="tutor-show-correction-btn"
-          (click)="showCorrectionExample()"
-        >
-          Ver exemplo de correção
-        </button>
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="tutor-show-matched-btn"
-          (click)="evaluateMatchedPose()"
-        >
-          Ver postura alinhada
-        </button>
-      </div>
-    </div>
-
-    <sb-feature-guide guide="tutor" />
-
-    <sb-tutor-hand-overlay
-      [referenceLandmarks]="referenceLandmarks()"
-      [landmarks]="studentLandmarks()"
-      [evaluation]="tutorEvaluation()"
-      [latencyMs]="tutorLatencyMs()"
-      [isLeftHanded]="isLeftHanded()"
-      [handLost]="handLostInCamera()"
-    />
-
-    <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
-      <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
-        Modo de teste (simular posturas da mão sem câmera)
-      </summary>
-      <div class="sb-drawer-body sb-tutor-controls">
+        <div class="sb-lesson-strip">
+          @for (id of savedLessons(); track id) {
+            <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(id)">
+              {{ titleForLesson(id) }}
+            </button>
+          } @empty {
+            <p class="sb-privacy-notice">Nenhum sinal salvo.</p>
+          }
+        </div>
         <button
           type="button"
           class="sb-outline-btn"
-          data-testid="tutor-match-btn"
-          (click)="evaluateMatchedPose()"
+          [disabled]="!resumeLesson() && savedLessons().length === 0"
+          (click)="clearProgress()"
         >
-          Simular postura próxima da referência
-        </button>
-
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="tutor-amber-btn"
-          (click)="evaluateAmberPose()"
-        >
-          Simular ajuste leve no indicador
-        </button>
-
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="tutor-displace-finger-btn"
-          (click)="evaluateDisplacedIndexPose()"
-        >
-          Simular desvio no indicador
-        </button>
-
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="tutor-hand-lost-btn"
-          (click)="simulateHandLost()"
-        >
-          Simular mão fora do quadro
+          Apagar progresso local
         </button>
       </div>
     </details>
+    <p class="sb-status-line" role="status">{{ progressStatus() }}</p>
+
+    @if (activeLesson()) {
+      @if (activeTab() === 'tutor') {
+        <ng-container [ngTemplateOutlet]="cameraControls" />
+      }
+      <div class="sb-tutor-showcase-bar" data-testid="tutor-showcase-bar">
+        <div class="sb-tutor-showcase-copy">
+          <span class="sb-step-kicker">Exemplo interativo sem câmera</span>
+          <p class="sb-privacy-notice sb-tutor-showcase-hint">
+            Veja como o Tutor compara a referência e destaca ajustes dedo a dedo em uma simulação
+            local.
+          </p>
+        </div>
+        <div class="sb-tutor-showcase-actions">
+          @if (isSimulatedAttempt()) {
+            <span class="sb-beta-tag" data-testid="tutor-simulated-tag">Simulação local</span>
+          }
+          <button
+            type="button"
+            class="sb-btn sb-btn-primary"
+            data-testid="tutor-show-correction-btn"
+            (click)="showCorrectionExample()"
+          >
+            Ver exemplo de correção
+          </button>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="tutor-show-matched-btn"
+            (click)="evaluateMatchedPose()"
+          >
+            Ver postura alinhada
+          </button>
+        </div>
+      </div>
+
+      <sb-feature-guide guide="tutor" />
+
+      <sb-tutor-hand-overlay
+        [referenceLandmarks]="referenceLandmarks()"
+        [landmarks]="studentLandmarks()"
+        [evaluation]="tutorEvaluation()"
+        [latencyMs]="tutorLatencyMs()"
+        [isLeftHanded]="isLeftHanded()"
+        [handLost]="handLostInCamera()"
+        [simulatedAttempt]="isSimulatedAttempt()"
+        [cameraHand]="cameraHand()"
+      />
+
+      <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
+        <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
+          Modo de teste (simular posturas da mão sem câmera)
+        </summary>
+        <div class="sb-drawer-body sb-tutor-controls">
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="tutor-match-btn"
+            (click)="evaluateMatchedPose()"
+          >
+            Simular postura próxima da referência
+          </button>
+
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="tutor-amber-btn"
+            (click)="evaluateAmberPose()"
+          >
+            Simular ajuste leve no indicador
+          </button>
+
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="tutor-displace-finger-btn"
+            (click)="evaluateDisplacedIndexPose()"
+          >
+            Simular desvio no indicador
+          </button>
+
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="tutor-hand-lost-btn"
+            (click)="simulateHandLost()"
+          >
+            Simular mão fora do quadro
+          </button>
+        </div>
+      </details>
+    }
   </section>
 </main>

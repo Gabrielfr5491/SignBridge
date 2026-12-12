@@ -56,27 +56,45 @@ export class HolisticCaptureSession {
 
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       this.updateStatus('Este navegador não oferece suporte à captura de câmera.', options);
+      this.stop(true);
       return false;
     }
 
     try {
-      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
         audio: options.audio ?? false,
       });
+      if (this.activeOptions !== options) {
+        for (const track of stream.getTracks()) track.stop();
+        return false;
+      }
+      this.mediaStream = stream;
       this.ownsMediaStream = true;
 
       if (options.videoElement) {
         options.videoElement.srcObject = this.mediaStream;
         await options.videoElement.play().catch(() => undefined);
       }
+      if (this.activeOptions !== options) return false;
 
       this.isStreaming.set(true);
       this.scheduleCaptureLoop();
       return true;
     } catch (err: unknown) {
-      const reason = err instanceof Error ? err.message : String(err);
-      this.updateStatus(`Não foi possível acessar a câmera: ${reason}`, options);
+      if (this.activeOptions !== options) return false;
+      const reason = err instanceof Error ? err.name : '';
+      const labels: Record<string, string> = {
+        NotAllowedError:
+          'O navegador bloqueou a câmera. Permita o acesso nas configurações e tente novamente.',
+        NotFoundError: 'Nenhuma câmera foi encontrada. Conecte uma câmera e tente novamente.',
+        NotReadableError:
+          'A câmera não está disponível. Feche outro aplicativo que esteja usando a câmera e tente novamente.',
+      };
+      this.updateStatus(
+        labels[reason] ?? 'Não foi possível acessar a câmera. Tente novamente.',
+        options,
+      );
       this.stop(true);
       return false;
     }
@@ -137,6 +155,7 @@ export class HolisticCaptureSession {
 
     this.worker.onerror = (ev: ErrorEvent) => {
       this.ngZone.run(() => {
+        if (this.worker !== created || this.activeOptions !== options) return;
         this.workerBusy = false;
         this.updateStatus(`Erro no Worker: ${ev.message || 'falha de carregamento'}`, options);
       });
@@ -144,6 +163,7 @@ export class HolisticCaptureSession {
 
     this.worker.onmessage = (event: MessageEvent<WorkerOutboundMessage>) => {
       this.ngZone.run(() => {
+        if (this.worker !== created || this.activeOptions !== options) return;
         const msg = event.data;
         if (msg.type === 'READY') {
           this.workerReady.set(true);

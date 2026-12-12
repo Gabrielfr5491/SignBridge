@@ -30,7 +30,47 @@ export class AppComponent implements OnInit, OnDestroy {
     this.detectActiveRoute(),
   );
   readonly apiHealth = this.shellStatus.apiHealth;
+  readonly supportNotice = signal('');
+  readonly supportSummary = signal('');
 
+  previewSafeDiagnostics(): void {
+    // Deliberately exclude route URLs, query strings, phrases, room data and identifiers.
+    const cameraSupport =
+      typeof navigator !== 'undefined' &&
+      typeof navigator.mediaDevices?.getUserMedia === 'function';
+    const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+    const browserVersion =
+      userAgent.match(/(?:Edg|Firefox|Chrome|Version)\/[\d.]+/)?.[0] ?? 'não identificado';
+    const healthLabels = { ready: 'disponível', checking: 'verificando', offline: 'indisponível' };
+    const avatarLabel =
+      this.shellStatus.avatarStageState() === 'unavailable'
+        ? 'indisponível'
+        : this.shellStatus.avatarStageState() === 'loading'
+          ? 'não confirmado'
+          : 'carregado';
+    this.supportNotice.set('');
+    this.supportSummary.set(
+      [
+        'SignBridge 3D · Diagnóstico',
+        'Navegador: ' + browserVersion,
+        'Suporte do navegador à câmera: ' + (cameraSupport ? 'detectado' : 'não detectado'),
+        'Serviço: ' + healthLabels[this.apiHealth()],
+        'Avatar: ' + avatarLabel,
+      ].join('\n'),
+    );
+  }
+
+  async copySafeDiagnostics(): Promise<void> {
+    if (!this.supportSummary()) return;
+    try {
+      await navigator.clipboard.writeText(this.supportSummary());
+      this.supportNotice.set('Resumo copiado.');
+    } catch {
+      this.supportNotice.set('Não foi possível copiar. Selecione o resumo e copie manualmente.');
+    }
+  }
+
+  private healthRequest: AbortController | null = null;
   private routerSubscription: Subscription | null = null;
 
   ngOnInit(): void {
@@ -50,44 +90,83 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.healthRequest?.abort();
+    this.healthRequest = null;
     this.routerSubscription?.unsubscribe();
     this.routerSubscription = null;
   }
 
+  skipToContent(event: Event): void {
+    const main = document.getElementById('main-content');
+    if (!main) return;
+    event.preventDefault();
+    main.setAttribute('tabindex', '-1');
+    main.focus();
+  }
+
+  navigationClick(
+    event: MouseEvent,
+    path: '/' | '/translator' | '/training' | '/room',
+    tab?: string,
+  ): void {
+    if (
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !this.router
+    )
+      return;
+    event.preventDefault();
+    this.navigateTo(path, tab);
+  }
+
   navigateTo(path: '/' | '/translator' | '/training' | '/room', tab?: string): void {
     this.activeRoute.set(this.classifyUrl(path));
-    if (!this.router) {
-      return;
-    }
+    void this.router?.navigateByUrl(this.navigationHref(path, tab));
+  }
 
+  navigationHref(path: '/' | '/translator' | '/training' | '/room', tab?: string): string {
     const params =
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)
         : new URLSearchParams();
-    params.delete('tab');
-    params.delete('concept');
-    params.delete('fromPhrase');
-    params.delete('demoPhrase');
-    params.delete('demoCorrection');
-    params.delete('phrase');
-    params.delete('mode');
-    params.delete('autostart');
-    if (tab) {
-      params.set('tab', tab);
+    // Carry only public development options; never leak a room invitation to other routes.
+    const next = new URLSearchParams();
+    for (const name of ['api', 'webgl']) {
+      const value = params.get(name);
+      if (value) next.set(name, value);
     }
-    const serialized = params.toString();
-    const targetUrl = serialized ? `${path}?${serialized}` : path;
-    void this.router.navigateByUrl(targetUrl);
+    if (tab) next.set('tab', tab);
+    return path + (next.size ? '?' + next.toString() : '');
   }
 
   async checkApiHealth(): Promise<void> {
+    this.healthRequest?.abort();
+    const request = new AbortController();
+    this.healthRequest = request;
     this.shellStatus.apiHealth.set('checking');
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const stillChecking = () =>
+      this.healthRequest === request && this.shellStatus.apiHealth() === 'checking';
     try {
       const normalized = resolveSignBridgeApiBaseUrl().replace(/\/+$/, '');
-      const res = await this.fetchFn(`${normalized}/health`, { method: 'GET' });
-      this.shellStatus.apiHealth.set(res.ok ? 'ready' : 'offline');
+      const result = await Promise.race([
+        this.fetchFn(normalized + '/health', { method: 'GET', signal: request.signal }),
+        new Promise<null>((resolve) => {
+          timeout = setTimeout(() => {
+            request.abort();
+            resolve(null);
+          }, 6000);
+        }),
+      ]);
+      if (stillChecking()) this.shellStatus.apiHealth.set(result?.ok ? 'ready' : 'offline');
     } catch {
-      this.shellStatus.apiHealth.set('offline');
+      if (stillChecking()) this.shellStatus.apiHealth.set('offline');
+    } finally {
+      clearTimeout(timeout);
+      if (this.healthRequest === request) this.healthRequest = null;
     }
   }
 

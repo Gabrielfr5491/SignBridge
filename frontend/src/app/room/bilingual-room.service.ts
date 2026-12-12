@@ -46,6 +46,12 @@ export class BilingualRoomService {
   private readonly createPeerConnection = inject(SIGNBRIDGE_RTC_FACTORY);
 
   private connection: HubConnection | null = null;
+  private connectionAttempt = 0;
+  private videoAttempt = 0;
+  private videoAllowed = false;
+  private readonly pendingOffers = new Map<string, WebRtcSignal>();
+  private readonly pendingCandidates = new Map<string, RTCIceCandidateInit[]>();
+  private remotePeerId: string | null = null;
   private readonly peerConnections = new Map<string, RTCPeerConnection>();
   private readonly makingOfferByPeer = new Map<string, boolean>();
   private readonly ignoreOfferByPeer = new Map<string, boolean>();
@@ -58,6 +64,7 @@ export class BilingualRoomService {
 
   private readonly connectionStatusSignal = signal<RoomConnectionStatus>('disconnected');
   private readonly webrtcStateSignal = signal<WebRtcCallState>('idle');
+  private readonly hasRemoteVideoSignal = signal(false);
   private readonly roomIdSignal = signal<string | null>(null);
   private readonly selfConnectionIdSignal = signal<string | null>(null);
   private readonly participantsSignal = signal<readonly RoomParticipant[]>([]);
@@ -74,6 +81,7 @@ export class BilingualRoomService {
 
   readonly connectionStatus = this.connectionStatusSignal.asReadonly();
   readonly webrtcState = this.webrtcStateSignal.asReadonly();
+  readonly hasRemoteVideo = this.hasRemoteVideoSignal.asReadonly();
   readonly roomId = this.roomIdSignal.asReadonly();
   readonly selfConnectionId = this.selfConnectionIdSignal.asReadonly();
   readonly participants = this.participantsSignal.asReadonly();
@@ -91,9 +99,12 @@ export class BilingualRoomService {
   setLgpdPrivacyMode(enabled: boolean): void {
     this.lgpdPrivacyModeSignal.set(enabled);
     if (enabled) {
-      this.closeAllPeerConnections();
-      if (this.webrtcStateSignal() !== 'degraded-subtitles-only') {
-        this.webrtcStateSignal.set('idle');
+      const degraded = this.webrtcStateSignal() === 'degraded-subtitles-only';
+      const reason = this.degradationReasonSignal();
+      this.stopWebRtcVideo();
+      if (degraded) {
+        this.webrtcStateSignal.set('degraded-subtitles-only');
+        this.degradationReasonSignal.set(reason);
       }
     }
   }
@@ -124,7 +135,10 @@ export class BilingualRoomService {
       throw new Error('O identificador da sala não pode estar vazio.');
     }
 
-    await this.disconnect();
+    const disconnecting = this.disconnect();
+    const attempt = this.connectionAttempt;
+    await disconnecting;
+    if (attempt !== this.connectionAttempt) throw new Error('Entrada cancelada.');
 
     this.activeApiBaseUrl = apiBaseUrl.replace(/\/+$/, '');
     this.activeDisplayName = displayName.trim() || 'Participante';
@@ -139,12 +153,12 @@ export class BilingualRoomService {
       .configureLogging(LogLevel.Warning)
       .build();
 
+    this.connection = conn;
     this.bindHubHandlers(conn, trimmedRoom);
 
     try {
       await conn.start();
-      this.connection = conn;
-      this.connectionStatusSignal.set('connected');
+      if (this.connection !== conn) throw new Error('Entrada cancelada.');
 
       const seqBeforeJoin = this.participantsEventSeq;
       const joined = await conn.invoke<RoomJoined>(
@@ -154,15 +168,20 @@ export class BilingualRoomService {
         this.activeLocale,
       );
 
+      if (this.connection !== conn) throw new Error('Entrada cancelada.');
       this.roomIdSignal.set(joined.roomId);
       this.selfConnectionIdSignal.set(joined.selfConnectionId);
       if (this.participantsEventSeq === seqBeforeJoin) {
         this.participantsSignal.set(joined.participants);
       }
+      this.connectionStatusSignal.set('connected');
       return joined;
     } catch (err: unknown) {
-      this.connectionStatusSignal.set('error');
-      this.lastErrorSignal.set(err instanceof Error ? err.message : String(err));
+      if (this.connection === conn) {
+        this.connection = null;
+        this.connectionStatusSignal.set('error');
+        this.lastErrorSignal.set(err instanceof Error ? err.message : String(err));
+      }
       await conn.stop().catch(() => undefined);
       throw err;
     }
@@ -188,8 +207,11 @@ export class BilingualRoomService {
       throw new Error('Conecte-se à sala SignalR antes de iniciar a chamada WebRTC.');
     }
 
+    const connection = this.connection;
+    const videoAttempt = ++this.videoAttempt;
     this.remoteVideoEl = remoteVideoEl;
     this.localStream = localStream;
+    this.videoAllowed = !this.lgpdPrivacyModeSignal();
 
     if (this.lgpdPrivacyModeSignal()) {
       this.closeAllPeerConnections();
@@ -202,6 +224,7 @@ export class BilingualRoomService {
 
     try {
       const iceConfig = await this.fetchIceConfig(this.activeApiBaseUrl);
+      if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
       const selfId = this.selfConnectionIdSignal();
       const targetIds = targetConnectionId
         ? [targetConnectionId]
@@ -209,8 +232,17 @@ export class BilingualRoomService {
             .filter((p) => p.connectionId !== selfId)
             .map((p) => p.connectionId);
 
-      const effectiveTargets = targetIds.length > 0 ? targetIds : [null];
-      for (const peerTarget of effectiveTargets) {
+      if (!targetIds.length) {
+        this.webrtcStateSignal.set('idle');
+        return;
+      }
+      for (const peerTarget of targetIds) {
+        const pendingOffer = this.pendingOffers.get(peerTarget);
+        if (pendingOffer) {
+          this.pendingOffers.delete(peerTarget);
+          await this.handleIncomingWebRtcSignal(pendingOffer);
+          continue;
+        }
         const peerKey = peerTarget ?? '__broadcast__';
         const pc = this.ensurePeerConnection(roomId, peerTarget, iceConfig);
         if (!pc) {
@@ -223,13 +255,16 @@ export class BilingualRoomService {
         this.makingOfferByPeer.set(peerKey, true);
         try {
           const offer = await pc.createOffer();
+          if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
           await pc.setLocalDescription(offer);
-          await this.connection.invoke('SendOffer', roomId, peerTarget, JSON.stringify(offer));
+          if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
+          await connection.invoke('SendOffer', roomId, peerTarget, JSON.stringify(offer));
         } finally {
           this.makingOfferByPeer.set(peerKey, false);
         }
       }
     } catch (err: unknown) {
+      if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
       const reason = err instanceof Error ? err.message : String(err);
       this.markWebRtcDegraded(
         `Negociação WebRTC degradada (${reason}); modo somente legendas e avatar 3D ativo.`,
@@ -237,10 +272,25 @@ export class BilingualRoomService {
     }
   }
 
+  stopWebRtcVideo(): void {
+    this.videoAttempt++;
+    this.videoAllowed = false;
+    this.pendingOffers.clear();
+    this.pendingCandidates.clear();
+    this.closeAllPeerConnections();
+    if (this.remoteVideoEl) this.remoteVideoEl.srcObject = null;
+    this.remoteVideoEl = null;
+    this.remotePeerId = null;
+    this.hasRemoteVideoSignal.set(false);
+    this.localStream = null;
+    this.webrtcStateSignal.set('idle');
+    this.degradationReasonSignal.set(null);
+  }
+
   markWebRtcDegraded(
     reason = 'Conexão P2P/TURN indisponível; mantendo legendas em tempo real e avatar 3D.',
   ): void {
-    this.closeAllPeerConnections();
+    this.stopWebRtcVideo();
     this.webrtcStateSignal.set('degraded-subtitles-only');
     this.degradationReasonSignal.set(reason);
   }
@@ -287,30 +337,29 @@ export class BilingualRoomService {
       !roomId ||
       !trimmed ||
       !this.connection ||
-      this.connection.state !== HubConnectionState.Connected
+      this.connection.state !== HubConnectionState.Connected ||
+      this.connectionStatusSignal() !== 'connected'
     ) {
-      return;
+      throw new Error('Conexão com a sala não está ativa.');
     }
 
     await this.connection.invoke('SendRoomMessage', roomId, trimmed, kind);
   }
 
   async disconnect(): Promise<void> {
-    this.closeAllPeerConnections();
-
-    if (this.connection) {
-      const existing = this.connection;
-      this.connection = null;
-      await existing.stop().catch(() => undefined);
-    }
-
+    this.connectionAttempt++;
+    this.stopWebRtcVideo();
+    const existing = this.connection;
+    this.connection = null;
     this.connectionStatusSignal.set('disconnected');
-    this.webrtcStateSignal.set('idle');
     this.roomIdSignal.set(null);
     this.selfConnectionIdSignal.set(null);
     this.participantsSignal.set([]);
-    this.degradationReasonSignal.set(null);
     this.chatMessagesSignal.set([]);
+    this.latestAvatarCommandSignal.set(null);
+    this.latestLiveBlendshapesSignal.set(null);
+    this.latestTriageAlertSignal.set(null);
+    if (existing) await existing.stop().catch(() => undefined);
   }
 
   private isPolitePeer(remotePeerId: string): boolean {
@@ -321,30 +370,40 @@ export class BilingualRoomService {
   private bindHubHandlers(conn: HubConnection, roomId: string): void {
     conn.onreconnecting(() => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
+        this.stopWebRtcVideo();
         this.connectionStatusSignal.set('reconnecting');
       });
     });
 
     conn.onreconnected(() => {
-      this.ngZone.run(() => {
-        this.connectionStatusSignal.set('connected');
-      });
+      if (this.connection !== conn) return;
       const seqBeforeRejoin = this.participantsEventSeq;
       void conn
         .invoke<RoomJoined>('JoinRoom', roomId, this.activeDisplayName, this.activeLocale)
         .then((joined) => {
           this.ngZone.run(() => {
+            if (this.connection !== conn) return;
             this.selfConnectionIdSignal.set(joined.selfConnectionId);
             if (this.participantsEventSeq === seqBeforeRejoin) {
               this.participantsSignal.set(joined.participants);
             }
+            this.connectionStatusSignal.set('connected');
           });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          this.ngZone.run(() => {
+            if (this.connection !== conn) return;
+            this.connectionStatusSignal.set('error');
+            this.lastErrorSignal.set('Não foi possível voltar à sala.');
+          });
+        });
     });
 
     conn.onclose((err) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
+        this.stopWebRtcVideo();
         if (err) {
           this.connectionStatusSignal.set('error');
           this.lastErrorSignal.set(err.message);
@@ -356,23 +415,45 @@ export class BilingualRoomService {
 
     conn.on('RoomParticipantsChanged', (participants: readonly RoomParticipant[]) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
         this.participantsEventSeq++;
         this.participantsSignal.set(participants);
         const activeIds = new Set(participants.map((p) => p.connectionId));
+        for (const peerId of this.pendingOffers.keys()) {
+          if (!activeIds.has(peerId)) this.pendingOffers.delete(peerId);
+        }
+        for (const peerId of this.pendingCandidates.keys()) {
+          if (!activeIds.has(peerId)) this.pendingCandidates.delete(peerId);
+        }
         for (const peerId of [...this.peerConnections.keys()]) {
           if (peerId !== '__broadcast__' && !activeIds.has(peerId)) {
             this.closePeerConnection(peerId);
           }
         }
+        const self = this.selfConnectionIdSignal();
+        const peer = participants.find((participant) => participant.connectionId !== self);
+        if (
+          self &&
+          peer &&
+          this.localStream &&
+          this.videoAllowed &&
+          this.webrtcStateSignal() === 'idle' &&
+          this.connectionStatusSignal() === 'connected'
+        ) {
+          void this.startWebRtcCall(peer.connectionId, this.localStream, this.remoteVideoEl).catch(
+            () => undefined,
+          );
+        }
       });
     });
 
     conn.on('ReceiveWebRtcSignal', (signalDto: WebRtcSignal) => {
-      void this.handleIncomingWebRtcSignal(signalDto);
+      if (this.connection === conn) void this.handleIncomingWebRtcSignal(signalDto);
     });
 
     conn.on('ReceiveAvatarCommand', (command: TargetAvatarCommand) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
         this.latestAvatarCommandSignal.set(command);
         if (command.faceBlendshapes.length > 0) {
           this.liveBlendshapePeakSignal.set(computeBlendshapePeak(command.faceBlendshapes));
@@ -385,6 +466,7 @@ export class BilingualRoomService {
 
     conn.on('ReceiveLiveBlendshapes', (relay: LiveBlendshapesRelay) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
         this.latestLiveBlendshapesSignal.set(relay);
         this.liveBlendshapePeakSignal.set(computeBlendshapePeak(relay.faceBlendshapes));
       });
@@ -392,21 +474,37 @@ export class BilingualRoomService {
 
     conn.on('ReceiveTriageAlert', (alert: RoomTriageAlert) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
         this.latestTriageAlertSignal.set(alert);
       });
     });
 
     conn.on('ReceiveRoomMessage', (msg: RoomChatMessage) => {
       this.ngZone.run(() => {
+        if (this.connection !== conn) return;
         this.chatMessagesSignal.update((current) => [...current.slice(-29), msg]);
       });
     });
   }
 
   private async handleIncomingWebRtcSignal(signalDto: WebRtcSignal): Promise<void> {
-    if (this.lgpdPrivacyModeSignal()) {
+    if (this.lgpdPrivacyModeSignal() || signalDto.roomId !== this.roomIdSignal()) return;
+    if (!this.videoAllowed) {
+      if (!this.participantsSignal().some((p) => p.connectionId === signalDto.fromConnectionId))
+        return;
+      if (signalDto.signalType === 'offer')
+        this.pendingOffers.set(signalDto.fromConnectionId, signalDto);
+      if (signalDto.signalType === 'ice-candidate') {
+        try {
+          this.queueCandidate(signalDto);
+        } catch {
+          /* Ignore malformed media candidates. */
+        }
+      }
       return;
     }
+    const videoAttempt = this.videoAttempt;
+    const connection = this.connection;
 
     const peerId = signalDto.fromConnectionId;
     try {
@@ -421,6 +519,7 @@ export class BilingualRoomService {
               }))
             : { iceServers: [], turnConfigured: this.turnConfiguredSignal() };
 
+        if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
         const pc = this.ensurePeerConnection(roomId, peerId, iceConfig);
         if (!pc) {
           this.markWebRtcDegraded(
@@ -447,20 +546,25 @@ export class BilingualRoomService {
 
         const remoteDesc = JSON.parse(signalDto.payloadJson) as RTCSessionDescriptionInit;
         await pc.setRemoteDescription(remoteDesc);
+        await this.flushCandidates(peerId, pc);
         const answer = await pc.createAnswer();
+        if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
         await pc.setLocalDescription(answer);
-        await this.connection?.invoke('SendAnswer', roomId, peerId, JSON.stringify(answer));
+        if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
+        await connection?.invoke('SendAnswer', roomId, peerId, JSON.stringify(answer));
         return;
       }
 
       const pc = this.peerConnections.get(peerId);
       if (!pc) {
+        if (signalDto.signalType === 'ice-candidate') this.queueCandidate(signalDto);
         return;
       }
 
       if (signalDto.signalType === 'answer') {
         const remoteDesc = JSON.parse(signalDto.payloadJson) as RTCSessionDescriptionInit;
         await pc.setRemoteDescription(remoteDesc);
+        await this.flushCandidates(peerId, pc);
         return;
       }
 
@@ -468,14 +572,35 @@ export class BilingualRoomService {
         if (this.ignoreOfferByPeer.get(peerId)) {
           return;
         }
-        const candidate = JSON.parse(signalDto.payloadJson) as RTCIceCandidateInit;
-        await pc.addIceCandidate(candidate);
+        if (!pc.remoteDescription) {
+          this.queueCandidate(signalDto);
+          return;
+        }
+        await pc.addIceCandidate(JSON.parse(signalDto.payloadJson) as RTCIceCandidateInit);
       }
     } catch (err: unknown) {
+      if (videoAttempt !== this.videoAttempt || this.connection !== connection) return;
       const reason = err instanceof Error ? err.message : String(err);
       this.markWebRtcDegraded(
         `Falha na sinalização WebRTC (${reason}); legendas e avatar 3D mantidos.`,
       );
+    }
+  }
+
+  private queueCandidate(signalDto: WebRtcSignal): void {
+    const peer = signalDto.fromConnectionId;
+    const entries = this.pendingCandidates.get(peer) ?? [];
+    if (entries.length >= 32) return;
+    entries.push(JSON.parse(signalDto.payloadJson) as RTCIceCandidateInit);
+    this.pendingCandidates.set(peer, entries);
+  }
+
+  private async flushCandidates(peer: string, connection: RTCPeerConnection): Promise<void> {
+    const entries = this.pendingCandidates.get(peer) ?? [];
+    this.pendingCandidates.delete(peer);
+    for (const candidate of entries) {
+      if (this.peerConnections.get(peer) !== connection) return;
+      await connection.addIceCandidate(candidate).catch(() => undefined);
     }
   }
 
@@ -521,8 +646,21 @@ export class BilingualRoomService {
     };
 
     pc.ontrack = (event) => {
-      if (this.remoteVideoEl && event.streams[0]) {
-        this.remoteVideoEl.srcObject = event.streams[0];
+      const stream = event.streams[0];
+      if (!this.remoteVideoEl || !stream || !this.videoAllowed) return;
+      this.remotePeerId = peerKey;
+      this.remoteVideoEl.srcObject = stream;
+      const update = () =>
+        this.ngZone.run(() => {
+          if (this.remotePeerId === peerKey && this.remoteVideoEl?.srcObject === stream) {
+            this.hasRemoteVideoSignal.set(
+              stream.getVideoTracks().some((track) => track.readyState === 'live' && !track.muted),
+            );
+          }
+        });
+      update();
+      if (event.track?.kind === 'video') {
+        for (const type of ['mute', 'unmute', 'ended']) event.track.addEventListener(type, update);
       }
     };
 
@@ -549,6 +687,13 @@ export class BilingualRoomService {
       pc.close();
       this.peerConnections.delete(peerKey);
     }
+    if (this.remotePeerId === peerKey) {
+      if (this.remoteVideoEl) this.remoteVideoEl.srcObject = null;
+      this.remotePeerId = null;
+      this.hasRemoteVideoSignal.set(false);
+      this.webrtcStateSignal.set('idle');
+    }
+    this.pendingCandidates.delete(peerKey);
     this.makingOfferByPeer.delete(peerKey);
     this.ignoreOfferByPeer.delete(peerKey);
   }

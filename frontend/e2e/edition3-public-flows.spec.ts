@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const frontend = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
+const url = (path: string) =>
+  frontend + path + (path.includes('?') ? '&' : '?') + 'webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999';
+
+test('home, translator, practice and room fit narrow screens without API or camera', async ({
+  page,
+}) => {
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const path of [
+      '/',
+      '/translator',
+      '/translator?mode=sign-to-text',
+      '/training?tab=tutor',
+      '/room',
+    ]) {
+      await page.goto(url(path));
+      const main = page.locator('main');
+      await expect(main).toBeVisible();
+      const sizes = await page.evaluate(() => ({
+        actual: document.documentElement.scrollWidth,
+        screen: document.documentElement.clientWidth,
+      }));
+      expect(sizes.actual, width + ' px: ' + path).toBeLessThanOrEqual(sizes.screen + 1);
+    }
+  }
+});
+
+test('keyboard skip stays on the room route and reaches its main content', async ({ page }) => {
+  await page.goto(url('/room'));
+  await expect(page.locator('main')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Ir para o conteúdo principal' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  await expect(page).toHaveURL(/\/room\?/);
+});
+
+test('switching to camera pauses an example and preserves the source draft', async ({ page }) => {
+  await page.goto(url('/translator'));
+  const draft = page.getByTestId('via2-text-input');
+  await draft.fill('O ônibus atrasou por causa da chuva');
+  await page.getByTestId('via2-demo-btn').click();
+  await expect(page.getByTestId('libras-fallback-video')).toBeVisible();
+  await page.getByTestId('mode-text-to-sign').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('mode-sign-to-text')).toBeFocused();
+  await expect(page.getByTestId('libras-fallback-video')).toBeHidden();
+  await expect(page.getByTestId('via1-draft-input')).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect(draft).toHaveValue('O ônibus atrasou por causa da chuva');
+});
+
+test('private conversation can exchange four messages and present one without camera', async ({
+  page,
+}) => {
+  await page.goto(url('/translator?mode=sign-to-text'));
+  await page.getByRole('button', { name: 'Conversar neste dispositivo' }).click();
+  const draft = page.getByTestId('via1-draft-input');
+  for (const [index, text] of [
+    'Olá!',
+    'Como posso ajudar?',
+    'Pode escrever aqui?',
+    'Claro.',
+  ].entries()) {
+    await expect(
+      page.getByText('Vez da pessoa ' + ((index % 2) + 1), { exact: false }),
+    ).toBeVisible();
+    await draft.fill(text);
+    await page.getByTestId('via1-confirm-btn').click();
+    await expect(page.getByTestId('via1-confirm-btn')).toBeDisabled();
+  }
+  const first = page.getByTestId('via1-confirmed-list').getByRole('listitem').first();
+  await expect(first).toContainText('Claro.');
+  await first.getByRole('button', { name: 'Mostrar em tela cheia' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Claro.');
+  await expect(dialog).not.toContainText('Olá!');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(first.getByRole('button', { name: 'Mostrar em tela cheia' })).toBeFocused();
+  await first.getByRole('button', { name: 'Corrigir mensagem' }).click();
+  await draft.fill('Claro, posso sim.');
+  await page.getByTestId('via1-confirm-btn').click();
+  await expect(first).toContainText('Corrigida');
+  await expect(page.getByTestId('via1-confirmed-list').getByRole('listitem')).toHaveCount(4);
+});
+
+test('axe checks shell and the camera-to-text flow with API offline', async ({ page }) => {
+  await page.goto(url('/translator?mode=sign-to-text'));
+  await expect(page.getByTestId('via1-draft-input')).toBeVisible();
+  const result = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(
+    result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })),
+  ).toEqual([]);
+});
+
+test('two browser sessions exchange text in the same room without starting video', async ({
+  browser,
+}) => {
+  const api = process.env['E2E_API_URL'];
+  test.skip(!api, 'Requires isolated SignBridge API');
+  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  try {
+    const [left, right] = await Promise.all(contexts.map((context) => context.newPage()));
+    const code = 'qa-' + Date.now();
+    for (const [index, page] of [left, right].entries()) {
+      await page.goto(frontend + '/room?webgl=0&api=' + encodeURIComponent(api!));
+      await page.getByTestId('room-name-input').fill('Teste ' + (index + 1));
+      await page.getByTestId('room-id-input').fill(code);
+      await page.getByTestId('room-join-btn').click();
+      await expect(page.getByTestId('room-chat-panel')).toBeVisible();
+      await expect(page.getByTestId('room-start-video-btn')).toBeVisible();
+    }
+    const message = 'Você pode responder por texto?';
+    await left.getByTestId('room-chat-input').fill(message);
+    await left.getByTestId('room-chat-send').click();
+    await expect(right.getByTestId('room-chat-list')).toContainText(message);
+    await right.getByTestId('room-shortcut-repeat').click();
+    await expect(left.getByTestId('room-chat-list')).toContainText('Pode repetir?');
+    await right.getByTestId('room-leave-btn').click();
+    await expect(right.getByTestId('room-lobby-preview')).toBeVisible();
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});

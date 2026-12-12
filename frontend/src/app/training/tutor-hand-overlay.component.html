@@ -13,7 +13,7 @@
 
     <figure class="sb-tutor-frame">
       <figcaption class="sb-frame-caption">
-        {{ demoOnly() ? 'Tentativa simulada' : 'Sua tentativa' }}
+        {{ attemptSource() }}
       </figcaption>
       <canvas
         #overlayCanvas
@@ -23,36 +23,35 @@
         data-testid="tutor-canvas"
         aria-label="Sua tentativa com contorno da referência e seta de ajuste"
       ></canvas>
+      <div class="sb-instruction-card">
+        <span class="sb-instruction-kicker">Ajuste de postura</span>
+        <p class="sb-instruction-status" data-testid="tutor-human-status">
+          {{ humanStatusLabel() }}
+        </p>
+
+        @if (primaryAdjustment(); as adj) {
+          <div
+            class="sb-single-adjustment"
+            [class.sb-adjustment-red]="adj.band === 'Red'"
+            [class.sb-adjustment-amber]="adj.band === 'Amber'"
+            data-testid="tutor-primary-instruction"
+          >
+            <span class="sb-arrow-badge" aria-hidden="true">→</span>
+            <div>
+              <strong>Dedo {{ adj.fingerLabel }}</strong>
+              <p class="sb-adjustment-copy">{{ primaryInstructionText() }}</p>
+            </div>
+          </div>
+        } @else {
+          <p class="sb-adjustment-copy" data-testid="tutor-primary-instruction">
+            {{ primaryInstructionText() }}
+          </p>
+        }
+      </div>
     </figure>
   </div>
 
   <div class="sb-tutor-instruction-col">
-    <div class="sb-instruction-card">
-      <span class="sb-instruction-kicker">Avaliação atual</span>
-      <p class="sb-instruction-status" data-testid="tutor-human-status">
-        {{ humanStatusLabel() }}
-      </p>
-
-      @if (primaryAdjustment(); as adj) {
-        <div
-          class="sb-single-adjustment"
-          [class.sb-adjustment-red]="adj.band === 'Red'"
-          [class.sb-adjustment-amber]="adj.band === 'Amber'"
-          data-testid="tutor-primary-instruction"
-        >
-          <span class="sb-arrow-badge" aria-hidden="true">→</span>
-          <div>
-            <strong>Dedo {{ adj.fingerLabel }}</strong>
-            <p class="sb-adjustment-copy">{{ primaryInstructionText() }}</p>
-          </div>
-        </div>
-      } @else {
-        <p class="sb-adjustment-copy" data-testid="tutor-primary-instruction">
-          {{ primaryInstructionText() }}
-        </p>
-      }
-    </div>
-
     <p class="sb-scope-disclaimer" data-testid="tutor-scope-disclaimer">
       Esta avaliação compara apenas a posição estática da mão. Uma postura parecida não prova que o
       movimento, a expressão facial e o sinal inteiro estão corretos.

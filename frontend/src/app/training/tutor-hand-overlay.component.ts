@@ -79,6 +79,15 @@ export class TutorHandOverlayComponent {
   readonly isLeftHanded = input<boolean>(false);
   readonly handLost = input<boolean>(false);
   readonly demoOnly = input(false);
+  readonly simulatedAttempt = input(false);
+  readonly cameraHand = input<'esquerda' | 'direita' | null>(null);
+  readonly attemptSource = computed(() =>
+    this.demoOnly() || this.simulatedAttempt()
+      ? 'Tentativa simulada'
+      : this.cameraHand()
+        ? 'Sua mão ao vivo · ' + this.cameraHand()
+        : 'Sua tentativa',
+  );
 
   readonly hasAttempt = computed(() => this.landmarks().length >= 63 && this.evaluation() !== null);
 
@@ -124,9 +133,6 @@ export class TutorHandOverlayComponent {
     if (!ev || this.landmarks().length < 63) {
       return 'Ainda não avaliado';
     }
-    if (ev.humanSummary) {
-      return ev.humanSummary;
-    }
     if (ev.overallBand === 'Green') {
       return 'A posição da mão está próxima da referência';
     }
@@ -144,10 +150,7 @@ export class TutorHandOverlayComponent {
         : 'Ative a câmera ou clique em "Ver exemplo de correção" acima para comparar com a referência.';
     }
     if (ev.overallBand === 'Green') {
-      return (
-        ev.primaryInstructionPt ??
-        'Posição inicial próxima da referência. Confira também o movimento e a expressão facial no vídeo.'
-      );
+      return 'Postura estática próxima da referência. O movimento, a expressão facial e o sinal completo não foram avaliados.';
     }
     const primary = this.primaryAdjustment();
     if (primary) {
@@ -424,13 +427,13 @@ export class TutorHandOverlayComponent {
       return;
     }
 
-    const headLen = 10;
+    const headLen = Math.min(15, Math.max(7, dist * 0.45));
     const angle = Math.atan2(dy, dx);
 
     ctx.save();
-    ctx.strokeStyle = '#8eafd2';
-    ctx.fillStyle = '#8eafd2';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#d9efff';
+    ctx.fillStyle = '#d9efff';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(fromX, fromY);
     ctx.lineTo(toX, toY);

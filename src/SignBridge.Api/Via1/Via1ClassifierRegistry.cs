@@ -13,7 +13,7 @@ public sealed class Via1ClassifierRegistry : IDisposable
         LoggerMessage.Define<string, string>(
             LogLevel.Warning,
             new EventId(1101, nameof(LogModelFallback)),
-            "ONNX model '{ModelFile}' not found; Via 1 ({Language}) is using deterministic FallbackSignClassifier.");
+            "ONNX model '{ModelFile}' not found; Via 1 ({Language}) is disabling camera recognition for this language.");
 
     private readonly ISignClassifier _librasClassifier;
     private readonly ISignClassifier _aslClassifier;
@@ -30,7 +30,7 @@ public sealed class Via1ClassifierRegistry : IDisposable
         }
         else
         {
-            _librasClassifier = new FallbackSignClassifier("VERB_HELP", 13);
+            _librasClassifier = new UnavailableSignClassifier();
             IsLibrasModelLoaded = false;
             if (logger is not null)
             {
@@ -45,7 +45,7 @@ public sealed class Via1ClassifierRegistry : IDisposable
         }
         else
         {
-            _aslClassifier = new FallbackSignClassifier("VERB_HELP", 13);
+            _aslClassifier = new UnavailableSignClassifier();
             IsAslModelLoaded = false;
             if (logger is not null)
             {
@@ -105,18 +105,18 @@ public sealed class Via1ClassifierRegistry : IDisposable
         return null;
     }
 
-    private sealed class FallbackSignClassifier(string defaultConceptId, int defaultClassIndex) : ISignClassifier
+    private sealed class UnavailableSignClassifier : ISignClassifier
     {
         public bool IsUsingZeroAllocationBinding => false;
 
         public SignClassificationResult Classify(ReadOnlySpan<float> normalizedSequence4860)
         {
-            return new SignClassificationResult(defaultClassIndex, defaultConceptId, 0.85f, 0L);
+            return new SignClassificationResult(-1, string.Empty, float.NaN, 0L);
         }
 
         public SignClassificationResult ClassifyRawFrames(ReadOnlySpan<float> rawNormalizedFrames, int frameCount)
         {
-            return new SignClassificationResult(defaultClassIndex, defaultConceptId, 0.85f, 0L);
+            return new SignClassificationResult(-1, string.Empty, float.NaN, 0L);
         }
 
         public void Dispose()

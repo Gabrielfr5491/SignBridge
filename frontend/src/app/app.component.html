@@ -1,4 +1,6 @@
-<a class="skip-link" href="#main-content">Ir para o conteúdo principal</a>
+<a class="skip-link" href="#main-content" (click)="skipToContent($event)"
+  >Ir para o conteúdo principal</a
+>
 
 <header class="sb-header">
   <div class="sb-brand">
@@ -10,47 +12,47 @@
   </div>
 
   <nav class="sb-nav" aria-label="Navegação principal">
-    <button
-      type="button"
+    <a
       class="sb-nav-tab"
       [class.sb-nav-active]="activeRoute() === 'landing'"
       [attr.aria-current]="activeRoute() === 'landing' ? 'page' : null"
       data-testid="nav-landing-link"
-      (click)="navigateTo('/')"
+      [href]="navigationHref('/')"
+      (click)="navigationClick($event, '/')"
     >
       Início
-    </button>
-    <button
-      type="button"
+    </a>
+    <a
       class="sb-nav-tab"
       [class.sb-nav-active]="activeRoute() === 'translator'"
       [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
       data-testid="nav-translator-link"
-      (click)="navigateTo('/translator')"
+      [href]="navigationHref('/translator')"
+      (click)="navigationClick($event, '/translator')"
     >
       Tradutor
-    </button>
-    <button
-      type="button"
+    </a>
+    <a
       class="sb-nav-tab"
       [class.sb-nav-active]="activeRoute() === 'training'"
       [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
       data-testid="nav-training-link"
-      (click)="navigateTo('/training', 'tutor')"
+      [href]="navigationHref('/training', 'tutor')"
+      (click)="navigationClick($event, '/training', 'tutor')"
     >
       Tutor
-    </button>
-    <button
-      type="button"
+    </a>
+    <a
       class="sb-nav-tab"
       [class.sb-nav-active]="activeRoute() === 'room'"
       [attr.aria-current]="activeRoute() === 'room' ? 'page' : null"
       data-testid="nav-room-link"
-      (click)="navigateTo('/room')"
+      [href]="navigationHref('/room')"
+      (click)="navigationClick($event, '/room')"
     >
       <span>Sala</span>
       <span class="sb-beta-tag">Beta</span>
-    </button>
+    </a>
   </nav>
 
   <div class="sb-header-status">
@@ -75,3 +77,18 @@
 </header>
 
 <router-outlet />
+
+<footer class="sb-app-footer">
+  <details (toggle)="previewSafeDiagnostics()">
+    <summary>Ajuda e diagnóstico</summary>
+    <p>Confira antes de copiar. O resumo não contém conversas, imagens ou códigos de sala.</p>
+    <pre>{{ supportSummary() }}</pre>
+    <button type="button" class="sb-outline-btn" (click)="previewSafeDiagnostics()">
+      Atualizar resumo
+    </button>
+    <button type="button" class="sb-outline-btn" (click)="copySafeDiagnostics()">
+      Copiar resumo
+    </button>
+    <p role="status">{{ supportNotice() }}</p>
+  </details>
+</footer>

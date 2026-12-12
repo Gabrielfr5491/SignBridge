@@ -144,3 +144,27 @@
     padding: 10px 12px;
   }
 }
+
+.sb-nav-tab {
+  text-decoration: none;
+}
+
+.sb-app-footer {
+  max-inline-size: 74rem;
+  margin: 1rem auto;
+  padding: 1rem;
+  color: var(--sb-text-secondary);
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    margin: 0.25rem 0.25rem 0.25rem 0;
+  }
+}

@@ -83,15 +83,13 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await expect(instruction).not.toContainText('RightHandIndex1');
     await expect(instruction).not.toContainText('#');
 
-    // Variante regional LIBRAS-BA exibe procedência e não marca diferença regional como erro vermelho
+    // Variante regional sem referência local não usa vídeo ou comparação de outra variante.
     await page.getByTestId('tutor-locale-select').selectOption('LIBRAS-BA');
     await expect(page.getByTestId('tutor-variant-provenance')).toContainText('Bahia', {
       timeout: 15_000,
     });
-    await page.getByTestId('tutor-displace-finger-btn').click();
-    await expect(page.getByTestId('tutor-overall-band')).not.toHaveText('Red', {
-      timeout: 15_000,
-    });
+    await expect(page.getByTestId('tutor-unavailable')).toBeVisible();
+    await expect(page.getByTestId('tutor-displace-finger-btn')).toHaveCount(0);
 
     expect(pageErrors).toEqual([]);
   });
@@ -106,7 +104,7 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
     await page.goto(`${frontendUrl}/translator?api=${encodeURIComponent(apiUrl)}`);
 
     await page.getByTestId('mode-sign-to-text').click();
-    await expect(page.getByTestId('via1-speech-toggle')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByText('O áudio só é solicitado', { exact: false })).toBeVisible();
 
     // Estados explícitos quando a câmera não deve afirmar tradução completa
     await page.getByTestId('via1-camera-states-summary').click();

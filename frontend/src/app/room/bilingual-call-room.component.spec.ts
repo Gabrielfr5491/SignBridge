@@ -31,6 +31,7 @@ function createMockRoomService() {
   return {
     connectionStatus: connectionStatus.asReadonly(),
     webrtcState: webrtcState.asReadonly(),
+    hasRemoteVideo: signal(false).asReadonly(),
     roomId: roomId.asReadonly(),
     selfConnectionId: selfConnectionId.asReadonly(),
     participants: participants.asReadonly(),
@@ -94,6 +95,102 @@ function createMockRoomService() {
 }
 
 describe('BilingualCallRoomComponent', () => {
+  it('keeps an invite local until explicit join, and only shares the code', async () => {
+    const service = createMockRoomService();
+    const before = window.location.href;
+    window.history.replaceState({}, '', '/room?room=teste-42&name=Ana&locale=ASL-US&autojoin=1');
+    try {
+      await TestBed.configureTestingModule({
+        imports: [BilingualCallRoomComponent],
+        providers: [{ provide: BilingualRoomService, useValue: service }],
+      }).compileComponents();
+      const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+      try {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        const url = new URL(fixture.componentInstance.inviteUrl());
+        expect(url.pathname).toBe('/room');
+        expect(url.search).toBe('?room=teste-42');
+        expect(service.joinRoom).not.toHaveBeenCalled();
+        expect(fixture.componentInstance.displayNameInput()).toBe('Ana');
+      } finally {
+        fixture.destroy();
+      }
+    } finally {
+      window.history.replaceState({}, '', before);
+    }
+  });
+
+  it('stops camera permission that arrives after cancel or leaving the page', async () => {
+    const service = createMockRoomService();
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    let grant!: (stream: MediaStream) => void;
+    const getUserMedia = jest.fn(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          grant = resolve;
+        }),
+    );
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+    try {
+      const room = fixture.componentInstance;
+      const preview = room.toggleLobbyCamera();
+      expect(room.isLobbyCameraPending()).toBe(true);
+      await room.toggleLobbyCamera();
+      const stopPreview = jest.fn();
+      grant({ getTracks: () => [{ stop: stopPreview }] } as unknown as MediaStream);
+      await preview;
+      expect(stopPreview).toHaveBeenCalledTimes(1);
+      expect(room.isLobbyCameraActive()).toBe(false);
+      expect(service.joinRoom).not.toHaveBeenCalled();
+
+      await room.joinRoom(false);
+      expect(getUserMedia).toHaveBeenCalledTimes(1);
+      const video = room.startWebRtcVideo();
+      fixture.destroy();
+      const stopVideo = jest.fn();
+      grant({ getTracks: () => [{ stop: stopVideo }] } as unknown as MediaStream);
+      await video;
+      expect(stopVideo).toHaveBeenCalledTimes(1);
+      expect(service.startWebRtcCall).not.toHaveBeenCalled();
+    } finally {
+      if (descriptor) Object.defineProperty(navigator, 'mediaDevices', descriptor);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
+    }
+  });
+
+  it('keeps the draft after failed transport and does not claim local delivery', async () => {
+    const service = createMockRoomService();
+    service.sendRoomMessage.mockRejectedValueOnce(new Error('offline'));
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      room.chatDraft.set('Preciso de ajuda');
+      await room.sendChatSubmit(new Event('submit'));
+      expect(room.chatDraft()).toBe('Preciso de ajuda');
+      expect(room.allChatMessages()).toEqual([]);
+      expect(room.statusMessage()).toContain('Não foi possível enviar');
+      await room.sendChatSubmit(new Event('submit'));
+      expect(room.chatDraft()).toBe('');
+      expect(room.allChatMessages()).toHaveLength(1);
+    } finally {
+      fixture.destroy();
+    }
+  });
+
   it('joins room, plays translated PiP command with live blendshapes, and survives TURN failure', async () => {
     const mockRoomService = createMockRoomService();
 

@@ -454,3 +454,55 @@
     flex-wrap: wrap;
   }
 }
+
+.sb-room-layout [hidden] {
+  display: none !important;
+}
+
+.sb-room-invite,
+.sb-room-sharing {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.sb-room-small-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.sb-room-sharing {
+  border-block-start: 1px solid var(--border-subtle, #395064);
+  padding-block-start: 0.7rem;
+}
+
+.sb-lobby-video,
+.sb-remote-video,
+.sb-local-video {
+  object-fit: contain;
+}
+
+.sb-local-preview-toggle {
+  position: absolute;
+  inset: auto auto 0.5rem 0.5rem;
+  z-index: 2;
+}
+
+.sb-caption-large .sb-caption-value {
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+  line-height: 1.4;
+}
+
+.sb-caption-meta {
+  flex-wrap: wrap;
+}
+
+.sb-caption-value {
+  overflow-wrap: anywhere;
+}
+
+.sb-room-layout :is(button, a, input, select, summary, video):focus-visible {
+  outline: 2px solid var(--accent, #8bd4ff);
+  outline-offset: 3px;
+}

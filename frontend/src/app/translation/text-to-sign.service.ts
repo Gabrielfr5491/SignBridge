@@ -18,7 +18,11 @@ export const SIGNBRIDGE_FETCH_FN = new InjectionToken<FetchFunction>('SIGNBRIDGE
 export class TextToSignService {
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
-  async translate(apiBaseUrl: string, request: TextToSignRequest): Promise<TextToSignResponse> {
+  async translate(
+    apiBaseUrl: string,
+    request: TextToSignRequest,
+    signal?: AbortSignal,
+  ): Promise<TextToSignResponse> {
     const normalizedBase = apiBaseUrl.replace(/\/+$/, '');
     const endpoint = `${normalizedBase}/api/translate/text-to-sign`;
 
@@ -28,6 +32,7 @@ export class TextToSignService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(request),
+      ...(signal ? { signal } : {}),
     });
 
     if (!response.ok) {

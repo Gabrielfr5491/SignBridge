@@ -5,6 +5,69 @@ import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
 import { TranslatorPageComponent } from './translator-page.component';
 
 describe('TranslatorPageComponent', () => {
+  beforeEach(() => {
+    jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('ignores an old response after switching direction and a newer request', async () => {
+    let resolveA!: (response: Response) => void;
+    let rejectC!: (reason: Error) => void;
+    const response = (label: string) =>
+      ({
+        ok: true,
+        json: async () => ({
+          engine: label,
+          targetSignLocale: 'LIBRAS-BR',
+          items: [],
+          coverageStatus: 'UNCOVERED',
+        }),
+      }) as Response;
+    const fetchMock = jest
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveA = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(response('Nova'))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((_, reject) => {
+            rejectC = reject;
+          }),
+      )
+      .mockResolvedValueOnce(response('Mais recente'));
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.via2InputText.set('Frase A');
+    const requestA = page.translateAndPlayVia2();
+    page.setTranslatorMode('sign-to-text');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sb-stage-unit').hidden).toBe(true);
+    expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    page.setTranslatorMode('text-to-sign');
+    expect(page.via2InputText()).toBe('Frase A');
+    page.via2InputText.set('Frase B');
+    await page.translateAndPlayVia2();
+    resolveA(response('Antiga'));
+    await requestA;
+    expect(page.via2Engine()).toBe('Nova');
+    expect(page.via2InputText()).toBe('Frase B');
+    const requestC = page.translateAndPlayVia2();
+    await page.translateAndPlayVia2();
+    rejectC(new Error('Old request failed'));
+    await requestC;
+    expect(page.via2Engine()).toBe('Mais recente');
+    expect(page.via2Error()).toBeNull();
+  });
   it('renders clear translator modes, main landmark, and collapsed diagnostics', async () => {
     await TestBed.configureTestingModule({
       imports: [TranslatorPageComponent],
@@ -149,7 +212,7 @@ describe('TranslatorPageComponent', () => {
     expect(glossText).not.toContain('PENDENTE_VALIDACAO');
     expect(
       fixture.nativeElement.querySelector('[data-testid="via2-validation-note"]')?.textContent,
-    ).toContain('revisão por especialistas');
+    ).toContain('em revisão');
     expect(fixture.componentInstance.via2TotalCount()).toBe(9);
   });
 
