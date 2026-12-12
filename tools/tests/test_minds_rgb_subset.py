@@ -57,3 +57,75 @@ def test_selection_uses_only_requested_signer_gloss_and_rgb_stream():
         assert [entry.filename[-8] for entry in subset.select_rgb_members(archive, 2, "cinco")] == list("12345")
         with pytest.raises(ValueError, match="Expected five numbered"):
             subset.select_rgb_members(archive, 2, "banheiro")
+
+
+def test_expanded_catalog_maps_ten_unique_known_concepts():
+    from mvp_catalog import CONCEPT_TO_INDEX
+
+    assert len(subset.MVP_OVERLAP) == len(set(subset.MVP_OVERLAP.values())) == 10
+    assert set(subset.PILOT_CONCEPTS.items()) <= set(subset.MVP_OVERLAP.items())
+    assert set(subset.MVP_OVERLAP.values()) <= set(CONCEPT_TO_INDEX)
+
+
+def test_explicit_holdout_enforces_people_and_concept_coverage():
+    import pandas as pd
+    from dataset_miner import split_video_holdout
+
+    rows = pd.DataFrame(
+        [{"signer_id": person, "class_index": label}
+         for person in ("a", "b", "c", "d") for label in (1, 2)]
+    )
+    train, val, test = split_video_holdout(rows, ("c",), ("d",))
+    assert set(train["signer_id"]) == {"a", "b"}
+    assert set(val["signer_id"]) == {"c"}
+    assert set(test["signer_id"]) == {"d"}
+    assert set(test["split"]) == {"test"}
+    with pytest.raises(ValueError, match="separate"):
+        split_video_holdout(rows, ("c",), ("c",))
+    with pytest.raises(ValueError, match="unavailable"):
+        split_video_holdout(rows, ("c",), ("q",))
+    incomplete = rows[~((rows.signer_id == "d") & (rows.class_index == 2))]
+    with pytest.raises(ValueError, match="Not all labels"):
+        split_video_holdout(incomplete, ("c",), ("d",))
+
+
+def test_range_retries_transient_server_error_without_expanding_range(monkeypatch):
+    import urllib.error
+
+    calls = []
+
+    def open_range(request, timeout):
+        calls.append(request.headers["Range"])
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 503, "try later", None, None)
+        return MockResponse(b"clips", 206, {"Content-Range": "bytes 0-4/5"})
+
+    monkeypatch.setattr(subset.urllib.request, "urlopen", open_range)
+    monkeypatch.setattr(subset.time, "sleep", lambda _: None)
+    assert subset.RangeReader("https://example.invalid/sample.zip", 5).read(4) == b"clip"
+    assert calls == ["bytes=0-4", "bytes=0-4"]
+
+
+def test_video_augmentation_never_enters_held_out_people():
+    import pandas as pd
+    from dataset_miner import FLAT_SEQUENCE_FLOATS, assemble_video_dataset
+
+    values = [0.0] * FLAT_SEQUENCE_FLOATS
+    rows = pd.DataFrame(
+        [
+            {
+                "signer_id": signer,
+                "class_index": 1,
+                "sample_id": signer,
+                "is_augmented": False,
+                "features": values,
+            }
+            for signer in ("a", "b", "c")
+        ]
+    )
+    result = assemble_video_dataset(rows, 2, 42, ("b",), ("c",))
+    assert len(result) == 5
+    augmented = result[result.is_augmented]
+    assert len(augmented) == 2
+    assert set(augmented.split) == {"train"}
+    assert set(augmented.signer_id) == {"a"}
