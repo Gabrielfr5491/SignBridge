@@ -204,3 +204,30 @@ regra de produção foi alterado. Os quatro modelos congelados e a
 comparação ficam separados do site.
 
     PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_minds_candidates.py
+
+### Reextração a partir de clipes com câmera simulada
+
+Reprocessamos os mesmos seis clipes reservados de Cinco e Filho das
+três pessoas do grupo de teste. Partimos da imagem, não de edição das
+coordenadas: reencodamos em MP4, limitamos o lado maior a 360 px,
+reduzimos os valores RGB à metade no cenário escuro e testamos um
+recorte lateral (remoção de 22% à esquerda e 4% à direita). Aplicamos
+o extrator de pose e mãos aos arquivos resultantes. O original usa
+as coordenadas já extraídas dos mesmos clipes.
+
+| Condição | Base 16, acertos de 6 | Ritmo 16, acertos de 6 | Combinado 16, acertos de 6 | Combinado, erros aceitos / recusas a 0,55 |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 2 | 2 | 3 | 3 / 0 |
+| Lado maior de 360 px | 1 | 2 | 3 | 2 / 1 |
+| 360 px e imagem escurecida | 1 | 2 | 3 | 2 / 2 |
+| Enquadramento deslocado | 1 | 2 | 2 | 2 / 2 |
+
+Nenhum clipe inteiro ficou sem pontos utilizáveis, o que não implica
+detecção contínua das mãos em todos os quadros. No escuro, três primeiros
+palpites do combinado estavam certos, mas só dois passaram o limiar.
+As versões do mesmo clipe não são observações independentes. Não medimos
+uma webcam física, latência de rede, frases completas ou novas pessoas.
+Nenhum modelo foi atualizado em produção.
+
+    PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_camera_conditions.py \
+      --output tools/data/experiments/minds-camera-conditions
