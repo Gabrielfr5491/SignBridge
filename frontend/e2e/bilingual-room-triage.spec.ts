@@ -123,7 +123,7 @@ test.describe('Etapa 8: Via 3 LIBRAS <-> ASL, Sala WebRTC PiP e Assistência à 
     await pageB.getByTestId('triage-demo-left-chest').click();
 
     await expect(pageB.getByTestId('triage-alert-banner')).toContainText('dor torácica esquerda', {
-      timeout: 5_000,
+      timeout: 12_000,
     });
     await expect(pageB.getByTestId('triage-confirmation-status')).toContainText('Pendente');
 

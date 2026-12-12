@@ -1,7 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-  <rect width="40" height="40" rx="8" fill="#8eafd2"/>
-  <g stroke="#15202e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 27h24M10 27V15l10 6 10-6v12"/>
-    <path d="M15 12v8m10-8v8"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>SignBridge</title>
+  <rect x="1" y="1" width="46" height="46" rx="11" fill="#19222d" stroke="#819fbd" stroke-width="2"/>
+  <!-- Editorial notation motif: one gesture becomes an ordered caption, not a literal Libras sign. -->
+  <path d="M15 20v-5h6m12 13v5h-6" stroke="#eee6d4" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M15 28h5l3-6 4 3 4-5h3" stroke="#b3d3ef" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="15" cy="28" r="2.25" fill="#b3d3ef"/>
+  <circle cx="34" cy="20" r="2.25" fill="#b3d3ef"/>
 </svg>

@@ -65,7 +65,7 @@ function makeDemoItem(
     fingerspellingWord: null,
     directionalVector: options.directionalVector ?? 'NONE',
     facialExpressionHint: options.facialExpressionHint ?? 'NEUTRAL',
-    validationStatus: options.validationStatus ?? 'VALIDADO',
+    validationStatus: options.validationStatus ?? 'PENDENTE_VALIDACAO',
     usedRegionalFallback: false,
     clipUrl: `/api/clips/concepts/${slug}.glb?locale=LIBRAS-BR`,
     letterClipUrls: [],

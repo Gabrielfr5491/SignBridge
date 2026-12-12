@@ -98,3 +98,27 @@ test('Tutor lets learners pause and revisit the example in small steps', async (
   await page.getByRole('button', { name: 'Repetir em ciclo' }).click();
   await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.loop)).toBe(true);
 });
+
+test('Tutor mantém as etapas legíveis a 320 px e permite iniciar a prática pelo teclado', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR');
+
+  const titles = await page.locator('.sb-tutor-phase h2').allTextContents();
+  expect(titles).toEqual([
+    'Observe a demonstração',
+    'Experimente a postura',
+    'Acompanhe seu progresso',
+  ]);
+  const shell = page.locator('.sb-studio-shell');
+  expect(await shell.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  const example = page.getByTestId('tutor-show-correction-btn');
+  await example.focus();
+  await expect(example).toBeFocused();
+  await expect(example).toHaveCSS('outline-style', 'solid');
+  expect((await example.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
+});

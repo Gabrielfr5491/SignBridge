@@ -168,3 +168,53 @@
     margin: 0.25rem 0.25rem 0.25rem 0;
   }
 }
+
+.sb-header {
+  min-block-size: 64px;
+  gap: 0.5rem 1.5rem;
+  background-color: #191e24;
+  border-color: var(--sb-divider);
+}
+
+.sb-brand {
+  min-block-size: 44px;
+  border-radius: var(--sb-radius-sm);
+  text-decoration: none;
+}
+
+.sb-title {
+  font-size: 1.18rem;
+  font-weight: 760;
+  letter-spacing: -0.04em;
+}
+
+.sb-nav-tab {
+  border-radius: 0.25rem 0.25rem 0 0;
+  text-underline-offset: 0.24em;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.sb-nav-tab.sb-nav-active {
+  background: #263746;
+}
+
+.sb-header-status {
+  align-self: center;
+}
+
+@media (max-width: 420px) {
+  .sb-header {
+    gap: 0.4rem 0.5rem;
+  }
+
+  .sb-title {
+    font-size: 1.02rem;
+  }
+
+  .sb-service-status {
+    font-size: 0.71rem;
+  }
+}

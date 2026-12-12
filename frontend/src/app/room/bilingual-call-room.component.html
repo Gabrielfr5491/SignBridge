@@ -3,11 +3,14 @@
     <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
       <div class="sb-card sb-prejoin-card">
         <div class="sb-prejoin-head">
+          <p class="sb-room-kicker">Comunicação ao vivo</p>
           <div class="sb-title-row">
-            <h1 class="sb-section-title">Sala bilíngue LIBRAS ↔ ASL</h1>
+            <h1 class="sb-section-title">Sala bilíngue</h1>
             <span class="sb-beta-tag">Beta</span>
           </div>
-          <p class="sb-section-hint">Conversem por texto, vídeo ou sinais. A câmera é opcional.</p>
+          <p class="sb-section-hint">
+            Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera.
+          </p>
         </div>
 
         <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
@@ -172,8 +175,8 @@
         <div class="sb-lobby-preview-head">
           <div>
             <div class="sb-title-row">
-              <h3 class="sb-section-title">Prévia da sua câmera</h3>
-              <span class="sb-beta-tag">Local no navegador</span>
+              <h2 class="sb-section-title">Teste de câmera</h2>
+              <span class="sb-room-context-tag">Prévia local</span>
             </div>
             <p class="sb-section-hint" role="status">{{ lobbyCameraStatus() }}</p>
           </div>
@@ -212,6 +215,9 @@
             </div>
           }
         </div>
+        <p class="sb-room-preview-note">
+          Somente você vê esta prévia. Você só se conecta à sala depois de entrar.
+        </p>
       </div>
     </section>
   }
@@ -220,6 +226,7 @@
     <section class="sb-card sb-call-bar" aria-label="Controles da chamada">
       <div class="sb-call-bar-info">
         <div>
+          <p class="sb-room-kicker">Sala ao vivo</p>
           <div class="sb-title-row">
             @if (hasEntered()) {
               <h1 class="sb-section-title">Sala {{ roomService.roomId() ?? roomIdInput() }}</h1>
@@ -245,9 +252,9 @@
           @if (isLocalVideoPending()) {
             Cancelar câmera
           } @else if (isLocalVideoActive()) {
-            Desligar câmera
+            {{ lgpdPrivacyMode() ? 'Desligar câmera' : 'Desligar câmera e microfone' }}
           } @else {
-            {{ lgpdPrivacyMode() ? 'Iniciar avatar LGPD' : 'Iniciar vídeo' }}
+            {{ lgpdPrivacyMode() ? 'Iniciar avatar LGPD' : 'Ligar câmera e microfone' }}
           }
         </button>
 
@@ -348,6 +355,15 @@
     }
 
     <section class="sb-card sb-call-stage-card" aria-label="Chamada de vídeo, avatar e legenda">
+      <div class="sb-room-stage-heading">
+        <div>
+          <p class="sb-room-kicker">Na tela</p>
+          <h2 class="sb-section-title">Vídeo e tradução</h2>
+        </div>
+        <span class="sb-room-context-tag">{{
+          roomService.hasRemoteVideo() ? 'Vídeo remoto' : 'Vídeo não exibido'
+        }}</span>
+      </div>
       <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
         <div class="sb-video-stage">
           @if (
@@ -367,7 +383,7 @@
                 } @else if (roomService.webrtcState() === 'connected') {
                   O vídeo da outra pessoa está desligado ou interrompido
                 } @else {
-                  Chamada pronta · inicie o vídeo quando quiser
+                  Vídeo desligado. Você pode continuar pelo chat.
                 }
               </p>
               <p class="sb-call-placeholder-sub">
@@ -537,7 +553,7 @@
 
     <details class="sb-drawer" data-testid="room-test-drawer">
       <summary class="sb-drawer-summary" data-testid="room-test-drawer-summary">
-        Testes de sinal, rede instável e métricas da sala
+        Diagnóstico e testes da sala
       </summary>
       <div class="sb-drawer-body sb-room-secondary-body">
         <div class="sb-room-form">

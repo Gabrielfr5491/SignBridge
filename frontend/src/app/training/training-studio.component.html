@@ -1,6 +1,7 @@
 <main id="main-content" class="sb-studio-shell">
-  <div class="sb-studio-top">
+  <header class="sb-studio-top">
     <div>
+      <p class="sb-studio-kicker">Estúdio de prática</p>
       <h1 class="sb-studio-heading">Tutor de sinais</h1>
       <p class="sb-studio-lead">
         Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional.
@@ -37,7 +38,7 @@
         Contribuir com amostra
       </button>
     </div>
-  </div>
+  </header>
 
   @if (fromPhrase(); as phrase) {
     <div class="sb-back-bar">
@@ -367,14 +368,14 @@
 
   <section
     id="panel-studio-tutor"
-    class="sb-card sb-tutor-panel"
+    class="sb-tutor-panel"
     role="tabpanel"
     aria-labelledby="tab-studio-tutor"
     [hidden]="activeTab() !== 'tutor'"
   >
     <div class="sb-tutor-header">
       <div>
-        <h3 class="sb-card-title">{{ localeLabel(tutorLocale()) }}: {{ selectedLessonTitle() }}</h3>
+        <h2 class="sb-card-title">Escolha o que praticar</h2>
         <p class="sb-privacy-notice">
           Encontre um sinal no catálogo. As demonstrações do piloto não substituem material revisado
           por sinalizantes.
@@ -472,9 +473,9 @@
     >
       <div class="sb-study-path-top">
         <div>
-          <h4 id="tutor-path-title" class="sb-subsection-title">
+          <h2 id="tutor-path-title" class="sb-subsection-title">
             Percursos curtos em Libras do Brasil
-          </h4>
+          </h2>
           <p class="sb-privacy-notice">
             Observe uma frase ilustrada do piloto e pratique até três posturas, uma de cada vez.
           </p>
@@ -500,7 +501,7 @@
         <div class="sb-study-path-detail">
           <div>
             <p class="sb-step-kicker">Seu percurso</p>
-            <h5>{{ path.title }}</h5>
+            <h3>{{ path.title }}</h3>
             @if (activeStudyStep(); as step) {
               <p class="sb-study-step-status" aria-live="polite">
                 Etapa {{ studyStepIndex() + 1 }} de {{ path.steps.length }} ·
@@ -560,329 +561,343 @@
       }
     </section>
 
-    <p class="sb-provenance-note" data-testid="tutor-variant-provenance">
-      {{ referenceProvenance() }}
-    </p>
-
-    <p class="sb-scope-disclaimer" data-testid="tutor-scope-before-attempt">
-      O Tutor compara apenas a postura estática da mão. Não avalia o movimento, o rosto nem a
-      realização do sinal completo.
-    </p>
-
-    @if (activeLesson(); as lesson) {
-      <h4 class="sb-subsection-title">Observe a demonstração: {{ lesson.title }}</h4>
-      <div class="sb-lesson-guide" data-testid="tutor-movement-guide">
-        <div class="sb-lesson-steps">
-          <div class="sb-lesson-step">
-            <span class="sb-step-kicker">1. Como começa</span>
-            <p>{{ lesson.startsHow }}</p>
-          </div>
-          <div class="sb-lesson-step">
-            <span class="sb-step-kicker">2. Como se move</span>
-            <p>{{ lesson.movesHow }}</p>
-          </div>
-          <div class="sb-lesson-step">
-            <span class="sb-step-kicker">3. Onde termina</span>
-            <p>{{ lesson.endsHow }}</p>
-          </div>
-        </div>
-        <div class="sb-lesson-video-box">
-          @if (videoFailed()) {
-            <p class="sb-privacy-notice" role="status">
-              O vídeo não carregou. Use o guia em texto como apoio.
-            </p>
-          } @else {
-            <video
-              #tutorVideo
-              controls
-              playsinline
-              preload="none"
-              [loop]="tutorVideoLoop()"
-              (loadedmetadata)="updateTutorSeekability(tutorVideo)"
-              (progress)="updateTutorSeekability(tutorVideo)"
-              (loadeddata)="updateTutorSeekability(tutorVideo)"
-              (emptied)="tutorMediaReady.set(false)"
-              (error)="videoFailed.set(true); tutorMediaReady.set(false)"
-              class="sb-lesson-video"
-              [src]="lesson.videoUrl"
-              [attr.aria-label]="'Demonstração do piloto: ' + lesson.title"
-            >
-              <track
-                kind="captions"
-                srclang="pt-BR"
-                label="Português"
-                [src]="lesson.vttUrl"
-                default
-              />
-            </video>
-            <div
-              class="sb-tutor-video-controls"
-              role="group"
-              aria-label="Rever detalhes do movimento"
-            >
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [disabled]="!tutorMediaReady()"
-                (click)="jumpTutorVideo(tutorVideo, 'start')"
-              >
-                Início
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [disabled]="!tutorMediaReady()"
-                (click)="jumpTutorVideo(tutorVideo, 'middle')"
-              >
-                Meio
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [disabled]="!tutorMediaReady()"
-                (click)="jumpTutorVideo(tutorVideo, 'end')"
-              >
-                Fim
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [disabled]="!tutorMediaReady()"
-                (click)="stepTutorVideo(tutorVideo, -0.1)"
-              >
-                Voltar 0,1 s
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [disabled]="!tutorMediaReady()"
-                (click)="stepTutorVideo(tutorVideo, 0.1)"
-              >
-                Avançar 0,1 s
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                [attr.aria-pressed]="tutorVideoLoop()"
-                (click)="tutorVideoLoop.set(!tutorVideoLoop())"
-              >
-                Repetir em ciclo
-              </button>
-            </div>
-          }
-          <p class="sb-privacy-notice">
-            Demonstração em vídeo do piloto, com legendas.
-            {{
-              isLeftHanded()
-                ? 'O desenho comparativo está espelhado; o vídeo mantém a perspectiva original.'
-                : ''
-            }}
-          </p>
-        </div>
-      </div>
-      @if (lesson.conceptId === 'VERB_HELP') {
-        <p class="sb-privacy-notice">
-          <strong>Quem ajuda:</strong> pessoa que inicia o sinal.
-          <strong>Quem recebe:</strong> pessoa indicada pela direção do gesto. A direção não é
-          avaliada no desenho.
-        </p>
-      }
-      <button
-        type="button"
-        class="sb-outline-btn"
-        [attr.aria-pressed]="savedLessons().includes(lesson.conceptId)"
-        (click)="rememberLesson()"
-      >
-        {{
-          savedLessons().includes(lesson.conceptId) ? 'Remover da revisão' : 'Salvar para revisar'
-        }}
-      </button>
-    } @else {
-      <p class="sb-empty-hint" data-testid="tutor-unavailable">
-        Vídeo e comparação indisponíveis para esta combinação. Escolha um sinal do piloto em Libras
-        (Brasil) para testar a postura.
+    <section class="sb-tutor-phase" aria-labelledby="tutor-observe-title">
+      <span class="sb-phase-index">01 / Referência</span>
+      <h2 id="tutor-observe-title" class="sb-phase-title">Observe a demonstração</h2>
+      <h3 class="sb-selected-lesson">
+        {{ localeLabel(tutorLocale()) }}: {{ selectedLessonTitle() }}
+      </h3>
+      <p class="sb-provenance-note" data-testid="tutor-variant-provenance">
+        {{ referenceProvenance() }}
       </p>
-    }
-    <details class="sb-drawer sb-local-progress">
-      <summary class="sb-drawer-summary">Meus sinais para revisar</summary>
-      <div class="sb-drawer-body">
-        <p class="sb-privacy-notice">
-          Somente identificadores de sinais, percursos e etapas ficam neste navegador. Outras
-          pessoas neste dispositivo podem ver seu progresso. Imagens, pontos da mão e notas não são
-          guardados.
-        </p>
-        @if (resumeStudyPathId(); as lastPath) {
-          <button type="button" class="sb-outline-btn" (click)="startStudyPath(lastPath)">
-            Retomar percurso: {{ studyPathTitle(lastPath) }}
-          </button>
-        }
-        @if (resumeLesson(); as last) {
-          <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(last)">
-            Retomar {{ titleForLesson(last) }}
-          </button>
-        }
-        <div class="sb-lesson-strip">
-          @for (id of savedLessons(); track id) {
-            <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(id)">
-              {{ titleForLesson(id) }}
-            </button>
-          } @empty {
-            <p class="sb-privacy-notice">Nenhum sinal salvo.</p>
-          }
+
+      <p class="sb-scope-disclaimer" data-testid="tutor-scope-before-attempt">
+        O Tutor compara apenas a postura estática da mão. Não avalia o movimento, o rosto nem a
+        realização do sinal completo.
+      </p>
+
+      @if (activeLesson(); as lesson) {
+        <div class="sb-lesson-guide" data-testid="tutor-movement-guide">
+          <div class="sb-lesson-video-box">
+            @if (videoFailed()) {
+              <p class="sb-privacy-notice" role="status">
+                O vídeo não carregou. Use o guia em texto como apoio.
+              </p>
+            } @else {
+              <video
+                #tutorVideo
+                controls
+                playsinline
+                preload="none"
+                [loop]="tutorVideoLoop()"
+                (loadedmetadata)="updateTutorSeekability(tutorVideo)"
+                (progress)="updateTutorSeekability(tutorVideo)"
+                (loadeddata)="updateTutorSeekability(tutorVideo)"
+                (emptied)="tutorMediaReady.set(false)"
+                (error)="videoFailed.set(true); tutorMediaReady.set(false)"
+                class="sb-lesson-video"
+                [src]="lesson.videoUrl"
+                [attr.aria-label]="'Demonstração do piloto: ' + lesson.title"
+              >
+                <track
+                  kind="captions"
+                  srclang="pt-BR"
+                  label="Português"
+                  [src]="lesson.vttUrl"
+                  default
+                />
+              </video>
+              <div
+                class="sb-tutor-video-controls"
+                role="group"
+                aria-label="Rever detalhes do movimento"
+              >
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [disabled]="!tutorMediaReady()"
+                  (click)="jumpTutorVideo(tutorVideo, 'start')"
+                >
+                  Início
+                </button>
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [disabled]="!tutorMediaReady()"
+                  (click)="jumpTutorVideo(tutorVideo, 'middle')"
+                >
+                  Meio
+                </button>
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [disabled]="!tutorMediaReady()"
+                  (click)="jumpTutorVideo(tutorVideo, 'end')"
+                >
+                  Fim
+                </button>
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [disabled]="!tutorMediaReady()"
+                  (click)="stepTutorVideo(tutorVideo, -0.1)"
+                >
+                  Voltar 0,1 s
+                </button>
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [disabled]="!tutorMediaReady()"
+                  (click)="stepTutorVideo(tutorVideo, 0.1)"
+                >
+                  Avançar 0,1 s
+                </button>
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  [attr.aria-pressed]="tutorVideoLoop()"
+                  (click)="tutorVideoLoop.set(!tutorVideoLoop())"
+                >
+                  Repetir em ciclo
+                </button>
+              </div>
+            }
+            <p class="sb-privacy-notice">
+              Demonstração em vídeo do piloto, com legendas.
+              {{
+                isLeftHanded()
+                  ? 'O desenho comparativo está espelhado; o vídeo mantém a perspectiva original.'
+                  : ''
+              }}
+            </p>
+          </div>
+          <div class="sb-lesson-steps">
+            <div class="sb-lesson-step">
+              <span class="sb-step-kicker">1. Como começa</span>
+              <p>{{ lesson.startsHow }}</p>
+            </div>
+            <div class="sb-lesson-step">
+              <span class="sb-step-kicker">2. Como se move</span>
+              <p>{{ lesson.movesHow }}</p>
+            </div>
+            <div class="sb-lesson-step">
+              <span class="sb-step-kicker">3. Onde termina</span>
+              <p>{{ lesson.endsHow }}</p>
+            </div>
+          </div>
         </div>
+        @if (lesson.conceptId === 'VERB_HELP') {
+          <p class="sb-privacy-notice">
+            <strong>Quem ajuda:</strong> pessoa que inicia o sinal.
+            <strong>Quem recebe:</strong> pessoa indicada pela direção do gesto. A direção não é
+            avaliada no desenho.
+          </p>
+        }
         <button
           type="button"
           class="sb-outline-btn"
-          [disabled]="!resumeLesson() && !resumeStudyPathId() && savedLessons().length === 0"
-          (click)="clearProgress()"
+          [attr.aria-pressed]="savedLessons().includes(lesson.conceptId)"
+          (click)="rememberLesson()"
         >
-          Apagar progresso local
+          {{
+            savedLessons().includes(lesson.conceptId) ? 'Remover da revisão' : 'Salvar para revisar'
+          }}
         </button>
-      </div>
-    </details>
-    <p class="sb-status-line" role="status">{{ progressStatus() }}</p>
-
-    @if (activeLesson()) {
-      @if (activeTab() === 'tutor') {
-        <ng-container [ngTemplateOutlet]="cameraControls" />
+      } @else {
+        <p class="sb-empty-hint" data-testid="tutor-unavailable">
+          Vídeo e comparação indisponíveis para esta combinação. Escolha um sinal do piloto em
+          Libras (Brasil) para testar a postura.
+        </p>
       }
-      <div class="sb-tutor-showcase-bar" data-testid="tutor-showcase-bar">
-        <div class="sb-tutor-showcase-copy">
-          <span class="sb-step-kicker">Exemplo interativo sem câmera</span>
-          <p class="sb-privacy-notice sb-tutor-showcase-hint">
-            Veja como o Tutor compara a referência e destaca ajustes dedo a dedo em uma simulação
-            local.
-          </p>
-        </div>
-        <div class="sb-tutor-showcase-actions">
-          @if (isSimulatedAttempt()) {
-            <span class="sb-beta-tag" data-testid="tutor-simulated-tag">Simulação local</span>
-          }
-          <button
-            type="button"
-            class="sb-btn sb-btn-primary"
-            data-testid="tutor-show-correction-btn"
-            (click)="showCorrectionExample()"
-          >
-            Ver exemplo de correção
-          </button>
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="tutor-show-matched-btn"
-            (click)="evaluateMatchedPose()"
-          >
-            Ver postura alinhada
-          </button>
-        </div>
-      </div>
-
-      <sb-feature-guide guide="tutor" />
-
-      <sb-tutor-hand-overlay
-        [referenceLandmarks]="referenceLandmarks()"
-        [landmarks]="studentLandmarks()"
-        [evaluation]="tutorEvaluation()"
-        [latencyMs]="tutorLatencyMs()"
-        [isLeftHanded]="isLeftHanded()"
-        [handLost]="handLostInCamera()"
-        [simulatedAttempt]="isSimulatedAttempt()"
-        [cameraHand]="cameraHand()"
-      />
-
-      @if (activeStudyPath(); as path) {
-        <section class="sb-study-outcome" aria-label="Progresso do percurso">
-          <h4 class="sb-subsection-title">Seu progresso no percurso</h4>
-          <p class="sb-privacy-notice">
-            {{ activeStudyProgress()?.practiced?.length ?? 0 }} de {{ path.steps.length }}
-            {{ path.steps.length === 1 ? 'postura praticada' : 'posturas praticadas' }}. Marcar uma
-            etapa é um registro pessoal, não uma validação do sinal.
-          </p>
-          <div class="sb-lesson-strip">
-            <button
-              type="button"
-              class="sb-outline-btn"
-              [disabled]="studyStepIndex() < 1"
-              (click)="changeStudyStep(-1)"
-            >
-              Etapa anterior
-            </button>
+    </section>
+    @if (activeLesson()) {
+      <section class="sb-tutor-phase" aria-labelledby="tutor-try-title">
+        <span class="sb-phase-index">02 / Prática</span>
+        <h2 id="tutor-try-title" class="sb-phase-title">Experimente a postura</h2>
+        @if (activeTab() === 'tutor') {
+          <ng-container [ngTemplateOutlet]="cameraControls" />
+        }
+        <div class="sb-tutor-showcase-bar" data-testid="tutor-showcase-bar">
+          <div class="sb-tutor-showcase-copy">
+            <span class="sb-step-kicker">Exemplo interativo sem câmera</span>
+            <p class="sb-privacy-notice sb-tutor-showcase-hint">
+              Veja como o Tutor compara a referência e destaca ajustes dedo a dedo em uma simulação
+              local.
+            </p>
+          </div>
+          <div class="sb-tutor-showcase-actions">
+            @if (isSimulatedAttempt()) {
+              <span class="sb-beta-tag" data-testid="tutor-simulated-tag">Simulação local</span>
+            }
             <button
               type="button"
               class="sb-btn sb-btn-primary"
-              data-testid="tutor-confirm-study-step"
-              [disabled]="
-                activeStudyProgress()?.practiced?.includes(activeStudyProgress()?.stepId ?? '')
-              "
-              (click)="markStudyStep()"
+              data-testid="tutor-show-correction-btn"
+              (click)="showCorrectionExample()"
             >
-              Marcar postura praticada
+              Ver exemplo de correção
             </button>
             <button
               type="button"
               class="sb-outline-btn"
-              [disabled]="studyStepIndex() >= path.steps.length - 1"
-              (click)="changeStudyStep(1)"
+              data-testid="tutor-show-matched-btn"
+              (click)="evaluateMatchedPose()"
             >
-              Próxima etapa
+              Ver postura alinhada
             </button>
           </div>
-          @if (studyGoalsRemaining().length) {
+        </div>
+
+        <sb-tutor-hand-overlay
+          [referenceLandmarks]="referenceLandmarks()"
+          [landmarks]="studentLandmarks()"
+          [evaluation]="tutorEvaluation()"
+          [latencyMs]="tutorLatencyMs()"
+          [isLeftHanded]="isLeftHanded()"
+          [handLost]="handLostInCamera()"
+          [simulatedAttempt]="isSimulatedAttempt()"
+          [cameraHand]="cameraHand()"
+        />
+
+        <sb-feature-guide guide="tutor" />
+
+        <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
+          <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
+            Modo de teste (simular posturas da mão sem câmera)
+          </summary>
+          <div class="sb-drawer-body sb-tutor-controls">
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="tutor-match-btn"
+              (click)="evaluateMatchedPose()"
+            >
+              Simular postura próxima da referência
+            </button>
+
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="tutor-amber-btn"
+              (click)="evaluateAmberPose()"
+            >
+              Simular ajuste leve no indicador
+            </button>
+
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="tutor-displace-finger-btn"
+              (click)="evaluateDisplacedIndexPose()"
+            >
+              Simular desvio no indicador
+            </button>
+
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="tutor-hand-lost-btn"
+              (click)="simulateHandLost()"
+            >
+              Simular mão fora do quadro
+            </button>
+          </div>
+        </details>
+      </section>
+    }
+    <section class="sb-tutor-phase sb-tutor-progress" aria-labelledby="tutor-progress-title">
+      <span class="sb-phase-index">03 / Revisão</span>
+      <h2 id="tutor-progress-title" class="sb-phase-title">Acompanhe seu progresso</h2>
+      @if (activeLesson()) {
+        @if (activeStudyPath(); as path) {
+          <section class="sb-study-outcome" aria-label="Progresso do percurso">
+            <h3 class="sb-subsection-title">Seu progresso no percurso</h3>
             <p class="sb-privacy-notice">
-              Posturas a praticar:
-              @for (step of studyGoalsRemaining(); track step.conceptId; let last = $last) {
-                {{ titleForLesson(step.conceptId) }}{{ last ? '.' : ', ' }}
-              }
+              {{ activeStudyProgress()?.practiced?.length ?? 0 }} de {{ path.steps.length }}
+              {{ path.steps.length === 1 ? 'postura praticada' : 'posturas praticadas' }}. Marcar
+              uma etapa é um registro pessoal, não uma validação do sinal.
             </p>
-          } @else {
-            <p data-testid="tutor-path-complete"><strong>Percurso concluído.</strong></p>
-          }
-          <p class="sb-privacy-notice"><strong>O que ainda rever:</strong> {{ path.review }}</p>
-        </section>
+            <div class="sb-lesson-strip">
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="studyStepIndex() < 1"
+                (click)="changeStudyStep(-1)"
+              >
+                Etapa anterior
+              </button>
+              <button
+                type="button"
+                class="sb-btn sb-btn-primary"
+                data-testid="tutor-confirm-study-step"
+                [disabled]="
+                  activeStudyProgress()?.practiced?.includes(activeStudyProgress()?.stepId ?? '')
+                "
+                (click)="markStudyStep()"
+              >
+                Marcar postura praticada
+              </button>
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="studyStepIndex() >= path.steps.length - 1"
+                (click)="changeStudyStep(1)"
+              >
+                Próxima etapa
+              </button>
+            </div>
+            @if (studyGoalsRemaining().length) {
+              <p class="sb-privacy-notice">
+                Posturas a praticar:
+                @for (step of studyGoalsRemaining(); track step.conceptId; let last = $last) {
+                  {{ titleForLesson(step.conceptId) }}{{ last ? '.' : ', ' }}
+                }
+              </p>
+            } @else {
+              <p data-testid="tutor-path-complete"><strong>Percurso concluído.</strong></p>
+            }
+            <p class="sb-privacy-notice"><strong>O que ainda rever:</strong> {{ path.review }}</p>
+          </section>
+        }
       }
-
-      <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
-        <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
-          Modo de teste (simular posturas da mão sem câmera)
-        </summary>
-        <div class="sb-drawer-body sb-tutor-controls">
+      <details class="sb-drawer sb-local-progress">
+        <summary class="sb-drawer-summary">Meus sinais para revisar</summary>
+        <div class="sb-drawer-body">
+          <p class="sb-privacy-notice">
+            Somente identificadores de sinais, percursos e etapas ficam neste navegador. Outras
+            pessoas neste dispositivo podem ver seu progresso. Imagens, pontos da mão e notas não
+            são guardados.
+          </p>
+          @if (resumeStudyPathId(); as lastPath) {
+            <button type="button" class="sb-outline-btn" (click)="startStudyPath(lastPath)">
+              Retomar percurso: {{ studyPathTitle(lastPath) }}
+            </button>
+          }
+          @if (resumeLesson(); as last) {
+            <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(last)">
+              Retomar {{ titleForLesson(last) }}
+            </button>
+          }
+          <div class="sb-lesson-strip">
+            @for (id of savedLessons(); track id) {
+              <button type="button" class="sb-outline-btn" (click)="resumeSavedLesson(id)">
+                {{ titleForLesson(id) }}
+              </button>
+            } @empty {
+              <p class="sb-privacy-notice">Nenhum sinal salvo.</p>
+            }
+          </div>
           <button
             type="button"
             class="sb-outline-btn"
-            data-testid="tutor-match-btn"
-            (click)="evaluateMatchedPose()"
+            [disabled]="!resumeLesson() && !resumeStudyPathId() && savedLessons().length === 0"
+            (click)="clearProgress()"
           >
-            Simular postura próxima da referência
-          </button>
-
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="tutor-amber-btn"
-            (click)="evaluateAmberPose()"
-          >
-            Simular ajuste leve no indicador
-          </button>
-
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="tutor-displace-finger-btn"
-            (click)="evaluateDisplacedIndexPose()"
-          >
-            Simular desvio no indicador
-          </button>
-
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="tutor-hand-lost-btn"
-            (click)="simulateHandLost()"
-          >
-            Simular mão fora do quadro
+            Apagar progresso local
           </button>
         </div>
       </details>
-    }
+      <p class="sb-status-line" role="status">{{ progressStatus() }}</p>
+    </section>
   </section>
 </main>

@@ -7,17 +7,16 @@
     <div class="sb-landing-hero">
       <div class="sb-hero-copy">
         <div class="sb-hero-kicker-row">
-          <span class="sb-eyebrow">SignBridge / Línguas de sinais</span>
+          <span class="sb-eyebrow sb-lesson-label">Oficina de Libras</span>
           @if (isApiOffline()) {
             <span class="sb-offline-ready-pill" data-testid="landing-offline-badge">
               Exemplos disponíveis offline
             </span>
           }
         </div>
-        <h1 class="sb-hero-title">Libras na prática</h1>
+        <h1 class="sb-hero-title">Veja um exemplo em Libras.<span>Depois, pratique.</span></h1>
         <p class="sb-hero-lead">
-          Veja um exemplo ilustrado de Libras e pratique no Tutor a posição da mão de um dos sinais
-          da frase.
+          Veja uma frase ilustrada e pratique a posição da mão de um dos sinais no Tutor.
         </p>
       </div>
 
@@ -29,7 +28,10 @@
             data-testid="landing-play-video-btn"
             (click)="playDemoVideo()"
           >
-            Ver frase em Libras
+            <svg aria-hidden="true" focusable="false" viewBox="0 0 16 16" width="14" height="14">
+              <path d="M5 3.5v9l7.5-4.5z" fill="currentColor" />
+            </svg>
+            Reproduzir exemplo
           </button>
         }
         <button
@@ -41,7 +43,7 @@
           Abrir tradutor <span aria-hidden="true">↗</span>
         </button>
       </div>
-      <p class="sb-hero-note">A demo não precisa de câmera. O tradutor também oferece ASL.</p>
+      <p class="sb-hero-note">Sem câmera para assistir ao exemplo.</p>
     </div>
 
     <article
@@ -51,9 +53,12 @@
       tabindex="-1"
     >
       <div class="sb-step-header">
-        <span class="sb-step-badge">01 / Demonstração ilustrada</span>
+        <span class="sb-step-badge"><span aria-hidden="true">01</span> Exemplo ilustrado</span>
+        <span class="sb-folio-language" aria-label="Português para Libras"
+          >PT <span aria-hidden="true">→</span> Libras</span
+        >
       </div>
-      <h3 class="sb-step-title">Escolha uma frase</h3>
+      <h2 class="sb-step-title">Escolha uma frase</h2>
 
       <div class="sb-phrase-pills" role="group" aria-label="Frases de demonstração">
         @for (phrase of demoPhrases; track phrase) {
@@ -161,8 +166,8 @@
 
       <div class="sb-step-next-row">
         <p class="sb-step-desc">
-          Vídeo com legenda em português. A figura mostra só uma postura da mão, não o sinal
-          completo.
+          Ilustração com legenda em português. O diagrama do Tutor abaixo mostra apenas uma postura
+          da mão, não o sinal completo.
         </p>
         <div class="sb-step-next-actions">
           <button
@@ -210,7 +215,7 @@
           <span class="sb-step-badge">02 / Tutor</span>
           <span class="sb-beta-tag">Simulação local sem câmera</span>
         </div>
-        <h3 class="sb-step-title">Compare a posição da mão</h3>
+        <h2 class="sb-step-title">Compare a posição da mão</h2>
         <p class="sb-step-desc">
           Escolha um sinal e veja qual dedo o Tutor indicaria para ajustar. Nesta simulação, a
           tentativa já vem preenchida.

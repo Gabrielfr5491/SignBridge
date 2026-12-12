@@ -563,7 +563,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   readonly stageStateBadgeText = computed<string>(() => {
     if (this.showVideoFallback() && this.fallbackCoverageState() === 'covered') {
-      return this.isLocalDemo() ? 'Demonstração em Libras' : 'Vídeo revisado em Libras';
+      return this.isLocalDemo() ? 'Demonstração em Libras' : 'Vídeo de exemplo em Libras';
     }
     if (this.preferVideoDemo() && !this.isUnavailable()) {
       return 'Demonstração em Libras';

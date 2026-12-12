@@ -12,13 +12,10 @@
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: start;
-  gap: 36px clamp(24px, 4.2vw, 70px);
 }
 
 .sb-landing-hero {
   display: grid;
-  align-self: center;
-  gap: 24px;
   min-width: 0;
 }
 
@@ -51,23 +48,15 @@
 
 .sb-hero-title {
   margin: 0;
-  max-width: 11ch;
-  font-size: clamp(3.15rem, 5.75vw, 5.25rem);
-  font-weight: 750;
-  letter-spacing: -0.064em;
-  line-height: 1.02;
-  text-wrap: balance;
 }
 
 .sb-hero-lead {
   margin: 0;
-  max-width: 41ch;
   font-size: clamp(0.9375rem, 1.22vw, 1.08rem);
   color: var(--sb-text-secondary);
 }
 
 .sb-hero-note {
-  margin: -10px 0 0;
   color: var(--sb-text-secondary);
   font-size: 0.8125rem;
 }
@@ -293,10 +282,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-hero-title {
-    max-width: 16ch;
-  }
-
   .sb-step-card {
     padding: var(--sb-space-md);
   }
@@ -309,6 +294,10 @@
 @media (max-width: 580px) {
   .sb-landing-movement-strip {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sb-step-card > .sb-hand-preview {
+    display: none;
   }
 
   .sb-landing-room {
@@ -351,4 +340,200 @@
 .sb-step-card > .sb-hand-preview {
   max-inline-size: 20rem;
   margin-block-end: 1rem;
+}
+
+// Uma folha de exercício sobre a mesa, com o vídeo preservado no suporte escuro.
+.sb-landing-main {
+  --folio-paper: #eeeae0;
+  --folio-rule: #c7c2b8;
+  --folio-ink: #292d34;
+  --folio-secondary: #535a65;
+  --folio-blue: #274968;
+  padding-block-start: clamp(18px, 3.8vw, 56px);
+}
+
+.sb-journey-grid {
+  gap: clamp(30px, 4vw, 56px) clamp(24px, 4vw, 62px);
+}
+
+.sb-landing-hero {
+  border-block-start: 1px solid var(--sb-border-strong);
+  align-self: start;
+  padding-block-start: clamp(20px, 4vw, 52px);
+  gap: 18px;
+}
+
+.sb-lesson-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+
+  &::before {
+    block-size: 12px;
+    inline-size: 12px;
+    content: '';
+    border-block: 1px solid currentColor;
+  }
+}
+
+.sb-hero-title,
+.sb-step-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+}
+
+.sb-hero-title {
+  font-size: clamp(2.45rem, 5vw, 4.75rem);
+  line-height: 1;
+  letter-spacing: -0.058em;
+  max-inline-size: 11ch;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+
+  span {
+    display: block;
+    margin-block-start: 0.16em;
+    color: var(--sb-text-secondary);
+    font-style: italic;
+  }
+}
+
+.sb-hero-lead {
+  max-inline-size: 32ch;
+  margin-block-start: 0.32rem;
+}
+
+.sb-hero-note {
+  margin: 0;
+}
+
+.sb-hero-shortcuts button {
+  min-block-size: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+#demonstracao {
+  background: var(--folio-paper);
+  color: var(--folio-ink);
+  border: 1px solid var(--folio-rule);
+  border-radius: 5px;
+  gap: 12px;
+  padding: clamp(14px, 2.7vw, 26px);
+  min-inline-size: 0;
+  --sb-border-subtle: var(--folio-rule);
+
+  .sb-step-header {
+    justify-content: space-between;
+    padding-block-end: 8px;
+    border-block-end: 1px solid var(--folio-rule);
+  }
+
+  .sb-step-badge,
+  .sb-folio-language {
+    color: var(--folio-blue);
+    font-size: 0.75rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .sb-step-badge span {
+    display: inline-block;
+    margin-inline-end: 7px;
+    padding-inline-end: 8px;
+    border-inline-end: 1px solid var(--folio-rule);
+  }
+
+  .sb-step-title {
+    color: var(--folio-ink);
+    font-size: clamp(1.45rem, 2.6vw, 2rem);
+    letter-spacing: -0.04em;
+  }
+
+  .sb-step-next-row {
+    align-items: start;
+  }
+
+  .sb-step-desc {
+    color: var(--folio-secondary);
+  }
+
+  .sb-phrase-pills > button {
+    border-color: #a3a09b;
+    color: var(--folio-ink);
+    min-block-size: 44px;
+    border-radius: 4px;
+    background: transparent;
+    white-space: normal;
+    text-align: left;
+  }
+
+  .sb-phrase-pills > button.sb-outline-active {
+    border-color: var(--folio-blue);
+    color: #fff;
+    background: var(--folio-blue);
+  }
+
+  .sb-step-next-actions button {
+    min-block-size: 44px;
+    background: var(--folio-blue);
+    color: #fff;
+    border-color: var(--folio-blue);
+    white-space: normal;
+    text-align: left;
+  }
+
+  :is(button, video):focus-visible {
+    outline: 2px solid var(--folio-blue);
+    outline-offset: 2px;
+  }
+
+  .sb-landing-stage {
+    border: 1px solid #343b46;
+    border-radius: 4px;
+    background: #202630;
+    color: #eeeee9;
+  }
+
+  .sb-landing-stage :is(button, video):focus-visible {
+    outline-color: #dce9f5;
+  }
+
+  .sb-landing-thumb-bar {
+    background: #2b313b;
+    border-top-color: #454c55;
+  }
+}
+
+[data-testid='landing-step-tutor'] {
+  margin-block-start: 4px;
+}
+
+@media (max-width: 940px) {
+  .sb-landing-hero {
+    padding-block-start: 18px;
+    gap: 16px;
+  }
+
+  .sb-hero-title {
+    max-inline-size: 14ch;
+  }
+}
+
+@media (max-width: 400px) {
+  .sb-landing-main {
+    padding-inline: 12px;
+  }
+
+  .sb-hero-title {
+    font-size: 2.5rem;
+  }
+
+  #demonstracao .sb-phrase-pills > button {
+    max-inline-size: 100%;
+    overflow-wrap: anywhere;
+  }
 }

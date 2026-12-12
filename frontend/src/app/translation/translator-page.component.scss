@@ -459,3 +459,60 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.sb-workspace-head {
+  align-items: end;
+  padding-block-end: 0.5rem;
+  border-block-end-color: var(--sb-divider);
+}
+
+.sb-workspace-kicker {
+  letter-spacing: 0.08em;
+}
+
+.sb-workspace-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.042em;
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.sb-workspace-description {
+  color: var(--sb-text-secondary);
+  max-inline-size: 38ch;
+  margin: 0 0 0.25rem;
+  font-size: 0.92rem;
+}
+
+.sb-controls-area {
+  border-block-start: 3px solid var(--sb-accent);
+  background-color: #202831;
+}
+
+.sb-translator-grid .sb-stage-unit {
+  background-color: #202831;
+  border-color: var(--sb-divider);
+}
+
+.sb-main .sb-captions {
+  background: var(--sb-paper);
+  color: var(--sb-paper-ink);
+  border: 0;
+  box-shadow: inset 4px 0 #809fbd;
+}
+
+.sb-main .sb-caption-label,
+.sb-main .sb-caption-text {
+  color: var(--sb-paper-ink);
+}
+
+.sb-main .sb-camera-result-card {
+  background: #242c34;
+  border-block-start: 3px solid var(--sb-accent);
+}
+
+@media (max-width: 650px) {
+  .sb-workspace-head {
+    gap: 0.6rem;
+  }
+}

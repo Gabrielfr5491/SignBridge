@@ -3,13 +3,13 @@
 >
 
 <header class="sb-header">
-  <div class="sb-brand">
+  <a class="sb-brand" [href]="navigationHref('/')" (click)="navigationClick($event, '/')">
     <img class="sb-brand-svg" src="favicon.svg" width="36" height="36" alt="" />
     <div>
       <p class="sb-title">{{ title() }}</p>
       <p class="sb-subtitle">Estúdio de tradução em Libras e ASL</p>
     </div>
-  </div>
+  </a>
 
   <nav class="sb-nav" aria-label="Navegação principal">
     <a

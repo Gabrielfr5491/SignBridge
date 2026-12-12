@@ -11,12 +11,12 @@ const CLIPS = [
     durationMs: 2800,
     steps: [
       { label: '1. Escolha uma frase', hands: 'open', face: 'smile', rightY: 0.48, leftY: 0.62, dx: 0.14 },
-      { label: '2. Veja a sinalização revisada', hands: 'present', face: 'neutral', rightY: 0.44, leftY: 0.46, dx: 0.22 },
+      { label: '2. Veja o exemplo ilustrado', hands: 'present', face: 'neutral', rightY: 0.44, leftY: 0.46, dx: 0.22 },
       { label: '3. Toque em um sinal para praticar', hands: 'point', face: 'smile', rightY: 0.42, leftY: 0.64, dx: 0.12 },
     ],
     vtt: [
       { start: '00:00.000', end: '00:01.000', text: '1. Escolha uma frase de campus ou atendimento.' },
-      { start: '00:01.000', end: '00:02.000', text: '2. Observe a demonstração revisada em Libras (sem 3D obrigatório).' },
+      { start: '00:01.000', end: '00:02.000', text: '2. Veja o exemplo ilustrado. Ele funciona sem ativar o 3D.' },
       { start: '00:02.000', end: '00:02.800', text: '3. Toque em um sinal para praticar no Tutor.' },
     ],
   },
@@ -184,7 +184,7 @@ function buildVttContent(cues) {
 
 async function main() {
   await fs.mkdir(OUT_DIR, { recursive: true });
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH });
   const context = await browser.newContext();
   const page = await context.newPage();
 
@@ -268,9 +268,9 @@ async function main() {
           ctx.beginPath();
           ctx.roundRect(16, 14, W - 32, 36, 8);
           ctx.fill();
-          ctx.fillStyle = '#37BCEB';
+          ctx.fillStyle = '#a0bedb';
           ctx.font = 'bold 14px sans-serif';
-          ctx.fillText('DEMONSTRAÇÃO REVISADA · LIBRAS', 28, 37);
+          ctx.fillText('ILUSTRAÇÃO · NÃO VALIDADA', 28, 37);
           ctx.fillStyle = '#CBD5E1';
           ctx.font = '600 13px sans-serif';
           ctx.fillText(clip.title, 315, 37);
@@ -342,7 +342,7 @@ async function main() {
           const lY = lerp(cur.leftY, nxt.leftY) * H;
           const waveX = cur.hands === 'wave' ? Math.sin(tNorm * Math.PI * 6) * 16 : 0;
 
-          ctx.strokeStyle = '#37BCEB';
+          ctx.strokeStyle = '#a0bedb';
           ctx.lineWidth = 10;
           ctx.lineCap = 'round';
           // Right arm (viewer left)
