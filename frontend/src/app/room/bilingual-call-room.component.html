@@ -1,17 +1,16 @@
 <main id="main-content" class="sb-room-layout" tabindex="-1">
+  <header class="sb-room-workspace-head">
+    <div class="sb-title-row">
+      <h1>Sala bilíngue</h1>
+      <span class="sb-beta-tag">Beta</span>
+    </div>
+    <p>Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera.</p>
+  </header>
+
   @if (!hasEntered()) {
     <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
       <div class="sb-card sb-prejoin-card">
-        <div class="sb-prejoin-head">
-          <p class="sb-room-kicker">Comunicação ao vivo</p>
-          <div class="sb-title-row">
-            <h1 class="sb-section-title">Sala bilíngue</h1>
-            <span class="sb-beta-tag">Beta</span>
-          </div>
-          <p class="sb-section-hint">
-            Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera.
-          </p>
-        </div>
+        <h2 class="sb-section-title">Entrar na sala</h2>
 
         <form class="sb-prejoin-form" (submit)="$event.preventDefault(); joinRoom()">
           <label class="sb-field">
@@ -57,40 +56,6 @@
             </select>
           </label>
 
-          <section class="sb-room-invite" aria-label="Convite para a sala">
-            <p id="room-invite-disclosure" class="sb-section-hint">
-              O link contém apenas o código da sala. Quem tiver o código pode tentar entrar;
-              compartilhe apenas com quem você quer convidar.
-            </p>
-            <label class="sb-field">
-              <span class="sb-label">Link do convite</span>
-              <input
-                class="sb-input"
-                readonly
-                [value]="inviteUrl()"
-                data-testid="room-invite-url"
-              />
-            </label>
-            <div class="sb-room-small-actions">
-              <button
-                type="button"
-                class="sb-outline-btn"
-                [disabled]="!inviteUrl()"
-                (click)="copyInvite(false)"
-              >
-                Copiar código
-              </button>
-              <button
-                type="button"
-                class="sb-outline-btn"
-                [disabled]="!inviteUrl()"
-                (click)="copyInvite(true)"
-              >
-                Copiar link
-              </button>
-            </div>
-            <p class="sb-section-hint" role="status">{{ inviteFeedback() }}</p>
-          </section>
           <div class="sb-room-sharing" id="room-sharing-info">
             <p class="sb-section-hint">
               Ao entrar, seu nome e língua de sinais ficam visíveis para os participantes. Mensagens
@@ -166,6 +131,40 @@
               </div>
             }
           </div>
+          <section class="sb-room-invite" aria-label="Convite para a sala">
+            <p id="room-invite-disclosure" class="sb-section-hint">
+              O link contém apenas o código da sala. Quem tiver o código pode tentar entrar;
+              compartilhe apenas com quem você quer convidar.
+            </p>
+            <label class="sb-field">
+              <span class="sb-label">Link do convite</span>
+              <input
+                class="sb-input"
+                readonly
+                [value]="inviteUrl()"
+                data-testid="room-invite-url"
+              />
+            </label>
+            <div class="sb-room-small-actions">
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="!inviteUrl()"
+                (click)="copyInvite(false)"
+              >
+                Copiar código
+              </button>
+              <button
+                type="button"
+                class="sb-outline-btn"
+                [disabled]="!inviteUrl()"
+                (click)="copyInvite(true)"
+              >
+                Copiar link
+              </button>
+            </div>
+            <p class="sb-section-hint" role="status">{{ inviteFeedback() }}</p>
+          </section>
         </form>
 
         <p class="sb-section-hint" role="status">{{ statusMessage() }}</p>
@@ -175,7 +174,7 @@
         <div class="sb-lobby-preview-head">
           <div>
             <div class="sb-title-row">
-              <h2 class="sb-section-title">Teste de câmera</h2>
+              <h2 class="sb-section-title">Prévia da câmera</h2>
               <span class="sb-room-context-tag">Prévia local</span>
             </div>
             <p class="sb-section-hint" role="status">{{ lobbyCameraStatus() }}</p>
@@ -208,7 +207,20 @@
           ></video>
           @if (!isLobbyCameraActive()) {
             <div class="sb-lobby-placeholder">
-              <span class="sb-room-framing-mark" aria-hidden="true"></span>
+              <svg
+                viewBox="0 0 40 32"
+                width="40"
+                height="32"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                class="sb-room-framing-mark"
+                aria-hidden="true"
+              >
+                <path d="M3 10V3h7m20 0h7v7M3 22v7h7m20 0h7v-7" />
+                <rect x="13" y="11" width="14" height="10" rx="2" />
+              </svg>
               <p class="sb-call-placeholder-title">Enquadre tronco, mãos e rosto</p>
               <p class="sb-call-placeholder-sub">
                 Esta prévia não usa microfone, não envia vídeo e não impede a entrada.
@@ -357,10 +369,7 @@
 
     <section class="sb-card sb-call-stage-card" aria-label="Chamada de vídeo, avatar e legenda">
       <div class="sb-room-stage-heading">
-        <div>
-          <p class="sb-room-kicker">Na tela</p>
-          <h2 class="sb-section-title">Vídeo e tradução</h2>
-        </div>
+        <h2 class="sb-section-title">Vídeo e tradução</h2>
         <span class="sb-room-context-tag">Legenda abaixo da imagem</span>
       </div>
       <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
