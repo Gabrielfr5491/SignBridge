@@ -3,11 +3,11 @@
 }
 
 .sb-home {
-  --home-paper: #f3efe7;
-  --home-ink: #1b2d40;
-  --home-muted: #425368;
-  --home-line: #b5bdc5;
-  --home-button: #223d56;
+  --home-paper: #f2f7ff;
+  --home-ink: #102845;
+  --home-muted: #405775;
+  --home-line: #a9bbd2;
+  --home-button: #183d73;
   background: var(--home-paper);
   color: var(--home-ink);
   min-height: calc(100svh - 8rem);
@@ -36,7 +36,7 @@
 
 .sb-intro h1 span {
   display: block;
-  color: #365773;
+  color: #24579c;
 }
 
 .sb-intro p {
@@ -73,7 +73,7 @@
 }
 
 .sb-home-cta:hover {
-  background: #2d4f6b;
+  background: #254d87;
 }
 
 .sb-intro .sb-home-status {
@@ -104,7 +104,7 @@
 }
 
 .sb-example summary:hover {
-  color: #365773;
+  color: #24579c;
 }
 
 .sb-example[open] .sb-example-chevron {
@@ -131,11 +131,11 @@
 .sb-example-action,
 .sb-example-body .sb-outline-btn {
   min-height: 44px;
-  border: 1px solid #768495;
+  border: 1px solid #607b9d;
   border-radius: 7px;
   padding: 0.55rem 0.8rem;
   color: var(--home-ink);
-  background: #fbf9f3;
+  background: #fdfdff;
   max-width: 100%;
 }
 
@@ -167,7 +167,7 @@
 }
 
 .sb-home :is(button, summary, select, video):focus-visible {
-  outline: 2px solid #284f73;
+  outline: 2px solid #215ca4;
   outline-offset: 4px;
 }
 
@@ -191,7 +191,7 @@
   align-self: center;
   border: 1px solid var(--home-line);
   border-radius: 14px;
-  background: var(--home-example-surface, #faf8f2);
+  background: var(--home-example-surface, #fbfdff);
   padding: clamp(1rem, 2.6vw, 1.6rem);
 }
 
@@ -222,7 +222,7 @@
   font: inherit;
   color: var(--home-ink);
   background: var(--home-paper);
-  border: 1px solid var(--home-example-field, #768495);
+  border: 1px solid var(--home-example-field, #607b9d);
   border-radius: 7px;
 }
 
@@ -230,7 +230,7 @@
   min-height: 44px;
   padding: 0.45rem 0.65rem;
   border-radius: 7px;
-  border: 1px solid var(--home-example-field, #768495);
+  border: 1px solid var(--home-example-field, #607b9d);
   background: transparent;
   color: var(--home-ink);
 }
@@ -255,7 +255,7 @@
 }
 
 .sb-home .sb-message-example input:focus-visible {
-  outline: 2px solid var(--home-focus, #284f73);
+  outline: 2px solid var(--home-focus, #215ca4);
   outline-offset: 3px;
 }
 
