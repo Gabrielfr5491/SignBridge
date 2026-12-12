@@ -52,6 +52,32 @@ describe('GlossToSentenceService', () => {
     expect(response.sentence).toBe('Eu te ajudo.');
   });
 
+  it('ends a stalled example request so the panel can use its local fallback', async () => {
+    jest.useFakeTimers();
+    try {
+      const fetchSpy = jest.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+          }),
+      );
+      TestBed.configureTestingModule({
+        providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchSpy }],
+      });
+      const service = TestBed.inject(GlossToSentenceService);
+      const result = service.synthesize('http://127.0.0.1:5050', {
+        tokens: [],
+        sourceSignLocale: 'LIBRAS-BR',
+        targetLanguage: 'pt-BR',
+      });
+      const resultAssertion = expect(result).rejects.toThrow('Aborted');
+      jest.advanceTimersByTime(6000);
+      await resultAssertion;
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('throws descriptive error when API responds with HTTP error', async () => {
     const fetchSpy = jest.fn(async () => {
       return {

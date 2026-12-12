@@ -3,7 +3,7 @@
     <div>
       <h2 class="sb-section-title">Rascunho e confirmação</h2>
       <p class="sb-section-hint">
-        Revise o texto reconhecido antes de confirmar ou reproduzir em voz.
+        Digite uma mensagem ou revise a sugestão da câmera antes de confirmar.
       </p>
     </div>
     <span
@@ -17,6 +17,87 @@
     >
       {{ recognitionStateLabel() }}
     </span>
+  </div>
+
+  <div class="sb-via1-result-card">
+    <div class="sb-result-preview">
+      <div class="sb-result-top">
+        <span class="sb-result-label">
+          @switch (previewOrigin()) {
+            @case ('simulação') {
+              Sugestão simulada
+            }
+            @case ('câmera') {
+              Sugestão da câmera
+            }
+            @default {
+              Prévia do reconhecimento
+            }
+          }
+        </span>
+        <span class="sb-stage-sub" data-testid="via1-stage-status">{{ stageStatus() }}</span>
+      </div>
+
+      <p class="sb-result-sentence" data-testid="via1-refined-sentence">{{ refinedSentence() }}</p>
+    </div>
+
+    <div class="sb-field">
+      <label class="sb-label" for="via1-draft-input">Sua mensagem</label>
+      <textarea
+        id="via1-draft-input"
+        #conversationDraft
+        rows="2"
+        class="sb-input sb-message-draft"
+        data-testid="via1-draft-input"
+        placeholder="Digite ou corrija o texto aqui"
+        [value]="draftSentence()"
+        (input)="onDraftInput($event)"
+      ></textarea>
+    </div>
+
+    <div class="sb-draft-actions">
+      <button
+        type="button"
+        class="sb-btn sb-btn-primary"
+        data-testid="via1-confirm-btn"
+        [disabled]="!canConfirm()"
+        (click)="confirmDraft(false)"
+      >
+        Confirmar mensagem
+      </button>
+      <button
+        type="button"
+        class="sb-btn"
+        data-testid="via1-speak-confirmed-btn"
+        [disabled]="!canConfirm()"
+        (click)="confirmDraft(true)"
+      >
+        Confirmar e falar em voz
+      </button>
+    </div>
+
+    <p class="sb-action-status" role="status" aria-live="polite">{{ confirmationStatus() }}</p>
+    @if (directionalVector() === '1S_TO_2S' || directionalVector() === '2S_TO_1S') {
+      <p>
+        {{ directionalVector() === '1S_TO_2S' ? 'Eu ajudo você' : 'Você me ajuda' }} (direção do
+        sinal)
+      </p>
+    }
+    @if (lowConfidenceWarning()) {
+      <p data-testid="via1-low-confidence">Resultado parcial. Revise antes de confirmar.</p>
+    }
+    <details>
+      <summary>Detalhes do reconhecimento</summary>
+      <div class="sb-result-meta">
+        <span class="sb-result-chip">
+          Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
+        </span>
+        <span class="sb-result-chip">
+          Direção:
+          <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
+        </span>
+      </div>
+    </details>
   </div>
 
   <div class="sb-local-conversation">
@@ -60,87 +141,6 @@
         </ul>
       </details>
     }
-  </div>
-
-  <div class="sb-via1-result-card">
-    <div class="sb-result-top">
-      <span class="sb-result-label">
-        @switch (origin()) {
-          @case ('simulação') {
-            Rascunho de simulação
-          }
-          @case ('câmera') {
-            Sugestão da câmera
-          }
-          @default {
-            Rascunho editável
-          }
-        }
-      </span>
-      <span class="sb-stage-sub" data-testid="via1-stage-status">{{ stageStatus() }}</span>
-    </div>
-
-    <p class="sb-result-sentence" data-testid="via1-refined-sentence">{{ refinedSentence() }}</p>
-
-    <div class="sb-field">
-      <label class="sb-label" for="via1-draft-input"
-        >Corrigir texto antes de confirmar ou falar</label
-      >
-      <input
-        id="via1-draft-input"
-        #conversationDraft
-        type="text"
-        class="sb-input"
-        data-testid="via1-draft-input"
-        placeholder="O rascunho reconhecido aparece aqui para revisão"
-        [value]="draftSentence()"
-        (input)="onDraftInput($event)"
-      />
-    </div>
-
-    <div class="sb-draft-actions">
-      <button
-        type="button"
-        class="sb-btn sb-btn-primary"
-        data-testid="via1-confirm-btn"
-        [disabled]="!canConfirm()"
-        (click)="confirmDraft(false)"
-      >
-        Confirmar mensagem
-      </button>
-      <button
-        type="button"
-        class="sb-btn"
-        data-testid="via1-speak-confirmed-btn"
-        [disabled]="!canConfirm()"
-        (click)="confirmDraft(true)"
-      >
-        Confirmar e falar em voz
-      </button>
-    </div>
-
-    <p role="status" aria-live="polite">{{ confirmationStatus() }}</p>
-    @if (directionalVector() === '1S_TO_2S' || directionalVector() === '2S_TO_1S') {
-      <p>
-        {{ directionalVector() === '1S_TO_2S' ? 'Eu ajudo você' : 'Você me ajuda' }} (direção do
-        sinal)
-      </p>
-    }
-    @if (lowConfidenceWarning()) {
-      <p data-testid="via1-low-confidence">Resultado parcial. Revise antes de confirmar.</p>
-    }
-    <details>
-      <summary>Detalhes do reconhecimento</summary>
-      <div class="sb-result-meta">
-        <span class="sb-result-chip">
-          Glosa: <strong data-testid="via1-provisional-gloss">{{ provisionalGloss() }}</strong>
-        </span>
-        <span class="sb-result-chip">
-          Direção:
-          <strong data-testid="via1-directional-vector">{{ directionalVector() }}</strong>
-        </span>
-      </div>
-    </details>
   </div>
 
   <div class="sb-confirmed-box" aria-label="Mensagens enviadas e confirmadas">

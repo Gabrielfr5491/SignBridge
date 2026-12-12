@@ -148,11 +148,11 @@ export class Via1PanelComponent {
   readonly sourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly targetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
   readonly provisionalGloss = signal('Aguardando sinal');
-  readonly refinedSentence = signal('Aguardando refinamento');
+  readonly refinedSentence = signal('Nenhuma sugestão ainda.');
   readonly draftSentence = signal('');
   readonly directionalVector = signal('NONE');
   readonly engine = signal('Aguardando reconhecimento');
-  readonly stageStatus = signal('Inativo');
+  readonly stageStatus = signal('Aguardando entrada');
   readonly recognitionState = signal<
     'IDLE' | 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED'
   >('IDLE');
@@ -162,6 +162,7 @@ export class Via1PanelComponent {
   readonly presets = PRESET_SCENARIOS;
 
   readonly origin = signal<'manual' | 'simulação' | 'câmera'>('manual');
+  readonly previewOrigin = signal<'simulação' | 'câmera' | null>(null);
   readonly confirmationStatus = signal('');
   readonly canConfirm = computed(() => !!this.draftSentence().trim());
   readonly conversationMode = signal(false);
@@ -175,9 +176,14 @@ export class Via1PanelComponent {
     { place: 'No transporte', text: 'Pode escrever aqui, por favor?' },
     { place: 'Em qualquer lugar', text: 'Pode repetir?' },
   ] as const;
+  private readonly draftField = viewChild<ElementRef<HTMLTextAreaElement>>('conversationDraft');
   private readonly messageDialog = viewChild<ElementRef<HTMLDialogElement>>('messageDialog');
   private returnFocus: HTMLElement | null = null;
   private draftReplacementId: number | null = null;
+
+  focusDraft(): void {
+    this.draftField()?.nativeElement.focus();
+  }
 
   useQuickMessage(text: string): void {
     this.manualDraft = true;
@@ -218,6 +224,7 @@ export class Via1PanelComponent {
   private manualDraft = false;
 
   private offerDraft(text: string, origin: 'simulação' | 'câmera'): void {
+    this.previewOrigin.set(origin);
     this.refinedSentence.set(text);
     if (!this.manualDraft) {
       this.draftSentence.set(text);
@@ -247,6 +254,7 @@ export class Via1PanelComponent {
       if (this.origin() === 'simulação' && !this.manualDraft) {
         this.draftSentence.set('');
         this.refinedSentence.set('Aguardando reconhecimento');
+        this.previewOrigin.set(null);
         this.origin.set('manual');
         this.recognitionState.set('IDLE');
         this.lowConfidenceWarning.set(false);
@@ -282,6 +290,7 @@ export class Via1PanelComponent {
       this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
 
       if (!update.isFinal) {
+        this.previewOrigin.set('câmera');
         this.recognitionState.set('PARTIAL_RESULT');
         this.stageStatus.set('Resultado parcial');
         this.refinedSentence.set('Refinando frase...');
@@ -291,7 +300,7 @@ export class Via1PanelComponent {
 
       if (update.refinedSentence) {
         this.recognitionState.set(update.isLowConfidence ? 'PARTIAL_RESULT' : 'RECOGNIZED');
-        this.stageStatus.set(update.isLowConfidence ? 'Resultado parcial' : 'Final (SignalR)');
+        this.stageStatus.set(update.isLowConfidence ? 'Resultado parcial' : 'Pronta para revisão');
         this.offerDraft(update.refinedSentence, 'câmera');
         this.engine.set('SIGNALR_PIPELINE');
         const lang: Via1TargetSpokenLanguage =
@@ -318,7 +327,7 @@ export class Via1PanelComponent {
   }
 
   onDraftInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
+    const input = event.target as HTMLTextAreaElement;
     this.manualDraft = true;
     this.origin.set('manual');
     this.draftSentence.set(input.value);
@@ -334,7 +343,6 @@ export class Via1PanelComponent {
     const lang = this.targetLanguage();
     this.draftSentence.set('');
     this.manualDraft = false;
-    this.refinedSentence.set(text);
     this.subtitleEmitted.emit(text);
     const spoken = speakAfterConfirm ? this.speechSynthesis.speakNow(text, lang) : false;
     this.confirmationStatus.set(
@@ -365,9 +373,10 @@ export class Via1PanelComponent {
   simulateCameraState(state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT'): void {
     if (this.isRealCapture()) return;
     this.demoRequest++;
+    this.previewOrigin.set('simulação');
+    this.refinedSentence.set('Nenhum texto neste exemplo');
     if (!this.manualDraft) {
       this.draftSentence.set('');
-      this.refinedSentence.set('Nenhum texto neste exemplo');
       this.origin.set('simulação');
     }
     this.recognitionState.set(state);
@@ -402,6 +411,7 @@ export class Via1PanelComponent {
     this.directionalVector.set(scenario.directionalVector);
     this.recognitionState.set('PARTIAL_RESULT');
     this.stageStatus.set('Simulação: preparando exemplo');
+    this.previewOrigin.set('simulação');
     this.refinedSentence.set('Refinando frase...');
     this.subtitleEmitted.emit(`Via 1 (provisório): ${scenario.provisionalGloss}`);
     this.presetTriggered.emit(scenario.tokens);

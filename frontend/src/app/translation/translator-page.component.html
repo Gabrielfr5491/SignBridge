@@ -240,6 +240,33 @@
         </span>
       </div>
 
+      <div class="sb-capture-toolbar">
+        <button
+          type="button"
+          class="sb-btn"
+          [class.sb-btn-primary]="!isStreaming() && !isStartingCamera()"
+          id="start-btn"
+          #cameraAction
+          [attr.data-testid]="isStreaming() || isStartingCamera() ? 'stop-btn' : 'start-btn'"
+          (click)="isStreaming() || isStartingCamera() ? stopPipeline() : startPipeline()"
+        >
+          {{
+            isStartingCamera()
+              ? 'Cancelar início'
+              : isStreaming()
+                ? 'Parar câmera'
+                : 'Iniciar câmera'
+          }}
+        </button>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="via1-write-without-camera"
+          (click)="messagePanel.focusDraft()"
+        >
+          {{ isStreaming() || isStartingCamera() ? 'Ir para a mensagem' : 'Digitar sem câmera' }}
+        </button>
+      </div>
       <div class="sb-video-box">
         <video
           #webcamVideo
@@ -266,38 +293,10 @@
       @if (cameraInstruction(); as instruction) {
         <p role="status" class="sb-camera-instruction">{{ instruction }}</p>
       }
-      <div class="sb-camera-actions">
-        <button
-          type="button"
-          class="sb-btn sb-cta-full"
-          [class.sb-btn-primary]="!isStreaming()"
-          id="start-btn"
-          #cameraStart
-          data-testid="start-btn"
-          [disabled]="isStreaming() || isStartingCamera()"
-          (click)="startPipeline()"
-        >
-          {{
-            isStreaming() ? 'Câmera ativa' : isStartingCamera() ? 'Preparando…' : 'Iniciar câmera'
-          }}
-        </button>
-
-        <div class="sb-secondary-actions">
-          <button
-            type="button"
-            class="sb-btn sb-btn-ghost"
-            data-testid="stop-btn"
-            [disabled]="!isStreaming() && !isStartingCamera()"
-            (click)="stopPipeline()"
-          >
-            {{ isStartingCamera() ? 'Cancelar início' : 'Parar câmera' }}
-          </button>
-          <label class="sb-checkbox">
-            <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
-            Espelhar imagem
-          </label>
-        </div>
-      </div>
+      <label class="sb-checkbox sb-camera-mirror">
+        <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
+        Espelhar imagem
+      </label>
     </section>
 
     <div class="sb-stage-area">
@@ -307,11 +306,12 @@
         [hidden]="translatorMode() !== 'sign-to-text'"
       >
         <sb-via1-panel
+          #messagePanel
           [apiBaseUrl]="apiBaseUrl()"
           [isRealCapture]="isStreaming()"
           [liveUpdate]="latestVia1Update()"
           [cameraStatus]="effectiveCameraStatus()"
-          (requestCameraFocus)="cameraStart.focus()"
+          (requestCameraFocus)="cameraAction.focus()"
           (subtitleEmitted)="onVia1Subtitle($event)"
           (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
           (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"

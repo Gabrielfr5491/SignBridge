@@ -90,6 +90,39 @@ test('private conversation can exchange four messages and present one without ca
   await expect(page.getByTestId('via1-confirmed-list').getByRole('listitem')).toHaveCount(4);
 });
 
+test('mobile text fallback works without API, camera permission or speech', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      configurable: true,
+      value: () => {
+        sessionStorage.setItem('requested-camera-test', 'yes');
+        return Promise.reject(new Error('Camera should not be requested when typing.'));
+      },
+    });
+  });
+  await page.goto(url('/translator?mode=sign-to-text'));
+  const fallback = page.getByRole('button', { name: 'Digitar sem câmera' });
+  const video = page.getByLabel('Visualização da câmera');
+  const bounds = await fallback.boundingBox();
+  expect(bounds!.y + bounds!.height).toBeLessThan(844);
+  expect(bounds!.height).toBeGreaterThanOrEqual(44);
+  await expect(video).toHaveCSS('object-fit', 'contain');
+
+  await fallback.focus();
+  await page.keyboard.press('Enter');
+  const draft = page.getByRole('textbox', { name: 'Sua mensagem' });
+  await expect(draft).toBeFocused();
+  await draft.fill('Prefiro conversar por texto.\nVocê pode repetir?');
+  await page.getByTestId('via1-confirm-btn').click();
+  await expect(page.getByTestId('via1-confirmed-list')).toContainText(
+    'Prefiro conversar por texto.',
+  );
+  await expect(page.getByTestId('via1-confirmed-list')).toContainText('Você pode repetir?');
+  await expect(page.getByTestId('via1-refined-sentence')).toHaveText('Nenhuma sugestão ainda.');
+  expect(await page.evaluate(() => sessionStorage.getItem('requested-camera-test'))).toBeNull();
+});
+
 test('axe checks shell and the camera-to-text flow with API offline', async ({ page }) => {
   await page.goto(url('/translator?mode=sign-to-text'));
   await expect(page.getByTestId('via1-draft-input')).toBeVisible();
