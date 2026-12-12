@@ -1,10 +1,7 @@
 <section class="sb-via1-panel" aria-label="Resultado da tradução de sinais para texto e voz">
   <div class="sb-via1-header">
     <div>
-      <h2 class="sb-section-title">Rascunho e confirmação</h2>
-      <p class="sb-section-hint">
-        Digite uma mensagem ou revise a sugestão da câmera antes de confirmar.
-      </p>
+      <h2 class="sb-section-title">Mensagem</h2>
     </div>
     <span
       class="sb-stage-badge"
@@ -13,6 +10,7 @@
         recognitionState() === 'UNRECOGNIZED_SIGN' ||
         recognitionState() === 'PARTIAL_RESULT'
       "
+      [hidden]="recognitionState() === 'IDLE'"
       data-testid="via1-recognition-state"
     >
       {{ recognitionStateLabel() }}
@@ -20,7 +18,7 @@
   </div>
 
   <div class="sb-via1-result-card">
-    <div class="sb-result-preview">
+    <div class="sb-result-preview" [hidden]="previewOrigin() === null">
       <div class="sb-result-top">
         <span class="sb-result-label">
           @switch (previewOrigin()) {
@@ -86,7 +84,7 @@
     @if (lowConfidenceWarning()) {
       <p data-testid="via1-low-confidence">Resultado parcial. Revise antes de confirmar.</p>
     }
-    <details>
+    <details [hidden]="previewOrigin() === null">
       <summary>Detalhes do reconhecimento</summary>
       <div class="sb-result-meta">
         <span class="sb-result-chip">
@@ -143,7 +141,11 @@
     }
   </div>
 
-  <div class="sb-confirmed-box" aria-label="Mensagens enviadas e confirmadas">
+  <div
+    class="sb-confirmed-box"
+    [hidden]="confirmedMessages().length === 0"
+    aria-label="Mensagens confirmadas"
+  >
     <span class="sb-label">Mensagens confirmadas</span>
     @if (confirmedMessages().length > 0) {
       <ul class="sb-confirmed-list" data-testid="via1-confirmed-list">
@@ -210,40 +212,41 @@
     </div>
   </dialog>
 
-  <div class="sb-via1-controls">
-    <div class="sb-field">
-      <label class="sb-label" for="via1-source-locale">Língua de sinais</label>
-      <select
-        id="via1-source-locale"
-        class="sb-select"
-        data-testid="via1-source-locale"
-        [value]="sourceLocale()"
-        (change)="onSourceLocaleChange($event)"
-      >
-        <option value="LIBRAS-BR">LIBRAS (BR)</option>
-        <option value="ASL-US">ASL (US)</option>
-      </select>
+  <details class="sb-drawer" data-testid="via1-language-drawer">
+    <summary class="sb-drawer-summary">Idiomas</summary>
+    <div class="sb-via1-controls sb-drawer-body">
+      <div class="sb-field">
+        <label class="sb-label" for="via1-source-locale">Língua de sinais</label>
+        <select
+          id="via1-source-locale"
+          class="sb-select"
+          data-testid="via1-source-locale"
+          [value]="sourceLocale()"
+          (change)="onSourceLocaleChange($event)"
+        >
+          <option value="LIBRAS-BR">LIBRAS (BR)</option>
+          <option value="ASL-US">ASL (US)</option>
+        </select>
+      </div>
+
+      <div class="sb-field">
+        <label class="sb-label" for="via1-target-lang">Idioma de saída e voz</label>
+        <select
+          id="via1-target-lang"
+          class="sb-select"
+          data-testid="via1-target-lang"
+          [value]="targetLanguage()"
+          (change)="onTargetLanguageChange($event)"
+        >
+          <option value="pt-BR">Português (PT-BR)</option>
+          <option value="en-US">Inglês (EN-US)</option>
+        </select>
+      </div>
     </div>
+  </details>
 
-    <div class="sb-field">
-      <label class="sb-label" for="via1-target-lang">Idioma de saída e voz</label>
-      <select
-        id="via1-target-lang"
-        class="sb-select"
-        data-testid="via1-target-lang"
-        [value]="targetLanguage()"
-        (change)="onTargetLanguageChange($event)"
-      >
-        <option value="pt-BR">Português (PT-BR)</option>
-        <option value="en-US">Inglês (EN-US)</option>
-      </select>
-    </div>
-
-    <p>O áudio só é solicitado se você escolher “Confirmar e falar em voz”.</p>
-  </div>
-
-  <div class="sb-presets-block">
-    <span class="sb-label">Exemplos simulados, sem câmera</span>
+  <details class="sb-drawer" data-testid="via1-examples-drawer">
+    <summary class="sb-drawer-summary">Exemplos sem câmera</summary>
     <div class="sb-via1-presets" role="group" aria-label="Exemplos de sinais reconhecidos">
       @for (preset of presets; track preset.id) {
         <button
@@ -257,7 +260,7 @@
         </button>
       }
     </div>
-  </div>
+  </details>
 
   <details class="sb-drawer" data-testid="via1-camera-states-drawer">
     <summary class="sb-drawer-summary" data-testid="via1-camera-states-summary">

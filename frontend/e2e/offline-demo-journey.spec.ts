@@ -4,21 +4,21 @@ const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
 const offlineApiUrl = 'http://127.0.0.1:59999';
 
 test.describe('Jornada completa com API desligada e sem WebGL', () => {
-  test('landing 3 etapas -> Tradutor separado -> Tutor imediato -> Sala Beta offline', async ({
-    page,
-  }) => {
+  test('home simples -> exemplo opcional -> Tutor -> Sala Beta offline', async ({ page }) => {
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
-    // 1. Landing abre com a demonstração em 3 etapas (e não direto no Tradutor)
+    // 1. A entrada não mostra controles de demonstração até o visitante pedir.
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('api-health-pill')).toContainText('Serviço: Offline', {
       timeout: 15_000,
     });
-    await expect(page.getByTestId('landing-video-thumbnail')).toBeVisible();
+    await expect(page.getByTestId('landing-play-video-btn')).toBeHidden();
+    await page.getByTestId('landing-example-summary').click();
+    await expect(page.getByTestId('landing-play-video-btn')).toBeVisible();
 
     // Etapa 1: reproduzir frase em vídeo incluído
     await page.getByTestId('landing-play-video-btn').click();
@@ -112,13 +112,13 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible();
-    await expect(page.locator('.sb-hand-joint')).toHaveCount(21);
-    await page.getByTestId('landing-phrase-1').click();
-    await expect(page.getByTestId('landing-hand-preview')).toHaveText('ÁGUA');
-    await expect(page.getByTestId('landing-video-thumbnail')).toContainText('Câmera desligada');
-    await expect(page.getByTestId('landing-sample-text')).toContainText('Quero água, por favor');
-    await page.getByTestId('landing-phrase-0').click();
-    await expect(page.getByTestId('landing-hand-preview')).toHaveText('OLÁ');
+    await page.getByTestId('landing-example-summary').focus();
+    await page.keyboard.press('Enter');
+    const phrase = page.getByTestId('landing-phrase-select');
+    await phrase.selectOption('Quero água, por favor');
+    await expect(page.getByTestId('landing-select-sign-btn')).toContainText('ÁGUA');
+    await phrase.selectOption('Olá, onde fica o banheiro?');
+    await expect(page.getByTestId('landing-select-sign-btn')).toContainText('OLÁ');
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
@@ -162,6 +162,9 @@ test('the home opens camera-to-text on mobile without requesting camera access',
   const frontend = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
   await page.goto(frontend + '/?webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999');
   const start = page.getByTestId('landing-cta-translator');
+  await expect(start).toBeVisible();
+  await expect(page.getByTestId('landing-demo-journey')).not.toHaveAttribute('open', '');
+  await expect(page.getByTestId('landing-play-video-btn')).toBeHidden();
   const bounds = await start.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.y + bounds!.height).toBeLessThan(844);

@@ -5,9 +5,10 @@ const query = '?webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999';
 
 test('guias com IA reproduzem sem API, com legenda e transcrição', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(frontendUrl + '/' + query);
-
   for (const kind of ['demo', 'tutor']) {
+    await page.goto(
+      frontendUrl + (kind === 'demo' ? '/translator' + query : '/training' + query + '&tab=tutor'),
+    );
     const guide = page.getByTestId('feature-guide-' + kind);
     await expect(guide.locator('video')).toHaveCount(0);
     await guide.locator('summary').click();

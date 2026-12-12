@@ -42,10 +42,6 @@
 }
 
 .sb-via1-result-card {
-  padding: var(--sb-space-md);
-  border-radius: var(--sb-radius-sm);
-  border: 1px solid var(--sb-divider);
-  background-color: var(--sb-bg-surface);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -244,4 +240,8 @@
 
 .sb-message-dialog::backdrop {
   background-color: rgb(10 13 17 / 90%);
+}
+
+.sb-via1-panel [hidden] {
+  display: none;
 }

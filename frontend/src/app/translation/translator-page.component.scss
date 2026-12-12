@@ -530,3 +530,43 @@
     gap: 0.6rem;
   }
 }
+
+.sb-camera-mirror[hidden] {
+  display: none;
+}
+
+.sb-light-disclosure summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+}
+
+.sb-video-idle {
+  aspect-ratio: auto;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.sb-video-idle .sb-video {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.sb-video-idle .sb-video-overlay {
+  position: static;
+  padding: 0;
+  align-items: flex-start;
+  background: transparent;
+  text-align: left;
+}
+
+.sb-video-idle .sb-video-overlay-title {
+  display: none;
+}
+
+.sb-video-idle .sb-video-overlay-sub {
+  max-width: 48ch;
+}

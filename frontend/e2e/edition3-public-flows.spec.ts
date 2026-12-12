@@ -108,6 +108,8 @@ test('mobile text fallback works without API, camera permission or speech', asyn
   expect(bounds!.y + bounds!.height).toBeLessThan(844);
   expect(bounds!.height).toBeGreaterThanOrEqual(44);
   await expect(video).toHaveCSS('object-fit', 'contain');
+  const messageBox = await page.getByRole('textbox', { name: 'Sua mensagem' }).boundingBox();
+  expect(messageBox!.y + messageBox!.height).toBeLessThan(844);
 
   await fallback.focus();
   await page.keyboard.press('Enter');

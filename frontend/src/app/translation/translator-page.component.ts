@@ -80,15 +80,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly cameraConnectionLabel = computed(() => {
     switch (this.connectionStatus()) {
       case 'connected':
-        return 'Câmera: Conectado';
+        return 'Serviço: Conectado';
       case 'connecting':
-        return 'Câmera: Conectando...';
+        return 'Serviço: Conectando...';
       case 'reconnecting':
-        return 'Câmera: Reconectando...';
+        return 'Serviço: Reconectando...';
       case 'error':
-        return 'Câmera: Erro de conexão';
+        return 'Serviço: Erro de conexão';
       default:
-        return 'Câmera: Desconectado';
+        return 'Serviço: Desconectado';
     }
   });
 

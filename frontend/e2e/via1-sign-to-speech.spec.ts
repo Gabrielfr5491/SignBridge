@@ -21,16 +21,18 @@ test.describe('Via 1: Sinais para Texto e Voz', () => {
 
     await page.getByTestId('mode-sign-to-text').click();
     await expect(page.getByTestId('start-btn')).toBeVisible();
-    await expect(page.getByTestId('via1-refined-sentence')).toBeVisible();
+    await expect(page.getByTestId('via1-refined-sentence')).toBeHidden();
+    await expect(page.getByTestId('via1-draft-input')).toBeVisible();
 
     const captureBox = await page.getByTestId('start-btn').boundingBox();
-    const resultBox = await page.getByTestId('via1-refined-sentence').boundingBox();
+    const resultBox = await page.getByTestId('via1-draft-input').boundingBox();
     expect(captureBox).not.toBeNull();
     expect(resultBox).not.toBeNull();
     if (captureBox && resultBox) {
       expect(resultBox.x).toBeGreaterThan(captureBox.x);
     }
 
+    await page.getByTestId('via1-examples-drawer').locator('summary').click();
     await page.getByTestId('via1-demo-help-1s2s').click();
 
     await expect(page.getByTestId('via1-provisional-gloss')).toHaveText('AJUDAR', {
@@ -49,6 +51,7 @@ test.describe('Via 1: Sinais para Texto e Voz', () => {
     });
     await expect(page.getByTestId('via1-draft-input')).toHaveValue('Você me ajuda.');
 
+    await page.getByTestId('via1-language-drawer').locator('summary').click();
     await page.getByTestId('via1-target-lang').selectOption('en-US');
     await page.getByTestId('via1-demo-help-1s2s').click();
     await expect(page.getByTestId('via1-refined-sentence')).toHaveText('I help you.', {

@@ -1,11 +1,7 @@
 <main id="main-content" tabindex="-1" class="sb-main">
   <div class="sb-workspace-head">
     <div>
-      <p class="sb-workspace-kicker">Comunicação em Libras e ASL</p>
       <h1 class="sb-workspace-title">Tradutor</h1>
-      <p class="sb-workspace-description">
-        Escolha como quer começar. A demonstração funciona sem câmera.
-      </p>
     </div>
     <div class="sb-mode-bar">
       <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
@@ -41,46 +37,6 @@
     </div>
   </div>
 
-  <details class="sb-drawer" data-testid="translator-coverage">
-    <summary class="sb-drawer-summary">O que está disponível nesta direção?</summary>
-    <div class="sb-drawer-body">
-      @if (translatorMode() === 'text-to-sign') {
-        <p>
-          <strong>Avatar:</strong> a cobertura depende da frase, do idioma e da variante. Trechos
-          sem sinal aparecem como texto.
-        </p>
-        @if (canUseIllustratedDemo()) {
-          <p>
-            <strong>Vídeos ilustrados em Libras do Brasil:</strong>
-            {{ availableVideoExamples.join(' · ') }}
-          </p>
-          <p><strong>Prática de postura no Tutor:</strong> {{ practiceExamples.join(', ') }}.</p>
-        } @else {
-          <p>
-            Os vídeos ilustrados deste piloto são de português para Libras do Brasil; não há
-            demonstração nesta combinação.
-          </p>
-        }
-      } @else {
-        @if (cameraModelAvailable() === false) {
-          <p>
-            <strong>Câmera:</strong> não há um modelo carregado para esta língua. O rascunho manual
-            e as simulações continuam disponíveis.
-          </p>
-        } @else {
-          <p>
-            <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
-            disponível não significa cobertura validada de um sinal ou frase.
-          </p>
-        }
-        <p>
-          <strong>Texto:</strong> revise a sugestão antes de confirmar. Se mudar quem fez a ação ou
-          houver dúvida sobre uma negação, corrija no rascunho antes de falar.
-        </p>
-      }
-    </div>
-  </details>
-
   <div
     class="sb-translator-grid"
     [class.sb-translator-grid-camera]="translatorMode() === 'sign-to-text'"
@@ -95,9 +51,6 @@
       <div class="sb-card-head">
         <div>
           <h2 class="sb-section-title">Sua frase</h2>
-          <p class="sb-section-hint">
-            Digite, use o microfone ou escolha um exemplo. O vocabulário é limitado.
-          </p>
         </div>
       </div>
 
@@ -233,9 +186,12 @@
       <div class="sb-card-head">
         <div>
           <h2 class="sb-section-title">Sua câmera</h2>
-          <p class="sb-section-hint">Enquadre tronco, mãos e rosto para reconhecer os sinais.</p>
         </div>
-        <span class="sb-cam-status" data-testid="connection-status">
+        <span
+          class="sb-cam-status"
+          data-testid="connection-status"
+          [hidden]="!isStreaming() && !isStartingCamera()"
+        >
           {{ cameraConnectionLabel() }}
         </span>
       </div>
@@ -267,7 +223,7 @@
           {{ isStreaming() || isStartingCamera() ? 'Ir para a mensagem' : 'Digitar sem câmera' }}
         </button>
       </div>
-      <div class="sb-video-box">
+      <div class="sb-video-box" [class.sb-video-idle]="!isStreaming() && !isStartingCamera()">
         <video
           #webcamVideo
           autoplay
@@ -283,8 +239,7 @@
               {{ isStartingCamera() ? 'Preparando câmera' : 'Câmera desligada' }}
             </p>
             <p class="sb-video-overlay-sub">
-              Ao iniciar, a imagem é processada no navegador e os pontos detectados são enviados ao
-              serviço para reconhecimento.
+              O vídeo fica no navegador. Ao iniciar, o serviço recebe os pontos detectados.
             </p>
           </div>
         }
@@ -293,7 +248,7 @@
       @if (cameraInstruction(); as instruction) {
         <p role="status" class="sb-camera-instruction">{{ instruction }}</p>
       }
-      <label class="sb-checkbox sb-camera-mirror">
+      <label class="sb-checkbox sb-camera-mirror" [hidden]="!isStreaming()">
         <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
         Espelhar imagem
       </label>
@@ -374,7 +329,8 @@
 
     <div class="sb-extras-area" [hidden]="translatorMode() !== 'text-to-sign'">
       <section class="sb-card sb-extras-card" aria-label="Frases por situação e sinais">
-        <div class="sb-quick-block">
+        <details class="sb-quick-block sb-light-disclosure">
+          <summary>Frases de exemplo</summary>
           <div class="sb-situation-bar" role="group" aria-label="Situações de exemplo">
             @for (group of situationGroups; track group.id) {
               <button
@@ -397,7 +353,7 @@
               </button>
             }
           </div>
-        </div>
+        </details>
 
         @if (coverageStatus() === 'UNCOVERED') {
           <p class="sb-coverage-notice" data-testid="via2-coverage-notice">
@@ -501,6 +457,46 @@
     </div>
   </div>
 
+  <details class="sb-drawer" data-testid="translator-coverage">
+    <summary class="sb-drawer-summary">O que está disponível nesta direção?</summary>
+    <div class="sb-drawer-body">
+      @if (translatorMode() === 'text-to-sign') {
+        <p>
+          <strong>Avatar:</strong> a cobertura depende da frase, do idioma e da variante. Trechos
+          sem sinal aparecem como texto.
+        </p>
+        @if (canUseIllustratedDemo()) {
+          <p>
+            <strong>Vídeos ilustrados em Libras do Brasil:</strong>
+            {{ availableVideoExamples.join(' · ') }}
+          </p>
+          <p><strong>Prática de postura no Tutor:</strong> {{ practiceExamples.join(', ') }}.</p>
+        } @else {
+          <p>
+            Os vídeos ilustrados deste piloto são de português para Libras do Brasil; não há
+            demonstração nesta combinação.
+          </p>
+        }
+      } @else {
+        @if (cameraModelAvailable() === false) {
+          <p>
+            <strong>Câmera:</strong> não há um modelo carregado para esta língua. O rascunho manual
+            e as simulações continuam disponíveis.
+          </p>
+        } @else {
+          <p>
+            <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
+            disponível não significa cobertura validada de um sinal ou frase.
+          </p>
+        }
+        <p>
+          <strong>Texto:</strong> revise a sugestão antes de confirmar. Se mudar quem fez a ação ou
+          houver dúvida sobre uma negação, corrija no rascunho antes de falar.
+        </p>
+      }
+    </div>
+  </details>
+
   <details class="sb-drawer" data-testid="translation-report">
     <summary class="sb-drawer-summary">Preparar um relato de erro de tradução</summary>
     <div class="sb-drawer-body sb-report-fields">
@@ -542,7 +538,7 @@
 
   <details class="sb-drawer" data-testid="diagnostics-drawer">
     <summary class="sb-drawer-summary" data-testid="diagnostics-summary">
-      Diagnóstico técnico (FPS, MediaPipe, RTT e fila)
+      Diagnóstico técnico
     </summary>
     <div class="sb-drawer-body sb-diagnostics-body">
       <div class="sb-diag-actions">
