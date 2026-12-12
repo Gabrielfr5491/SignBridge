@@ -55,3 +55,15 @@ def drift_hands(windows: np.ndarray, rng: np.random.Generator, magnitude: float)
             offset = np.stack([np.interp(frames, knots, axis) for axis in anchors.T], axis=1)
             hand[tracked] += offset[tracked, None, :].astype(hand.dtype)
     return out
+
+
+def mix_short_and_long_single_hand_gaps(windows: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Keep half the windows intact and expose both brief and prolonged single-hand misses."""
+    if windows.ndim != 3 or windows.shape[1:] != (SEQUENCE_LENGTH, FEATURES_PER_FRAME):
+        raise ValueError("Expected landmarks shaped (batch, 30, 162).")
+    out = windows.copy()
+    trial = rng.integers(0, 4, size=len(windows))
+    for group, scenario in ((2, "one-hand-gap"), (3, "long-one-hand-gap")):
+        selected = trial == group
+        out[selected] = mask_hands(windows[selected], rng, scenario)
+    return out

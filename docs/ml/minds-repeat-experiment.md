@@ -258,3 +258,29 @@ testamos o classificador de sinais sobre coordenadas artificialmente
 alteradas, não webcam ao vivo. Não promovemos nenhum modelo.
 
     PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_hand_drift.py
+
+### Mistura de janelas limpas e perdas curtas e longas de uma mão
+
+Mantivemos o conjunto congelado com ritmo, as mesmas validações e a
+rejeição sem mãos. O novo candidato (`train_single_hand_mix=True`)
+sorteia aproximadamente 50% das janelas intactas, 25% com perda de
+6–12 quadros de uma mão e 25% com perda de 24–30. Os dois lados nunca
+são removidos juntos por essa transformação.
+
+| Primeiro palpite | Referência de ritmo | Só perdas breves | Perdas breves e longas |
+| --- | ---: | ---: | ---: |
+| Originais (48) | 38 | 40 | 36 |
+| Deriva nos pontos (48) | 36 | 39 | 36 |
+| Perda breve (48) | 36 | 35 | 36 |
+| Perda longa (48) | 37 | 30 | 34 |
+| Perda e deriva juntas (48) | 36 | 36 | 35 |
+| Clipes reservados novos de Cinco e Filho (6) | 2 | 3 | 4 |
+
+Em perda longa, a mistura aceitou 26 acertos e 8 erros e recusou 14,
+contra 27 acertos, 11 erros e 10 recusas do treino só com perdas breves.
+A referência de ritmo manteve 34 acertos aceitos nesse recorte. Os
+novos clipes continuam restritos às mesmas três pessoas reservadas.
+A melhora de 2/6 para 4/6 não comprova ganho geral; não há troca em
+produção nem teste de webcam física.
+
+    PYTHONPATH=tools tools/.venv/bin/python tools/evaluate_hand_drift.py --with-mixed

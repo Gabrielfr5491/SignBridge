@@ -17,7 +17,9 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 from torch.utils.data import DataLoader, TensorDataset
 
 from dataset_miner import FEATURES_PER_FRAME, POSE_UPPER_COUNT, SEQUENCE_LENGTH
-from landmark_occlusion import SCENARIOS, drift_hands, mask_hands, mix_training_occlusion
+from landmark_occlusion import (
+    SCENARIOS, drift_hands, mask_hands, mix_short_and_long_single_hand_gaps, mix_training_occlusion,
+)
 from mvp_catalog import MVP_CONCEPT_IDS
 
 
@@ -193,9 +195,12 @@ def train_and_export(
     balance_classes: bool = False,
     train_hand_drift: bool = False,
     train_short_hand_gaps: bool = False,
+    train_single_hand_mix: bool = False,
 ) -> dict[str, object]:
-    if train_short_hand_gaps and not train_occlusion:
-        raise ValueError("Short hand gaps require occlusion training.")
+    if (train_short_hand_gaps or train_single_hand_mix) and not train_occlusion:
+        raise ValueError("Specialized hand gaps require occlusion training.")
+    if train_short_hand_gaps and train_single_hand_mix:
+        raise ValueError("Choose either the short-only or mixed single-hand gaps.")
     _set_seed(seed)
     df = pd.read_parquet(dataset_path)
     vocabulary = MVP_CONCEPT_IDS if experimental_vocabulary is None else experimental_vocabulary
@@ -247,7 +252,13 @@ def train_and_export(
             optimizer.zero_grad(set_to_none=True)
             body_only = pose_only_windows(xb) if train_pose_rejection else None
             if train_occlusion:
-                xb = torch.from_numpy(mix_training_occlusion(xb.numpy(), train_rng, short_gaps_only=train_short_hand_gaps))
+                batch = xb.numpy()
+                augmented = (
+                    mix_short_and_long_single_hand_gaps(batch, train_rng)
+                    if train_single_hand_mix
+                    else mix_training_occlusion(batch, train_rng, short_gaps_only=train_short_hand_gaps)
+                )
+                xb = torch.from_numpy(augmented)
             if drift_rng is not None:
                 batch = xb.numpy()
                 selected = drift_rng.random(len(batch)) < 0.50
@@ -327,6 +338,7 @@ def train_and_export(
         "balanceClasses": balance_classes,
         "trainHandDrift": train_hand_drift,
         "trainShortHandGaps": train_short_hand_gaps,
+        "trainSingleHandMix": train_single_hand_mix,
         "checkpointValidationScore": round(best_val_score, 4),
         "classesWithTrainSamples": int(train_df["class_index"].nunique()),
         "classesWithTestSamples": int(test_df["class_index"].nunique()),

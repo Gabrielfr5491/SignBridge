@@ -86,3 +86,17 @@ def test_short_gap_training_never_hides_both_hands_or_a_whole_hand_window():
     assert (holes.sum(axis=-1) == 0).any()
     assert (holes > 0).sum(axis=-1).max() == 1
     assert holes.max() <= 12
+
+
+def test_single_hand_mix_keeps_clean_windows_and_tests_both_gap_lengths():
+    from landmark_occlusion import mix_short_and_long_single_hand_gaps
+
+    source = np.ones((128, 30, 162), dtype=np.float32)
+    changed = mix_short_and_long_single_hand_gaps(source, np.random.default_rng(13))
+    holes = np.stack([(changed[..., h] == 0).all(axis=-1).sum(axis=-1) for h in HAND_SLICES], axis=1)
+    assert ((holes >= 6) & (holes <= 12)).any()
+    assert (holes >= 24).any()
+    assert (holes.sum(axis=-1) == 0).any()
+    assert (holes > 0).sum(axis=-1).max() == 1
+    assert (changed[..., :36] == 1).all()
+    assert (source == 1).all()

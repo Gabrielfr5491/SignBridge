@@ -16,7 +16,7 @@ from train_export_onnx import _extract_split_tensors, validate_no_person_leakage
 from train_minds_focus import TARGETS, assignment
 
 
-def run(root: Path) -> dict:
+def run(root: Path, with_mixed: bool = False) -> dict:
     tempo = root / "minds-kinect-expand16-tempo"
     trained = root / "minds-kinect-hand-drift16"
     short = root / "minds-kinect-short-hand-gaps16"
@@ -32,7 +32,10 @@ def run(root: Path) -> dict:
         "long_one_hand_gap": mask_hands(windows, np.random.default_rng(7246), "long-one-hand-gap"),
         "gap_and_drift": drift_hands(gaps, np.random.default_rng(9121), magnitude=0.08),
     }
-    sessions = {name: candidate(directory) for name, directory in {"tempo": tempo, "drift": trained, "short_gaps": short}.items()}
+    directories = {"tempo": tempo, "drift": trained, "short_gaps": short}
+    if with_mixed:
+        directories["single_hand_mix"] = root / "minds-kinect-mixed-hand-gaps16"
+    sessions = {name: candidate(directory) for name, directory in directories.items()}
 
     def compare(features, expected):
         return {name: summarize(model.run(["logits"], {"landmarks": features})[0], expected)
@@ -58,5 +61,6 @@ def run(root: Path) -> dict:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path("tools/data/experiments"))
+    parser.add_argument("--with-mixed", action="store_true")
     args = parser.parse_args()
-    print(json.dumps(run(args.root), indent=2))
+    print(json.dumps(run(args.root, args.with_mixed), indent=2))
