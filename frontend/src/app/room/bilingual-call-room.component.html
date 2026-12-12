@@ -208,6 +208,7 @@
           ></video>
           @if (!isLobbyCameraActive()) {
             <div class="sb-lobby-placeholder">
+              <span class="sb-room-framing-mark" aria-hidden="true"></span>
               <p class="sb-call-placeholder-title">Enquadre tronco, mãos e rosto</p>
               <p class="sb-call-placeholder-sub">
                 Esta prévia não usa microfone, não envia vídeo e não impede a entrada.
@@ -360,66 +361,52 @@
           <p class="sb-room-kicker">Na tela</p>
           <h2 class="sb-section-title">Vídeo e tradução</h2>
         </div>
-        <span class="sb-room-context-tag">{{
-          roomService.hasRemoteVideo() ? 'Vídeo remoto' : 'Vídeo não exibido'
-        }}</span>
+        <span class="sb-room-context-tag">Legenda abaixo da imagem</span>
       </div>
       <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
-        <div class="sb-video-stage">
-          @if (
-            lgpdPrivacyMode() ||
-            roomService.webrtcState() === 'idle' ||
-            roomService.webrtcState() === 'degraded-subtitles-only' ||
-            !roomService.hasRemoteVideo()
-          ) {
-            <div class="sb-call-placeholder">
-              <p class="sb-call-placeholder-title">
-                @if (lgpdPrivacyMode()) {
-                  Modo Privacidade LGPD: vídeo remoto bloqueado
-                } @else if (roomService.webrtcState() === 'degraded-subtitles-only') {
-                  Modo legendas, chat e Avatar de sinais ativo
-                } @else if (roomService.webrtcState() === 'negotiating') {
-                  Conectando o vídeo…
-                } @else if (roomService.webrtcState() === 'connected') {
-                  O vídeo da outra pessoa está desligado ou interrompido
-                } @else {
-                  Vídeo desligado. Você pode continuar pelo chat.
-                }
-              </p>
-              <p class="sb-call-placeholder-sub">
-                A área principal exibe o vídeo do outro participante; a legenda abaixo nunca cobre
-                as mãos.
-              </p>
-            </div>
-          }
-          <video
-            #remoteVideo
-            autoplay
-            controls
-            playsinline
-            class="sb-remote-video"
-            [hidden]="lgpdPrivacyMode() || !roomService.hasRemoteVideo()"
-            aria-label="Vídeo do outro participante"
-          ></video>
-          <video
-            #localVideo
-            autoplay
-            playsinline
-            muted
-            class="sb-local-video"
-            [hidden]="!isLocalVideoActive() || localVideoHidden()"
-            aria-label="Prévia da sua câmera"
-          ></video>
-          @if (isLocalVideoActive()) {
-            <button
-              type="button"
-              class="sb-outline-btn sb-local-preview-toggle"
-              [attr.aria-pressed]="localVideoHidden()"
-              (click)="localVideoHidden.set(!localVideoHidden())"
-            >
-              {{ localVideoHidden() ? 'Mostrar minha miniatura' : 'Ocultar minha miniatura' }}
-            </button>
-          }
+        <div class="sb-video-panel">
+          <div class="sb-pip-header">
+            <span class="sb-pip-badge">Outra pessoa</span>
+            <span class="sb-room-context-tag">{{
+              roomService.hasRemoteVideo() && !lgpdPrivacyMode() ? 'Vídeo ativo' : 'Sem vídeo'
+            }}</span>
+          </div>
+          <div class="sb-video-stage" data-testid="room-remote-stage">
+            @if (
+              lgpdPrivacyMode() ||
+              roomService.webrtcState() === 'idle' ||
+              roomService.webrtcState() === 'degraded-subtitles-only' ||
+              !roomService.hasRemoteVideo()
+            ) {
+              <div class="sb-call-placeholder">
+                <p class="sb-call-placeholder-title">
+                  @if (lgpdPrivacyMode()) {
+                    Modo Privacidade LGPD: vídeo remoto bloqueado
+                  } @else if (roomService.webrtcState() === 'degraded-subtitles-only') {
+                    Modo legendas, chat e Avatar de sinais ativo
+                  } @else if (roomService.webrtcState() === 'negotiating') {
+                    Conectando o vídeo…
+                  } @else if (roomService.webrtcState() === 'connected') {
+                    O vídeo da outra pessoa está desligado ou interrompido
+                  } @else {
+                    Vídeo desligado. Você pode continuar pelo chat.
+                  }
+                </p>
+                <p class="sb-call-placeholder-sub">
+                  Quando disponível, o vídeo aparece aqui, sem a legenda ou sua prévia por cima.
+                </p>
+              </div>
+            }
+            <video
+              #remoteVideo
+              autoplay
+              controls
+              playsinline
+              class="sb-remote-video"
+              [hidden]="lgpdPrivacyMode() || !roomService.hasRemoteVideo()"
+              aria-label="Vídeo do outro participante"
+            ></video>
+          </div>
         </div>
 
         <div
@@ -472,6 +459,36 @@
         <p class="sb-caption-value" role="status" aria-live="polite" aria-atomic="true">
           {{ captionSpeaker() }} · {{ captionOrigin() }}: {{ subtitleText() }}
         </p>
+      </div>
+
+      <div
+        class="sb-self-view"
+        [hidden]="!isLocalVideoActive()"
+        data-testid="room-self-view"
+        role="region"
+        aria-label="Sua prévia de câmera"
+      >
+        <video
+          #localVideo
+          autoplay
+          playsinline
+          muted
+          class="sb-local-video"
+          [hidden]="localVideoHidden()"
+          aria-label="Prévia da sua câmera"
+        ></video>
+        <div>
+          <p class="sb-pip-badge">Sua prévia</p>
+          <p class="sb-section-hint">Ocultar a prévia não desliga a câmera.</p>
+        </div>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="room-toggle-self-view-btn"
+          (click)="localVideoHidden.set(!localVideoHidden())"
+        >
+          {{ localVideoHidden() ? 'Mostrar minha prévia' : 'Ocultar minha prévia' }}
+        </button>
       </div>
 
       <div class="sb-call-shortcuts-chat">

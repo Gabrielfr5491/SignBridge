@@ -131,6 +131,41 @@ test('two browser sessions exchange text in the same room without starting video
   }
 });
 
+test('self-view stays below the call media and can be hidden by keyboard', async ({ page }) => {
+  const api = process.env['E2E_API_URL'];
+  test.skip(!api, 'Requires isolated SignBridge API');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(frontend + '/room?webgl=0&api=' + encodeURIComponent(api!));
+  await page.getByTestId('room-name-input').fill('Câmera teste');
+  await page.getByTestId('room-id-input').fill('self-view-' + Date.now());
+  await page.getByTestId('room-join-btn').click();
+  const camera = page.getByTestId('room-start-video-btn');
+  const selfView = page.getByTestId('room-self-view');
+  await expect(selfView).toBeHidden();
+  await camera.click();
+  await expect(camera).toHaveAttribute('aria-pressed', 'true');
+  const video = selfView.locator('video');
+  await expect(video).toBeVisible();
+  const [remote, captions, local] = await Promise.all(
+    ['room-remote-stage', 'room-subtitle', 'room-self-view'].map((id) =>
+      page.getByTestId(id).boundingBox(),
+    ),
+  );
+  expect(local!.y).toBeGreaterThan(remote!.y + remote!.height);
+  expect(local!.y).toBeGreaterThan(captions!.y + captions!.height);
+
+  const toggle = page.getByTestId('room-toggle-self-view-btn');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(video).toBeHidden();
+  await expect(camera).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveText('Mostrar minha prévia');
+  await page.keyboard.press('Enter');
+  await expect(video).toBeVisible();
+  await camera.click();
+  await expect(selfView).toBeHidden();
+});
+
 test('coverage and report distinguish installed models without sending a user draft', async ({
   page,
 }) => {
