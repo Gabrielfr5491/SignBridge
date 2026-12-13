@@ -61,6 +61,7 @@ export class SignHubService {
     const isCurrent = () => this.connection === conn && this.connectionVersion === version;
     conn.onreconnecting(() => {
       if (!isCurrent()) return;
+      this.latestCameraStatusSignal.set(null);
       this.statusSignal.set('reconnecting');
     });
 
@@ -74,7 +75,10 @@ export class SignHubService {
     });
 
     conn.on('CameraStatusUpdate', (status: CameraRecognitionStatusUpdate) => {
-      if (isCurrent()) this.latestCameraStatusSignal.set(status);
+      // The translator detects missing hands on these same frames, before the round trip.
+      if (isCurrent() && status.state !== 'HANDS_OUT_OF_FRAME') {
+        this.latestCameraStatusSignal.set(status);
+      }
     });
 
     conn.onclose((err) => {

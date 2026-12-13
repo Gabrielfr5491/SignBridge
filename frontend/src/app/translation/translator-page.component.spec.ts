@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { SignHubService } from '../transport/sign-hub.service';
+import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
+import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
+import {
+  HolisticCaptureSession,
+  HolisticCaptureStartOptions,
+} from '../vision/holistic-capture.service';
 import { TextToSignResponse } from './text-to-sign.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
 import { TranslatorPageComponent } from './translator-page.component';
@@ -258,6 +263,107 @@ describe('TranslatorPageComponent', () => {
     expect(signHubMock.sendHolisticFrame).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.framesReceivedByAvatar()).toBe(1);
     expect(fixture.componentInstance.hasLeftHand()).toBe(true);
+  });
+
+  it('clears framing feedback on either hand, including late hub events and a camera restart', async () => {
+    const connection = () => ({
+      on: jest.fn(),
+      onclose: jest.fn(),
+      onreconnecting: jest.fn(),
+      onreconnected: jest.fn(),
+      start: jest.fn().mockResolvedValue(undefined),
+      stop: jest.fn().mockResolvedValue(undefined),
+    });
+    const first = connection();
+    const second = connection();
+    jest
+      .spyOn(HubConnectionBuilder.prototype, 'build')
+      .mockReturnValueOnce(first as unknown as HubConnection)
+      .mockReturnValueOnce(second as unknown as HubConnection);
+    let capture!: HolisticCaptureStartOptions;
+    jest.spyOn(HolisticCaptureSession.prototype, 'start').mockImplementation(async function (
+      this: HolisticCaptureSession,
+      options,
+    ) {
+      capture = options;
+      this.isStreaming.set(true);
+      return true;
+    });
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    const el = fixture.nativeElement as HTMLElement;
+    const click = (id: string) => {
+      el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!.click();
+      fixture.detectChanges();
+    };
+    const start = jest.spyOn(fixture.componentInstance, 'startPipeline');
+    const startCamera = async () => {
+      click('start-btn');
+      await start.mock.results[start.mock.results.length - 1].value;
+      fixture.detectChanges();
+    };
+    const frame = (hand?: 'left' | 'right') => {
+      const points = Array<number>(63).fill(0.1);
+      capture.onFrame(
+        {
+          sessionId: capture.sessionId,
+          timestampMs: performance.now(),
+          sourceLanguage: 'LIBRAS-BR',
+          isMirrored: false,
+          poseWorldLandmarks: [],
+          faceBlendshapes: [],
+          leftHandWorldLandmarks: hand === 'left' ? points : [],
+          rightHandWorldLandmarks: hand === 'right' ? points : [],
+        },
+        performance.now(),
+      );
+      fixture.detectChanges();
+    };
+    const hubEvent = (hub: typeof first, state: CameraRecognitionStatusUpdate['state']) => {
+      const handler = hub.on.mock.calls.find(([name]) => name === 'CameraStatusUpdate')![1];
+      handler({ state, message: state, confidence: 0 });
+      fixture.detectChanges();
+    };
+    const instruction = () => el.querySelector('.sb-camera-instruction')?.textContent;
+    fixture.detectChanges();
+    click('mode-sign-to-text');
+    await startCamera();
+    for (const hand of ['right', 'left'] as const) {
+      frame();
+      frame();
+      expect(instruction()).not.toContain('Mãos fora do quadro');
+      frame();
+      hubEvent(first, 'HANDS_OUT_OF_FRAME');
+      expect(instruction()).toContain('Mãos fora do quadro');
+      frame(hand);
+      expect(instruction()).toContain('Câmera ativa');
+      hubEvent(first, 'HANDS_OUT_OF_FRAME');
+      expect(instruction()).toContain('Câmera ativa');
+    }
+    hubEvent(first, 'UNRECOGNIZED_SIGN');
+    hubEvent(first, 'HANDS_OUT_OF_FRAME');
+    expect(instruction()).toContain('Não reconhecemos esse sinal');
+    first.onreconnecting.mock.calls[0][0]();
+    first.onreconnected.mock.calls[0][0]();
+    fixture.detectChanges();
+    expect(instruction()).toContain('Câmera ativa');
+    frame();
+    frame();
+    click('stop-btn');
+    await startCamera();
+    frame();
+    hubEvent(first, 'UNRECOGNIZED_SIGN');
+    expect(instruction()).toContain('Câmera ativa');
+    hubEvent(second, 'PARTIAL_RESULT');
+    expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent).toContain(
+      'Resultado parcial',
+    );
+    expect(el.querySelector<HTMLTextAreaElement>('[data-testid="via1-draft-input"]')?.value).toBe(
+      '',
+    );
+    click('stop-btn');
   });
 
   it('handles 2D Libras video fallback, uncovered phrases, and ambiguity prompts', async () => {
