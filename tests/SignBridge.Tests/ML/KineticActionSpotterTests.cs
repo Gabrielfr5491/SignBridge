@@ -7,6 +7,49 @@ namespace SignBridge.Tests.ML;
 public sealed class KineticActionSpotterTests
 {
     [Fact]
+    public void FrozenImageWithHand_TrackerSettlingAtStartupAndAfterReset_ShouldNotEmit()
+    {
+        var spotter = new KineticActionSpotter();
+        float[] sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        // One still image can produce several progressively smaller wrist corrections in VIDEO mode.
+        float[] offsets = [0f, 0.018f, 0.030f, 0.039f, 0.046f, 0.051f, 0.055f];
+        for (int run = 0; run < 2; run++)
+        {
+            for (int f = 0; f < 100; f++)
+            {
+                float x = 0.2f + offsets[Math.Min(f, offsets.Length - 1)];
+                var frame = BuildSyntheticFrame("frozen", f * 33L, new(x, 0.12f, -0.15f));
+                spotter.TryProcessFrame(frame, sequence, out _).Should().BeFalse();
+            }
+            spotter.Reset();
+        }
+    }
+
+    [Theory]
+    [InlineData(0, 0.12f)]
+    [InlineData(8, 0.04f)]
+    public void ShortGestureWithHoldAndReturn_ShouldEmitExactlyOnce(int restFrames, float excursion)
+    {
+        var spotter = new KineticActionSpotter();
+        float[] sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        // A short reach with an internal hold and a return to the starting position at 30 fps.
+        float[] reach = [0f, 0.2f, 0.55f, 0.85f, 1f, 1f, 1f, 0.7f, 0.3f, 0f];
+        List<KineticSegmentMetadata> segments = [];
+        for (int f = 0; f < restFrames + reach.Length + 12; f++)
+        {
+            float z = reach[Math.Clamp(f - restFrames, 0, reach.Length - 1)] * excursion;
+            var frame = BuildSyntheticFrame("short", f * 33L, new(0.2f, 0.12f, -0.15f - z));
+            if (spotter.TryProcessFrame(frame, sequence, out var segment))
+            {
+                segments.Add(segment);
+            }
+        }
+        var gesture = segments.Should().ContainSingle().Subject;
+        gesture.StartTimestampMs.Should().Be(restFrames * 33L);
+        gesture.ActiveFrameCount.Should().Be(reach.Length + 1);
+    }
+
+    [Fact]
     public void TryProcessFrame_RestThenMotionThenRest_ShouldEmitWindowWithDirectionalVerb()
     {
         var spotter = new KineticActionSpotter(new KineticSpotterOptions(

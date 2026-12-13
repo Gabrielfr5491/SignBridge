@@ -14,6 +14,9 @@ public sealed class KineticActionSpotter
     private const float MinDeltaSeconds = 1e-3f;
     private const float MaxDeltaSeconds = 0.25f;
     private const int BlendshapeCount = 52;
+    // Before a quiet baseline exists, VIDEO tracking can settle over several frames of a still image.
+    // Measure peak wrist excursion in shoulder spans, including gestures that return to their origin.
+    private const float StartupWristExcursion = 0.25f;
 
     private readonly KineticSpotterOptions _options;
     private readonly float[] _windowBuffer;
@@ -23,6 +26,7 @@ public sealed class KineticActionSpotter
     private readonly DirectionalVerbAnalyzer _verbAnalyzer = new();
 
     private bool _hasPreviousFrame;
+    private bool _awaitingBaseline = true;
     private long _previousTimestampMs;
     private Vector3 _previousLeftWrist;
     private Vector3 _previousRightWrist;
@@ -89,6 +93,14 @@ public sealed class KineticActionSpotter
             {
                 BeginWindow(frame, leftWrist, rightWrist);
             }
+            else if (_awaitingBaseline && _hasPreviousFrame)
+            {
+                _quietFrameCount = speed <= _options.EndSpeedThreshold ? _quietFrameCount + 1 : 0;
+                if (_quietFrameCount >= _options.QuietFramesToComplete)
+                {
+                    _awaitingBaseline = false;
+                }
+            }
         }
         else
         {
@@ -125,6 +137,7 @@ public sealed class KineticActionSpotter
     public void Reset()
     {
         _hasPreviousFrame = false;
+        _awaitingBaseline = true;
         _isActive = false;
         _activeFrameCount = 0;
         _quietFrameCount = 0;
@@ -153,6 +166,13 @@ public sealed class KineticActionSpotter
 
     private void AppendCurrentFrame(Vector3 leftWrist, Vector3 rightWrist, IReadOnlyList<float> blendshapes)
     {
+        if (_awaitingBaseline
+            && (Vector3.DistanceSquared(leftWrist, _activeStartLeftWrist) >= StartupWristExcursion * StartupWristExcursion
+                || Vector3.DistanceSquared(rightWrist, _activeStartRightWrist) >= StartupWristExcursion * StartupWristExcursion))
+        {
+            _awaitingBaseline = false;
+        }
+
         if (_activeFrameCount < _options.MaxWindowFrames)
         {
             _currentFrame.AsSpan().CopyTo(
@@ -175,7 +195,13 @@ public sealed class KineticActionSpotter
         int trimmedQuiet = _quietFrameCount > 1 ? _quietFrameCount - 1 : 0;
         int validFrames = Math.Max(0, _activeFrameCount - trimmedQuiet);
 
-        if (validFrames < _options.MinActiveFrames)
+        bool unconfirmedStartup = _awaitingBaseline;
+        if (_quietFrameCount >= _options.QuietFramesToComplete)
+        {
+            _awaitingBaseline = false;
+        }
+
+        if (unconfirmedStartup || validFrames < _options.MinActiveFrames)
         {
             ClearActiveWindow();
             return false;
