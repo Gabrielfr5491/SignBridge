@@ -12,6 +12,8 @@ import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { ShellStatusService } from './config/shell-status.service';
 import { SIGNBRIDGE_FETCH_FN } from './translation/text-to-sign.service';
 
+type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento';
+
 @Component({
   selector: 'sb-root',
   standalone: true,
@@ -26,9 +28,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
   readonly title = signal('SignBridge 3D');
-  readonly activeRoute = signal<'landing' | 'translator' | 'training' | 'room'>(
-    this.detectActiveRoute(),
-  );
+  readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly supportNotice = signal('');
   readonly supportSummary = signal('');
@@ -187,7 +187,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  private detectActiveRoute(): 'landing' | 'translator' | 'training' | 'room' {
+  private detectActiveRoute(): ShellRoute {
     if (this.router?.url) {
       return this.classifyUrl(this.router.url);
     }
@@ -197,7 +197,8 @@ export class AppComponent implements OnInit, OnDestroy {
       : 'landing';
   }
 
-  private classifyUrl(url: string): 'landing' | 'translator' | 'training' | 'room' {
+  private classifyUrl(url: string): ShellRoute {
+    if (url.startsWith('/atendimento') || url.startsWith('/demonstracao')) return 'atendimento';
     if (url.startsWith('/training')) {
       return 'training';
     }

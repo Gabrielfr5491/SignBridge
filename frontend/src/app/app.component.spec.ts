@@ -13,6 +13,9 @@ describe('AppComponent', () => {
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.sb-header')).toBeNull();
+    fixture.componentInstance.activeRoute.set('translator');
+    fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
     expect(fixture.componentInstance.title()).toBe('SignBridge 3D');
@@ -47,6 +50,7 @@ describe('AppComponent', () => {
 
     const shellStatus = TestBed.inject(ShellStatusService);
     const fixture = TestBed.createComponent(AppComponent);
+    fixture.componentInstance.activeRoute.set('translator');
     fixture.detectChanges();
 
     shellStatus.avatarStageState.set('playing');

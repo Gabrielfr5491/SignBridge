@@ -8,7 +8,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { BrandComponent, IconComponent } from '../atendimento/shared';
+import { Router, RouterLink } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import {
@@ -20,6 +21,7 @@ import {
 @Component({
   selector: 'sb-landing-page',
   standalone: true,
+  imports: [BrandComponent, IconComponent, RouterLink],
   templateUrl: './landing-page.component.html',
   styleUrl: './landing-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +62,7 @@ export class LandingPageComponent {
   readonly demoLesson = computed(
     () => findTutorLesson(this.activeDemo().featuredTutorConceptId) ?? TUTOR_REVIEWED_LESSONS[0],
   );
+  readonly health = this.shellStatus.apiHealth;
   readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
 
   private restoreDemoPhrase(): string {

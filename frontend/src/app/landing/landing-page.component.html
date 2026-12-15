@@ -1,36 +1,221 @@
-<main id="main-content" class="sb-home" tabindex="-1">
-  <div class="sb-home-inner">
+<header>
+  <div class="wrap bar">
+    <sb-brand />
+    <nav aria-label="Navegação principal">
+      <a routerLink="/" fragment="como-funciona" queryParamsHandling="preserve">Como funciona</a>
+      <a routerLink="/" fragment="onde-usar" queryParamsHandling="preserve">Onde usar</a>
+      <button
+        type="button"
+        class="translator"
+        data-testid="landing-cta-translator"
+        (click)="openRoute('/translator', { mode: 'sign-to-text' })"
+      >
+        Tradutor atual
+      </button>
+    </nav>
+    <a routerLink="/demonstracao" class="btn top">Ver demonstração</a>
+  </div>
+</header>
+
+<main id="main-content" tabindex="-1">
+  <section class="hero">
+    <div class="wrap opening">
+      <div class="copy">
+        <p class="eyebrow">Para empresas e instituições</p>
+        <h1>Ofereça atendimento em&nbsp;Libras.</h1>
+        <p>Atendimento no balcão sem cadastro para a pessoa surda.</p>
+        <a routerLink="/demonstracao" class="btn start"
+          >Experimentar atendimento <sb-icon name="arrow"
+        /></a>
+      </div>
+      <div class="frame">
+        <img
+          src="/recepcao.jpg"
+          width="1200"
+          height="800"
+          fetchpriority="high"
+          alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
+        />
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap places" id="onde-usar">
+    <h2>Um lugar para começar</h2>
+    <div class="grid">
+      <article>
+        <sb-icon name="desk" />
+        <h3>Recepção</h3>
+        <p>Localizar um setor ou balcão de atendimento.</p>
+      </article>
+      <article>
+        <sb-icon name="store" />
+        <h3>Loja e farmácia</h3>
+        <p>Consultar a disponibilidade de um produto.</p>
+      </article>
+      <article>
+        <sb-icon name="campus" />
+        <h3>Faculdade</h3>
+        <p>Descobrir onde retirar um documento.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="wrap steps" id="como-funciona">
+    <h2>Da pergunta à resposta</h2>
+    <ol class="grid">
+      <li>
+        <h3>Entre pelo balcão</h3>
+        <p>Leia o QR Code ou use o tablet da unidade. Digite o código que a equipe informar.</p>
+      </li>
+      <li>
+        <h3>Revise a pergunta</h3>
+        <p>Escolha uma opção. A equipe só recebe a mensagem depois que você confirmar.</p>
+      </li>
+      <li>
+        <h3>Confira a resposta</h3>
+        <p>Veja a orientação da equipe. Você pode perguntar de novo ou encerrar a conversa.</p>
+      </li>
+    </ol>
+    <p class="note">
+      <sb-icon name="chat" /> A demonstração usa uma recepção fictícia e mensagens em texto. Os
+      vídeos em Libras ainda precisam de validação.
+    </p>
+  </section>
+
+  <section class="wrap sb-home">
     <div class="sb-product-row">
-      <section class="sb-intro" aria-labelledby="home-title">
-        <h1 id="home-title">Sinalize em Libras. <span>Revise em português.</span></h1>
+      <div>
+        <h2>Conheça o Tradutor</h2>
         <p>
-          Receba sugestões de texto pela câmera e confira a mensagem antes de mostrar ou ler em voz
-          alta.
+          Experimente revisar uma frase ou veja um exemplo do Tradutor. Esta atividade é individual
+          e fica fora do atendimento da unidade.
         </p>
-        <button
-          type="button"
-          class="sb-home-cta"
-          data-testid="landing-cta-translator"
-          (click)="openRoute('/translator', { mode: 'sign-to-text' })"
-        >
-          Abrir tradutor
-          <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" width="19" height="19">
-            <path
-              d="M3 10h13m-5-5 5 5-5 5"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          </svg>
-        </button>
+        <p data-testid="api-health-pill">
+          Serviço:
+          {{
+            health() === 'ready' ? 'Online' : health() === 'checking' ? 'Verificando...' : 'Offline'
+          }}
+        </p>
         @if (isApiOffline()) {
           <p class="sb-home-status" data-testid="landing-offline-badge">
             O serviço está offline. Ainda dá para digitar e ver os exemplos.
           </p>
         }
-      </section>
-
+        <details
+          #examplePanel
+          (toggle)="onExampleToggle(examplePanel.open)"
+          class="sb-example"
+          data-testid="landing-demo-journey"
+        >
+          <summary data-testid="landing-example-summary">
+            <svg
+              class="sb-example-play"
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+            >
+              <circle cx="10" cy="10" r="8" />
+              <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
+            </svg>
+            <span>Ver vídeo de exemplo em Libras</span>
+            <svg
+              class="sb-example-chevron"
+              aria-hidden="true"
+              viewBox="0 0 20 20"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="m5 8 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </summary>
+          <div class="sb-example-body" data-testid="landing-step-video">
+            <label for="example-phrase">Frase do exemplo</label>
+            <select
+              id="example-phrase"
+              [value]="selectedPhrase()"
+              (change)="selectDemoPhrase(phraseSelect.value)"
+              #phraseSelect
+              data-testid="landing-phrase-select"
+            >
+              @for (phrase of demoPhrases; track phrase) {
+                <option [value]="phrase">{{ phrase }}</option>
+              }
+            </select>
+            <p>Vídeo ilustrativo. Nenhuma câmera é ativada.</p>
+            @if (!isVideoPlayingVisible()) {
+              <button
+                type="button"
+                class="sb-example-action"
+                data-testid="landing-play-video-btn"
+                (click)="playDemoVideo()"
+              >
+                Reproduzir exemplo
+              </button>
+            }
+            @if (isVideoPlayingVisible()) {
+              <div class="sb-landing-video-wrap">
+                <video
+                  #landingDemoVideo
+                  playsinline
+                  controls
+                  tabindex="0"
+                  preload="metadata"
+                  class="sb-landing-video"
+                  data-testid="landing-demo-video"
+                  [poster]="activeDemo().posterUrl"
+                  [src]="activeDemo().videoUrl"
+                  (error)="onDemoVideoError()"
+                  [attr.aria-label]="'Vídeo ilustrado em Libras: ' + activeDemo().phrase"
+                >
+                  <track
+                    kind="captions"
+                    srclang="pt-BR"
+                    label="Português"
+                    [src]="activeDemo().vttUrl"
+                    default
+                  />
+                </video>
+                @if (hasDemoVideoError()) {
+                  <p role="alert" data-testid="landing-video-error">
+                    Não foi possível carregar o vídeo. Tente novamente ou escolha outra frase.
+                  </p>
+                  <div>
+                    <button
+                      type="button"
+                      class="sb-outline-btn"
+                      data-testid="landing-video-retry-btn"
+                      (click)="playDemoVideo()"
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                }
+              </div>
+            }
+            <button
+              type="button"
+              class="sb-tutor-link"
+              data-testid="landing-select-sign-btn"
+              (click)="
+                openRoute('/training', {
+                  tab: 'tutor',
+                  concept: activeDemo().featuredTutorConceptId,
+                })
+              "
+            >
+              Praticar {{ demoLesson().title }} no Tutor
+            </button>
+          </div>
+        </details>
+      </div>
       <section
         class="sb-message-example"
         aria-labelledby="home-example-title"
@@ -61,116 +246,16 @@
         </form>
       </section>
     </div>
-
-    <details
-      #examplePanel
-      (toggle)="onExampleToggle(examplePanel.open)"
-      class="sb-example"
-      data-testid="landing-demo-journey"
-    >
-      <summary data-testid="landing-example-summary">
-        <svg
-          class="sb-example-play"
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          width="20"
-          height="20"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.4"
-        >
-          <circle cx="10" cy="10" r="8" />
-          <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
-        </svg>
-        <span>Ver vídeo de exemplo em Libras</span>
-        <svg
-          class="sb-example-chevron"
-          aria-hidden="true"
-          viewBox="0 0 20 20"
-          width="18"
-          height="18"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-        >
-          <path d="m5 8 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </summary>
-      <div class="sb-example-body" data-testid="landing-step-video">
-        <label for="example-phrase">Frase do exemplo</label>
-        <select
-          id="example-phrase"
-          [value]="selectedPhrase()"
-          (change)="selectDemoPhrase(phraseSelect.value)"
-          #phraseSelect
-          data-testid="landing-phrase-select"
-        >
-          @for (phrase of demoPhrases; track phrase) {
-            <option [value]="phrase">{{ phrase }}</option>
-          }
-        </select>
-        <p>Vídeo ilustrativo. Nenhuma câmera é ativada.</p>
-        @if (!isVideoPlayingVisible()) {
-          <button
-            type="button"
-            class="sb-example-action"
-            data-testid="landing-play-video-btn"
-            (click)="playDemoVideo()"
-          >
-            Reproduzir exemplo
-          </button>
-        }
-        @if (isVideoPlayingVisible()) {
-          <div class="sb-landing-video-wrap">
-            <video
-              #landingDemoVideo
-              playsinline
-              controls
-              tabindex="0"
-              preload="metadata"
-              class="sb-landing-video"
-              data-testid="landing-demo-video"
-              [poster]="activeDemo().posterUrl"
-              [src]="activeDemo().videoUrl"
-              (error)="onDemoVideoError()"
-              [attr.aria-label]="'Vídeo ilustrado em Libras: ' + activeDemo().phrase"
-            >
-              <track
-                kind="captions"
-                srclang="pt-BR"
-                label="Português"
-                [src]="activeDemo().vttUrl"
-                default
-              />
-            </video>
-            @if (hasDemoVideoError()) {
-              <p role="alert" data-testid="landing-video-error">
-                Não foi possível carregar o vídeo. Tente novamente ou escolha outra frase.
-              </p>
-              <div>
-                <button
-                  type="button"
-                  class="sb-outline-btn"
-                  data-testid="landing-video-retry-btn"
-                  (click)="playDemoVideo()"
-                >
-                  Tentar novamente
-                </button>
-              </div>
-            }
-          </div>
-        }
-        <button
-          type="button"
-          class="sb-tutor-link"
-          data-testid="landing-select-sign-btn"
-          (click)="
-            openRoute('/training', { tab: 'tutor', concept: activeDemo().featuredTutorConceptId })
-          "
-        >
-          Praticar {{ demoLesson().title }} no Tutor
-        </button>
-      </div>
-    </details>
-  </div>
+  </section>
 </main>
+<footer>
+  <nav class="wrap" aria-label="Outros acessos">
+    <a routerLink="/" aria-current="page" data-testid="nav-landing-link">Início</a>
+    <a routerLink="/translator" data-testid="nav-translator-link">Tradutor</a>
+    <a routerLink="/training" [queryParams]="{ tab: 'tutor' }" data-testid="nav-training-link"
+      >Tutor</a
+    >
+    <a routerLink="/room" data-testid="nav-room-link">Sala Beta</a>
+    <a routerLink="/atendimento/recepcao">Entrada da unidade <sb-icon name="arrow" /></a>
+  </nav>
+</footer>
