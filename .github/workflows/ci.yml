@@ -88,6 +88,8 @@ jobs:
         run: dotnet build src/SignBridge.Api/SignBridge.Api.csproj -c Release --nologo
       - name: Start API and static frontend servers & run E2E suite
         run: |
+          export Atendimento__Ativo=true
+          export Atendimento__Chave="$(openssl rand -hex 32)"
           dotnet run --project src/SignBridge.Api/SignBridge.Api.csproj -c Release --no-build --no-launch-profile -- --urls http://127.0.0.1:5050 &
           API_PID=$!
           node frontend/e2e/serve-dist.mjs &
