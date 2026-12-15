@@ -52,3 +52,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 .playwright-mcp/
+
+# Private pilot configuration and aggregate statistics
+**/App_Data/

@@ -8,9 +8,32 @@ public record Turn(Guid Operation, string Role, string Item, string Version);
 public record View(string Status, string? Code, bool Connected, DateTimeOffset Until, Turn[] Turns);
 public record Ticket(string Token, View State);
 
-// One fictional unit, one counter. No draft, media or free text in the protocol.
-public sealed class Sessions(TimeProvider clock, string operatorKey)
+// Each counter owns exactly one temporary room. Secrets never enter the persisted directory.
+public sealed class Sessions(TimeProvider clock, string operatorKey, bool expanded = false,
+    Func<string, bool>? authorize = null, Action<Outcome>? record = null)
 {
+    private DateTimeOffset? started;
+    private int reconnects;
+    private int errors;
+
+    private void Finish(bool expired, bool resolved = false)
+    {
+        room = null;
+        if (started is { } time)
+        {
+            started = null;
+            record?.Invoke(new Outcome(resolved, expired, (long)(Now - time).TotalSeconds, reconnects, errors));
+        }
+    }
+
+    public void Suspend()
+    {
+        lock (gate)
+        {
+            Finish(false);
+        }
+    }
+
     private sealed class Seat(string connection)
     {
         public readonly string Token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -44,7 +67,7 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
         var cutoff = Now.AddSeconds(-45);
         if (Now >= r.Until || r.Staff.Disconnected <= cutoff || r.Visitor?.Disconnected <= cutoff)
         {
-            room = null;
+            Finish(true);
         }
     }
 
@@ -82,7 +105,7 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
     {
         lock (gate)
         {
-            if (!Matches(operatorKey, key))
+            if (string.IsNullOrEmpty(key) || !(authorize?.Invoke(key) ?? Matches(operatorKey, key)))
             {
                 throw Invalid();
             }
@@ -109,6 +132,8 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
                 throw Invalid();
             }
 
+            started = Now;
+            errors = reconnects = 0;
             r.Code = null;
             r.Visitor = new Seat(connection);
             r.Until = Now.AddMinutes(15);
@@ -126,6 +151,11 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
             if (other?.Connection == connection)
             {
                 throw Invalid();
+            }
+
+            if (seat.Connection != connection)
+            {
+                reconnects++;
             }
 
             seat.Connection = connection;
@@ -151,8 +181,7 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
             var r = Current();
             var visitor = Bound(r, token, connection) == r.Visitor;
             var turn = new Turn(operation, visitor ? "visitor" : "staff", item, version);
-            if (operation == Guid.Empty || version != "recepcao-1" ||
-                item != (visitor ? "retirar-documento" : "balcao-2"))
+            if (operation == Guid.Empty || version != Catalog.Version)
             {
                 throw Invalid();
             }
@@ -164,8 +193,10 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
             }
 
             if (r.Staff.Connection == null || r.Visitor?.Connection == null ||
-                expected != r.Turns.Count || visitor != (expected % 2 == 0) || expected >= 100)
+                expected != r.Turns.Count || visitor != (expected % 2 == 0) || expected >= 100 ||
+                !Catalog.Accepts(item, r.Turns, expanded))
             {
+                errors++;
                 throw new HubException("Turno indisponível.");
             }
 
@@ -199,7 +230,22 @@ public sealed class Sessions(TimeProvider clock, string operatorKey)
         lock (gate)
         {
             Authenticate(Current(), token);
-            room = null;
+            Finish(false);
+        }
+    }
+
+    public void Resolve(string token, string connection)
+    {
+        lock (gate)
+        {
+            Room current = Current();
+            if (Bound(current, token, connection) != current.Visitor ||
+                current.Turns.Count == 0 || current.Turns.Count % 2 != 0)
+            {
+                throw Invalid();
+            }
+
+            Finish(false, true);
         }
     }
 
