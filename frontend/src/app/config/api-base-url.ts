@@ -19,6 +19,12 @@ export function resolveSignBridgeApiBaseUrl(defaultUrl = 'http://127.0.0.1:5050'
     return queryOverride.trim().replace(/\/+$/, '');
   }
 
+  return resolveConfiguredApiBaseUrl(defaultUrl);
+}
+
+// Never send operator credentials to the development override in a shared URL.
+export function resolveConfiguredApiBaseUrl(defaultUrl = 'http://127.0.0.1:5050'): string {
+  if (typeof window === 'undefined') return defaultUrl;
   const runtimeConfigured = window.__SIGNBRIDGE_CONFIG__?.apiBaseUrl;
   if (typeof runtimeConfigured === 'string') {
     const trimmed = runtimeConfigured.trim();

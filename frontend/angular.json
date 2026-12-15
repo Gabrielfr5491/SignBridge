@@ -37,7 +37,8 @@
                 "output": "assets/mediapipe/wasm"
               }
             ],
-            "styles": ["src/styles.scss"],
+            "allowedCommonJsDependencies": ["qrcode", "dijkstrajs"],
+            "styles": ["@fontsource-variable/manrope/index.css", "src/styles.scss"],
             "scripts": []
           },
           "configurations": {

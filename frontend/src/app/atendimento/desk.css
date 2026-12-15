@@ -1,0 +1,67 @@
+header,
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+header {
+  justify-content: space-between;
+}
+label {
+  display: block;
+  font-weight: 700;
+}
+input {
+  border: 1px solid #52658a;
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+  margin: 10px 0 22px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+}
+.url {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+}
+.code {
+  font-size: clamp(1.3rem, 6vw, 2.4rem);
+  letter-spacing: 0.12em;
+  font-weight: 800;
+}
+img {
+  max-width: 100%;
+  height: auto;
+}
+article,
+.review {
+  background: var(--soft);
+  padding: 16px;
+  border-radius: 16px;
+  margin: 16px 0;
+}
+.mine {
+  background: var(--mint);
+  margin-left: 8%;
+}
+article p {
+  margin: 6px 0;
+}
+.review h3 {
+  margin: 0;
+}
+.choice {
+  display: flex;
+  margin-bottom: 12px;
+  text-align: left;
+  border-radius: 14px;
+  background: var(--blue);
+}
+[role='status']:not(:empty),
+.alert {
+  font-weight: 700;
+  margin-top: 20px;
+}

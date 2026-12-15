@@ -1,0 +1,113 @@
+<main id="main-content" class="shell" tabindex="-1">
+  <header>
+    <sb-brand />
+    @if (state()) {
+      <button class="secondary" (click)="end()"><sb-icon name="exit" /> Encerrar</button>
+    }
+  </header>
+  <p class="label">Recepção fictícia · {{ staff ? 'Equipe' : 'Visitante' }}</p>
+  <h1>{{ staff ? 'Balcão de atendimento' : 'Atendimento em Libras' }}</h1>
+  <p>Simulação em texto, sem câmera ou vídeos em Libras.</p>
+  <div role="status">{{ notice() }}</div>
+  @if (state(); as session) {
+    @if (offline()) {
+      <p class="alert" role="alert">Sem conexão. Novos envios pausados. Tentando reconectar…</p>
+    }
+    @if (session.status === 'open') {
+      <section>
+        <h2>Convide o visitante</h2>
+        <p>
+          Na outra tela,
+          @if (qr()) {
+            leia o QR Code ou
+          }
+          acesse o endereço e digite o código abaixo.
+        </p>
+        @if (qr()) {
+          <img [src]="qr()" width="200" height="200" alt="QR Code da entrada da unidade" />
+        }
+        <a class="url" [href]="url" target="_blank" rel="noopener">{{ url }}</a>
+        <span class="code" data-testid="code">{{ session.code }}</span>
+        <p>Uso único · válido por 5 minutos</p>
+      </section>
+    } @else {
+      <section>
+        <h2><sb-icon name="chat" /> Conversa</h2>
+        <div role="log" aria-label="Mensagens confirmadas">
+          @for (turn of session.turns; track turn.operation) {
+            <article [class.mine]="staff === (turn.role === 'staff')">
+              <strong>{{ turn.role === 'staff' ? 'Atendente' : 'Visitante' }}</strong>
+              <p>{{ messages[turn.item] }}</p>
+              <small>Mensagem confirmada</small>
+            </article>
+          }
+        </div>
+        @if (!session.connected) {
+          <p role="status">Aguardando reconexão da outra tela.</p>
+        } @else if (session.turns.length >= 100) {
+          <p>Limite de mensagens atingido. Encerre o atendimento.</p>
+        } @else if (session.turns.length % 2 === (staff ? 1 : 0)) {
+          @if (reviewing()) {
+            <div class="review">
+              <h3><sb-icon name="review" /> Revisar mensagem</h3>
+              <p>{{ messages[item] }}</p>
+              <strong>Ainda não enviada</strong>
+            </div>
+            <div class="actions">
+              <button [disabled]="offline() || busy()" (click)="confirm()">
+                <sb-icon name="check" /> Confirmar e enviar
+              </button>
+              <button class="secondary" [disabled]="busy()" (click)="discard()">Descartar</button>
+            </div>
+          } @else {
+            <h3>
+              {{
+                staff
+                  ? 'Escolha uma resposta'
+                  : session.turns.length
+                    ? 'Pergunte novamente'
+                    : 'Escolha uma pergunta'
+              }}
+            </h3>
+            <button class="choice" (click)="outside.set(false); reviewing.set(true)">
+              <sb-icon [name]="staff ? 'reply' : 'review'" />{{ messages[item] }}
+            </button>
+            @if (!staff) {
+              <button class="secondary" (click)="outside.set(true)">Outro assunto</button>
+              @if (outside()) {
+                <p role="status">Este assunto não está disponível neste modo.</p>
+              }
+            }
+          }
+        } @else {
+          <p role="status">
+            {{
+              staff ? 'Aguardando a pergunta do visitante.' : 'Aguardando a resposta do atendente.'
+            }}
+          </p>
+        }
+      </section>
+    }
+  } @else {
+    <section>
+      <h2>{{ staff ? 'Acesso da equipe' : 'Iniciar atendimento em Libras' }}</h2>
+      <form (submit)="enter($event, credential)" autocomplete="off">
+        <label for="credential">{{
+          staff ? 'Chave da equipe' : 'Código informado pelo atendente'
+        }}</label>
+        <input
+          #credential
+          id="credential"
+          required
+          [type]="staff ? 'password' : 'text'"
+          [attr.maxlength]="staff ? 128 : 8"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button [disabled]="busy()">
+          {{ staff ? 'Abrir balcão' : 'Entrar' }}<sb-icon name="arrow" />
+        </button>
+      </form>
+    </section>
+  }
+</main>

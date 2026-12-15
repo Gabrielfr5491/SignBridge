@@ -1,4 +1,5 @@
 import { CanMatchFn, Routes } from '@angular/router';
+import { pilotRoutes } from './atendimento/routes';
 
 export const hasTranslatorDeepLinkQuery: CanMatchFn = () => {
   if (typeof window === 'undefined') {
@@ -37,6 +38,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./room/bilingual-call-room.component').then((m) => m.BilingualCallRoomComponent),
   },
+  ...pilotRoutes,
   {
     path: '**',
     redirectTo: '',

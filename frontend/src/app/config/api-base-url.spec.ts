@@ -1,4 +1,4 @@
-import { resolveSignBridgeApiBaseUrl } from './api-base-url';
+import { resolveConfiguredApiBaseUrl, resolveSignBridgeApiBaseUrl } from './api-base-url';
 
 describe('resolveSignBridgeApiBaseUrl', () => {
   afterEach(() => {
@@ -18,6 +18,12 @@ describe('resolveSignBridgeApiBaseUrl', () => {
   it('uses window.location.origin when runtime apiBaseUrl is empty string (same-origin reverse proxy)', () => {
     window.__SIGNBRIDGE_CONFIG__ = { apiBaseUrl: '' };
     expect(resolveSignBridgeApiBaseUrl()).toBe(window.location.origin);
+  });
+
+  it('keeps pilot credentials on the configured API despite a URL override', () => {
+    window.__SIGNBRIDGE_CONFIG__ = { apiBaseUrl: 'https://unit.example/' };
+    window.history.replaceState({}, '', '/atendimento/equipe?api=https://other.example');
+    expect(resolveConfiguredApiBaseUrl()).toBe('https://unit.example');
   });
 
   it('prioritizes ?api= query parameter over runtime config', () => {
