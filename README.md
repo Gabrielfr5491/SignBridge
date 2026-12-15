@@ -2,7 +2,7 @@
 
 Plataforma web em tempo real de tradução bidirecional entre **LIBRAS (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`), ASL (`ASL-US`), Português (`PT-BR`) e Inglês (`EN-US`)**, construída em **Clean Architecture** (`.NET 10` + `Angular 19`), **Pivô Semântico** (`ConceptId` universal), visão computacional no navegador (`MediaPipe Tasks Vision`), avatar 3D (`Three.js` + `SharpGLTF`) e conformidade biométrica **LGPD**.
 
-> **Atendimento para empresas** · A home em `/` apresenta a demonstração. O piloto de duas telas é opcional e vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md). O Tradutor segue disponível em `/translator`, inclusive pelos links antigos com parâmetros.
+> **Atendimento para empresas** · A home em `/` apresenta a demonstração. A recepção fictícia inclui duas telas, QR Code, câmera opcional simulada e gestão de unidades. O piloto vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md). O Tradutor segue disponível em `/translator`, inclusive pelos links antigos com parâmetros.
 
 > Consulte o histórico completo das etapas em [`docs/PROGRESSO.md`](docs/PROGRESSO.md), as evidências medidas em [`docs/QUALIDADE.md`](docs/QUALIDADE.md), o texto acadêmico em [`docs/TCC.md`](docs/TCC.md) e o material de defesa em [`docs/banca/slides.html`](docs/banca/slides.html).
 

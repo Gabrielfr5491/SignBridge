@@ -1,59 +1,68 @@
 # Atendimento experimental para empresas
 
-A home em `/` apresenta exemplos de uso, o passo a passo e os exemplos individuais do Tradutor. A demonstração em `/demonstracao` explica como usar duas telas. A entrada da unidade é independente da home. O piloto vem desativado.
+A [home](/) apresenta a proposta. O visitante acessa diretamente a entrada da unidade, sem cadastro. O modo vem desativado. A demonstração oferece uma recepção fictícia em texto. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
 
-O cenário usa texto e um catálogo fechado em uma recepção fictícia. Não há reconhecimento, câmera, chamada, intérprete ou vídeo de Libras no atendimento. A foto da home ilustra a situação. Os exemplos de vídeo do Tradutor continuam separados. Não use dados pessoais, decisões clínicas ou solicitações reais.
+Use apenas perguntas administrativas simples. Mantenha os canais acessíveis da instituição. Exclua urgência, triagem, diagnóstico, dosagem, consentimento clínico e decisões que afetem direitos. Não digite dados pessoais. O produto não fornece intérprete, chamada de vídeo, respostas livres ou integração com sistemas oficiais.
 
 ## Rodar em duas janelas
 
-Use .NET 10, Node.js 24 e npm. Na raiz do repositório, em Bash, execute os comandos abaixo. A chave gerada vale apenas para sua instância de teste.
+Com .NET 10, Node.js 24 e npm, execute na raiz do projeto em Bash. Guarde as chaves fora do código. A chave inicial abre somente o balcão fictício. A segunda administra todas as organizações. Omita a variável de administração para desativar a gestão.
 
 ```bash
 export Atendimento__Ativo=true
 export Atendimento__Chave="$(openssl rand -hex 32)"
-printf 'Chave da equipe: %s\n' "$Atendimento__Chave"
+export Atendimento__Admin="$(openssl rand -hex 32)"
+export Atendimento__Camera=true
+printf 'Equipe %s\nGestão %s\n' "$Atendimento__Chave" "$Atendimento__Admin"
 dotnet run --project src/SignBridge.Api -c Release --no-launch-profile -- --urls http://127.0.0.1:5050
 ```
 
-Em outro terminal, na raiz, execute o frontend.
+Em outro terminal, na raiz, baixe os recursos do MediaPipe e compile a interface.
 
 ```bash
+bash scripts/download-assets.sh
 cd frontend
 npm ci
 npm run build
 node e2e/serve-dist.mjs
 ```
 
-1. Abra a [área do atendente](http://127.0.0.1:4200/atendimento/equipe). Informe a chave e selecione **Abrir balcão**.
-2. Em outra janela, abra a [entrada da recepção](http://127.0.0.1:4200/atendimento/recepcao). Digite o código de oito caracteres da equipe. O QR Code também leva a essa entrada, sem incluir código, histórico ou chave.
-3. Selecione **Outro assunto**. Confira que a equipe não recebeu uma pergunta. Escolha **Onde retiro meu documento?**, descarte e confira novamente. Selecione a pergunta e confirme o envio.
-4. A equipe escolhe **Retirada no balcão 2**, revisa e confirma. Repita a troca para completar o segundo turno.
-5. Encerre em uma tela, confira a limpeza das duas e tente usar o código antigo. Desligue a API e reinicie sem a chave ou com `Atendimento__Ativo=false` para suspender o piloto.
+1. Acesse a [demonstração](http://127.0.0.1:4200/demonstracao) e abra a [área do atendente](http://127.0.0.1:4200/atendimento/equipe). Informe a chave da equipe e selecione **Abrir balcão**.
+2. Em outra janela, abra a [entrada da unidade](http://127.0.0.1:4200/atendimento/recepcao). Digite o código de oito caracteres da equipe. O QR aponta para a entrada sem código ou credenciais.
+3. Selecione **Outro assunto** e verifique que nada chegou ao atendente. Selecione e descarte uma pergunta. Busque por “documento”, escolha **Onde retiro meu documento?**, revise e confirme.
+4. A equipe escolhe **Retirada no balcão 2**, revisa e confirma. Peça para repetir a orientação ou pergunte o horário. Confirme a segunda resposta.
+5. O visitante pode informar que entendeu e encerrar. **Encerrar** também funciona sem rede. Verifique a limpeza nas duas telas e rejeição do código antigo.
+6. Repita com permissão de câmera negada. Em outro teste autorizado, ligue a câmera, simule uma dúvida e uma sugestão incorreta, descarte e continue pelas opções. Confira o indicador de câmera após encerrar.
 
-## Dois aparelhos físicos
+Para dois aparelhos físicos, use HTTPS acessível a ambos. O endereço 127.0.0.1 só funciona no próprio computador. Configure o proxy para `/api`, `/health` e `/hubs` com WebSocket, `apiBaseUrl: ''` no Angular e a origem exata da interface sem barra final em `SIGNBRIDGE_ALLOWED_ORIGINS`. Abra o balcão pelo mesmo endereço público da unidade. Disponibilize um tablet compartilhado como alternativa ao celular pessoal.
 
-O endereço 127.0.0.1 só funciona no próprio computador. Em uma rede de teste, use uma origem HTTPS acessível aos dois aparelhos e o proxy do projeto para `/api`, `/health` e `/hubs` com suporte a WebSocket. Use `apiBaseUrl: ''` na configuração de execução do Angular e inclua a origem exata da interface, sem barra final, em `SIGNBRIDGE_ALLOWED_ORIGINS` na API. Abra a tela da equipe pelo mesmo endereço que o visitante usará. O piloto ignora a opção de desenvolvimento `?api=` ao enviar credenciais.
+## Administração e suspensão
 
-## Sessões e privacidade
+Em [Administrar unidades](http://127.0.0.1:4200/atendimento/admin), a gestão global cria uma organização e emite ou substitui a chave da gestão local. A gestão local vê apenas as próprias unidades. Entregue chaves por canal seguro. Uma chave emitida aparece uma única vez. Use credenciais aleatórias e diferentes, com 16 a 128 caracteres para o balcão e 24 a 128 para a administração.
 
-- Uma única unidade e um balcão por processo. A API habilita o hub somente com a opção ativa e uma chave de 16 a 128 caracteres. Nunca coloque a chave na URL, na configuração pública do Angular ou no repositório.
-- O código de uso único vale cinco minutos. A sessão ativa dura até quinze minutos e comporta até cem mensagens. O servidor em memória descarta a sala inteira no encerramento ou na expiração. Reiniciar o processo invalida todas as credenciais.
-- A interface guarda as credenciais na memória da aba. O servidor confere a conexão, o papel, o catálogo `recepcao-1`, a posição do turno e o identificador da operação. Só aceita os itens `retirar-documento` e `balcao-2`. Os rascunhos permanecem na tela de origem.
-- O cliente verifica o estado via SignalR a cada 1,2 segundo. Uma perda de conexão pausa novos envios. A sessão pode ser retomada por até 45 segundos após o servidor detectar a desconexão. Um recibo perdido não acrescenta outra mensagem.
-- Encerrar limpa a tela local mesmo sem rede. Fechar ou recarregar a aba tenta avisar o servidor. Se o aviso não chegar, a outra tela depende da detecção da desconexão e da expiração. Não há atendimento entre aparelhos offline.
+1. Crie a unidade pausada. Informe nome, responsável, dias, fuso IANA e período local. Horários iguais indicam 24 horas. Turnos que cruzam meia-noite contam no dia de abertura.
+2. Use **Simulação em texto** para treinamento. Para o piloto, crie uma unidade separada, desmarque a simulação, mantenha a câmera desligada e inicie com um único par. Confira o local de retirada com a instituição antes de aprovar. A unidade de demonstração permanece fictícia.
+3. Cadastre um atendente, copie a chave e abra a tela da equipe. Baixe o QR fixo e identifique-o como “Atendimento em Libras”. O endereço do visitante é `/atendimento/recepcao/<id>` e o da equipe é `/atendimento/equipe/<id>`.
+4. Prepare o [pacote e a avaliação](VALIDACAO-ATENDIMENTO.md). Use **Revalidar pacote**, confira o status e retome apenas após aprovação. Uma unidade de piloto exige pacote aprovado e atendente cadastrado. A configuração de câmera da unidade depende também do servidor e da avaliação específica.
+5. **Pausar atendimento** invalida a sessão, assim como alterar a equipe, salvar configurações ou revalidar o pacote. Para substituir o acesso de um atendente, revogue a chave anterior e emita outra. Para suspender tudo, reinicie a API com `Atendimento__Ativo=false`.
+6. **Atualizar resultados** mostra encerramentos, confirmações de entendimento do visitante, sessões sem confirmação, expirações, duração média, reconexões e erros de turno. Uma sessão sem confirmação pode ter sido interrompida pela equipe. A avaliação observada mede abandonos e compreensão bilateral separadamente.
 
-## Testes
+## Operação e privacidade
 
-Na raiz, execute `dotnet test SignBridge.sln -c Release`. Dentro de `frontend`, execute `npm run lint`, `npm run format:check` e `npm run test:ci -- --maxWorkers=2`.
+- Use uma instância da API e um atendimento simultâneo por unidade. O arquivo `Atendimento__Arquivo` guarda a configuração, nomes administrativos, hashes das chaves emitidas e totais. Com administração habilitada, o padrão é `App_Data/units.json` sob a raiz da API. Use volume persistente restrito fora da raiz pública. Não compartilhe esse arquivo entre réplicas. Reiniciar elimina as conversas ativas.
+- O código de uso único vale cinco minutos. A conversa ativa dura até quinze minutos e admite cem mensagens. A API verifica unidade, credencial, conexão, papel, versão, ordem, par aprovado e ID de operação. O cliente verifica o estado a cada 1,2 segundo. Uma sessão pode ser retomada em até 45 segundos após o servidor detectar a desconexão. Encerrar sem rede limpa a tela local. A outra depende da reconexão ou expiração.
+- A busca, a captura e as propostas são locais. O catálogo de mídia chega em conjunto para evitar consultas por rascunho. A aplicação envia somente escolhas confirmadas e os dados de controle da sessão. Fechar a página tenta avisar o servidor. Ocultar a aba do visitante interrompe a captura. Evite logs de cabeçalhos, mensagens e corpos no proxy. A recepção ignora a opção de desenvolvimento `?api=`.
+- As chaves de gestão ficam em memória e a interface sai após 15 minutos sem chamadas administrativas. Use **Sair** antes de compartilhar a tela. Não forneça chave de gestão em aparelho público.
 
-Com os servidores de teste ativos, abra outro terminal dentro de `frontend` e use a mesma chave temporária da API. O Playwright usa o Chromium do sistema se disponível. Se necessário, instale-o com `npx playwright install chromium`.
+## Verificação automatizada
+
+Na raiz, execute `dotnet test SignBridge.sln -c Release` e `node --test tools/atendimento.test.mjs`. Em `frontend`, execute `npm run lint`, `npm run format:check` e `npm run test:ci -- --maxWorkers=2`.
+
+Com os servidores acima em execução, use um terceiro terminal em `frontend` e as mesmas chaves temporárias. O teste de gestão cria dados fictícios. Use um arquivo de configuração descartável. Se necessário, instale o Chromium com `npx playwright install chromium`.
 
 ```bash
-read -rsp 'Chave da equipe de teste: ' Atendimento__Chave
-export Atendimento__Chave
-npm run test:e2e -- atendimento.spec.ts
+read -rsp 'Chave da equipe de teste ' Atendimento__Chave
+read -rsp 'Chave de gestão de teste ' Atendimento__Admin
+export Atendimento__Chave Atendimento__Admin Atendimento__Camera=true
+E2E_API_URL=http://127.0.0.1:5050 npm run test:e2e
 ```
-
-Para a suíte completa, baixe os recursos do estúdio com `bash scripts/download-assets.sh` na raiz antes de compilar a interface. Execute `E2E_API_URL=http://127.0.0.1:5050 npm run test:e2e` em `frontend` com a chave exportada.
-
-Os testes automatizados usam contextos isolados do navegador. Antes de um piloto real, valide duas telas físicas, compreensão com pessoas surdas fluentes, vídeos autorizados, expiração em aparelhos compartilhados e procedimento de suspensão. Autenticação por operador, autorização por unidade e limites de tentativas precisam ser definidos antes de expandir o uso.
