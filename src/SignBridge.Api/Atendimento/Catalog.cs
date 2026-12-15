@@ -34,7 +34,20 @@ public sealed record Review(string Version, string Unit, string ApprovalReferenc
     bool DeafReview, bool TwoDevices, bool Comprehension, bool CameraApproved,
     Dictionary<string, string> Hashes);
 
-public sealed record MediaPack(Dictionary<string, byte[]> Clips, JsonElement? Model)
+public sealed record SuggestionModel(string Version, string[] Labels, double[][] Centers, double Threshold, double Margin)
+{
+    public bool Matches(bool expanded)
+    {
+        var allowed = Catalog.Items.Take(expanded ? 3 : 1).Select(i => i.Id);
+        return Version == Catalog.Version && Threshold > 0 && Margin > 0 &&
+            Labels is { Length: > 0 } && Labels.Distinct().Count() == Labels.Length && Labels.All(allowed.Contains) &&
+            Centers != null && Centers.Length == Labels.Length &&
+            Centers.All(c => c is { Length: 144 } && c.All(double.IsFinite)) &&
+            double.IsFinite(Threshold) && double.IsFinite(Margin);
+    }
+}
+
+public sealed record MediaPack(Dictionary<string, byte[]> Clips, SuggestionModel? Model)
 {
     // Every option is preloaded together. No draft-dependent request reaches the server.
     public static MediaPack? Load(string? root, string unit, bool expanded, bool camera)
@@ -56,17 +69,11 @@ public sealed record MediaPack(Dictionary<string, byte[]> Clips, JsonElement? Mo
                 return null;
             }
 
-            List<string> names = ["inicio", "revisar", "confirmada", "aguarde", "encerrar", "fechada",
+            List<string> names = ["inicio", "aviso", "revisar", "confirmada", "aguarde", "encerrar", "fechada",
                 "fora", "sem-rede", "resolvido", "retirar-documento", "balcao-2"];
             if (expanded)
             {
                 names.AddRange(["horario", "manha", "recepcao", "entrada", "repetir"]);
-            }
-
-            bool useModel = camera && review.CameraApproved;
-            if (useModel)
-            {
-                names.AddRange(["privacidade", "enquadrar", "recusa", "sinalizar"]);
             }
 
             var clips = new Dictionary<string, byte[]>(StringComparer.Ordinal);
@@ -82,6 +89,12 @@ public sealed record MediaPack(Dictionary<string, byte[]> Clips, JsonElement? Mo
                 }
 
                 byte[] bytes = File.ReadAllBytes(path);
+                if (file.EndsWith(".mp4", StringComparison.Ordinal) &&
+                    (bytes.Length < 12 || !bytes.AsSpan(4, 4).SequenceEqual("ftyp"u8)))
+                {
+                    throw new InvalidDataException();
+                }
+
                 if (!review.Hashes.TryGetValue(file, out string? hash) ||
                     !string.Equals(Convert.ToHexString(SHA256.HashData(bytes)), hash, StringComparison.OrdinalIgnoreCase))
                 {
@@ -96,8 +109,31 @@ public sealed record MediaPack(Dictionary<string, byte[]> Clips, JsonElement? Mo
                 clips[name] = ReadApproved(name + ".mp4");
             }
 
-            JsonElement? model = useModel ? JsonSerializer.Deserialize<JsonElement>(ReadApproved("model.json")) : null;
-            return new MediaPack(clips, model);
+            // An unavailable camera extension must never disable approved manual choices.
+            if (camera && review.CameraApproved)
+            {
+                try
+                {
+                    SuggestionModel? model = JsonSerializer.Deserialize<SuggestionModel>(
+                        ReadApproved("model.json"), JsonSerializerOptions.Web);
+                    if (model != null && model.Matches(expanded))
+                    {
+                        var extended = new Dictionary<string, byte[]>(clips, StringComparer.Ordinal);
+                        foreach (string name in new[] { "privacidade", "enquadrar", "recusa", "sinalizar" })
+                        {
+                            extended[name] = ReadApproved(name + ".mp4");
+                        }
+
+                        return new MediaPack(extended, model);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+                {
+                    return new MediaPack(clips, null);
+                }
+            }
+
+            return new MediaPack(clips, null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
         {
