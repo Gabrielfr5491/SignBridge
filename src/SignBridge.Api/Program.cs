@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Net.Http.Headers;
+using SignBridge.Api.Atendimento;
 using SignBridge.Api.Clips;
 using SignBridge.Api.Hubs;
 using SignBridge.Api.Persistence;
@@ -149,6 +150,7 @@ builder.Services.AddSingleton<IGlossToSentenceService>(static sp =>
         sp.GetRequiredService<MemoryCache>());
 });
 
+builder.AddAtendimento();
 var app = builder.Build();
 
 if (!string.IsNullOrWhiteSpace(connectionString)
@@ -162,6 +164,7 @@ if (!string.IsNullOrWhiteSpace(connectionString)
 
 app.UseCors();
 app.UseRateLimiter();
+app.MapAtendimento(allowedOrigins);
 
 app.MapGet("/health", async (
     IServiceProvider sp,
