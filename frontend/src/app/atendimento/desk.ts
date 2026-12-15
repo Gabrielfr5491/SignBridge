@@ -5,7 +5,12 @@ import {
   inject,
   OnDestroy,
   signal,
+  viewChild,
 } from '@angular/core';
+import { CameraComponent } from './camera';
+import { ClipComponent } from './clip';
+import { validModel } from './recognition';
+import { Unit } from './unit';
 import { ActivatedRoute } from '@angular/router';
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
@@ -14,7 +19,7 @@ import { BrandComponent, IconComponent } from './shared';
 interface Turn {
   operation: string;
   role: 'staff' | 'visitor';
-  item: 'retirar-documento' | 'balcao-2';
+  item: string;
 }
 interface View {
   status: 'open' | 'active';
@@ -45,24 +50,101 @@ function operationId() {
 @Component({
   selector: 'sb-desk',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandComponent, IconComponent],
+  imports: [BrandComponent, IconComponent, CameraComponent, ClipComponent],
   templateUrl: './desk.html',
   styleUrl: './desk.css',
 })
 export class DeskComponent implements OnDestroy {
-  readonly staff = inject(ActivatedRoute).snapshot.data['staff'] === true;
-  readonly url = location.origin + '/atendimento/recepcao';
-  readonly messages = {
-    'retirar-documento': 'Onde retiro meu documento?',
-    'balcao-2': 'Retirada no balcão 2',
-  };
-  readonly item = this.staff ? 'balcao-2' : 'retirar-documento';
+  private readonly route = inject(ActivatedRoute);
+  readonly staff = this.route.snapshot.data['staff'] === true;
+  readonly unit = this.route.snapshot.data['unit'] as Unit;
+  readonly url =
+    location.origin + '/atendimento/recepcao' + (this.unit.id === 'demo' ? '' : '/' + this.unit.id);
+  readonly messages: Record<string, string> = Object.fromEntries(
+    this.unit.items.flatMap((i) => [
+      [i.id, i.question],
+      [i.reply, i.answer],
+    ]),
+  );
+  readonly clips: Record<string, string> = Object.fromEntries(
+    Object.entries(this.unit.media?.clips ?? {}).map(([id, data]) => [
+      id,
+      'data:video/mp4;base64,' + data,
+    ]),
+  );
+  readonly model = validModel(
+    this.unit.media?.model ?? null,
+    this.unit.items.filter((i) => i.id !== 'repetir').map((i) => i.id),
+  )
+    ? (this.unit.media?.model ?? null)
+    : null;
+  readonly camera = viewChild(CameraComponent);
+  readonly showText = signal(true);
+  readonly proposed = signal(false);
+  readonly review = signal('');
+  private readonly unitChanges = this.route.paramMap.subscribe((params) => {
+    if ((params.get('id') ?? 'demo') !== this.unit.id) {
+      this.leave();
+      location.replace(
+        '/atendimento/' +
+          (this.staff ? 'equipe/' : 'recepcao/') +
+          encodeURIComponent(params.get('id') ?? 'demo'),
+      );
+    }
+  });
+  readonly search = signal('');
+  visibleChoices(state: View) {
+    const normalize = (text: string) =>
+      text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+    const term = normalize(this.search().trim());
+    const options = this.choices(state);
+    return !this.staff && this.showText() && term
+      ? options.filter((id) => normalize(this.messages[id]).includes(term))
+      : options;
+  }
+  choices(state: View): string[] {
+    if (!this.staff)
+      return this.unit.items
+        .filter((i) => i.id !== 'repetir' || state.turns.length >= 2)
+        .map((i) => i.id);
+    const request = state.turns.at(-1)?.item;
+    const reply =
+      request === 'repetir'
+        ? state.turns.at(-2)?.item
+        : this.unit.items.find((i) => i.id === request)?.reply;
+    return reply ? [reply] : [];
+  }
+  choose(item: string, proposed = false) {
+    const state = this.state();
+    if (!state || this.busy() || !this.choices(state).includes(item)) return;
+    this.camera()?.clearDraft();
+    this.search.set('');
+    this.proposed.set(proposed);
+    this.outside.set(false);
+    this.review.set(item);
+  }
+  async resolve() {
+    if (this.staff || this.offline() || this.busy() || !this.token) return;
+    this.busy.set(true);
+    const token = this.token;
+    try {
+      await this.hub.invoke('Resolve', token);
+      if (token === this.token) this.end('Entendimento confirmado. Atendimento encerrado.', false);
+    } catch {
+      if (token === this.token) this.notice.set('Não foi possível confirmar a resolução.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
   readonly qr = signal('');
   readonly state = signal<View | null>(null);
   readonly busy = signal(false);
   readonly offline = signal(false);
   readonly notice = signal('');
-  readonly reviewing = signal(false);
+
   readonly outside = signal(false);
   private token = '';
   private pending?: Pending;
@@ -71,7 +153,7 @@ export class DeskComponent implements OnDestroy {
   private revision = 0;
   private readonly api = resolveConfiguredApiBaseUrl();
   private readonly hub = new HubConnectionBuilder()
-    .withUrl(this.api + '/hubs/atendimento')
+    .withUrl(this.api + '/hubs/atendimento?unit=' + encodeURIComponent(this.unit.id))
     .configureLogging(LogLevel.None)
     .withAutomaticReconnect([0, 1000, 3000, 5000, 10000])
     .build();
@@ -90,6 +172,9 @@ export class DeskComponent implements OnDestroy {
     }
   }
 
+  refresh() {
+    location.reload();
+  }
   async enter(event: Event, input: HTMLInputElement) {
     event.preventDefault();
     if (this.busy()) return;
@@ -167,7 +252,7 @@ export class DeskComponent implements OnDestroy {
 
   async confirm() {
     const state = this.state();
-    if (!this.reviewing() || !state?.connected || this.busy() || this.offline()) return;
+    if (!this.review() || !state?.connected || this.busy() || this.offline()) return;
     const token = this.token;
     const op = (this.pending ??= { id: operationId(), index: state.turns.length });
     this.busy.set(true);
@@ -177,8 +262,8 @@ export class DeskComponent implements OnDestroy {
         token,
         op.id,
         op.index,
-        this.item,
-        'recepcao-1',
+        this.review(),
+        this.unit.version,
       );
       if (token === this.token) this.accept(next);
     } catch {
@@ -192,13 +277,16 @@ export class DeskComponent implements OnDestroy {
   }
 
   discard() {
-    this.reviewing.set(false);
+    this.camera()?.clearDraft();
+    this.review.set('');
+    this.proposed.set(false);
     this.pending = undefined;
     this.outside.set(false);
   }
 
   @HostListener('window:offline') lost() {
     this.offline.set(true);
+    this.camera()?.stop();
   }
   @HostListener('window:online') online() {
     void this.sync(true);
@@ -207,11 +295,14 @@ export class DeskComponent implements OnDestroy {
     this.end('');
   }
   ngOnDestroy() {
+    this.unitChanges.unsubscribe();
     this.leave();
   }
 
   private closeRemote(token: string) {
-    const body = new Blob([JSON.stringify({ token })], { type: 'application/json' });
+    const body = new Blob([JSON.stringify({ token, unit: this.unit.id })], {
+      type: 'application/json',
+    });
     if (!navigator.sendBeacon?.(this.api + '/api/atendimento/encerrar', body))
       void fetch(this.api + '/api/atendimento/encerrar', {
         method: 'POST',
@@ -222,6 +313,9 @@ export class DeskComponent implements OnDestroy {
 
   end(message = 'Atendimento encerrado.', notify = true) {
     const token = this.token;
+    this.camera()?.stop();
+    this.showText.set(true);
+    this.search.set('');
     this.revision++;
     this.token = '';
     clearInterval(this.timer);

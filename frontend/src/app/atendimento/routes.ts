@@ -1,3 +1,4 @@
+import { loadUnit } from './unit';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
@@ -41,14 +42,23 @@ export const pilotRoutes: Routes = [
     title: 'Demonstração | SignBridge',
     loadComponent: () => import('./demo').then((m) => m.DemoComponent),
   },
+  {
+    path: 'atendimento/admin',
+    canActivate: [enabled],
+    title: 'Administração | SignBridge',
+    loadComponent: () => import('./admin').then((m) => m.AdminComponent),
+  },
   ...[
     { path: 'atendimento/recepcao', staff: false, title: 'Atendimento em Libras | SignBridge' },
     { path: 'atendimento/equipe', staff: true, title: 'Área da equipe | SignBridge' },
-  ].map(({ path, staff, title }) => ({
-    path,
-    title,
-    canActivate: [enabled],
-    data: { staff },
-    loadComponent: () => import('./desk').then((m) => m.DeskComponent),
-  })),
+  ].flatMap(({ path, staff, title }) =>
+    [path, path + '/:id'].map((route) => ({
+      path: route,
+      resolve: { unit: loadUnit },
+      title,
+      canActivate: [enabled],
+      data: { staff },
+      loadComponent: () => import('./desk').then((m) => m.DeskComponent),
+    })),
+  ),
 ];

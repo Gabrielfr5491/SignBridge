@@ -29,6 +29,7 @@ import { BrandComponent, IconComponent } from './shared';
         >Entrada da unidade <sb-icon name="arrow"
       /></a>
     </section>
+    <p><a routerLink="/atendimento/admin">Administrar unidades</a></p>
   </main>`,
 })
 export class DemoComponent {}

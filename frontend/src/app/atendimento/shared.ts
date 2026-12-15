@@ -11,6 +11,8 @@ import { RouterLink } from '@angular/router';
 export class BrandComponent {}
 
 const icons = {
+  frame:
+    'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 17q6-6 12 0M5 10v3m14-3v3',
   arrow: 'M4 12h16m-7-7 7 7-7 7',
   chat: 'M3 5q0-2 2-2h9q2 0 2 2v7q0 2-2 2h-4l-4 3v-3H5q-2 0-2-2z M20 8v9q0 1-2 1h-1v3l-4-3h-2',
   review: 'M12 20H5V3h12v6M8 7h5M8 11h2 M19 15a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M18 18l4 4',

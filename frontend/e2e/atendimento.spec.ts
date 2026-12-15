@@ -25,6 +25,10 @@ test('duas telas, revisão privada, reconexão e dois turnos', async ({ browser,
   await visitor.locator('input').fill(code);
   await button(visitor, 'Entrar').click();
   await expect(staff.getByText('Aguardando a pergunta do visitante.')).toBeVisible();
+  await visitor.getByLabel('Buscar nas perguntas').fill('horario');
+  await expect(button(visitor, question)).toHaveCount(0);
+  await expect(button(visitor, 'Qual é o horário de retirada?')).toBeVisible();
+  await visitor.getByLabel('Buscar nas perguntas').clear();
   await button(visitor, 'Outro assunto').click();
   await expect(visitor.getByText(/Este assunto/)).toBeVisible();
   await button(visitor, question).click();
@@ -157,4 +161,118 @@ test('home responsiva, controles com teclado, contraste e acesso ao piloto', asy
   await page.getByText('Experimentar atendimento').click();
   await page.getByText('Entrada da unidade').click();
   await expect(page.locator('input')).toHaveValue('');
+});
+
+test('câmera opcional: recusa, revisão simulada, segundo turno e limpeza dos dispositivos', async ({
+  page: staff,
+  browser,
+}) => {
+  test.skip(
+    process.env['Atendimento__Camera'] !== 'true',
+    'Câmera desativada no servidor de teste.',
+  );
+  const visitor = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const outgoing: string[] = [];
+  visitor.on('websocket', (socket) =>
+    socket.on('framesent', (frame) => outgoing.push(frame.payload.toString())),
+  );
+  await visitor.addInitScript(() => {
+    const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let first = true;
+    navigator.mediaDevices.getUserMedia = async (options) => {
+      if (first) {
+        first = false;
+        throw new DOMException('bloqueada', 'NotAllowedError');
+      }
+      const stream = await acquire(options);
+      Object.assign(window, { qaTrack: stream.getVideoTracks()[0] });
+      return stream;
+    };
+  });
+  await staff.goto('/atendimento/equipe');
+  await staff.locator('input').fill(key);
+  await button(staff, 'Abrir balcão').click();
+  await visitor.goto('/atendimento/recepcao');
+  await visitor.locator('input').fill(await staff.getByTestId('code').innerText());
+  await button(visitor, 'Entrar').click();
+  await button(visitor, 'Permitir e ligar câmera').click();
+  await expect(visitor.getByText(/Câmera indisponível/)).toBeVisible();
+  await expect(button(visitor, question)).toBeVisible();
+  await button(visitor, 'Permitir e ligar câmera').click();
+  await expect(visitor.getByText('Câmera ligada')).toBeVisible();
+  await button(visitor, 'Simular dúvida').click();
+  await expect(visitor.getByText(/Não consegui identificar/)).toBeVisible();
+  await button(visitor, 'Simular sugestão de retirada').click();
+  await expect(visitor.getByText('Sugestão simulada')).toBeVisible();
+  await expect(staff.locator('article')).toHaveCount(0);
+  expect(outgoing.join('')).not.toMatch(/retirar-documento|landmarks|blendshapes|base64/i);
+  await button(visitor, 'Confirmar e enviar').click();
+  await button(staff, answer).click();
+  await button(staff, 'Confirmar e enviar').click();
+  await button(visitor, 'Pode repetir a orientação?').click();
+  await expect(visitor.getByText('Câmera ligada')).toBeVisible();
+  await button(visitor, 'Confirmar e enviar').click();
+  await button(staff, answer).click();
+  await button(staff, 'Confirmar e enviar').click();
+  await button(visitor, 'Entendi, encerrar').click();
+  await expect(visitor.getByText(/Entendimento confirmado/)).toBeVisible();
+  expect(
+    await visitor.evaluate(
+      () => (window as Window & { qaTrack: MediaStreamTrack }).qaTrack.readyState,
+    ),
+  ).toBe('ended');
+  await expect(staff.locator('input')).toBeVisible();
+  await visitor.close();
+});
+
+test('gestão: cadastrar organização e unidade, habilitar, pausar e invalidar o código', async ({
+  page,
+  browser,
+}) => {
+  const admin = process.env['Atendimento__Admin'];
+  test.skip(!admin, 'Administração desativada no servidor de teste.');
+  await page.goto('/atendimento/admin');
+  await page.getByLabel('Chave de administração').fill(admin!);
+  await button(page, 'Acessar painel').click();
+  await page.getByText('Gerenciar organizações').click();
+  await page.getByLabel('Nova organização').fill('Unidade de teste');
+  await button(page, 'Cadastrar organização').click();
+  await button(page, 'Já guardei').click();
+  await button(page, '+ Nova unidade').click();
+  await page.getByLabel('Nome do balcão').fill('Balcão de teste');
+  await page.getByLabel('Responsável pelo piloto').fill('Equipe QA');
+  await page.getByLabel('Abertura', { exact: true }).fill('08:00');
+  await page.getByLabel('Fechamento', { exact: true }).fill('08:00');
+  await page.getByLabel('Dom', { exact: true }).check();
+  await page.getByLabel('Sáb', { exact: true }).check();
+  await button(page, 'Salvar unidade').click();
+  await page.getByLabel('Nome ou identificação do atendente').fill('Operador de teste');
+  await button(page, 'Gerar chave do atendente').click();
+  const operator = await page.locator('.issued code').innerText();
+  await button(page, 'Já guardei').click();
+  await button(page, 'Retomar atendimento').click();
+  await expect(button(page, 'Pausar atendimento')).toBeVisible();
+  const staff = await browser.newPage();
+  await staff.goto((await page.getByRole('link', { name: /Abrir tela/ }).getAttribute('href'))!);
+  await staff.locator('input').fill(key);
+  await button(staff, 'Abrir balcão').click();
+  await expect(staff.getByText(/Verifique a chave/)).toBeVisible();
+  await staff.locator('input').fill(operator);
+  await button(staff, 'Abrir balcão').click();
+  await expect(staff.getByTestId('code')).toBeVisible();
+  const entry = await staff.locator('.url').innerText();
+  await button(page, 'Pausar atendimento').click();
+  await expect(staff.getByText('Atendimento encerrado ou expirado.')).toBeVisible();
+  await staff.goto(entry);
+  await expect(staff.getByRole('heading', { name: 'Atendimento indisponível' })).toBeVisible();
+  await expect(staff.locator('input')).toHaveCount(0);
+  await staff.close();
+  await page.setViewportSize({ width: 320, height: 780 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
+    .analyze();
+  expect(audit.violations.map((v) => v.id)).toEqual([]);
+  await button(page, 'Sair').click();
+  await expect(page.getByLabel('Chave de administração')).toHaveValue('');
 });

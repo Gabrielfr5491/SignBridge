@@ -1,0 +1,307 @@
+@let u = current();
+<main class="shell" id="main-content" tabindex="-1">
+  <header>
+    <sb-brand />
+    @if (state()) {
+      <button class="secondary" (click)="logout()">Sair</button>
+    }
+  </header>
+  <p class="label">Administração</p>
+  <h1>Unidades de atendimento</h1>
+  <div role="status">{{ notice() }}</div>
+  @if (state(); as data) {
+    @if (data.issuedKey) {
+      <section class="issued" role="alert">
+        <h2>Guarde a chave de acesso</h2>
+        <p>Ela só aparece agora. Envie por um canal seguro à pessoa autorizada.</p>
+        <code>{{ data.issuedKey }}</code> <button (click)="hideKey()">Já guardei</button>
+      </section>
+    }
+    <div class="columns">
+      <aside>
+        <label
+          >Organização<select [value]="organization()" (change)="pickOrganization(org.value)" #org>
+            @for (o of data.organizations; track o.id) {
+              <option [value]="o.id" [selected]="o.id === organization()">{{ o.name }}</option>
+            }
+          </select></label
+        >
+        @if (data.root) {
+          <details>
+            <summary>Gerenciar organizações</summary>
+            <form
+              (submit)="
+                $event.preventDefault();
+                run({ action: 'createOrg', name: company.value });
+                company.value = ''
+              "
+            >
+              <label>Nova organização<input #company required maxlength="80" /></label>
+              <button [disabled]="busy()">Cadastrar organização</button>
+            </form>
+            @if (organization() && organization() !== 'demo') {
+              <p>A nova chave invalida a anterior.</p>
+              <button
+                class="secondary"
+                [disabled]="busy()"
+                (click)="run({ action: 'rotateOrg', organization: organization() })"
+              >
+                Substituir chave da organização
+              </button>
+            }
+          </details>
+        }
+        <nav aria-label="Unidades">
+          @for (u of units(); track u.id) {
+            <button
+              class="secondary unit"
+              [attr.aria-current]="u.id === selected() ? 'true' : null"
+              (click)="select(u)"
+            >
+              {{ u.settings.name }}<small>{{ states[u.status] }}</small>
+            </button>
+          }
+          @if (organization()) {
+            <button (click)="select(); editing = true">+ Nova unidade</button>
+          }
+        </nav>
+      </aside>
+      <div>
+        @if (editing) {
+          <section>
+            <h2>{{ selected() ? 'Editar unidade' : 'Cadastrar unidade' }}</h2>
+            <form (ngSubmit)="save()" ngNativeValidate>
+              <label
+                >Nome do balcão<input
+                  name="name"
+                  [(ngModel)]="settings.name"
+                  maxlength="80"
+                  required
+              /></label>
+              <label
+                >Responsável pelo piloto<input
+                  name="owner"
+                  [(ngModel)]="settings.owner"
+                  maxlength="80"
+                  required
+              /></label>
+              <div class="times">
+                <label
+                  >Abertura<input type="time" name="opens" [(ngModel)]="settings.opens" required
+                /></label>
+                <label
+                  >Fechamento<input
+                    type="time"
+                    name="closes"
+                    [(ngModel)]="settings.closes"
+                    required
+                /></label>
+              </div>
+              <p>Horários iguais indicam 24 horas. Use o horário local da unidade.</p>
+              <label>Fuso horário<input name="zone" [(ngModel)]="settings.zone" required /></label>
+              <fieldset>
+                <legend>Dias de abertura</legend>
+                @for (day of weekdays; track day; let i = $index) {
+                  <label class="inline"
+                    ><input type="checkbox" [checked]="hasDay(i)" (change)="changeDay(i)" />{{
+                      day
+                    }}</label
+                  >
+                }
+              </fieldset>
+              <label class="inline"
+                ><input type="checkbox" name="paused" [(ngModel)]="settings.paused" />Pausar
+                unidade</label
+              >
+              <label class="inline"
+                ><input
+                  type="checkbox"
+                  name="simulation"
+                  [(ngModel)]="settings.simulation"
+                  [disabled]="selected() === 'demo' || current()?.settings?.simulation === false"
+                />Simulação em texto</label
+              >
+              <label class="inline"
+                ><input type="checkbox" name="expanded" [(ngModel)]="settings.expanded" />Incluir
+                horário, recepção e esclarecimento</label
+              >
+              <label class="inline"
+                ><input type="checkbox" name="camera" [(ngModel)]="settings.camera" />Permitir
+                câmera em teste autorizado</label
+              >
+              <p>
+                O atendimento real exige um pacote de vídeos revisado. A câmera depende de
+                autorização no servidor e de avaliação do modelo. Salvar encerra a sessão em curso.
+              </p>
+              <div class="actions">
+                <button [disabled]="busy() || !settings.days">Salvar unidade</button
+                ><button
+                  type="button"
+                  class="secondary"
+                  (click)="editing = false; select(current())"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </section>
+        } @else if (u) {
+          <section>
+            <p class="unit-state">
+              {{ states[u.status] }} · {{ u.settings.simulation ? 'Simulação' : 'Piloto' }}
+            </p>
+            <h2>{{ u.settings.name }}</h2>
+            <p>
+              {{ u.settings.owner }} ·
+              {{
+                u.settings.opens.slice(0, 5) === u.settings.closes.slice(0, 5)
+                  ? '24 horas'
+                  : u.settings.opens.slice(0, 5) + ' – ' + u.settings.closes.slice(0, 5)
+              }}
+              · {{ u.settings.zone }}
+            </p>
+            <div class="actions">
+              <button (click)="pause(u)" [disabled]="busy()">
+                {{
+                  u.settings.paused ? 'Retomar atendimento' : 'Pausar atendimento'
+                }}</button><button class="secondary" (click)="editing = true">
+                Editar unidade
+              </button>
+            </div>
+            <p>Alterar a unidade ou a equipe encerra a sessão em curso.</p>
+            <a [routerLink]="['/atendimento/equipe', u.id]" target="_blank" rel="noopener"
+              >Abrir tela da equipe ↗</a
+            >
+            <p>Link para o visitante</p>
+            @if (qr()) {
+              <img [src]="qr()" alt="QR Code para entrar na unidade" width="180" height="180" />
+              <p>
+                <a [href]="qr()" [download]="'atendimento-' + u.id + '.png'"
+                  >Baixar QR Code da unidade</a
+                >
+              </p>
+            }
+            <a [href]="origin + '/atendimento/recepcao/' + u.id" target="_blank" rel="noopener"
+              >{{ origin }}/atendimento/recepcao/{{ u.id }}</a
+            >
+          </section>
+          <section>
+            <h2>Resultados</h2>
+            <p>
+              O visitante indica se entendeu a resposta. A compreensão das duas pessoas precisa ser
+              avaliada separadamente.
+            </p>
+            <div class="stats">
+              <div>
+                <b>{{ u.totals.closed }}</b>Encerrados
+              </div>
+              <div>
+                <b>{{ u.totals.resolved }}</b>Entendimento informado
+              </div>
+              <div>
+                <b>{{ u.totals.closed - u.totals.resolved }}</b>Sem confirmação
+              </div>
+              <div>
+                <b>{{ u.totals.expired }}</b>Expirados
+              </div>
+              <div>
+                <b>{{ u.totals.reconnects }}</b>Reconexões
+              </div>
+              <div>
+                <b>{{ u.totals.errors }}</b>Erros de turno
+              </div>
+            </div>
+            <p>
+              Tempo médio até o encerramento ·
+              {{
+                u.totals.closed
+                  ? (u.totals.seconds / u.totals.closed).toFixed(0) + ' s'
+                  : 'sem dados'
+              }}
+            </p>
+            <button class="secondary" [disabled]="busy()" (click)="run({ action: 'list' })">
+              Atualizar resultados
+            </button>
+          </section>
+          <section>
+            <h2>Equipe</h2>
+            @if (u.id === 'demo') {
+              <p>A demonstração também aceita a chave inicial configurada no servidor.</p>
+            }
+            @for (person of u.operators; track person.id) {
+              <div class="actions">
+                {{ person.name }}
+                <button
+                  class="secondary"
+                  [disabled]="busy()"
+                  (click)="run({ action: 'removeStaff', unit: u.id, operator: person.id })"
+                >
+                  Revogar acesso
+                </button>
+              </div>
+            }
+            <form
+              (submit)="
+                $event.preventDefault();
+                run({ action: 'addStaff', unit: u.id, name: operator.value });
+                operator.value = ''
+              "
+            >
+              <label
+                >Nome ou identificação do atendente<input #operator required maxlength="80"
+              /></label>
+              <button [disabled]="busy()">Gerar chave do atendente</button>
+            </form>
+          </section>
+          <section>
+            <h2>Catálogo de recepção</h2>
+            <p>
+              {{ u.settings.expanded ? 'Quatro pedidos' : 'Retirada de documento' }} ·
+              {{ u.reviewed ? 'Vídeos revisados' : 'Sem pacote validado' }}
+            </p>
+            <p>
+              Câmera ·
+              {{
+                u.cameraReady
+                  ? u.settings.simulation
+                    ? 'Simulação autorizada'
+                    : 'Modelo habilitado'
+                  : 'Desativada'
+              }}
+            </p>
+            @if (!u.settings.simulation) {
+              <p>Identificador da unidade para validação</p>
+              <code>{{ u.id }}</code><button
+                class="secondary"
+                [disabled]="busy()"
+                (click)="run({ action: 'reload', unit: u.id })"
+              >
+                Revalidar pacote
+              </button>
+            }
+          </section>
+        } @else {
+          <section>
+            <h2>Crie o primeiro balcão</h2>
+            <p>Escolha Nova unidade para configurar o responsável, os horários e o catálogo.</p>
+          </section>
+        }
+      </div>
+    </div>
+  } @else {
+    <section class="login">
+      <h2>Acesso de gestão</h2>
+      <form (submit)="$event.preventDefault(); login(access)" autocomplete="off">
+        <label
+          >Chave de administração<input
+            #access
+            type="password"
+            maxlength="128"
+            required
+            autocomplete="off"
+        /></label>
+        <button [disabled]="busy()">Acessar painel</button>
+      </form>
+    </section>
+  }
+</main>

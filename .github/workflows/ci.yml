@@ -41,6 +41,8 @@ jobs:
         run: npm run lint
       - name: Format check
         run: npm run format:check
+      - name: Offline recognition tests
+        run: node --test ../tools/atendimento.test.mjs
       - name: Unit tests (CI + coverage)
         run: npm run test:ci
       - name: Production build
@@ -90,6 +92,9 @@ jobs:
         run: |
           export Atendimento__Ativo=true
           export Atendimento__Chave="$(openssl rand -hex 32)"
+          export Atendimento__Admin="$(openssl rand -hex 32)"
+          export Atendimento__Camera=true
+          export Atendimento__Arquivo="$RUNNER_TEMP/atendimento.json"
           dotnet run --project src/SignBridge.Api/SignBridge.Api.csproj -c Release --no-build --no-launch-profile -- --urls http://127.0.0.1:5050 &
           API_PID=$!
           node frontend/e2e/serve-dist.mjs &
