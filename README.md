@@ -2,6 +2,8 @@
 
 Plataforma web em tempo real de tradução bidirecional entre **LIBRAS (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`), ASL (`ASL-US`), Português (`PT-BR`) e Inglês (`EN-US`)**, construída em **Clean Architecture** (`.NET 10` + `Angular 19`), **Pivô Semântico** (`ConceptId` universal), visão computacional no navegador (`MediaPipe Tasks Vision`), avatar 3D (`Three.js` + `SharpGLTF`) e conformidade biométrica **LGPD**.
 
+> **Atendimento para empresas** · A home em `/` apresenta a demonstração. O piloto de duas telas é opcional e vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md). O Tradutor segue disponível em `/translator`, inclusive pelos links antigos com parâmetros.
+
 > Consulte o histórico completo das etapas em [`docs/PROGRESSO.md`](docs/PROGRESSO.md), as evidências medidas em [`docs/QUALIDADE.md`](docs/QUALIDADE.md), o texto acadêmico em [`docs/TCC.md`](docs/TCC.md) e o material de defesa em [`docs/banca/slides.html`](docs/banca/slides.html).
 
 ---
@@ -19,8 +21,8 @@ flowchart LR
   Glb --> Avatar["Avatar 3D Three.js<br/>(Principal e PiP WebRTC)"]
 ```
 
-- **Via 1 (`/` — Sinal → Voz e Texto):** segmentação cinética (`KineticActionSpotter`), classificador ONNX zero-alocação (`OnnxSignClassifier`), glosa provisória em `<= 250 ms` e refinamento assíncrono em frase com leitura por voz (TTS).
-- **Via 2 (`/` — Texto / Voz → Avatar 3D):** síntese determinística (`Temperature = 0.1`, `Seed = 42` no Ollama ou fallback imediato por regras), `66` clipes glTF 2.0 autorais validados (`40` conceitos MVP + alfabeto `A–Z` para termos fora do vocabulário).
+- **Via 1 (`/translator` — Sinal → Voz e Texto):** segmentação cinética (`KineticActionSpotter`), classificador ONNX zero-alocação (`OnnxSignClassifier`), glosa provisória em `<= 250 ms` e refinamento assíncrono em frase com leitura por voz (TTS).
+- **Via 2 (`/translator` — Texto / Voz → Avatar 3D):** síntese determinística (`Temperature = 0.1`, `Seed = 42` no Ollama ou fallback imediato por regras), `66` clipes glTF 2.0 autorais validados (`40` conceitos MVP + alfabeto `A–Z` para termos fora do vocabulário).
 - **Via 3 (`/room` — Sala Bilíngue `LIBRAS ↔ ASL` WebRTC + Triagem Clínica):** chamada P2P (STUN/TURN com degradação graciosa para `degraded-subtitles-only`), avatar 3D em Picture-in-Picture, relé numérico de `52` expressões faciais ARKit e apoio não-diagnóstico à triagem médica com consentimento LGPD e confirmação humana obrigatória.
 - **Estúdio & Tutor (`/training`):** captura dupla em 3 s (dataset JSON landmarks-only + `.glb` validado), exclusão física LGPD (`DELETE /api/training/participants/{id}`) e tutor biomecânico em `15` articulações da mão com modo canhoto espelhado.
 
