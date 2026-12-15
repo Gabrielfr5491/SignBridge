@@ -18,10 +18,10 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.title()).toBe('SignBridge 3D');
-    expect(compiled.querySelector('.sb-title')?.textContent).toContain('SignBridge 3D');
-    expect(compiled.querySelector('.sb-subtitle')?.textContent?.trim()).toBe(
-      'Estúdio de tradução em Libras e ASL',
+    expect(fixture.componentInstance.title()).toBe('SignBridge');
+    expect(compiled.querySelector('.sb-title')?.textContent).toContain('SignBridge');
+    expect(compiled.querySelector('.sb-nav a[href="/demonstracao"]')?.textContent?.trim()).toBe(
+      'Atendimento',
     );
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
     expect(compiled.querySelector('img.sb-brand-svg[src="favicon.svg"][alt=""]')).not.toBeNull();

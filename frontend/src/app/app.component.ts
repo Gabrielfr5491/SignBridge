@@ -27,7 +27,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
-  readonly title = signal('SignBridge 3D');
+  readonly title = signal('SignBridge');
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly supportNotice = signal('');
@@ -51,7 +51,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.supportNotice.set('');
     this.supportSummary.set(
       [
-        'SignBridge 3D · Diagnóstico',
+        'SignBridge · Diagnóstico',
         'Navegador: ' + browserVersion,
         'Suporte do navegador à câmera: ' + (cameraSupport ? 'detectado' : 'não detectado'),
         'Serviço: ' + healthLabels[this.apiHealth()],
@@ -106,7 +106,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   navigationClick(
     event: MouseEvent,
-    path: '/' | '/translator' | '/training' | '/room',
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
     tab?: string,
   ): void {
     if (
@@ -122,12 +122,18 @@ export class AppComponent implements OnInit, OnDestroy {
     this.navigateTo(path, tab);
   }
 
-  navigateTo(path: '/' | '/translator' | '/training' | '/room', tab?: string): void {
+  navigateTo(
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    tab?: string,
+  ): void {
     this.activeRoute.set(this.classifyUrl(path));
     void this.router?.navigateByUrl(this.navigationHref(path, tab));
   }
 
-  navigationHref(path: '/' | '/translator' | '/training' | '/room', tab?: string): string {
+  navigationHref(
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    tab?: string,
+  ): string {
     const params =
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)

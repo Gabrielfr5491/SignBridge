@@ -39,9 +39,9 @@
 .sb-beta-tag {
   padding: 1px 6px;
   border-radius: 4px;
-  border: 1px solid var(--sb-border-strong);
-  background-color: var(--sb-bg-elevated);
-  color: var(--sb-text-secondary);
+  border: 1px solid var(--line);
+  background-color: var(--mint);
+  color: var(--green);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -53,11 +53,11 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 44px;
   padding: 6px 12px;
-  border-radius: var(--sb-radius-sm);
-  border: 1px solid var(--sb-border-subtle);
-  background-color: transparent;
+  border-radius: 32px;
+  border: 1px solid var(--sb-border-strong);
+  background-color: var(--paper);
   color: var(--sb-text-secondary);
   font-size: 0.8125rem;
   font-weight: 500;

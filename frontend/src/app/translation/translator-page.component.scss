@@ -206,7 +206,7 @@
   padding: 10px 12px;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--sb-tutor-warn);
-  background-color: #241d11;
+  background-color: var(--sb-warning-surface);
   color: var(--sb-text-primary);
   font-size: 0.8125rem;
 }
@@ -485,9 +485,9 @@
 }
 
 .sb-workspace-title {
-  font-family: Georgia, 'Times New Roman', serif;
-  letter-spacing: -0.042em;
-  font-weight: 500;
+  font-family: var(--brand-font);
+  letter-spacing: -0.035em;
+  font-weight: 800;
   margin-bottom: 0.25rem;
 }
 
@@ -499,20 +499,18 @@
 }
 
 .sb-controls-area {
-  border-block-start: 3px solid var(--sb-accent);
-  background-color: #202831;
+  background-color: var(--sb-bg-surface);
 }
 
 .sb-translator-grid .sb-stage-unit {
-  background-color: #202831;
+  background-color: var(--sb-bg-surface);
   border-color: var(--sb-divider);
 }
 
 .sb-main .sb-captions {
   background: var(--sb-paper);
   color: var(--sb-paper-ink);
-  border: 0;
-  box-shadow: inset 4px 0 #809fbd;
+  border: 1px solid var(--sb-divider);
 }
 
 .sb-main .sb-caption-label,
@@ -521,8 +519,7 @@
 }
 
 .sb-main .sb-camera-result-card {
-  background: #242c34;
-  border-block-start: 3px solid var(--sb-accent);
+  background: var(--sb-bg-elevated);
 }
 
 @media (max-width: 650px) {

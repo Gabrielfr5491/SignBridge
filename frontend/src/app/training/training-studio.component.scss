@@ -435,23 +435,23 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0.625rem clamp(0.875rem, 2.5vw, 1.5rem);
   border-radius: var(--sb-radius-sm);
-  background: #eee6d7;
+  background: var(--sb-paper);
 }
 
 .sb-lesson-step {
   padding: 0.75rem 0;
 
   & + & {
-    border-top: 1px solid #a99f8f;
+    border-top: 1px solid var(--sb-divider);
   }
 
   .sb-step-kicker {
-    color: #2d4761;
+    color: var(--sb-paper-muted);
   }
 
   p {
     margin: 4px 0 0;
-    color: #282f38;
+    color: var(--sb-paper-ink);
     font-size: 0.875rem;
     line-height: 1.5;
   }

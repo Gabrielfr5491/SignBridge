@@ -6,13 +6,13 @@
   margin: 0 auto;
   --room-surface: var(--sb-bg-surface);
   --room-raised: var(--sb-bg-elevated);
-  --room-stage: #141a22;
+  --room-stage: var(--sb-bg-stage);
   --room-border: var(--sb-divider);
   --room-type: var(--sb-text-primary);
   --room-muted: var(--sb-text-secondary);
   --room-accent: var(--sb-focus-ring);
-  --room-primary: var(--sb-accent);
-  --room-on-primary: var(--sb-accent-ink);
+  --room-primary: var(--lime);
+  --room-on-primary: var(--brand-on-lime);
   gap: var(--sb-space-md);
   padding: clamp(20px, 3vw, 40px) clamp(16px, 3.4vw, 34px) 48px;
   min-width: 0;
@@ -47,10 +47,10 @@
 
   h1 {
     margin: 0 0 0.25rem;
-    font-family: Georgia, 'Times New Roman', serif;
+    font-family: var(--brand-font);
     font-size: clamp(2rem, 3.6vw, 3.125rem);
-    font-weight: 500;
-    letter-spacing: -0.04em;
+    font-weight: 800;
+    letter-spacing: -0.035em;
     line-height: 1.05;
   }
 
@@ -82,7 +82,7 @@
   padding: 12px;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--sb-tutor-warn);
-  background-color: #241d11;
+  background-color: var(--sb-warning-surface);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -191,7 +191,7 @@
 
 .sb-degradation-banner {
   border: 1px solid var(--sb-tutor-warn);
-  background-color: #2b2112;
+  background-color: var(--sb-warning-surface);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -479,7 +479,7 @@
 }
 
 .sb-room-layout :is(.sb-prejoin-card, .sb-lobby-preview-card, .sb-call-stage-card) {
-  background: #202831;
+  background: var(--sb-bg-surface);
 }
 
 .sb-prejoin-card {
@@ -524,16 +524,16 @@
 .sb-room-layout :is(.sb-input, .sb-select, input[type='checkbox']) {
   max-width: 100%;
   min-width: 0;
-  border-color: var(--room-border);
+  border-color: var(--sb-border-strong);
   color: var(--room-type);
-  background-color: var(--room-stage);
-  accent-color: var(--room-primary);
+  background-color: var(--room-surface);
+  accent-color: var(--blue);
 }
 
 .sb-room-layout :is(.sb-btn, .sb-outline-btn, .sb-pip-expand-btn) {
   min-height: 44px;
   max-width: 100%;
-  border-radius: 7px;
+  border-radius: 32px;
   border-color: var(--room-border);
   background: var(--room-raised);
   color: var(--room-type);
@@ -550,11 +550,11 @@
   min-height: 48px;
   background: var(--room-primary);
   color: var(--room-on-primary);
-  border-color: var(--room-primary);
+  border-color: var(--room-on-primary);
 }
 
 .sb-room-layout .sb-btn-primary:hover:not(:disabled) {
-  background: #b5d2f5;
+  background: var(--brand-lime-hover);
   color: var(--room-on-primary);
 }
 

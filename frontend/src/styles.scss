@@ -1,3 +1,4 @@
+@use 'styles/brand';
 @use 'styles/tokens';
 @use 'styles/studio';
 @use 'styles/atendimento';
@@ -15,12 +16,7 @@ body {
   min-height: 100%;
   background-color: var(--sb-bg-canvas);
   color: var(--sb-text-primary);
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  font-family: var(--brand-font);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
@@ -33,8 +29,9 @@ textarea {
 }
 
 :focus-visible {
-  outline: 2px solid var(--sb-focus-ring);
+  outline: 3px solid var(--sb-focus-ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 :focus {
@@ -85,8 +82,8 @@ textarea {
   min-height: 44px;
   padding: 10px 12px;
   border-radius: var(--sb-radius-sm);
-  border: 1px solid var(--sb-border-subtle);
-  background-color: var(--sb-bg-canvas);
+  border: 1px solid var(--sb-border-strong);
+  background-color: var(--sb-bg-surface);
   color: var(--sb-text-primary);
   font-size: 0.9375rem;
 
@@ -119,7 +116,7 @@ textarea {
   gap: 8px;
   min-height: 44px;
   padding: 10px 16px;
-  border-radius: var(--sb-radius-sm);
+  border-radius: 32px;
   border: 1px solid var(--sb-border-subtle);
   background-color: var(--sb-bg-elevated);
   color: var(--sb-text-primary);
@@ -147,14 +144,13 @@ textarea {
 }
 
 .sb-btn-primary {
-  background-color: var(--sb-accent);
-  color: var(--sb-accent-ink);
-  border-color: var(--sb-accent);
+  background-color: var(--lime);
+  color: var(--brand-on-lime);
+  border-color: var(--brand-on-lime);
   font-weight: 700;
 
   &:hover:not(:disabled) {
-    background-color: var(--sb-accent-hover);
-    border-color: var(--sb-accent-hover);
+    background-color: var(--brand-lime-hover);
   }
 }
 
@@ -172,10 +168,10 @@ textarea {
 .sb-btn-danger {
   border-color: var(--sb-tutor-error);
   color: var(--sb-tutor-error-text);
-  background-color: #21131a;
+  background-color: var(--sb-error-surface);
 
   &:hover:not(:disabled) {
-    background-color: #2c151b;
+    background-color: var(--sb-error-surface);
     border-color: var(--sb-tutor-error-text);
   }
 }
@@ -275,7 +271,7 @@ textarea {
   padding: 10px 12px;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--sb-tutor-error);
-  background-color: #2c151b;
+  background-color: var(--sb-error-surface);
   color: var(--sb-text-primary);
   font-size: 0.875rem;
 }

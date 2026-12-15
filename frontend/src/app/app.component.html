@@ -5,11 +5,8 @@
 @if (activeRoute() !== 'atendimento' && activeRoute() !== 'landing') {
   <header class="sb-header">
     <a class="sb-brand" [href]="navigationHref('/')" (click)="navigationClick($event, '/')">
-      <img class="sb-brand-svg" src="favicon.svg" width="36" height="36" alt="" />
-      <div>
-        <p class="sb-title">{{ title() }}</p>
-        <p class="sb-subtitle">Estúdio de tradução em Libras e ASL</p>
-      </div>
+      <img class="sb-brand-svg" src="favicon.svg" width="44" height="44" alt="" />
+      <span class="sb-title">{{ title() }}</span>
     </a>
 
     <nav class="sb-nav" aria-label="Navegação principal">
@@ -53,6 +50,13 @@
       >
         <span>Sala</span>
         <span class="sb-beta-tag">Beta</span>
+      </a>
+      <a
+        class="sb-nav-tab"
+        [href]="navigationHref('/demonstracao')"
+        (click)="navigationClick($event, '/demonstracao')"
+      >
+        Atendimento
       </a>
     </nav>
 

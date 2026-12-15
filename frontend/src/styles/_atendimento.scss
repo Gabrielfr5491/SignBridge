@@ -1,16 +1,5 @@
 :where(sb-landing-page, sb-desk, sb-demo, sb-admin, sb-closed) {
-  --ink: #132452;
-  --blue: #263f91;
-  --green: #106649;
-  --page: #f9fbff;
-  --paper: white;
-  --soft: #edf3ff;
-  --mint: #e3f5eb;
-  --line: #d6dff0;
-  font:
-    1rem/1.55 'Manrope Variable',
-    Arial,
-    sans-serif;
+  font: 1rem/1.55 var(--brand-font);
   color: var(--ink);
   background: var(--page);
   min-height: 100svh;
@@ -104,33 +93,11 @@
     padding: clamp(18px, 4vw, 32px);
     background: var(--paper);
     border: 1px solid var(--line);
-    border-radius: 24px;
+    border-radius: var(--sb-radius-md);
     margin-top: 24px;
   }
   .shell section :last-child {
     margin-bottom: 0;
-  }
-  @media (prefers-color-scheme: dark) {
-    .shell {
-      --ink: #f9fbff;
-      --paper: #182947;
-      --soft: #253a5d;
-      --mint: #144536;
-      --line: #54678c;
-      --green: #94edbc;
-      color: var(--ink);
-    }
-    &:has(.shell) {
-      background: #0d1932;
-    }
-    .shell button:not(.secondary, .choice),
-    .shell .btn:not(.secondary) {
-      color: #123a2b;
-    }
-    .shell .brand img {
-      background: white;
-      border-radius: 12px;
-    }
   }
   .shell button,
   .shell .btn,

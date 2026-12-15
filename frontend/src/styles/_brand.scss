@@ -1,0 +1,22 @@
+:root {
+  color-scheme: light;
+  --ink: #132452;
+  --blue: #263f91;
+  --sky: #80d5fb;
+  --lime: #c3f3aa;
+  --green: #106649;
+  --page: #f9fbff;
+  --paper: #fff;
+  --soft: #edf3ff;
+  --mint: #e3f5eb;
+  --line: #d6dff0;
+  --brand-on-lime: #123a2b;
+  --brand-lime-hover: #adf690;
+  --brand-font: 'Manrope Variable', Arial, sans-serif;
+  --brand-width: min(1180px, 92%);
+}
+
+::selection {
+  background: var(--mint);
+  color: var(--ink);
+}
