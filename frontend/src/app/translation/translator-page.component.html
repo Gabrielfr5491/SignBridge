@@ -154,6 +154,9 @@
         </div>
       }
 
+      @if (waitingForTextApi()) {
+        <p role="status">Iniciando o serviço de tradução… A primeira conexão pode demorar.</p>
+      }
       @if (via2Error(); as errMsg) {
         <p role="alert" class="sb-alert-error" data-testid="via2-error">{{ errMsg }}</p>
         <button type="button" class="sb-outline-btn" (click)="runFeaturedDemo()">

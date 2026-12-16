@@ -193,8 +193,9 @@ export class AppComponent implements OnInit, OnDestroy {
     this.healthRequest = request;
     this.shellStatus.apiHealth.set('checking');
     this.shellStatus.cameraModels.set({ libras: null, asl: null });
+    const base = resolveSignBridgeApiBaseUrl();
     const data = await readApiJson({
-      base: resolveSignBridgeApiBaseUrl(),
+      base,
       path: '/health',
       fetchFn: this.fetchFn,
       timeoutMs: 6000,
@@ -221,7 +222,7 @@ export class AppComponent implements OnInit, OnDestroy {
         libras: asFlag(data.onnx?.librasLoaded),
         asl: asFlag(data.onnx?.aslLoaded),
       });
-      this.shellStatus.apiHealth.set('ready');
+      this.shellStatus.confirmApiReady(base);
     } else if (this.apiHealth() !== 'ready') {
       this.shellStatus.apiHealth.set('offline');
     }

@@ -12,5 +12,20 @@ export class ShellStatusService {
     libras: null,
     asl: null,
   });
+  private lastReady: { base: string; at: number } | null = null;
+
+  confirmApiReady(base: string): void {
+    this.lastReady = { base, at: Date.now() };
+    this.apiHealth.set('ready');
+  }
+
+  hasRecentApiResponse(base: string): boolean {
+    return (
+      this.apiHealth() === 'ready' &&
+      this.lastReady?.base === base &&
+      Date.now() - this.lastReady.at < 10 * 60_000
+    );
+  }
+
   readonly avatarStageState = signal<AvatarStageState>('loading');
 }

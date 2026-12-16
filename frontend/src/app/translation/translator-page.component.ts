@@ -17,6 +17,7 @@ import { Router } from '@angular/router';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
 import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
+import { isRenderApi, readApiJson } from '../config/api-readiness';
 import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { computePercentile } from '../telemetry/telemetry.utils';
@@ -43,7 +44,7 @@ import {
   Via2SourceLanguage,
   Via2TargetSignLocale,
 } from './text-to-sign.contracts';
-import { TextToSignService } from './text-to-sign.service';
+import { SIGNBRIDGE_FETCH_FN, TextToSignService } from './text-to-sign.service';
 import { FeatureGuideComponent } from '../guides/feature-guide.component';
 import { Via1PanelComponent } from './via1-panel.component';
 
@@ -67,6 +68,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly signHub = inject(SignHubService);
   private readonly captureService = inject(HolisticCaptureService);
   private readonly textToSign = inject(TextToSignService);
+  private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly shellStatus = inject(ShellStatusService);
   readonly speechRecognition = inject(SpeechRecognitionService);
 
@@ -257,6 +259,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   private textRequest: AbortController | null = null;
   private cameraVersion = 0;
+  private cameraReadiness: AbortController | null = null;
+  readonly waitingForTextApi = signal(false);
   private pingTimerId: number | null = null;
   private readonly rttSamples: number[] = [];
   private readonly e2eSamples: number[] = [];
@@ -354,6 +358,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     const previous = this.textRequest;
     this.textRequest = null;
     previous?.abort();
+    this.waitingForTextApi.set(false);
     this.via2IsTranslating.set(false);
   }
 
@@ -607,6 +612,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.textRequest = request;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
+      if (this.needsApiStart(apiBaseUrl)) {
+        this.waitingForTextApi.set(true);
+        const ready = await this.waitForApi(apiBaseUrl, request.signal);
+        if (this.textRequest !== request) return;
+        this.waitingForTextApi.set(false);
+        if (!ready) throw new Error('O serviço de tradução não respondeu');
+      }
       const response = await Promise.race([
         this.textToSign.translate(
           apiBaseUrl,
@@ -627,7 +639,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       ]);
       if (this.textRequest !== request) return;
 
-      this.shellStatus.apiHealth.set('ready');
+      this.shellStatus.confirmApiReady(apiBaseUrl);
       this.via2Items.set(response.items);
       this.via2Engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
 
@@ -707,7 +719,6 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       const reason = err instanceof Error ? err.message : String(err);
       const isHttpError = reason.includes('(HTTP ');
       if (!isHttpError) {
-        this.shellStatus.apiHealth.set('offline');
         this.via2Engine.set('Tradução ao vivo indisponível');
         this.via2Error.set('Tradução ao vivo indisponível. Você ainda pode ver os exemplos.');
         if (this.subtitleText().startsWith('Não foi possível')) {
@@ -720,6 +731,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       clearTimeout(timeout);
       if (this.textRequest === request) {
         this.textRequest = null;
+        this.waitingForTextApi.set(false);
         this.via2IsTranslating.set(false);
       }
     }
@@ -803,13 +815,24 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     const apiBaseUrl = this.resolveApiBaseUrl();
     try {
+      if (this.needsApiStart(apiBaseUrl)) {
+        const readiness = new AbortController();
+        this.cameraReadiness = readiness;
+        this.cameraNotice.set(
+          'Iniciando o serviço de reconhecimento… A primeira conexão pode demorar.',
+        );
+        const ready = await this.waitForApi(apiBaseUrl, readiness.signal);
+        if (!isCurrent()) return;
+        this.cameraReadiness = null;
+        if (!ready) throw new Error('O serviço de reconhecimento não respondeu');
+        this.cameraNotice.set('Conectando ao serviço de reconhecimento...');
+      }
       await this.signHub.connect(apiBaseUrl);
       if (!isCurrent()) return;
-      this.shellStatus.apiHealth.set('ready');
+      this.shellStatus.confirmApiReady(apiBaseUrl);
       this.cameraNotice.set('Aguardando permissão da câmera...');
     } catch {
       if (!isCurrent()) return;
-      this.shellStatus.apiHealth.set('offline');
       this.isStartingCamera.set(false);
       this.cameraNotice.set(
         'Serviço de reconhecimento indisponível. Você pode digitar ou experimentar uma simulação.',
@@ -844,6 +867,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   stopPipeline(): void {
     this.cameraVersion++;
+    this.cameraReadiness?.abort();
+    this.cameraReadiness = null;
     this.isStartingCamera.set(false);
     this.cameraNotice.set(null);
     if (this.pingTimerId !== null) {
@@ -916,6 +941,27 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     } catch {
       // Ignore transient ping failure during reconnects
     }
+  }
+
+  private needsApiStart(base: string): boolean {
+    return isRenderApi(base) && !this.shellStatus.hasRecentApiResponse(base);
+  }
+
+  private async waitForApi(base: string, signal: AbortSignal): Promise<boolean> {
+    if (this.shellStatus.apiHealth() !== 'ready') this.shellStatus.apiHealth.set('starting');
+    const result = await readApiJson({
+      base,
+      path: '/health',
+      fetchFn: this.fetchFn,
+      signal,
+      timeoutMs: 6000,
+      decode: (value) => ((value as { status?: unknown } | null)?.status === 'ok' ? true : null),
+    });
+    if (signal.aborted) return false;
+    if (result) this.shellStatus.confirmApiReady(base);
+    else if (!this.shellStatus.hasRecentApiResponse(base))
+      this.shellStatus.apiHealth.set('offline');
+    return result === true;
   }
 
   private resolveApiBaseUrl(): string {

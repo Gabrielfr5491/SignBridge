@@ -1,3 +1,7 @@
+export function isRenderApi(base: string): boolean {
+  return /^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(base);
+}
+
 // Retry only read-only readiness checks for the Render host, not session actions.
 export async function readApiJson<T>(options: {
   base: string;
@@ -9,7 +13,7 @@ export async function readApiJson<T>(options: {
   onWait?: () => void;
 }): Promise<T | null> {
   const { base, path, decode, signal, onWait } = options;
-  const render = /^https:\/\/[a-z0-9-]+\.onrender\.com\/?$/i.test(base);
+  const render = isRenderApi(base);
   const attempts = render ? 3 : 1;
   const fetchFn = options.fetchFn ?? globalThis.fetch.bind(globalThis);
 
