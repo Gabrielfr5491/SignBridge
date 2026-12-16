@@ -69,6 +69,15 @@
 }
 .sb-header-status {
   order: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+
+  button[aria-disabled='true'] {
+    opacity: 0.7;
+    cursor: wait;
+  }
 }
 .sb-service-status {
   display: inline-flex;

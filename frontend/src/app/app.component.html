@@ -123,6 +123,7 @@
           class="sb-service-status"
           [class.sb-service-ready]="apiHealth() === 'ready'"
           data-testid="api-health-pill"
+          role="status"
         >
           @switch (apiHealth()) {
             @case ('ready') {
@@ -139,6 +140,16 @@
             }
           }
         </span>
+        @if (activeRoute() === 'translator' && (apiHealth() === 'offline' || manualRecheckUsed())) {
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [attr.aria-disabled]="apiHealth() === 'checking' || apiHealth() === 'starting'"
+            (click)="retryApiHealth()"
+          >
+            Verificar conexão
+          </button>
+        }
       </div>
     }
     <details (toggle)="previewSafeDiagnostics()">

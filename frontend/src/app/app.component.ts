@@ -33,6 +33,10 @@ type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento'
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:online)': 'recheckWhenVisible()',
+    '(document:visibilitychange)': 'recheckWhenVisible()',
+  },
 })
 export class AppComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router, { optional: true });
@@ -43,6 +47,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly attendancePending = signal(false);
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
+  readonly manualRecheckUsed = signal(false);
   readonly supportNotice = signal('');
   readonly supportSummary = signal('');
 
@@ -52,6 +57,10 @@ export class AppComponent implements OnInit, OnDestroy {
       typeof navigator !== 'undefined' &&
       typeof navigator.mediaDevices?.getUserMedia === 'function';
     const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+    const customApi =
+      typeof window !== 'undefined' &&
+      !!new URLSearchParams(window.location.search).get('api')?.trim();
+    const browserOnline = typeof navigator === 'undefined' ? null : navigator.onLine;
     const browserVersion =
       userAgent.match(/(?:Edg|Firefox|Chrome|Version)\/[\d.]+/)?.[0] ?? 'não identificado';
     const healthLabels = {
@@ -73,6 +82,13 @@ export class AppComponent implements OnInit, OnDestroy {
         'Navegador: ' + browserVersion,
         'Suporte do navegador à câmera: ' + (cameraSupport ? 'detectado' : 'não detectado'),
         'Serviço: ' + healthLabels[this.apiHealth()],
+        'Endereço da API: ' + (customApi ? 'personalizado pelo link' : 'padrão do site'),
+        'Rede segundo o navegador: ' +
+          (browserOnline === null
+            ? 'não identificada'
+            : browserOnline
+              ? 'conectada'
+              : 'desconectada'),
         'Avatar: ' + avatarLabel,
       ].join('\n'),
     );
@@ -185,6 +201,23 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (tab) next.set('tab', tab);
     return path + (next.size ? '?' + next.toString() : '');
+  }
+
+  recheckWhenVisible(): void {
+    if (
+      this.apiHealth() === 'offline' &&
+      !this.healthRequest &&
+      document.visibilityState === 'visible' &&
+      navigator.onLine
+    ) {
+      void this.checkApiHealth();
+    }
+  }
+
+  retryApiHealth(): void {
+    if (this.healthRequest) return;
+    this.manualRecheckUsed.set(true);
+    void this.checkApiHealth();
   }
 
   async checkApiHealth(): Promise<void> {
