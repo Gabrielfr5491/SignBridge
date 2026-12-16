@@ -38,7 +38,7 @@
     align-items: center;
     justify-content: center;
     gap: 10px;
-    min-height: 46px;
+    min-height: 48px;
     font: inherit;
     font-weight: 800;
     text-decoration: none;
@@ -48,7 +48,7 @@
     color: white;
     background: var(--blue);
     padding: 12px 22px;
-    border-radius: 32px;
+    border-radius: var(--sb-radius-sm);
     border: 1px solid transparent;
     cursor: pointer;
   }

@@ -1,5 +1,7 @@
 import { WorkspaceHeadingComponent } from '../workspace-heading';
 import {
+  afterNextRender,
+  Injector,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -67,6 +69,44 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly textToSign = inject(TextToSignService);
   private readonly shellStatus = inject(ShellStatusService);
   readonly speechRecognition = inject(SpeechRecognitionService);
+
+  private readonly injector = inject(Injector);
+  private readonly stage = viewChild<ElementRef<HTMLElement>>('stage');
+  readonly fullScreen = signal(false);
+  readonly fullscreenError = signal(false);
+  readonly supportsFullscreen = document.fullscreenEnabled;
+
+  documentInFullscreen() {
+    return document.fullscreenElement === this.stage()?.nativeElement;
+  }
+
+  async toggleFullscreen(stage: HTMLElement) {
+    this.fullscreenError.set(false);
+    try {
+      if (this.documentInFullscreen()) await document.exitFullscreen();
+      else await stage.requestFullscreen();
+    } catch {
+      this.fullscreenError.set(true);
+    }
+  }
+
+  private revealStage(playVideo = false) {
+    afterNextRender(
+      () => {
+        const stage = this.stage()?.nativeElement;
+        if (!stage || stage.hidden || this.translatorMode() !== 'text-to-sign') return;
+        const media = stage.querySelector('video') ?? stage.querySelector('sb-avatar-viewer');
+        const bounds = media?.getBoundingClientRect();
+        if (bounds && (bounds.top < 0 || bounds.bottom > window.innerHeight)) {
+          stage.focus({ preventScroll: true });
+          const target = stage.offsetHeight <= window.innerHeight ? stage : media;
+          target?.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+        }
+        if (playVideo && this.isLocalDemoActive()) this.avatarViewer()?.autoplayFallbackVideo();
+      },
+      { injector: this.injector },
+    );
+  }
 
   private readonly videoRef = viewChild<ElementRef<HTMLVideoElement>>('webcamVideo');
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
@@ -167,9 +207,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly framesReceivedByAvatar = signal(0);
   readonly hasLeftHand = signal(false);
   readonly isMirrored = signal(true);
-  readonly subtitleText = signal(
-    'Escolha uma frase abaixo ou digite para ver a sinalização e legenda.',
-  );
+  readonly subtitleText = signal('Digite uma frase ou abra “Frases de exemplo”.');
 
   // Text-to-sign state
   readonly via2InputText = signal('');
@@ -277,7 +315,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
           ? `Sinais: ${this.via2Items()
               .map((item) => item.gloss)
               .join(' ')}`
-          : 'Escolha uma frase abaixo ou digite para ver a sinalização e legenda.',
+          : 'Digite uma frase ou abra “Frases de exemplo”.',
       );
     } else {
       this.subtitleText.set('Inicie a câmera ou teste um exemplo para traduzir sinais.');
@@ -344,6 +382,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   toggleVideoDemoMode(): void {
+    this.avatarViewer()?.stopSequence();
     this.preferVideoDemo.update((current) => !current);
   }
 
@@ -399,10 +438,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.via2PlayedCount.set(0);
     this.via2TotalCount.set(entry.items.length);
     this.via2ActiveItem.set(entry.items[0]?.gloss ?? 'Demonstração');
-    this.subtitleText.set(
-      `Demonstração em Libras: “${entry.phrase}” · Sinais: ${entry.glossSummary}`,
-    );
-    this.avatarViewer()?.autoplayFallbackVideo();
+    this.subtitleText.set(`“${entry.phrase}” · Sinais: ${entry.glossSummary}`);
+    this.revealStage(true);
   }
 
   toggleMirror(): void {
@@ -624,6 +661,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         this.fallbackUncoveredKind.set(
           response.targetSignLocale === 'LIBRAS-BR' ? 'phrase' : 'variant',
         );
+        this.revealStage();
         this.via2TotalCount.set(0);
         this.avatarViewer()?.stopSequence();
         this.subtitleText.set(
@@ -662,6 +700,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         .join(' ');
       this.subtitleText.set(`${trimmed} · Sinais (${response.targetSignLocale}): ${summaryGloss}`);
 
+      this.revealStage();
       this.avatarViewer()?.playSequence(queue);
     } catch (err: unknown) {
       if (this.textRequest !== request) return;

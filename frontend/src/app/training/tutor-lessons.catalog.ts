@@ -5,6 +5,7 @@ export interface TutorReviewedLesson {
   movesHow: string;
   endsHow: string;
   videoUrl: string;
+  posterUrl: string;
   vttUrl: string;
 }
 
@@ -16,6 +17,7 @@ export const TUTOR_REVIEWED_LESSONS: readonly TutorReviewedLesson[] = [
     movesHow: 'Aceno lateral curto com expressão acolhedora.',
     endsHow: 'Retorna suavemente à posição neutra.',
     videoUrl: 'assets/videos/libras/sinal-ola.webm',
+    posterUrl: 'assets/videos/libras/sinal-ola.jpg',
     vttUrl: 'assets/videos/libras/sinal-ola.vtt',
   },
   {
@@ -25,6 +27,7 @@ export const TUTOR_REVIEWED_LESSONS: readonly TutorReviewedLesson[] = [
     movesHow: 'Desce em arco suave para frente em direção ao interlocutor.',
     endsHow: 'Palma voltada para fora com leve inclinação da cabeça.',
     videoUrl: 'assets/videos/libras/sinal-obrigado.webm',
+    posterUrl: 'assets/videos/libras/sinal-obrigado.jpg',
     vttUrl: 'assets/videos/libras/sinal-obrigado.vtt',
   },
   {
@@ -34,6 +37,7 @@ export const TUTOR_REVIEWED_LESSONS: readonly TutorReviewedLesson[] = [
     movesHow: 'Puxa em garra em direção ao peito.',
     endsHow: 'Pausa breve próximo ao tronco.',
     videoUrl: 'assets/videos/libras/sinal-querer.webm',
+    posterUrl: 'assets/videos/libras/sinal-querer.jpg',
     vttUrl: 'assets/videos/libras/sinal-querer.vtt',
   },
   {
@@ -43,6 +47,7 @@ export const TUTOR_REVIEWED_LESSONS: readonly TutorReviewedLesson[] = [
     movesHow: 'Oscilação curta tocando suavemente a região do queixo.',
     endsHow: 'Pausa rápida no ponto de articulação.',
     videoUrl: 'assets/videos/libras/sinal-agua.webm',
+    posterUrl: 'assets/videos/libras/sinal-agua.jpg',
     vttUrl: 'assets/videos/libras/sinal-agua.vtt',
   },
   {
@@ -52,6 +57,7 @@ export const TUTOR_REVIEWED_LESSONS: readonly TutorReviewedLesson[] = [
     movesHow: 'Avança junto na direção de quem recebe a ajuda (Eu → Você ou Você → Eu).',
     endsHow: 'Estabiliza ao concluir a trajetória direcional.',
     videoUrl: 'assets/videos/libras/sinal-ajudar.webm',
+    posterUrl: 'assets/videos/libras/sinal-ajudar.jpg',
     vttUrl: 'assets/videos/libras/sinal-ajudar.vtt',
   },
 ];

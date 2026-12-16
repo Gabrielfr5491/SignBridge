@@ -1,6 +1,9 @@
+import { LessonNavComponent } from './lesson-nav.component';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { NgTemplateOutlet } from '@angular/common';
 import {
+  afterNextRender,
+  Injector,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -60,6 +63,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
   selector: 'sb-training-studio',
   standalone: true,
   imports: [
+    LessonNavComponent,
     WorkspaceHeadingComponent,
     NgTemplateOutlet,
     FeatureGuideComponent,
@@ -316,9 +320,33 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     void this.router.navigate(['/translator'], { queryParams });
   }
 
+  private readonly injector = inject(Injector);
+  readonly expandCatalog = window.innerWidth > 640;
+  readonly currentPhase = signal(0);
+
+  goToPhase(index: number) {
+    const target = document.getElementById('lesson-' + index);
+    if (!target || this.activeTab() !== 'tutor') return;
+    this.currentPhase.set(index);
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }
+
   selectLesson(conceptId: string, fromStudyPath = false): void {
     if (!fromStudyPath) this.activeStudyPathId.set(null);
     this.selectedConceptId.set(conceptId);
+    if (this.activeTab() === 'tutor') {
+      this.currentPhase.set(1);
+      afterNextRender(
+        () => {
+          const target = document.getElementById('lesson-1');
+          const bounds = target?.getBoundingClientRect();
+          if (bounds && (bounds.top < 0 || bounds.top + 360 > window.innerHeight))
+            this.goToPhase(1);
+        },
+        { injector: this.injector },
+      );
+    }
     this.videoFailed.set(false);
     this.tutorMediaReady.set(false);
     this.tutorVideoLoop.set(false);
@@ -528,6 +556,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   }
 
   resumeSavedLesson(conceptId: string): void {
+    this.tutorSearch.set('');
     this.tutorLocale.set('LIBRAS-BR');
     this.selectLesson(conceptId);
   }

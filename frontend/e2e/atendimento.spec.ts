@@ -155,12 +155,15 @@ test('home responsiva, controles com teclado, contraste e acesso ao piloto', asy
   await page.keyboard.press('Tab');
   await expect(page.locator('header .brand')).toBeFocused();
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Menu' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
   await expect(page.getByText('Onde usar')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByText('Como funciona')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#como-funciona$/);
-  await page.getByText('Experimentar atendimento').click();
+  await page.getByText('Ver demonstração').click();
   await page.getByText('Entrada da unidade').click();
   await expect(page.locator('input')).toHaveValue('');
 });

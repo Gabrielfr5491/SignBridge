@@ -43,6 +43,7 @@ test('mantém a ordem aprovada na home e leva ao Atendimento a partir do Traduto
   page,
 }) => {
   await page.goto(base + '/?' + offline);
+  await expect(page.locator('main > section#como-funciona')).toBeVisible();
   await expect(
     page
       .locator('main > section[id]')
@@ -82,6 +83,8 @@ test('identidade clara, foco e acessibilidade nas telas internas', async ({ page
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain(
       'Manrope',
     );
+    await expect(page.locator('body')).toHaveCSS('transition-duration', '0s');
+    await expect(page.locator('body')).toHaveCSS('color', 'rgb(243, 246, 255)');
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Ir para o conteúdo principal' })).toBeFocused();
     await page.keyboard.press('Enter');

@@ -50,7 +50,7 @@ textarea {
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -80,7 +80,7 @@ textarea {
 .sb-select {
   width: 100%;
   min-width: 0;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 12px;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--sb-border-strong);
@@ -97,7 +97,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   font-size: 0.875rem;
   color: var(--sb-text-secondary);
   cursor: pointer;
@@ -115,9 +115,9 @@ textarea {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 10px 16px;
-  border-radius: 32px;
+  border-radius: var(--sb-radius-sm);
   border: 1px solid var(--sb-border-strong);
   background-color: var(--sb-bg-surface);
   color: var(--sb-text-primary);
@@ -193,7 +193,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 48px;
   padding: 8px 16px;
   border-radius: 9px;
   border: 1px solid transparent;
@@ -231,7 +231,7 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 44px;
+  min-height: 48px;
   padding: 12px var(--sb-space-md);
   color: var(--sb-text-secondary);
   font-size: 0.875rem;
@@ -336,7 +336,7 @@ sb-brand {
   font-size: 1.48rem;
   font-weight: 800;
   line-height: 1.2;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.04em;
   text-decoration: none;
 }
 .sb-brand-svg {
@@ -350,7 +350,7 @@ sb-brand {
   max-width: 100%;
 }
 .sb-header-actions > button {
-  min-height: 44px;
+  min-height: 48px;
   border: 1px solid var(--sb-accent);
   background: var(--paper);
   color: var(--ink);
@@ -359,7 +359,7 @@ sb-brand {
   align-items: center;
   font: inherit;
   font-weight: 750;
-  border-radius: 32px;
+  border-radius: var(--sb-radius-sm);
   padding: 8px 18px;
   cursor: pointer;
   &:hover {

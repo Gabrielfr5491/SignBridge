@@ -1,7 +1,7 @@
 import { AccessibilityComponent } from '../accessibility';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { loadUnit } from './unit';
-import { CanActivateFn, Router, Routes } from '@angular/router';
+import { CanActivateFn, Router, RouterLink, Routes } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { BrandComponent } from './shared';
@@ -9,7 +9,7 @@ import { BrandComponent } from './shared';
 @Component({
   selector: 'sb-closed',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AccessibilityComponent, WorkspaceHeadingComponent, BrandComponent],
+  imports: [AccessibilityComponent, WorkspaceHeadingComponent, BrandComponent, RouterLink],
   template: `<header class="sb-header">
       <div class="sb-bar"><sb-brand /><sb-accessibility /></div>
     </header>
@@ -19,6 +19,7 @@ import { BrandComponent } from './shared';
         icon="desk"
         description="Esta unidade não está atendendo agora. Procure a recepção."
       />
+      <a class="btn" routerLink="/demonstracao">Voltar à demonstração</a>
     </main>`,
 })
 class ClosedComponent {}
@@ -45,7 +46,6 @@ export const pilotRoutes: Routes = [
   },
   {
     path: 'demonstracao',
-    canActivate: [enabled],
     title: 'Demonstração | SignBridge',
     loadComponent: () => import('./demo').then((m) => m.DemoComponent),
   },

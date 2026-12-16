@@ -7,8 +7,34 @@
   <header class="sb-header">
     <div class="sb-bar">
       <sb-brand [params]="publicOptions" />
-      <nav class="sb-nav" aria-label="Navegação principal">
-        <div class="sb-nav-links">
+      <nav
+        class="sb-nav"
+        tabindex="-1"
+        aria-label="Navegação principal"
+        (keydown.escape)="menuOpen() && menuButton.focus(); menuOpen.set(false)"
+      >
+        <button
+          #menuButton
+          type="button"
+          class="menu-button"
+          aria-controls="site-links"
+          [attr.aria-expanded]="menuOpen()"
+          (click)="menuOpen.set(!menuOpen())"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          >
+            <path [attr.d]="menuOpen() ? 'M5 5L19 19M19 5L5 19' : 'M3 5H21M3 12H21M3 19H21'" /></svg
+          >Menu
+        </button>
+        <div id="site-links" [class.is-open]="menuOpen()" class="sb-nav-links">
           @if (home) {
             <a class="sb-nav-tab" routerLink="/" fragment="onde-usar" queryParamsHandling="preserve"
               >Onde usar</a
@@ -67,19 +93,15 @@
             <span>Sala</span>
             <span class="sb-beta-tag">Beta</span>
           </a>
+          @if (!home && activeRoute() !== 'demo') {
+            <a
+              class="sb-nav-tab"
+              [href]="navigationHref('/demonstracao')"
+              (click)="navigationClick($event, '/demonstracao')"
+              >Atendimento</a
+            >
+          }
         </div>
-        @if (activeRoute() === 'demo') {
-          <a routerLink="/atendimento/admin" class="sb-top-action">Administrar unidades</a>
-        } @else if (home) {
-          <a routerLink="/demonstracao" class="sb-top-action">Ver demonstração</a>
-        } @else {
-          <a
-            class="sb-top-action"
-            [href]="navigationHref('/demonstracao')"
-            (click)="navigationClick($event, '/demonstracao')"
-            >Atendimento</a
-          >
-        }
       </nav>
       <sb-accessibility />
     </div>

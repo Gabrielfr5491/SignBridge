@@ -62,3 +62,10 @@ article p {
   font-weight: 700;
   margin-top: 20px;
 }
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}

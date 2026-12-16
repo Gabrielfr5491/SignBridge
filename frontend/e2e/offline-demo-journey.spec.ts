@@ -161,6 +161,7 @@ test('the home opens camera-to-text on mobile without requesting camera access',
   });
   const frontend = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
   await page.goto(frontend + '/?webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999');
+  await page.getByRole('button', { name: 'Menu' }).click();
   const start = page.getByTestId('landing-cta-translator');
   await expect(start).toBeVisible();
   await expect(page.getByTestId('landing-demo-journey')).not.toHaveAttribute('open', '');

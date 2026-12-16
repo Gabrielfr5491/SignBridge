@@ -27,6 +27,8 @@ button:disabled {
   cursor: not-allowed;
 }
 .open {
+  min-height: 48px;
+  min-width: 48px;
   font-size: 0.9rem;
 }
 .open svg {

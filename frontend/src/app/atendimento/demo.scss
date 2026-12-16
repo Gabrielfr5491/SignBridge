@@ -1,0 +1,139 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(28px, 5vw, 80px);
+  overflow-wrap: anywhere;
+}
+.guide {
+  padding: clamp(16px, 3vw, 36px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
+}
+h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.45rem, 2.3vw, 1.9rem);
+}
+h3 {
+  margin: 18px 0 6px;
+  font-size: 1.12rem;
+}
+p {
+  margin: 0;
+  color: var(--sb-text-secondary);
+}
+.choices,
+.chat {
+  margin-top: 22px;
+  display: grid;
+  gap: 12px;
+}
+button {
+  color: inherit;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: inherit;
+}
+.choice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  background: var(--paper);
+  border-radius: 14px;
+  border: 1px solid var(--sb-border-strong);
+  padding: 16px;
+}
+.choice:hover {
+  background: var(--soft);
+  border-color: var(--sb-accent);
+}
+strong {
+  display: block;
+  margin-bottom: 4px;
+}
+.choice sb-icon {
+  color: var(--sb-accent);
+}
+.chat p {
+  padding: 18px;
+  border-radius: 18px;
+  width: fit-content;
+  max-width: 90%;
+  font-size: 1.12rem;
+  color: var(--ink);
+}
+.chat strong {
+  font-size: 0.89rem;
+}
+.chat .question {
+  justify-self: end;
+  background: var(--sb-bg-stage);
+  border-bottom-right-radius: 3px;
+}
+.chat .answer {
+  background: var(--mint);
+  border-bottom-left-radius: 3px;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  margin-top: 26px;
+}
+.change,
+a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 48px;
+  font-weight: 750;
+  text-underline-offset: 4px;
+  color: var(--sb-accent);
+}
+.change {
+  border: none;
+  background: transparent;
+  text-decoration: underline;
+  padding: 0;
+}
+.actions .btn {
+  color: var(--sb-action-ink);
+  background: var(--sb-action);
+  padding-inline: 16px;
+}
+.unit {
+  padding-top: 12px;
+}
+.admin {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+.admin a {
+  font-size: 0.92rem;
+  color: var(--sb-text-secondary);
+}
+:host-context(.a11y-contrast) .chat p {
+  border: 2px solid currentColor;
+}
+@media (max-width: 800px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .choice {
+    padding: 12px;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .unit {
+    padding: 0 6px;
+  }
+  .choice sb-icon:first-child {
+    display: none;
+  }
+}

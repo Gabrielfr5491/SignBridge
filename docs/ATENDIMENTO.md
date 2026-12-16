@@ -1,6 +1,8 @@
 # Atendimento experimental para empresas
 
-A [home](/) apresenta a proposta. O visitante acessa diretamente a entrada da unidade, sem cadastro. O modo vem desativado. A demonstração oferece uma recepção fictícia em texto. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
+Na página inicial, selecione **Ver demonstração** ou **Testar conversa** em um dos três cenários. A rota pública `/demonstracao` funciona mesmo com o piloto desligado. As perguntas e respostas são fictícias e predefinidas. A seleção, a revisão e a confirmação ocorrem no navegador, sem câmera, chave ou envio à equipe.
+
+Para usar duas telas, a unidade precisa estar habilitada. Essa modalidade vem desativada. O visitante usa o código temporário fornecido pela equipe, sem cadastro. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
 
 Use apenas perguntas administrativas simples. Mantenha os canais acessíveis da instituição. Exclua urgência, triagem, diagnóstico, dosagem, consentimento clínico e decisões que afetem direitos. Não digite dados pessoais. O produto não fornece intérprete, chamada de vídeo, respostas livres ou integração com sistemas oficiais.
 

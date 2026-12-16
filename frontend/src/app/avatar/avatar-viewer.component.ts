@@ -68,7 +68,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
           {{ stageStateBadgeText() }}
         </span>
 
-        @if (stageState() === 'playing' && totalQueuedClips() > 0) {
+        @if (!showVideoFallback() && stageState() === 'playing' && totalQueuedClips() > 0) {
           <span class="sb-queue-pill" data-testid="avatar-queue-progress">
             {{ displayQueueStep() }}/{{ totalQueuedClips() }}
           </span>
@@ -95,42 +95,64 @@ export type AvatarFramingMode = 'default' | 'hands-face';
           >
             {{ playbackSpeed() < 1 ? 'Mais devagar (0.55x)' : 'Mais devagar' }}
           </button>
+          @if (showVideoFallback() ? videoPlaying() : stageState() === 'playing') {
+            <button
+              type="button"
+              class="sb-stage-tool-btn"
+              data-testid="via2-stop-btn"
+              (click)="stopRequested.emit()"
+            >
+              Parar
+            </button>
+          }
           @if (!showVideoFallback() && (stageState() === 'idle' || stageState() === 'playing')) {
             <button
               type="button"
               class="sb-stage-tool-btn"
-              data-testid="stage-zoom-in-btn"
-              aria-label="Aproximar avatar"
-              (click)="zoomBy(-0.22)"
+              [attr.aria-expanded]="adjusting()"
+              (click)="adjusting.set(!adjusting())"
             >
-              Zoom +
+              Ajustar
             </button>
-            <button
-              type="button"
-              class="sb-stage-tool-btn"
-              data-testid="stage-zoom-out-btn"
-              aria-label="Afastar avatar"
-              (click)="zoomBy(0.22)"
-            >
-              Zoom −
-            </button>
-            <button
-              type="button"
-              class="sb-stage-tool-btn"
-              data-testid="avatar-focus-toggle"
-              [attr.aria-pressed]="activeFraming() === 'hands-face'"
-              (click)="toggleFocusFraming()"
-            >
-              {{ activeFraming() === 'hands-face' ? 'Visão ampla' : 'Mãos e rosto' }}
-            </button>
-            <button
-              type="button"
-              class="sb-stage-tool-btn"
-              aria-label="Centralizar câmera 3D"
-              (click)="resetCamera()"
-            >
-              Centralizar
-            </button>
+            @if (adjusting()) {
+              <div class="adjustments" role="group" aria-label="Ajustar enquadramento">
+                <button
+                  type="button"
+                  class="sb-stage-tool-btn"
+                  data-testid="stage-zoom-in-btn"
+                  aria-label="Aproximar avatar"
+                  (click)="zoomBy(-0.22)"
+                >
+                  Zoom +
+                </button>
+                <button
+                  type="button"
+                  class="sb-stage-tool-btn"
+                  data-testid="stage-zoom-out-btn"
+                  aria-label="Afastar avatar"
+                  (click)="zoomBy(0.22)"
+                >
+                  Zoom −
+                </button>
+                <button
+                  type="button"
+                  class="sb-stage-tool-btn"
+                  data-testid="avatar-focus-toggle"
+                  [attr.aria-pressed]="activeFraming() === 'hands-face'"
+                  (click)="toggleFocusFraming()"
+                >
+                  {{ activeFraming() === 'hands-face' ? 'Visão ampla' : 'Mãos e rosto' }}
+                </button>
+                <button
+                  type="button"
+                  class="sb-stage-tool-btn"
+                  aria-label="Centralizar câmera 3D"
+                  (click)="resetCamera()"
+                >
+                  Centralizar
+                </button>
+              </div>
+            }
           }
         </div>
       }
@@ -161,14 +183,11 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         >
           @if (fallbackCoverageState() === 'covered' && fallbackVideoUrl(); as videoUrl) {
             <div class="sb-video-fallback-wrap">
-              @if (isLocalDemo()) {
-                <div class="sb-demo-video-banner" data-testid="stage-demo-video-label">
-                  <span class="sb-beta-tag">Demonstração em Libras</span>
-                  <span>{{ demoPhraseLabel() }}</span>
-                </div>
-              }
               <video
                 #fallbackVideo
+                (playing)="videoPlaying.set(true)"
+                (pause)="videoPlaying.set(false)"
+                (ended)="videoPlaying.set(false)"
                 controls
                 playsinline
                 preload="metadata"
@@ -248,7 +267,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         width: 100%;
         display: flex;
         flex-direction: column;
-        --stage-height: clamp(280px, 40vh, 400px);
+        --stage-height: clamp(270px, 40vh, 500px);
         background-color: var(--sb-bg-stage);
         border: 1px solid var(--sb-border-subtle);
         border-radius: var(--sb-radius-md);
@@ -298,7 +317,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         border: 1px solid var(--sb-border-subtle);
         background-color: var(--sb-bg-canvas);
         color: var(--sb-text-secondary);
-        font-size: 0.75rem;
+        font-size: 0.82rem;
         font-weight: 600;
       }
 
@@ -327,14 +346,27 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         z-index: 3;
       }
 
+      .adjustments {
+        display: flex;
+        justify-content: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        flex-basis: 100%;
+      }
+      :host-context(:fullscreen) .sb-avatar-host:not(.sb-avatar-compact) {
+        --stage-height: clamp(220px, calc(100dvh - 310px), 990px);
+      }
+      :host-context(:fullscreen) .sb-libras-video {
+        max-height: max(200px, calc(100dvh - 360px));
+      }
       .sb-stage-tool-btn {
-        min-height: 44px;
+        min-height: 48px;
         padding: 6px 12px;
-        border-radius: 32px;
+        border-radius: var(--sb-radius-sm);
         border: 1px solid var(--sb-border-subtle);
         background-color: var(--sb-bg-surface);
         color: var(--sb-text-primary);
-        font-size: 0.75rem;
+        font-size: 0.82rem;
         font-weight: 600;
         cursor: pointer;
 
@@ -379,7 +411,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         border: 1px solid var(--sb-border-subtle);
         background-color: var(--sb-bg-elevated);
         color: var(--sb-text-primary);
-        font-size: 0.75rem;
+        font-size: 0.82rem;
         font-weight: 600;
         cursor: pointer;
       }
@@ -481,17 +513,6 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         color: var(--sb-text-primary);
       }
 
-      .sb-demo-video-banner {
-        display: inline-flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 6px;
-        font-size: 0.8125rem;
-        font-weight: 600;
-        color: var(--sb-text-primary);
-      }
-
       .sb-fallback-examples-row {
         display: flex;
         flex-wrap: wrap;
@@ -502,7 +523,18 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 
       @media (max-width: 900px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
-          --stage-height: clamp(230px, 36dvh, 320px);
+          --stage-height: clamp(245px, 40dvh, 380px);
+        }
+        .sb-stage-actions {
+          padding-inline: 6px;
+        }
+        .sb-stage-tool-btn {
+          padding-inline: 7px;
+        }
+      }
+      @media (max-width: 369px) {
+        .sb-stage-actions:has(> button:nth-of-type(4)) > button {
+          flex: 1 1 42%;
         }
       }
 
@@ -520,6 +552,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private readonly canvasHost = viewChild<ElementRef<HTMLDivElement>>('canvasHost');
   private readonly fallbackVideoRef = viewChild<ElementRef<HTMLVideoElement>>('fallbackVideo');
 
+  readonly stopRequested = output<void>();
+  readonly videoPlaying = signal(false);
+  readonly adjusting = signal(false);
   readonly compact = input(false);
   readonly focusFraming = input<AvatarFramingMode>('default');
   readonly fallbackVideoUrl = input<string | null>(null);
@@ -584,7 +619,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   readonly stageStateBadgeText = computed<string>(() => {
     if (this.showVideoFallback() && this.fallbackCoverageState() === 'covered') {
-      return this.isLocalDemo() ? 'Demonstração em Libras' : 'Vídeo de exemplo em Libras';
+      return this.isLocalDemo()
+        ? 'Ilustração do piloto · sem validação'
+        : 'Vídeo de exemplo em Libras';
     }
     if (this.preferVideoDemo() && !this.isUnavailable()) {
       return 'Demonstração em Libras';
@@ -599,7 +636,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       case 'unavailable':
         return 'Avatar 3D indisponível';
       default:
-        return 'Aguardando frase';
+        return this.totalQueuedClips() > 0 && this.playedClipsCount() === this.totalQueuedClips()
+          ? 'Sequência concluída'
+          : 'Aguardando frase';
     }
   });
 
@@ -669,9 +708,6 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   onSelectAvailableExample(phrase: string): void {
     this.requestExamplePhrase.emit(phrase);
-    if (phrase === 'Olá, onde fica o banheiro?') {
-      this.requestDefaultDemo.emit();
-    }
   }
 
   autoplayFallbackVideo(): void {
@@ -870,6 +906,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   }
 
   stopSequence(): void {
+    this.videoPlaying.set(false);
+    this.totalQueuedClips.set(0);
     this.playbackEpoch++;
     this.hasPendingModelStart = false;
     this.queueController.clear();
@@ -986,8 +1024,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       this.camera.position.set(0, 1.36, 1.72);
       this.controls?.target.set(0, 1.29, 0.04);
     } else {
-      this.camera.position.set(0, 1.34, 1.88);
-      this.controls?.target.set(0, 1.26, 0.04);
+      this.camera.position.set(0, 1.36, 1.69);
+      this.controls?.target.set(0, 1.3, 0.04);
     }
 
     const lookTarget = this.controls?.target ?? new THREE.Vector3(0, 1.26, 0.04);

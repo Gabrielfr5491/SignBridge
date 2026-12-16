@@ -13,7 +13,7 @@ import { CameraComponent } from './camera';
 import { ClipComponent } from './clip';
 import { validModel } from './recognition';
 import { Unit } from './unit';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { BrandComponent, IconComponent } from './shared';
@@ -53,6 +53,7 @@ function operationId() {
   selector: 'sb-desk',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RouterLink,
     AccessibilityComponent,
     WorkspaceHeadingComponent,
     BrandComponent,

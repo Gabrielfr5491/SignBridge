@@ -29,6 +29,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
+  readonly menuOpen = signal(false);
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly supportNotice = signal('');
@@ -79,6 +80,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.routerSubscription = this.router.events
         .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
         .subscribe((event) => {
+          this.menuOpen.set(false);
           this.activeRoute.set(this.classifyUrl(event.urlAfterRedirects));
         });
     }
@@ -135,6 +137,7 @@ export class AppComponent implements OnInit, OnDestroy {
     path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
     tab?: string,
   ): void {
+    this.menuOpen.set(false);
     this.activeRoute.set(this.classifyUrl(path));
     void this.router?.navigateByUrl(this.navigationHref(path, tab));
   }

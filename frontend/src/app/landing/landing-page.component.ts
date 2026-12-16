@@ -8,6 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { scenarios } from '../atendimento/scenarios';
 import { IconComponent } from '../atendimento/shared';
 import { Router, RouterLink } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
@@ -27,6 +28,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LandingPageComponent {
+  readonly scenarios = scenarios;
   private readonly router = inject(Router, { optional: true });
   private readonly shellStatus = inject(ShellStatusService);
   private readonly changeDetector = inject(ChangeDetectorRef);

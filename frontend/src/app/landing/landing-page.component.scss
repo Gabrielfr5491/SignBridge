@@ -42,48 +42,63 @@ footer a:hover {
   grid-template-columns: 1.18fr 1fr;
   gap: 6%;
   align-items: center;
-  padding: clamp(44px, 4.5vw, 68px) 0;
+  padding: clamp(36px, 4vw, 56px) 0;
 }
 .frame {
-  grid-row: 1;
-  grid-column: 1;
-  position: relative;
-  isolation: isolate;
-  margin: 3.8% 4% 0 0;
-}
-.frame::before {
-  content: '';
-  position: absolute;
-  inset: -6% -4% 6% 5%;
-  border-radius: 17% 12% 14% 12% / 26% 19% 19% 21%;
-  background: var(--sky);
-  z-index: -1;
+  grid-area: 1 / 1;
+  margin: 0;
 }
 .frame img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1.62;
+  aspect-ratio: 1.72;
   object-fit: cover;
-  border-radius: 12% 14% 11% 15% / 18% 21% 17% 22%;
+  border-radius: 30px;
+}
+.exchange {
+  position: relative;
+  display: grid;
+  margin: -48px 4% 0;
+  gap: 6px;
+}
+.exchange p {
+  color: var(--ink);
+  background: var(--paper);
+  margin: 0;
+  max-width: 94%;
+  width: fit-content;
+  padding: 12px 18px;
+  box-shadow: 0 8px 24px #00183d26;
+  border-radius: 16px 16px 16px 3px;
+  font-weight: 650;
+}
+.exchange p + p {
+  background: var(--mint);
+  justify-self: end;
+  border-radius: 16px 16px 3px 16px;
+}
+.exchange strong {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--green);
+}
+.scope {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  margin: 16px 0 0;
+  color: #e2eeff;
+  max-width: 40ch;
 }
 .copy {
   grid-column: 2;
-  max-width: 520px;
-}
-.eyebrow {
-  font-size: 0.87rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #d0e8ff;
-  margin: 0 0 18px;
+  max-width: 530px;
 }
 h1 {
-  font-size: clamp(2.3rem, 3.48vw, 3rem);
+  font-size: clamp(2.4rem, 4.2vw, 3.6rem);
   letter-spacing: -0.035em;
   line-height: 1.08;
-  text-wrap: initial;
+  text-wrap: balance;
   font-weight: 800;
   margin: 0;
 }
@@ -105,35 +120,56 @@ h2 {
 }
 .places,
 .steps {
-  padding-block: clamp(42px, 4.4vw, 66px);
+  padding-block: clamp(32px, 3.65vw, 54px);
 }
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(14px, 1.65vw, 24px);
 }
-article {
+.scenario {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  border-radius: var(--sb-radius-md);
+  padding: clamp(18px, 2vw, 28px);
   background: var(--sb-bg-stage);
-  border-radius: 22px;
-  padding: clamp(20px, 2.2vw, 32px);
+  text-decoration: none;
 }
-article:nth-child(2) {
+.scenario:nth-child(2) {
   background: var(--sb-peach);
 }
-article:nth-child(3) {
+.scenario:nth-child(3) {
   background: var(--sb-yellow);
 }
-article sb-icon {
-  transform: scale(1.35);
-  transform-origin: left center;
-  margin: 6px 0 22px;
+.scenario :is(p, span) {
+  grid-column: 1/-1;
+}
+.scenario span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-weight: 800;
+  margin-top: 6px;
+}
+.scenario:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.scenario h3 {
+  margin: 0;
+}
+:host-context(.a11y-contrast) :is(.scenario, .exchange p) {
+  border: 2px solid currentColor;
 }
 h3 {
   font-size: clamp(1.25rem, 1.65vw, 1.5rem);
   margin: 0 0 10px;
   font-weight: 800;
 }
-article p,
+.scenario p,
 li p {
   font-size: 1.045rem;
   max-width: 30ch;
@@ -196,9 +232,6 @@ footer .wrap {
     font-size: 0.98rem;
     padding: 14px 16px;
   }
-  .eyebrow {
-    font-size: 0.77rem;
-  }
 }
 @media (max-width: 830px) {
   .opening {
@@ -209,36 +242,24 @@ footer .wrap {
     gap: 26px;
     padding-block: 36px;
   }
+  .exchange {
+    margin: -24px 3% 0;
+    font-size: 0.93rem;
+  }
   .frame img {
     aspect-ratio: 1.62;
   }
   h1 {
     font-size: clamp(2.25rem, 8.6vw, 3.1rem);
   }
-  .eyebrow {
-    margin-bottom: 14px;
-  }
+
   h1 + p {
     margin: 16px 0 22px;
   }
   .grid {
     grid-template-columns: 1fr;
   }
-  article {
-    display: grid;
-    grid-template-columns: 40px 1fr;
-    gap: 6px 12px;
-  }
-  article sb-icon {
-    grid-row: span 2;
-    margin: 4px 0;
-    justify-self: center;
-    transform-origin: center;
-  }
-  article h3 {
-    margin: 0;
-  }
-  article p,
+  .scenario p,
   li p {
     max-width: none;
   }
@@ -256,9 +277,6 @@ footer .wrap {
   }
 }
 @media (max-width: 375px) {
-  .eyebrow {
-    letter-spacing: 0.04em;
-  }
   .start {
     gap: 6px;
     font-size: 0.86rem;
@@ -440,7 +458,7 @@ footer .wrap {
   padding: 0.45rem 0.65rem;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--home-example-field, var(--sb-border-strong));
-  border-radius: 32px;
+  border-radius: var(--sb-radius-sm);
   background: var(--mint);
   color: var(--green);
 }

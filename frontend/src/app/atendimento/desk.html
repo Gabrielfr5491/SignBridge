@@ -17,6 +17,9 @@
     [description]="unit.organization + ' · ' + unit.name + (staff ? ' · Equipe' : ' · Visitante')"
   />
   <div class="conversation">
+    @if (!session) {
+      <a class="back" routerLink="/demonstracao">Voltar à demonstração</a>
+    }
     @if (unit.simulation) {
       <p>Simulação em texto. Nenhum vídeo de Libras validado para esta demonstração.</p>
     } @else if (!staff && unit.status === 'open') {
@@ -213,6 +216,12 @@
         <h2>{{ staff ? 'Acesso da equipe' : 'Iniciar atendimento em Libras' }}</h2>
         @if (!staff) {
           <sb-clip [src]="clips['inicio']" label="Como iniciar o atendimento e obter um código" />
+        }
+        @if (staff) {
+          <p>
+            Peça a chave de acesso ao responsável pela unidade. Para explorar sem chave, volte à
+            demonstração.
+          </p>
         }
         <form (submit)="enter($event, credential)" autocomplete="off">
           <label for="credential">{{

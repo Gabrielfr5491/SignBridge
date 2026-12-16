@@ -133,15 +133,6 @@
               Ditar por voz
             }
           </button>
-
-          <button
-            type="button"
-            class="sb-btn sb-btn-ghost"
-            data-testid="via2-stop-btn"
-            (click)="onStopAvatarSequence()"
-          >
-            Parar
-          </button>
         </div>
       </form>
 
@@ -273,29 +264,45 @@
       </section>
 
       <section
+        #stage
         class="sb-stage-unit"
+        tabindex="-1"
+        (fullscreenchange)="fullScreen.set(documentInFullscreen())"
         aria-label="Palco do avatar de sinais e legenda"
         [hidden]="translatorMode() !== 'text-to-sign'"
       >
         <div class="sb-stage-header">
           <div class="sb-stage-title-wrap">
             <h2 class="sb-section-title">Palco de sinais</h2>
-            @if (isLocalDemoActive()) {
+            @if (isLocalDemoActive() && preferVideoDemo()) {
               <span class="sb-beta-tag" data-testid="stage-demo-badge">Demonstração em Libras</span>
             }
           </div>
-          <button
-            type="button"
-            class="sb-outline-btn"
-            data-testid="stage-video-mode-toggle"
-            [attr.aria-pressed]="preferVideoDemo()"
-            (click)="toggleVideoDemoMode()"
-          >
-            {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Ver opções de vídeo' }}
-          </button>
+          <div class="view-tools">
+            <button type="button" class="sb-outline-btn edit" (click)="textInput.focus()">
+              Editar frase
+            </button>
+            @if (supportsFullscreen) {
+              <button type="button" class="sb-outline-btn" (click)="toggleFullscreen(stage)">
+                {{ fullScreen() ? 'Sair da tela cheia' : 'Tela cheia' }}
+              </button>
+            }
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="stage-video-mode-toggle"
+              [attr.aria-pressed]="preferVideoDemo()"
+              (click)="toggleVideoDemoMode()"
+            >
+              {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Vídeos' }}
+            </button>
+          </div>
         </div>
-
+        @if (fullscreenError()) {
+          <p role="status">Não foi possível alternar a tela cheia neste navegador.</p>
+        }
         <sb-avatar-viewer
+          (stopRequested)="onStopAvatarSequence()"
           [compact]="translatorMode() === 'sign-to-text'"
           [fallbackVideoUrl]="fallbackVideoUrl()"
           [fallbackCaptionVttUrl]="fallbackCaptionVttUrl()"
@@ -418,7 +425,7 @@
             }
           } @else {
             <p class="sb-empty-hint" data-testid="via2-gloss-list">
-              Escolha uma frase acima ou clique em "Experimentar uma frase" para ver e praticar um
+              Abra “Frases de exemplo” ou clique em "Experimentar uma frase" para ver e praticar um
               sinal.
             </p>
           }

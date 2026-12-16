@@ -2,12 +2,15 @@
   <section class="hero">
     <div class="wrap opening">
       <div class="copy">
-        <p class="eyebrow">Para empresas e instituições</p>
-        <h1>Ofereça atendimento em&nbsp;Libras.</h1>
-        <p>Atendimento no balcão sem cadastro para a pessoa surda.</p>
+        <h1>Atendimento em Libras no seu balcão</h1>
+        <p>
+          Veja como sua equipe pode receber uma pergunta e responder, sem exigir cadastro do
+          visitante.
+        </p>
         <a routerLink="/demonstracao" class="btn start"
-          >Experimentar atendimento <sb-icon name="arrow"
+          >Ver demonstração <sb-icon name="arrow"
         /></a>
+        <p class="scope">Simulação em texto. Os vídeos em Libras ainda precisam de validação.</p>
       </div>
       <div class="frame">
         <img
@@ -17,28 +20,25 @@
           fetchpriority="high"
           alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
         />
+        <div class="exchange" aria-label="Exemplo de conversa em texto" role="group">
+          <p><strong>Visitante</strong>{{ scenarios[0].question }}</p>
+          <p><strong>Atendente</strong>{{ scenarios[0].answer }}</p>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="wrap places" id="onde-usar">
-    <h2>Um lugar para começar</h2>
+    <h2>Onde o SignBridge pode ser usado</h2>
     <div class="grid">
-      <article>
-        <sb-icon name="desk" />
-        <h3>Recepção</h3>
-        <p>Localizar um setor ou balcão de atendimento.</p>
-      </article>
-      <article>
-        <sb-icon name="store" />
-        <h3>Loja e farmácia</h3>
-        <p>Consultar a disponibilidade de um produto.</p>
-      </article>
-      <article>
-        <sb-icon name="campus" />
-        <h3>Faculdade</h3>
-        <p>Descobrir onde retirar um documento.</p>
-      </article>
+      @for (item of scenarios; track item.id) {
+        <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
+          <sb-icon [name]="item.icon" />
+          <h3>{{ item.place }}</h3>
+          <p>{{ item.question }}</p>
+          <span>Testar conversa <sb-icon name="arrow" /></span>
+        </a>
+      }
     </div>
   </section>
 
@@ -51,7 +51,7 @@
       </li>
       <li>
         <h3>Revise a pergunta</h3>
-        <p>Escolha uma opção. A equipe só recebe a mensagem depois que você confirmar.</p>
+        <p>Escolha uma opção, confira o texto e confirme para enviar.</p>
       </li>
       <li>
         <h3>Confira a resposta</h3>
@@ -59,8 +59,8 @@
       </li>
     </ol>
     <p class="note">
-      <sb-icon name="chat" /> A demonstração usa uma recepção fictícia e mensagens em texto. Os
-      vídeos em Libras ainda precisam de validação.
+      <sb-icon name="chat" /> Você decide o que enviar. A equipe só vê as perguntas que você
+      confirmar.
     </p>
   </section>
 

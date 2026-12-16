@@ -2,7 +2,9 @@
 
 Plataforma web em tempo real de tradução bidirecional entre **LIBRAS (`LIBRAS-BR`, `LIBRAS-BA`, `LIBRAS-SP`), ASL (`ASL-US`), Português (`PT-BR`) e Inglês (`EN-US`)**, construída em **Clean Architecture** (`.NET 10` + `Angular 19`), **Pivô Semântico** (`ConceptId` universal), visão computacional no navegador (`MediaPipe Tasks Vision`), avatar 3D (`Three.js` + `SharpGLTF`) e conformidade biométrica **LGPD**.
 
-> **Atendimento para empresas** · A home em `/` apresenta a demonstração. A recepção fictícia inclui duas telas, QR Code, câmera opcional simulada e gestão de unidades. O piloto vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md). O Tradutor segue disponível em `/translator`, inclusive pelos links antigos com parâmetros.
+> **Atendimento para empresas** · A página inicial leva à simulação em texto em `/demonstracao`. Escolha, revise e confirme uma pergunta fictícia para ver a resposta no próprio navegador, sem chave e sem abrir uma sessão. O piloto em duas telas, com QR Code, câmera opcional simulada e gestão de unidades, vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md).
+
+> **Tradutor e Tutor** · Em `/translator`, o resultado aparece na área visível ao sinalizar uma frase. Use **Ajustar** para enquadrar o avatar e **Tela cheia** em navegadores compatíveis. Em `/training`, use as miniaturas ou abra **Buscar sinais e ajustar preferências**. As etapas levam à escolha do sinal, à demonstração, à prática de postura e à revisão. Os materiais do piloto ainda precisam de validação linguística.
 
 > **Acessibilidade** · Abra o botão com o símbolo de uma pessoa no cabeçalho de qualquer tela. Escolha o tema do sistema, claro ou escuro, ative o alto contraste e ajuste o tamanho das letras entre 100% e 200%. Há opções de espaçamento, fonte Arial, links sublinhados e redução de animações da interface. As mudanças são imediatas e ficam salvas no navegador. Em aparelhos compartilhados, use **Restaurar padrão** para voltar à configuração inicial. A tecla Esc fecha o painel.
 
