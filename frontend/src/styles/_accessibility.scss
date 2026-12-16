@@ -66,6 +66,10 @@
   --sb-action-ink: #000;
   --sb-action-hover: #fff7ac;
   --logo-paper: white;
+  // O texto e o fundo precisam mudar juntos ao alternar o tema.
+  :is(button, a, input, textarea, select) {
+    transition-property: transform !important;
+  }
   :is(
     button,
     .btn,
