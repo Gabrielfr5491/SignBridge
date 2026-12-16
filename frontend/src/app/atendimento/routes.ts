@@ -26,7 +26,7 @@ import { BrandComponent } from './shared';
         "
       />
       @if (retryPath) {
-        <p><a class="btn" [routerLink]="retryPath">Tentar novamente</a></p>
+        <p><a class="btn" [href]="retryPath">Tentar novamente</a></p>
       }
       <a class="btn" routerLink="/demonstracao">Voltar à demonstração</a>
     </main>`,
