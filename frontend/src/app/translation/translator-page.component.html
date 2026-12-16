@@ -1,42 +1,40 @@
-<main id="main-content" tabindex="-1" class="sb-main">
-  <div class="sb-workspace-head">
-    <div>
-      <h1 class="sb-workspace-title">Tradutor</h1>
+<main id="main-content" tabindex="-1" class="sb-workspace sb-main">
+  <sb-workspace-heading
+    title="Tradutor"
+    icon="translate"
+    description="Passe de texto e voz para sinais ou de sinais para texto e voz."
+  >
+    <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
+      <button
+        id="tab-text-to-sign"
+        type="button"
+        role="tab"
+        class="sb-underline-tab"
+        data-testid="mode-text-to-sign"
+        [attr.aria-selected]="translatorMode() === 'text-to-sign'"
+        [attr.tabindex]="translatorMode() === 'text-to-sign' ? 0 : -1"
+        aria-controls="panel-text-to-sign"
+        (keydown)="onModeKeydown($event)"
+        (click)="setTranslatorMode('text-to-sign')"
+      >
+        Texto e voz → sinais
+      </button>
+      <button
+        id="tab-sign-to-text"
+        type="button"
+        role="tab"
+        class="sb-underline-tab"
+        data-testid="mode-sign-to-text"
+        [attr.aria-selected]="translatorMode() === 'sign-to-text'"
+        [attr.tabindex]="translatorMode() === 'sign-to-text' ? 0 : -1"
+        aria-controls="panel-sign-to-text"
+        (keydown)="onModeKeydown($event)"
+        (click)="setTranslatorMode('sign-to-text')"
+      >
+        Sinais → texto e voz
+      </button>
     </div>
-    <div class="sb-mode-bar">
-      <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
-        <button
-          id="tab-text-to-sign"
-          type="button"
-          role="tab"
-          class="sb-underline-tab"
-          data-testid="mode-text-to-sign"
-          [attr.aria-selected]="translatorMode() === 'text-to-sign'"
-          [attr.tabindex]="translatorMode() === 'text-to-sign' ? 0 : -1"
-          aria-controls="panel-text-to-sign"
-          (keydown)="onModeKeydown($event)"
-          (click)="setTranslatorMode('text-to-sign')"
-        >
-          Texto e voz → sinais
-        </button>
-        <button
-          id="tab-sign-to-text"
-          type="button"
-          role="tab"
-          class="sb-underline-tab"
-          data-testid="mode-sign-to-text"
-          [attr.aria-selected]="translatorMode() === 'sign-to-text'"
-          [attr.tabindex]="translatorMode() === 'sign-to-text' ? 0 : -1"
-          aria-controls="panel-sign-to-text"
-          (keydown)="onModeKeydown($event)"
-          (click)="setTranslatorMode('sign-to-text')"
-        >
-          Sinais → texto e voz
-        </button>
-      </div>
-    </div>
-  </div>
-
+  </sb-workspace-heading>
   <div
     class="sb-translator-grid"
     [class.sb-translator-grid-camera]="translatorMode() === 'sign-to-text'"

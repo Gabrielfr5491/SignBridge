@@ -1,13 +1,21 @@
 @let u = current();
-<main class="shell" id="main-content" tabindex="-1">
-  <header>
+<header class="sb-header">
+  <div class="sb-bar">
     <sb-brand />
-    @if (state()) {
-      <button class="secondary" (click)="logout()">Sair</button>
-    }
-  </header>
-  <p class="label">Administração</p>
-  <h1>Unidades de atendimento</h1>
+    <div class="sb-header-actions">
+      <sb-accessibility />
+      @if (state()) {
+        <button class="secondary" (click)="logout()">Sair</button>
+      }
+    </div>
+  </div>
+</header>
+<main class="shell" id="main-content" tabindex="-1">
+  <sb-workspace-heading
+    title="Unidades de atendimento"
+    icon="desk"
+    description="Administração de balcões, horários e acessos da equipe."
+  />
   <div role="status">{{ notice() }}</div>
   @if (state(); as data) {
     @if (data.issuedKey) {

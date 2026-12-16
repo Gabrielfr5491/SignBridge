@@ -1,3 +1,5 @@
+import { AccessibilityComponent } from '../accessibility';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { loadUnit } from './unit';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
@@ -7,12 +9,17 @@ import { BrandComponent } from './shared';
 @Component({
   selector: 'sb-closed',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandComponent],
-  template: `<main id="main-content" class="shell" tabindex="-1">
-    <sb-brand />
-    <h1>Atendimento indisponível</h1>
-    <p>Esta unidade não está atendendo agora. Procure a recepção.</p>
-  </main>`,
+  imports: [AccessibilityComponent, WorkspaceHeadingComponent, BrandComponent],
+  template: `<header class="sb-header">
+      <div class="sb-bar"><sb-brand /><sb-accessibility /></div>
+    </header>
+    <main id="main-content" class="sb-workspace" tabindex="-1">
+      <sb-workspace-heading
+        title="Atendimento indisponível"
+        icon="desk"
+        description="Esta unidade não está atendendo agora. Procure a recepção."
+      />
+    </main>`,
 })
 class ClosedComponent {}
 
@@ -34,7 +41,7 @@ export const pilotRoutes: Routes = [
   {
     path: 'atendimento/indisponivel',
     component: ClosedComponent,
-    title: 'Atendimento indisponível',
+    title: 'Atendimento indisponível | SignBridge',
   },
   {
     path: 'demonstracao',

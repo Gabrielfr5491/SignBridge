@@ -1,3 +1,4 @@
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -49,7 +50,12 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
 @Component({
   selector: 'sb-translator-page',
   standalone: true,
-  imports: [FeatureGuideComponent, AvatarViewerComponent, Via1PanelComponent],
+  imports: [
+    WorkspaceHeadingComponent,
+    FeatureGuideComponent,
+    AvatarViewerComponent,
+    Via1PanelComponent,
+  ],
   templateUrl: './translator-page.component.html',
   styleUrl: './translator-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

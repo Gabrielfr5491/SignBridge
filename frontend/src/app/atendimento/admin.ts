@@ -1,3 +1,5 @@
+import { AccessibilityComponent } from '../accessibility';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -75,7 +77,13 @@ function defaults(): Settings {
 @Component({
   selector: 'sb-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandComponent, FormsModule, RouterLink],
+  imports: [
+    AccessibilityComponent,
+    WorkspaceHeadingComponent,
+    BrandComponent,
+    FormsModule,
+    RouterLink,
+  ],
   templateUrl: './admin.html',
   styleUrl: './admin.scss',
 })

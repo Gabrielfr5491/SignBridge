@@ -1,13 +1,9 @@
-<main id="main-content" class="sb-studio-shell">
-  <header class="sb-studio-top">
-    <div>
-      <p class="sb-studio-kicker">Estúdio de prática</p>
-      <h1 class="sb-studio-heading">Tutor de sinais</h1>
-      <p class="sb-studio-lead">
-        Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional.
-      </p>
-    </div>
-
+<main id="main-content" class="sb-workspace sb-studio-shell">
+  <sb-workspace-heading
+    title="Tutor de sinais"
+    icon="campus"
+    description="Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional."
+  >
     <div class="sb-underline-tabs" role="tablist" aria-label="Modos do estúdio">
       <button
         id="tab-studio-tutor"
@@ -38,7 +34,7 @@
         Contribuir com amostra
       </button>
     </div>
-  </header>
+  </sb-workspace-heading>
 
   @if (fromPhrase(); as phrase) {
     <div class="sb-back-bar">
@@ -373,7 +369,7 @@
     aria-labelledby="tab-studio-tutor"
     [hidden]="activeTab() !== 'tutor'"
   >
-    <div class="sb-tutor-header">
+    <div class="sb-tutor-header sb-card">
       <div>
         <h2 class="sb-card-title">Escolha o que praticar</h2>
         <p class="sb-privacy-notice">
@@ -445,27 +441,25 @@
           {{ isLeftHanded() ? 'Modo canhoto: Ativo' : 'Modo canhoto' }}
         </button>
       </div>
+      <div
+        class="sb-lesson-strip"
+        data-testid="tutor-reviewed-lessons"
+        aria-label="Cinco sinais do piloto em Libras do Brasil"
+      >
+        @for (lesson of reviewedLessons; track lesson.conceptId) {
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [class.sb-outline-active]="activeLesson()?.conceptId === lesson.conceptId"
+            [attr.aria-pressed]="activeLesson()?.conceptId === lesson.conceptId"
+            [attr.data-testid]="'tutor-lesson-' + lesson.conceptId"
+            (click)="resumeSavedLesson(lesson.conceptId)"
+          >
+            {{ lesson.title }}
+          </button>
+        }
+      </div>
     </div>
-
-    <div
-      class="sb-lesson-strip"
-      data-testid="tutor-reviewed-lessons"
-      aria-label="Cinco sinais do piloto em Libras do Brasil"
-    >
-      @for (lesson of reviewedLessons; track lesson.conceptId) {
-        <button
-          type="button"
-          class="sb-outline-btn"
-          [class.sb-outline-active]="activeLesson()?.conceptId === lesson.conceptId"
-          [attr.aria-pressed]="activeLesson()?.conceptId === lesson.conceptId"
-          [attr.data-testid]="'tutor-lesson-' + lesson.conceptId"
-          (click)="resumeSavedLesson(lesson.conceptId)"
-        >
-          {{ lesson.title }}
-        </button>
-      }
-    </div>
-
     <section
       class="sb-study-paths"
       aria-labelledby="tutor-path-title"

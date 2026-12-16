@@ -1,19 +1,16 @@
-header,
 .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 14px;
 }
-header {
-  justify-content: space-between;
-}
+
 label {
   display: block;
   font-weight: 700;
 }
 input {
-  border: 1px solid #52658a;
+  border: 1px solid var(--sb-border-strong);
   border-radius: 12px;
   padding: 12px;
   width: 100%;

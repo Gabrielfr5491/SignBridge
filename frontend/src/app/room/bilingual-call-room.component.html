@@ -1,12 +1,10 @@
-<main id="main-content" class="sb-room-layout" tabindex="-1">
-  <header class="sb-room-workspace-head">
-    <div class="sb-title-row">
-      <h1>Sala bilíngue</h1>
-      <span class="sb-beta-tag">Beta</span>
-    </div>
-    <p>Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera.</p>
-  </header>
-
+<main id="main-content" class="sb-workspace sb-room-layout" tabindex="-1">
+  <sb-workspace-heading
+    title="Sala bilíngue"
+    icon="chat"
+    [beta]="true"
+    description="Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera."
+  />
   @if (!hasEntered()) {
     <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
       <div class="sb-card sb-prejoin-card">

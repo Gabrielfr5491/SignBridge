@@ -246,7 +246,9 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       .sb-avatar-host {
         position: relative;
         width: 100%;
-        height: clamp(320px, 46vh, 440px);
+        display: flex;
+        flex-direction: column;
+        --stage-height: clamp(280px, 40vh, 400px);
         background-color: var(--sb-bg-stage);
         border: 1px solid var(--sb-border-subtle);
         border-radius: var(--sb-radius-md);
@@ -263,20 +265,24 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-avatar-compact {
-        height: 210px;
+        --stage-height: 210px;
       }
 
       .sb-canvas-host {
         width: 100%;
-        height: 100%;
+        height: var(--stage-height);
         overflow: hidden;
       }
 
-      .sb-stage-top-bar {
+      .sb-avatar-host:has(.sb-unavailable-overlay) .sb-canvas-host {
         position: absolute;
-        left: 12px;
-        right: 12px;
-        top: 10px;
+        visibility: hidden;
+      }
+
+      .sb-stage-top-bar {
+        order: -1;
+        padding: 10px 12px 0;
+        flex-wrap: wrap;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -312,9 +318,9 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-stage-actions {
-        position: absolute;
-        right: 12px;
-        bottom: 10px;
+        order: 2;
+        padding: 10px 12px;
+        justify-content: center;
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
@@ -322,9 +328,9 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-stage-tool-btn {
-        min-height: 36px;
-        padding: 6px 10px;
-        border-radius: 8px;
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 32px;
         border: 1px solid var(--sb-border-subtle);
         background-color: var(--sb-bg-surface);
         color: var(--sb-text-primary);
@@ -361,7 +367,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         padding: 8px 12px;
         border-radius: 8px;
         border: 1px solid var(--sb-tutor-error);
-        background-color: #2c151b;
+        background-color: var(--sb-error-bg);
         color: var(--sb-text-primary);
         font-size: 0.8125rem;
       }
@@ -390,6 +396,21 @@ export type AvatarFramingMode = 'default' | 'hands-face';
         gap: 8px;
         padding: 20px;
         background-color: var(--sb-bg-stage);
+      }
+
+      .sb-unavailable-overlay {
+        position: static;
+        padding: 12px;
+      }
+
+      .sb-video-fallback-wrap {
+        height: auto;
+        padding: 0;
+      }
+
+      .sb-libras-video {
+        flex: none;
+        max-width: 100%;
       }
 
       .sb-skeleton-silhouette {
@@ -481,13 +502,13 @@ export type AvatarFramingMode = 'default' | 'hands-face';
 
       @media (max-width: 900px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
-          height: clamp(230px, 36dvh, 320px);
+          --stage-height: clamp(230px, 36dvh, 320px);
         }
       }
 
       @media (max-height: 560px) {
         .sb-avatar-host:not(.sb-avatar-compact) {
-          height: 200px;
+          --stage-height: 200px;
         }
       }
     `,
@@ -1127,9 +1148,13 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   private createResilientRenderer(): THREE.WebGLRenderer {
     try {
-      return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      return new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
     } catch {
-      return new THREE.WebGLRenderer({ antialias: false });
+      return new THREE.WebGLRenderer({ alpha: true, antialias: false });
     }
   }
 
@@ -1138,7 +1163,6 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     const height = Math.max(320, hostEl.clientHeight || 460);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#353d49');
     this.scene = scene;
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 20);

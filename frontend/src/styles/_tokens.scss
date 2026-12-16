@@ -1,39 +1,65 @@
 :root {
-  --sb-bg-canvas: #181b20;
-  --sb-bg-surface: #20242b;
-  --sb-bg-elevated: #292e36;
-  --sb-bg-stage: #303b47;
-  --sb-paper: #eee6d4;
-  --sb-paper-ink: #243447;
-  --sb-paper-muted: #475664;
-  --sb-divider: #44515f;
-  --sb-bg-subtle-accent: #253449;
-  --sb-border-subtle: #3d4652;
-  --sb-border-strong: #717f91;
-
-  --sb-text-primary: #edf1f6;
-  --sb-text-secondary: #c4cdd8;
-
-  --sb-accent: #a0bedb;
-  --sb-accent-hover: #abc5de;
-  --sb-accent-ink: #15202e;
-  --sb-focus-ring: #aacbeb;
-
-  --sb-state-idle: #c4cdd8;
-  --sb-state-loading: #8eafd2;
-  --sb-state-playing: #34d399;
-  --sb-state-unavailable: #fca5a5;
-
-  --sb-tutor-ok: #10b981;
-  --sb-tutor-ok-text: #34d399;
-  --sb-tutor-warn: #f59e0b;
-  --sb-tutor-warn-text: #fbbf24;
-  --sb-tutor-error: #ef4444;
-  --sb-tutor-error-text: #fca5a5;
-
-  --sb-radius-md: 9px;
-  --sb-radius-sm: 6px;
+  color-scheme: light;
+  --ink: #132452;
+  --blue: #263f91;
+  --sky: #80d5fb;
+  --lime: #c3f3aa;
+  --green: #106649;
+  --page: #f9fbff;
+  --paper: #fff;
+  --soft: #edf3ff;
+  --sb-peach: #ffe4de;
+  --sb-yellow: #fff0c5;
+  --mint: #e3f5eb;
+  --line: #d6dff0;
+  --sb-font: 'Manrope Variable', Arial, sans-serif;
+  --sb-content: min(1180px, 89%);
+  --sb-bg-canvas: var(--page);
+  --sb-bg-surface: var(--paper);
+  --sb-bg-elevated: var(--soft);
+  --sb-bg-stage: #e4eeff;
+  --sb-paper: var(--mint);
+  --sb-paper-ink: var(--ink);
+  --sb-paper-muted: #344f62;
+  --sb-divider: var(--line);
+  --sb-bg-subtle-accent: #e4eeff;
+  --sb-border-subtle: var(--line);
+  --sb-border-strong: #71839f;
+  --sb-text-primary: var(--ink);
+  --sb-text-secondary: #405775;
+  --sb-accent: var(--blue);
+  --sb-accent-hover: #183071;
+  --sb-accent-ink: white;
+  --sb-action: var(--lime);
+  --sb-action-hover: #adf690;
+  --sb-action-ink: #123a2b;
+  --sb-focus-ring: var(--blue);
+  --sb-state-idle: var(--sb-text-secondary);
+  --sb-state-loading: var(--blue);
+  --sb-state-playing: var(--green);
+  --sb-state-unavailable: #a72537;
+  --sb-tutor-ok: var(--green);
+  --sb-tutor-ok-text: var(--green);
+  --sb-tutor-warn: #a46713;
+  --sb-tutor-warn-text: #76430a;
+  --sb-warn-bg: #fff2cb;
+  --sb-tutor-error: #b73c4d;
+  --sb-tutor-error-text: #952138;
+  --sb-error-bg: #ffebea;
+  --sb-radius-md: 22px;
+  --sb-radius-sm: 12px;
   --sb-space-sm: 8px;
-  --sb-space-md: 16px;
+  --sb-space-md: 20px;
   --sb-space-lg: 24px;
+}
+@media (max-width: 1020px) {
+  :root {
+    --sb-content: 92%;
+    --sb-space-md: 16px;
+  }
+}
+@media (max-width: 420px) {
+  :root {
+    --sb-content: calc(100% - 24px);
+  }
 }

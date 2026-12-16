@@ -1,3 +1,4 @@
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -47,7 +48,7 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
 @Component({
   selector: 'sb-bilingual-call-room',
   standalone: true,
-  imports: [AvatarViewerComponent, MedicalTriagePanelComponent],
+  imports: [WorkspaceHeadingComponent, AvatarViewerComponent, MedicalTriagePanelComponent],
   templateUrl: './bilingual-call-room.component.html',
   styleUrl: './bilingual-call-room.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

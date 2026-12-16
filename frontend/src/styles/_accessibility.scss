@@ -1,0 +1,132 @@
+@mixin night {
+  color-scheme: dark;
+  --ink: #f3f6ff;
+  --page: #0b142b;
+  --paper: #142342;
+  --soft: #1c3153;
+  --mint: #173e39;
+  --line: #40597e;
+  --blue: #233e87;
+  --green: #91efc7;
+  --sb-bg-stage: #20385e;
+  --sb-bg-subtle-accent: #253d63;
+  --sb-peach: #4c2e37;
+  --sb-yellow: #493c22;
+  --sb-paper-muted: #d6e7f4;
+  --sb-border-strong: #879dc1;
+  --sb-text-secondary: #cad8f1;
+  --sb-accent: #a5d7ff;
+  --sb-accent-ink: #10224b;
+  --sb-accent-hover: #d6ecff;
+  --sb-focus-ring: #9ddcff;
+  --sb-state-loading: #b4d6ff;
+  --sb-state-unavailable: #ffb6b3;
+  --sb-tutor-warn: #f8c55c;
+  --sb-tutor-warn-text: #ffdb88;
+  --sb-warn-bg: #49331d;
+  --sb-tutor-error: #ff94a5;
+  --sb-tutor-error-text: #ffb6b3;
+  --sb-error-bg: #481f2b;
+  --logo-paper: white;
+}
+
+:root[data-theme='dark'] {
+  @include night;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='auto'] {
+    @include night;
+  }
+}
+:root.a11y-contrast {
+  --ink: light-dark(black, white);
+  --page: light-dark(white, black);
+  --paper: var(--page);
+  --soft: var(--page);
+  --mint: var(--page);
+  --line: var(--ink);
+  --blue: #000;
+  --green: light-dark(#004832, #87ffdd);
+  --sb-accent: light-dark(#001e96, #94eaff);
+  --sb-accent-ink: var(--page);
+  --sb-focus-ring: var(--sb-accent);
+  --sb-bg-stage: var(--page);
+  --sb-bg-subtle-accent: light-dark(#dceaff, #00365b);
+  --sb-peach: var(--page);
+  --sb-yellow: var(--page);
+  --sb-paper-muted: var(--ink);
+  --sb-text-secondary: var(--ink);
+  --sb-border-strong: var(--ink);
+  --sb-state-loading: var(--ink);
+  --sb-warn-bg: var(--page);
+  --sb-error-bg: var(--page);
+  --sb-tutor-warn-text: var(--ink);
+  --sb-tutor-error-text: var(--ink);
+  --sb-action: #ffef62;
+  --sb-action-ink: #000;
+  --sb-action-hover: #fff7ac;
+  --logo-paper: white;
+  :is(
+    button,
+    .btn,
+    .sb-top-action,
+    input,
+    textarea,
+    select,
+    .sb-study-path-option,
+    .places article,
+    .steps section,
+    .sb-drawer,
+    .sb-card
+  ) {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+  }
+  :is(
+    .sb-underline-tab,
+    .sb-top-action,
+    .sb-btn-primary,
+    .btn,
+    .shell button,
+    .sb-nav-tab,
+    .sb-study-path-option
+  ) {
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  :focus-visible {
+    outline: 3px solid var(--sb-focus-ring) !important;
+    outline-offset: 3px !important;
+    box-shadow: 0 0 0 6px var(--page) !important;
+  }
+}
+.sb-brand-svg {
+  background: var(--logo-paper, transparent);
+  border-radius: 10px;
+}
+:root.a11y-readable {
+  --sb-font: Arial, sans-serif;
+}
+:root.a11y-links a {
+  text-decoration: underline !important;
+  text-underline-offset: 0.18em;
+}
+:root.a11y-spacing {
+  :where(body, body *) {
+    letter-spacing: 0.055em !important;
+    word-spacing: 0.11em !important;
+    line-height: 1.65 !important;
+  }
+}
+:root.a11y-motion {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+:root:has(dialog[open]) {
+  overflow: hidden;
+}

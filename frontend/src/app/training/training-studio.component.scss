@@ -1,5 +1,4 @@
 :is(
-  .sb-studio-top,
   .sb-studio-camera-bar,
   .sb-consent-actions,
   .sb-tutor-controls,
@@ -27,7 +26,6 @@
 }
 
 :is(
-  .sb-studio-top,
   .sb-studio-camera-bar,
   .sb-preview-head,
   .sb-sample-item,
@@ -38,13 +36,11 @@
 }
 
 :is(
-  .sb-studio-lead,
   .sb-privacy-notice,
   .sb-lock-reason,
   .sb-status-line,
   .sb-study-path-option span,
   .sb-study-steps small,
-  .sb-studio-kicker,
   .sb-phase-index,
   .sb-provenance-note
 ) {
@@ -52,7 +48,6 @@
 }
 
 :is(
-  .sb-studio-heading,
   .sb-studio-camera-title,
   .sb-card-title,
   .sb-subsection-title,
@@ -72,35 +67,6 @@
   .sb-sample-item
 ) {
   gap: var(--sb-space-sm);
-}
-
-.sb-studio-shell {
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: var(--sb-space-md) var(--sb-space-lg) var(--sb-space-lg);
-  display: flex;
-  flex-direction: column;
-  gap: var(--sb-space-md);
-}
-
-.sb-studio-top {
-  align-items: flex-end;
-  gap: var(--sb-space-md);
-  padding-block: clamp(1rem, 4vw, 2.5rem) 1rem;
-  border-bottom: 1px solid var(--sb-border-strong);
-}
-
-.sb-studio-heading {
-  margin: 0;
-  font-size: clamp(2rem, 5vw, 3.25rem);
-  line-height: 1.1;
-  letter-spacing: -0.035em;
-  font-weight: 700;
-}
-
-.sb-studio-lead {
-  margin: 2px 0 0;
-  font-size: 0.875rem;
 }
 
 .sb-studio-camera-bar {
@@ -142,7 +108,7 @@
 
 .sb-card-title {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: 1.3rem;
   font-weight: 700;
 }
 
@@ -222,7 +188,7 @@
 .sb-tutor-panel {
   display: flex;
   flex-direction: column;
-  gap: clamp(1rem, 3vw, 2rem);
+  gap: var(--sb-space-md);
 }
 
 .sb-tutor-header {
@@ -263,20 +229,12 @@
 }
 
 @media (max-width: 900px) {
-  .sb-studio-shell {
-    padding: var(--sb-space-md);
-  }
-
   .sb-record-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 480px) {
-  .sb-studio-shell {
-    padding: 12px;
-  }
-
   .sb-studio-controls {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -306,6 +264,8 @@
 }
 
 .sb-study-paths {
+  border-radius: var(--sb-radius-md);
+  background: var(--paper);
   display: grid;
   gap: 12px;
 }
@@ -319,8 +279,20 @@
 .sb-study-path-option {
   display: grid;
   gap: 2px;
-  min-height: 44px;
+  min-height: 72px;
+  padding: 16px 20px;
   text-align: left;
+  justify-content: start;
+  border-radius: 16px;
+  font-size: 1rem;
+  border-color: transparent;
+  background: var(--sb-bg-stage);
+  &:nth-child(2) {
+    background: var(--sb-peach);
+  }
+  &:nth-child(3) {
+    background: var(--sb-yellow);
+  }
 }
 
 .sb-study-path-option[aria-pressed='true'] {
@@ -365,7 +337,6 @@
   background: var(--sb-bg-stage);
 }
 
-.sb-studio-kicker,
 .sb-phase-index {
   display: block;
   margin: 0 0 0.25rem;
@@ -374,7 +345,6 @@
   letter-spacing: 0.055em;
 }
 
-.sb-studio-lead,
 .sb-tutor-phase p {
   max-inline-size: 72ch;
 }
@@ -384,17 +354,16 @@
   grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
   align-items: end;
   inline-size: 100%;
+  gap: 12px;
 }
 
-.sb-tutor-panel :is(button, summary, input, select),
-.sb-studio-top button {
+.sb-tutor-panel :is(button, summary, input, select) {
   min-block-size: 44px;
   max-inline-size: 100%;
   white-space: normal;
 }
 
-.sb-tutor-panel :is(button, summary, input, select, video):focus-visible,
-.sb-studio-top button:focus-visible {
+.sb-tutor-panel :is(button, summary, input, select, video):focus-visible:focus-visible {
   outline: 2px solid var(--sb-accent);
   outline-offset: 3px;
 }
@@ -435,23 +404,23 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0.625rem clamp(0.875rem, 2.5vw, 1.5rem);
   border-radius: var(--sb-radius-sm);
-  background: #eee6d7;
+  background: var(--mint);
 }
 
 .sb-lesson-step {
   padding: 0.75rem 0;
 
   & + & {
-    border-top: 1px solid #a99f8f;
+    border-top: 1px solid var(--sb-border-strong);
   }
 
   .sb-step-kicker {
-    color: #2d4761;
+    color: var(--green);
   }
 
   p {
     margin: 4px 0 0;
-    color: #282f38;
+    color: var(--ink);
     font-size: 0.875rem;
     line-height: 1.5;
   }
@@ -474,18 +443,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-studio-top .sb-underline-tabs {
-    inline-size: 100%;
-    flex-wrap: wrap;
-  }
-
   .sb-lesson-video {
     max-height: 18rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sb-studio-top button,
   .sb-tutor-panel :is(button, summary) {
     transition: none;
     animation: none;

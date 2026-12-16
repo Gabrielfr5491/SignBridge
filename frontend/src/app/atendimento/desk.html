@@ -1,221 +1,237 @@
 @let session = state();
-<main id="main-content" class="shell" tabindex="-1">
-  <header>
+<header class="sb-header">
+  <div class="sb-bar">
     <sb-brand />
-    @if (state()) {
-      <button class="secondary" (click)="end()"><sb-icon name="exit" /> Encerrar</button>
-    }
-  </header>
-  <p class="label">
-    {{ unit.organization }} · {{ unit.name }} · {{ staff ? 'Equipe' : 'Visitante' }}
-  </p>
-  <h1>{{ staff ? 'Balcão de atendimento' : 'Atendimento em Libras' }}</h1>
-  @if (unit.simulation) {
-    <p>Simulação em texto. Nenhum vídeo de Libras validado para esta demonstração.</p>
-  } @else if (!staff && unit.status === 'open') {
-    <button class="secondary" (click)="search.set(''); showText.set(!showText())">
-      {{ showText() ? 'Ocultar português das mensagens' : 'Mostrar português' }}
-    </button>
-  }
-  <div role="status">{{ notice() }}</div>
-  @if (!staff && notice() && !session && !notice().startsWith('Entendimento')) {
-    <sb-clip
-      [src]="clips['aviso']"
-      label="Atendimento indisponível ou encerrado. Consulte a recepção."
-    />
-  }
-  @if (unit.status !== 'open') {
-    <section>
-      <h2>Atendimento indisponível</h2>
-      <sb-clip [src]="clips['fechada']" label="Unidade sem atendimento no momento" />
-      @if (unit.status === 'closed') {
-        <p>
-          Fora do horário de atendimento. Consulte a recepção. Horário local de
-          {{ unit.opens.slice(0, 5) }} a {{ unit.closes.slice(0, 5) }} ({{ unit.zone }}).
-        </p>
-      } @else {
-        <p>Este balcão não está atendendo no momento. Procure a recepção.</p>
+    <div class="sb-header-actions">
+      <sb-accessibility />
+      @if (state()) {
+        <button class="secondary" (click)="end()"><sb-icon name="exit" /> Encerrar</button>
       }
-      <button (click)="refresh()">Verificar novamente</button>
-    </section>
-  } @else if (session) {
-    @if (offline()) {
-      <p class="alert" role="alert">Sem conexão. Novos envios pausados. Tentando reconectar…</p>
-      <sb-clip [src]="clips['sem-rede']" label="Sem conexão. Aguarde ou encerre." />
+    </div>
+  </div>
+</header>
+<main id="main-content" class="shell" tabindex="-1">
+  <sb-workspace-heading
+    [title]="staff ? 'Balcão de atendimento' : 'Atendimento em Libras'"
+    [icon]="staff ? 'desk' : 'chat'"
+    [description]="unit.organization + ' · ' + unit.name + (staff ? ' · Equipe' : ' · Visitante')"
+  />
+  <div class="conversation">
+    @if (unit.simulation) {
+      <p>Simulação em texto. Nenhum vídeo de Libras validado para esta demonstração.</p>
+    } @else if (!staff && unit.status === 'open') {
+      <button class="secondary" (click)="search.set(''); showText.set(!showText())">
+        {{ showText() ? 'Ocultar português das mensagens' : 'Mostrar português' }}
+      </button>
     }
-    @if (session.status === 'open') {
+    <div role="status">{{ notice() }}</div>
+    @if (!staff && notice() && !session && !notice().startsWith('Entendimento')) {
+      <sb-clip
+        [src]="clips['aviso']"
+        label="Atendimento indisponível ou encerrado. Consulte a recepção."
+      />
+    }
+    @if (unit.status !== 'open') {
       <section>
-        <h2>Convide o visitante</h2>
-        <p>
-          Na outra tela,
-          @if (qr()) {
-            leia o QR Code ou
-          }
-          acesse o endereço e digite o código abaixo.
-        </p>
-        @if (qr()) {
-          <img [src]="qr()" width="200" height="200" alt="QR Code da entrada da unidade" />
+        <h2>Atendimento indisponível</h2>
+        <sb-clip [src]="clips['fechada']" label="Unidade sem atendimento no momento" />
+        @if (unit.status === 'closed') {
+          <p>
+            Fora do horário de atendimento. Consulte a recepção. Horário local de
+            {{ unit.opens.slice(0, 5) }} a {{ unit.closes.slice(0, 5) }} ({{ unit.zone }}).
+          </p>
+        } @else {
+          <p>Este balcão não está atendendo no momento. Procure a recepção.</p>
         }
-        <a class="url" [href]="url" target="_blank" rel="noopener">{{ url }}</a>
-        <span class="code" data-testid="code">{{ session.code }}</span>
-        <p>Uso único · válido por 5 minutos</p>
+        <button (click)="refresh()">Verificar novamente</button>
       </section>
-    } @else {
-      @if (!staff && unit.camera && (unit.simulation || model) && !offline() && session.connected) {
-        <sb-camera
-          [model]="model"
-          [clips]="clips"
-          [canAsk]="session.turns.length % 2 === 0 && !review()"
-          (selected)="choose($event, true)"
-        />
+    } @else if (session) {
+      @if (offline()) {
+        <p class="alert" role="alert">Sem conexão. Novos envios pausados. Tentando reconectar…</p>
+        <sb-clip [src]="clips['sem-rede']" label="Sem conexão. Aguarde ou encerre." />
       }
-      <section>
-        <h2><sb-icon name="chat" /> Conversa</h2>
-        <div role="log" aria-label="Mensagens confirmadas">
-          @for (turn of session.turns; track turn.operation) {
-            <article [class.mine]="staff === (turn.role === 'staff')">
-              <strong>{{ turn.role === 'staff' ? 'Atendente' : 'Visitante' }}</strong>
-              @if (!staff) {
-                <sb-clip [src]="clips[turn.item]" [label]="messages[turn.item]" />
-              }
-              @if (showText()) {
-                <p>{{ messages[turn.item] }}</p>
-              }
-              <small>Mensagem confirmada</small>
-            </article>
+      @if (session.status === 'open') {
+        <section>
+          <h2>Convide o visitante</h2>
+          <p>
+            Na outra tela,
+            @if (qr()) {
+              leia o QR Code ou
+            }
+            acesse o endereço e digite o código abaixo.
+          </p>
+          @if (qr()) {
+            <img [src]="qr()" width="200" height="200" alt="QR Code da entrada da unidade" />
           }
-        </div>
-        @if (!session.connected) {
-          <p role="status">Aguardando reconexão da outra tela.</p>
-        } @else if (session.turns.length >= 100) {
-          <p>Limite de mensagens atingido. Encerre o atendimento.</p>
-        } @else if (session.turns.length % 2 === (staff ? 1 : 0)) {
-          @if (review(); as item) {
-            <div class="review">
-              <h3><sb-icon name="review" /> Revisar mensagem</h3>
-              @if (proposed()) {
-                <strong>{{
-                  unit.simulation
-                    ? 'Sugestão simulada'
-                    : 'Sugestão da câmera · confira antes de enviar'
-                }}</strong>
+          <a class="url" [href]="url" target="_blank" rel="noopener">{{ url }}</a>
+          <span class="code" data-testid="code">{{ session.code }}</span>
+          <p>Uso único · válido por 5 minutos</p>
+        </section>
+      } @else {
+        @if (
+          !staff && unit.camera && (unit.simulation || model) && !offline() && session.connected
+        ) {
+          <sb-camera
+            [model]="model"
+            [clips]="clips"
+            [canAsk]="session.turns.length % 2 === 0 && !review()"
+            (selected)="choose($event, true)"
+          />
+        }
+        <section>
+          <h2><sb-icon name="chat" /> Conversa</h2>
+          <div role="log" aria-label="Mensagens confirmadas">
+            @for (turn of session.turns; track turn.operation) {
+              <article [class.mine]="staff === (turn.role === 'staff')">
+                <strong>{{ turn.role === 'staff' ? 'Atendente' : 'Visitante' }}</strong>
+                @if (!staff) {
+                  <sb-clip [src]="clips[turn.item]" [label]="messages[turn.item]" />
+                }
+                @if (showText()) {
+                  <p>{{ messages[turn.item] }}</p>
+                }
+                <small>Mensagem confirmada</small>
+              </article>
+            }
+          </div>
+          @if (!session.connected) {
+            <p role="status">Aguardando reconexão da outra tela.</p>
+          } @else if (session.turns.length >= 100) {
+            <p>Limite de mensagens atingido. Encerre o atendimento.</p>
+          } @else if (session.turns.length % 2 === (staff ? 1 : 0)) {
+            @if (review(); as item) {
+              <div class="review">
+                <h3><sb-icon name="review" /> Revisar mensagem</h3>
+                @if (proposed()) {
+                  <strong>{{
+                    unit.simulation
+                      ? 'Sugestão simulada'
+                      : 'Sugestão da câmera · confira antes de enviar'
+                  }}</strong>
+                }
+                @if (!staff) {
+                  <sb-clip [src]="clips['revisar']" label="Revise antes de confirmar" /><sb-clip
+                    [src]="clips[item]"
+                    [label]="messages[item]"
+                  />
+                }
+                @if (showText()) {
+                  <p>{{ messages[item] }}</p>
+                }
+                <strong>Ainda não enviada</strong>
+              </div>
+              <div class="actions">
+                <button [disabled]="offline() || busy()" (click)="confirm()">
+                  <sb-icon name="check" /> Confirmar e enviar
+                </button>
+                <button class="secondary" [disabled]="busy()" (click)="discard()">Descartar</button>
+              </div>
+            } @else {
+              <h3>
+                {{
+                  staff
+                    ? 'Escolha uma resposta'
+                    : session.turns.length
+                      ? 'Pergunte novamente'
+                      : 'Escolha uma pergunta'
+                }}
+              </h3>
+              @if (!staff && showText() && unit.items.length > 1) {
+                <label
+                  >Buscar nas perguntas<input
+                    type="search"
+                    #filter
+                    autocomplete="off"
+                    maxlength="80"
+                    [value]="search()"
+                    (input)="search.set(filter.value)"
+                /></label>
+              }
+              @for (item of visibleChoices(session); track item; let n = $index) {
+                @if (!staff) {
+                  <sb-clip [src]="clips[item]" [label]="messages[item]" />
+                }
+                <button
+                  class="choice"
+                  (click)="choose(item)"
+                  [attr.aria-label]="
+                    showText()
+                      ? messages[item]
+                      : 'Escolher opção ' + (n + 1) + ' · ' + messages[item]
+                  "
+                >
+                  <sb-icon [name]="staff ? 'reply' : 'review'" />{{
+                    showText() ? messages[item] : 'Escolher opção ' + (n + 1)
+                  }}
+                </button>
+              } @empty {
+                <p role="status">Nenhuma opção encontrada.</p>
+                <button class="secondary" (click)="search.set('')">Mostrar todas</button>
               }
               @if (!staff) {
-                <sb-clip [src]="clips['revisar']" label="Revise antes de confirmar" /><sb-clip
-                  [src]="clips[item]"
-                  [label]="messages[item]"
-                />
+                <button class="secondary" (click)="outside.set(true)">Outro assunto</button>
+                @if (outside()) {
+                  <sb-clip
+                    [src]="clips['fora']"
+                    label="Este assunto não está disponível neste modo."
+                  />
+                  <p role="status">Este assunto não está disponível neste modo.</p>
+                }
               }
-              @if (showText()) {
-                <p>{{ messages[item] }}</p>
-              }
-              <strong>Ainda não enviada</strong>
-            </div>
-            <div class="actions">
-              <button [disabled]="offline() || busy()" (click)="confirm()">
-                <sb-icon name="check" /> Confirmar e enviar
-              </button>
-              <button class="secondary" [disabled]="busy()" (click)="discard()">Descartar</button>
-            </div>
+            }
           } @else {
-            <h3>
+            @if (!staff) {
+              <sb-clip [src]="clips['confirmada']" label="Mensagem confirmada" /><sb-clip
+                [src]="clips['aguarde']"
+                label="Aguarde a resposta"
+              />
+            }
+            <p role="status">
               {{
                 staff
-                  ? 'Escolha uma resposta'
-                  : session.turns.length
-                    ? 'Pergunte novamente'
-                    : 'Escolha uma pergunta'
+                  ? 'Aguardando a pergunta do visitante.'
+                  : 'Aguardando a resposta do atendente.'
               }}
-            </h3>
-            @if (!staff && showText() && unit.items.length > 1) {
-              <label
-                >Buscar nas perguntas<input
-                  type="search"
-                  #filter
-                  autocomplete="off"
-                  maxlength="80"
-                  [value]="search()"
-                  (input)="search.set(filter.value)"
-              /></label>
-            }
-            @for (item of visibleChoices(session); track item; let n = $index) {
-              @if (!staff) {
-                <sb-clip [src]="clips[item]" [label]="messages[item]" />
-              }
-              <button
-                class="choice"
-                (click)="choose(item)"
-                [attr.aria-label]="
-                  showText() ? messages[item] : 'Escolher opção ' + (n + 1) + ' · ' + messages[item]
-                "
-              >
-                <sb-icon [name]="staff ? 'reply' : 'review'" />{{
-                  showText() ? messages[item] : 'Escolher opção ' + (n + 1)
-                }}
+            </p>
+          }
+        </section>
+        @if (!staff) {
+          @if (session.turns.length > 0 && session.turns.length % 2 === 0 && !review()) {
+            <section>
+              <h2>Conseguiu entender?</h2>
+              <sb-clip [src]="clips['resolvido']" label="Entendi e quero encerrar" />
+              <button [disabled]="busy() || offline()" (click)="resolve()">
+                Entendi, encerrar
               </button>
-            } @empty {
-              <p role="status">Nenhuma opção encontrada.</p>
-              <button class="secondary" (click)="search.set('')">Mostrar todas</button>
-            }
-            @if (!staff) {
-              <button class="secondary" (click)="outside.set(true)">Outro assunto</button>
-              @if (outside()) {
-                <sb-clip
-                  [src]="clips['fora']"
-                  label="Este assunto não está disponível neste modo."
-                />
-                <p role="status">Este assunto não está disponível neste modo.</p>
-              }
-            }
+            </section>
           }
-        } @else {
-          @if (!staff) {
-            <sb-clip [src]="clips['confirmada']" label="Mensagem confirmada" /><sb-clip
-              [src]="clips['aguarde']"
-              label="Aguarde a resposta"
-            />
-          }
-          <p role="status">
-            {{
-              staff ? 'Aguardando a pergunta do visitante.' : 'Aguardando a resposta do atendente.'
-            }}
-          </p>
+          <sb-clip [src]="clips['encerrar']" label="Encerrar a conversa" />
         }
+      }
+    } @else {
+      <section>
+        <h2>{{ staff ? 'Acesso da equipe' : 'Iniciar atendimento em Libras' }}</h2>
+        @if (!staff) {
+          <sb-clip [src]="clips['inicio']" label="Como iniciar o atendimento e obter um código" />
+        }
+        <form (submit)="enter($event, credential)" autocomplete="off">
+          <label for="credential">{{
+            staff ? 'Chave da equipe' : 'Código informado pelo atendente'
+          }}</label>
+          <input
+            #credential
+            id="credential"
+            required
+            [type]="staff ? 'password' : 'text'"
+            [attr.maxlength]="staff ? 128 : 8"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button [disabled]="busy()">
+            {{ staff ? 'Abrir balcão' : 'Entrar' }}<sb-icon name="arrow" />
+          </button>
+        </form>
       </section>
-      @if (!staff) {
-        @if (session.turns.length > 0 && session.turns.length % 2 === 0 && !review()) {
-          <section>
-            <h2>Conseguiu entender?</h2>
-            <sb-clip [src]="clips['resolvido']" label="Entendi e quero encerrar" />
-            <button [disabled]="busy() || offline()" (click)="resolve()">Entendi, encerrar</button>
-          </section>
-        }
-        <sb-clip [src]="clips['encerrar']" label="Encerrar a conversa" />
-      }
     }
-  } @else {
-    <section>
-      <h2>{{ staff ? 'Acesso da equipe' : 'Iniciar atendimento em Libras' }}</h2>
-      @if (!staff) {
-        <sb-clip [src]="clips['inicio']" label="Como iniciar o atendimento e obter um código" />
-      }
-      <form (submit)="enter($event, credential)" autocomplete="off">
-        <label for="credential">{{
-          staff ? 'Chave da equipe' : 'Código informado pelo atendente'
-        }}</label>
-        <input
-          #credential
-          id="credential"
-          required
-          [type]="staff ? 'password' : 'text'"
-          [attr.maxlength]="staff ? 128 : 8"
-          autocomplete="off"
-          spellcheck="false"
-        />
-        <button [disabled]="busy()">
-          {{ staff ? 'Abrir balcão' : 'Entrar' }}<sb-icon name="arrow" />
-        </button>
-      </form>
-    </section>
-  }
+  </div>
 </main>

@@ -1,3 +1,4 @@
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
@@ -59,6 +60,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
   selector: 'sb-training-studio',
   standalone: true,
   imports: [
+    WorkspaceHeadingComponent,
     NgTemplateOutlet,
     FeatureGuideComponent,
     AvatarViewerComponent,

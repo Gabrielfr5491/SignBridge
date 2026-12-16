@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, Input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Params, RouterLink } from '@angular/router';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'sb-brand',
   imports: [RouterLink],
   template:
-    '<a routerLink="/" class="brand"><img src="/favicon.svg" width="44" height="44" alt="">SignBridge</a>',
+    '<a routerLink="/" [queryParams]="params" class="brand"><img class="sb-brand-svg" src="favicon.svg" width="44" height="44" alt=""><span class="sb-title">SignBridge</span></a>',
 })
-export class BrandComponent {}
+export class BrandComponent {
+  @Input() params: Params = {};
+}
 
 const icons = {
+  translate: 'M2 5h12M8 2v3M12 5c-1 6-5 10-10 12M5 9c1 3 4 6 7 7M12 22l5-12 5 12M14 18h6',
   frame:
     'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M9 9a3 3 0 1 0 6 0 3 3 0 1 0-6 0M6 17q6-6 12 0M5 10v3m14-3v3',
   arrow: 'M4 12h16m-7-7 7 7-7 7',

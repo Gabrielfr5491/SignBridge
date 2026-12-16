@@ -1,0 +1,111 @@
+<button
+  class="open"
+  type="button"
+  aria-haspopup="dialog"
+  aria-label="Acessibilidade"
+  title="Acessibilidade"
+  (click)="opened.set(true); panel.showModal()"
+>
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.9"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <circle cx="12" cy="4.5" r="2.2" />
+    <path d="M3 8.5Q12 11 21 8.5M12 10v4.5M12 14.5 7.5 22m4.5-7.5 4.5 7.5" />
+  </svg>
+  <span>Acessibilidade</span>
+</button>
+<dialog #panel aria-labelledby="access-title" (close)="opened.set(false)">
+  <div class="panel-body">
+    <div class="top">
+      <h2 id="access-title">Acessibilidade</h2>
+      <button
+        class="close"
+        type="button"
+        aria-label="Fechar acessibilidade"
+        (click)="panel.close()"
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-width="2"
+        >
+          <path d="M6 6l12 12M6 18 18 6" />
+        </svg>
+      </button>
+    </div>
+    @if (opened()) {
+      <fieldset>
+        <legend>Tema</legend>
+        <div class="themes">
+          @for (theme of themes; track theme.value) {
+            <label>
+              <input
+                type="radio"
+                name="theme"
+                [checked]="prefs().theme === theme.value"
+                (change)="settings.update({ theme: theme.value })"
+              />
+              <span>{{ theme.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Tamanho das letras</legend>
+        <div class="size">
+          <button
+            type="button"
+            aria-label="Diminuir letras"
+            [disabled]="prefs().size === 100"
+            (click)="resize(-1)"
+          >
+            A−
+          </button>
+          <output aria-label="Tamanho das letras">{{ prefs().size }}%</output>
+          <button
+            type="button"
+            aria-label="Aumentar letras"
+            [disabled]="prefs().size === 200"
+            (click)="resize(1)"
+          >
+            A+
+          </button>
+        </div>
+      </fieldset>
+      @for (option of switches; track option.key) {
+        <label class="option">
+          {{ option.label }}
+          <input
+            type="checkbox"
+            role="switch"
+            [checked]="prefs()[option.key]"
+            (change)="toggle(option.key)"
+          />
+        </label>
+      }
+    }
+    <p role="status">
+      {{
+        settings.temporary()
+          ? 'As alterações valem apenas nesta aba. O navegador bloqueou o armazenamento.'
+          : 'As preferências ficam salvas neste navegador.'
+      }}
+    </p>
+    <div class="actions">
+      <button type="button" class="restore" (click)="restore()">Restaurar padrão</button>
+      <button type="button" class="done" (click)="panel.close()">Concluir</button>
+    </div>
+  </div>
+</dialog>

@@ -13,16 +13,14 @@ describe('AppComponent', () => {
 
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.sb-header')).toBeNull();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('.sb-header .brand')?.textContent).toContain('SignBridge');
+    expect(
+      compiled.querySelector('[data-testid="landing-cta-translator"]')?.getAttribute('href'),
+    ).toContain('/translator?mode=sign-to-text');
     fixture.componentInstance.activeRoute.set('translator');
     fixture.detectChanges();
-
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(fixture.componentInstance.title()).toBe('SignBridge 3D');
-    expect(compiled.querySelector('.sb-title')?.textContent).toContain('SignBridge 3D');
-    expect(compiled.querySelector('.sb-subtitle')?.textContent?.trim()).toBe(
-      'Estúdio de tradução em Libras e ASL',
-    );
+    expect(compiled.querySelector('.sb-title')?.textContent?.trim()).toBe('SignBridge');
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
     expect(compiled.querySelector('img.sb-brand-svg[src="favicon.svg"][alt=""]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="nav-landing-link"]')?.textContent).toContain(

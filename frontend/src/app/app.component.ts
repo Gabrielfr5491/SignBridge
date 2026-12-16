@@ -1,3 +1,4 @@
+import { AccessibilityComponent } from './accessibility';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -6,18 +7,19 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { BrandComponent } from './atendimento/shared';
 import { filter, Subscription } from 'rxjs';
 import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { ShellStatusService } from './config/shell-status.service';
 import { SIGNBRIDGE_FETCH_FN } from './translation/text-to-sign.service';
 
-type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento';
+type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento' | 'demo';
 
 @Component({
   selector: 'sb-root',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [AccessibilityComponent, RouterOutlet, RouterLink, BrandComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,7 +29,6 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
-  readonly title = signal('SignBridge 3D');
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly supportNotice = signal('');
@@ -51,7 +52,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.supportNotice.set('');
     this.supportSummary.set(
       [
-        'SignBridge 3D · Diagnóstico',
+        'SignBridge · Diagnóstico',
         'Navegador: ' + browserVersion,
         'Suporte do navegador à câmera: ' + (cameraSupport ? 'detectado' : 'não detectado'),
         'Serviço: ' + healthLabels[this.apiHealth()],
@@ -102,6 +103,14 @@ export class AppComponent implements OnInit, OnDestroy {
     event.preventDefault();
     main.setAttribute('tabindex', '-1');
     main.focus();
+  }
+
+  get publicOptions() {
+    return Object.fromEntries(new URLSearchParams(this.navigationHref('/').slice(1)));
+  }
+
+  get cameraOptions() {
+    return { ...this.publicOptions, mode: 'sign-to-text' };
   }
 
   navigationClick(
@@ -198,7 +207,8 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private classifyUrl(url: string): ShellRoute {
-    if (url.startsWith('/atendimento') || url.startsWith('/demonstracao')) return 'atendimento';
+    if (url.startsWith('/demonstracao')) return 'demo';
+    if (url.startsWith('/atendimento')) return 'atendimento';
     if (url.startsWith('/training')) {
       return 'training';
     }

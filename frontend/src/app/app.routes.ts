@@ -13,6 +13,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    title: 'Tradutor | SignBridge',
     canMatch: [hasTranslatorDeepLinkQuery],
     loadComponent: () =>
       import('./translation/translator-page.component').then((m) => m.TranslatorPageComponent),
@@ -20,21 +21,25 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    title: 'SignBridge | Atendimento em Libras',
     loadComponent: () =>
       import('./landing/landing-page.component').then((m) => m.LandingPageComponent),
   },
   {
     path: 'translator',
+    title: 'Tradutor | SignBridge',
     loadComponent: () =>
       import('./translation/translator-page.component').then((m) => m.TranslatorPageComponent),
   },
   {
     path: 'training',
+    title: 'Tutor de sinais | SignBridge',
     loadComponent: () =>
       import('./training/training-studio.component').then((m) => m.TrainingStudioComponent),
   },
   {
     path: 'room',
+    title: 'Sala bilíngue | SignBridge',
     loadComponent: () =>
       import('./room/bilingual-call-room.component').then((m) => m.BilingualCallRoomComponent),
   },

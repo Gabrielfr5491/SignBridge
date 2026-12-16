@@ -8,7 +8,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { BrandComponent, IconComponent } from '../atendimento/shared';
+import { IconComponent } from '../atendimento/shared';
 import { Router, RouterLink } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
@@ -21,7 +21,7 @@ import {
 @Component({
   selector: 'sb-landing-page',
   standalone: true,
-  imports: [BrandComponent, IconComponent, RouterLink],
+  imports: [IconComponent, RouterLink],
   templateUrl: './landing-page.component.html',
   styleUrl: './landing-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

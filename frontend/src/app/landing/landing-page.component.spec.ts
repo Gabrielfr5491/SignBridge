@@ -7,7 +7,7 @@ import { LandingPageComponent } from './landing-page.component';
 describe('LandingPageComponent', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('offers one direct translator route and an optional offline example', async () => {
+  it('offers an optional offline example and a direct tutor route', async () => {
     const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
     await TestBed.configureTestingModule({
@@ -26,11 +26,6 @@ describe('LandingPageComponent', () => {
     expect(byId<HTMLDetailsElement>('landing-demo-journey').open).toBe(false);
     expect(byId('landing-demo-video')).toBeNull();
     const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    byId<HTMLButtonElement>('landing-cta-translator').click();
-    expect(navigate).toHaveBeenCalledWith(['/translator'], {
-      queryParams: { mode: 'sign-to-text' },
-    });
-
     const panel = byId<HTMLDetailsElement>('landing-demo-journey');
     panel.open = true;
     byId<HTMLButtonElement>('landing-play-video-btn').click();

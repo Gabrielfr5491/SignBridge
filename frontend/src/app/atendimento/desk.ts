@@ -1,3 +1,5 @@
+import { AccessibilityComponent } from '../accessibility';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -50,7 +52,14 @@ function operationId() {
 @Component({
   selector: 'sb-desk',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BrandComponent, IconComponent, CameraComponent, ClipComponent],
+  imports: [
+    AccessibilityComponent,
+    WorkspaceHeadingComponent,
+    BrandComponent,
+    IconComponent,
+    CameraComponent,
+    ClipComponent,
+  ],
   templateUrl: './desk.html',
   styleUrl: './desk.css',
 })

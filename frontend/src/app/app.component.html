@@ -2,78 +2,80 @@
   >Ir para o conteúdo principal</a
 >
 
-@if (activeRoute() !== 'atendimento' && activeRoute() !== 'landing') {
+@let home = activeRoute() === 'landing';
+@if (activeRoute() !== 'atendimento') {
   <header class="sb-header">
-    <a class="sb-brand" [href]="navigationHref('/')" (click)="navigationClick($event, '/')">
-      <img class="sb-brand-svg" src="favicon.svg" width="36" height="36" alt="" />
-      <div>
-        <p class="sb-title">{{ title() }}</p>
-        <p class="sb-subtitle">Estúdio de tradução em Libras e ASL</p>
-      </div>
-    </a>
-
-    <nav class="sb-nav" aria-label="Navegação principal">
-      <a
-        class="sb-nav-tab"
-        [class.sb-nav-active]="activeRoute() === 'landing'"
-        [attr.aria-current]="activeRoute() === 'landing' ? 'page' : null"
-        data-testid="nav-landing-link"
-        [href]="navigationHref('/')"
-        (click)="navigationClick($event, '/')"
-      >
-        Início
-      </a>
-      <a
-        class="sb-nav-tab"
-        [class.sb-nav-active]="activeRoute() === 'translator'"
-        [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
-        data-testid="nav-translator-link"
-        [href]="navigationHref('/translator')"
-        (click)="navigationClick($event, '/translator')"
-      >
-        Tradutor
-      </a>
-      <a
-        class="sb-nav-tab"
-        [class.sb-nav-active]="activeRoute() === 'training'"
-        [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
-        data-testid="nav-training-link"
-        [href]="navigationHref('/training', 'tutor')"
-        (click)="navigationClick($event, '/training', 'tutor')"
-      >
-        Tutor
-      </a>
-      <a
-        class="sb-nav-tab"
-        [class.sb-nav-active]="activeRoute() === 'room'"
-        [attr.aria-current]="activeRoute() === 'room' ? 'page' : null"
-        data-testid="nav-room-link"
-        [href]="navigationHref('/room')"
-        (click)="navigationClick($event, '/room')"
-      >
-        <span>Sala</span>
-        <span class="sb-beta-tag">Beta</span>
-      </a>
-    </nav>
-
-    <div class="sb-header-status">
-      <span
-        class="sb-service-status"
-        [class.sb-service-ready]="apiHealth() === 'ready'"
-        data-testid="api-health-pill"
-      >
-        @switch (apiHealth()) {
-          @case ('ready') {
-            Serviço: Online
-          }
-          @case ('checking') {
-            Serviço: Verificando...
-          }
-          @default {
-            Serviço: Offline
-          }
+    <div class="sb-bar">
+      <sb-brand [params]="publicOptions" />
+      <nav class="sb-nav" aria-label="Navegação principal">
+        @if (home) {
+          <a
+            class="sb-nav-tab"
+            routerLink="/"
+            fragment="como-funciona"
+            queryParamsHandling="preserve"
+            >Como funciona</a
+          >
+          <a class="sb-nav-tab" routerLink="/" fragment="onde-usar" queryParamsHandling="preserve"
+            >Onde usar</a
+          >
+          <a
+            class="sb-nav-tab"
+            routerLink="/translator"
+            [queryParams]="cameraOptions"
+            data-testid="landing-cta-translator"
+            >Tradutor</a
+          >
+        } @else {
+          <a
+            class="sb-nav-tab"
+            data-testid="nav-landing-link"
+            [href]="navigationHref('/')"
+            (click)="navigationClick($event, '/')"
+            >Início</a
+          >
+          <a
+            class="sb-nav-tab"
+            [class.sb-nav-active]="activeRoute() === 'translator'"
+            [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
+            data-testid="nav-translator-link"
+            [href]="navigationHref('/translator')"
+            (click)="navigationClick($event, '/translator')"
+          >
+            Tradutor
+          </a>
         }
-      </span>
+        <a
+          class="sb-nav-tab"
+          [class.sb-nav-active]="activeRoute() === 'training'"
+          [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
+          data-testid="nav-training-link"
+          [href]="navigationHref('/training', 'tutor')"
+          (click)="navigationClick($event, '/training', 'tutor')"
+        >
+          Tutor
+        </a>
+        <a
+          class="sb-nav-tab"
+          [class.sb-nav-active]="activeRoute() === 'room'"
+          [attr.aria-current]="activeRoute() === 'room' ? 'page' : null"
+          data-testid="nav-room-link"
+          [href]="navigationHref('/room')"
+          (click)="navigationClick($event, '/room')"
+        >
+          <span>Sala</span>
+          <span class="sb-beta-tag">Beta</span>
+        </a>
+      </nav>
+
+      <div class="sb-header-actions">
+        @if (activeRoute() === 'demo') {
+          <a routerLink="/atendimento/admin" class="sb-top-action">Administrar unidades</a>
+        } @else {
+          <a routerLink="/demonstracao" class="sb-top-action">Ver demonstração</a>
+        }
+        <sb-accessibility />
+      </div>
     </div>
   </header>
 }
@@ -82,6 +84,27 @@
 
 @if (activeRoute() !== 'atendimento') {
   <footer class="sb-app-footer">
+    @if (!home) {
+      <div class="sb-header-status">
+        <span
+          class="sb-service-status"
+          [class.sb-service-ready]="apiHealth() === 'ready'"
+          data-testid="api-health-pill"
+        >
+          @switch (apiHealth()) {
+            @case ('ready') {
+              Serviço: Online
+            }
+            @case ('checking') {
+              Serviço: Verificando...
+            }
+            @default {
+              Serviço: Offline
+            }
+          }
+        </span>
+      </div>
+    }
     <details (toggle)="previewSafeDiagnostics()">
       <summary>Ajuda e diagnóstico</summary>
       <p>Confira antes de copiar. O resumo não contém conversas, imagens ou códigos de sala.</p>

@@ -1,22 +1,3 @@
-<header>
-  <div class="wrap bar">
-    <sb-brand />
-    <nav aria-label="Navegação principal">
-      <a routerLink="/" fragment="como-funciona" queryParamsHandling="preserve">Como funciona</a>
-      <a routerLink="/" fragment="onde-usar" queryParamsHandling="preserve">Onde usar</a>
-      <button
-        type="button"
-        class="translator"
-        data-testid="landing-cta-translator"
-        (click)="openRoute('/translator', { mode: 'sign-to-text' })"
-      >
-        Tradutor atual
-      </button>
-    </nav>
-    <a routerLink="/demonstracao" class="btn top">Ver demonstração</a>
-  </div>
-</header>
-
 <main id="main-content" tabindex="-1">
   <section class="hero">
     <div class="wrap opening">
@@ -251,11 +232,9 @@
 <footer>
   <nav class="wrap" aria-label="Outros acessos">
     <a routerLink="/" aria-current="page" data-testid="nav-landing-link">Início</a>
-    <a routerLink="/translator" data-testid="nav-translator-link">Tradutor</a>
-    <a routerLink="/training" [queryParams]="{ tab: 'tutor' }" data-testid="nav-training-link"
-      >Tutor</a
-    >
-    <a routerLink="/room" data-testid="nav-room-link">Sala Beta</a>
+    <a routerLink="/translator">Tradutor</a>
+    <a routerLink="/training" [queryParams]="{ tab: 'tutor' }">Tutor</a>
+    <a routerLink="/room">Sala Beta</a>
     <a routerLink="/atendimento/recepcao">Entrada da unidade <sb-icon name="arrow" /></a>
   </nav>
 </footer>

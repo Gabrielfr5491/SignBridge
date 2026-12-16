@@ -4,6 +4,8 @@ Plataforma web em tempo real de tradução bidirecional entre **LIBRAS (`LIBRAS-
 
 > **Atendimento para empresas** · A home em `/` apresenta a demonstração. A recepção fictícia inclui duas telas, QR Code, câmera opcional simulada e gestão de unidades. O piloto vem desativado. Consulte o [guia de configuração e teste](docs/ATENDIMENTO.md). O Tradutor segue disponível em `/translator`, inclusive pelos links antigos com parâmetros.
 
+> **Acessibilidade** · Abra o botão com o símbolo de uma pessoa no cabeçalho de qualquer tela. Escolha o tema do sistema, claro ou escuro, ative o alto contraste e ajuste o tamanho das letras entre 100% e 200%. Há opções de espaçamento, fonte Arial, links sublinhados e redução de animações da interface. As mudanças são imediatas e ficam salvas no navegador. Em aparelhos compartilhados, use **Restaurar padrão** para voltar à configuração inicial. A tecla Esc fecha o painel.
+
 > Consulte o histórico completo das etapas em [`docs/PROGRESSO.md`](docs/PROGRESSO.md), as evidências medidas em [`docs/QUALIDADE.md`](docs/QUALIDADE.md), o texto acadêmico em [`docs/TCC.md`](docs/TCC.md) e o material de defesa em [`docs/banca/slides.html`](docs/banca/slides.html).
 
 ---
