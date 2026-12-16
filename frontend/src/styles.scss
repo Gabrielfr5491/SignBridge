@@ -1,3 +1,4 @@
+@use 'styles/brand';
 @use 'styles/tokens';
 @use 'styles/studio';
 @use 'styles/atendimento';
@@ -146,7 +147,7 @@ textarea {
 .sb-btn-primary {
   background-color: var(--sb-action);
   color: var(--sb-action-ink);
-  border-color: var(--sb-action);
+  border-color: var(--sb-action-ink);
   font-weight: 800;
 
   &:hover:not(:disabled) {

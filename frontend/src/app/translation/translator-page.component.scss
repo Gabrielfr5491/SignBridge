@@ -408,7 +408,7 @@
 
 .sb-main .sb-captions {
   background: var(--sb-paper);
-  border: 0;
+  border: 1px solid var(--sb-divider);
 }
 .sb-main .sb-caption-label {
   color: var(--green);

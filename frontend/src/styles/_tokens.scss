@@ -1,19 +1,9 @@
 :root {
-  color-scheme: light;
-  --ink: #132452;
-  --blue: #263f91;
-  --sky: #80d5fb;
-  --lime: #c3f3aa;
-  --green: #106649;
-  --page: #f9fbff;
-  --paper: #fff;
-  --soft: #edf3ff;
   --sb-peach: #ffe4de;
   --sb-yellow: #fff0c5;
-  --mint: #e3f5eb;
-  --line: #d6dff0;
-  --sb-font: 'Manrope Variable', Arial, sans-serif;
-  --sb-content: min(1180px, 89%);
+
+  --sb-font: var(--brand-font);
+  --sb-content: var(--brand-width);
   --sb-bg-canvas: var(--page);
   --sb-bg-surface: var(--paper);
   --sb-bg-elevated: var(--soft);
@@ -31,8 +21,8 @@
   --sb-accent-hover: #183071;
   --sb-accent-ink: white;
   --sb-action: var(--lime);
-  --sb-action-hover: #adf690;
-  --sb-action-ink: #123a2b;
+  --sb-action-hover: var(--brand-lime-hover);
+  --sb-action-ink: var(--brand-on-lime);
   --sb-focus-ring: var(--blue);
   --sb-state-idle: var(--sb-text-secondary);
   --sb-state-loading: var(--blue);
@@ -40,12 +30,12 @@
   --sb-state-unavailable: #a72537;
   --sb-tutor-ok: var(--green);
   --sb-tutor-ok-text: var(--green);
-  --sb-tutor-warn: #a46713;
+  --sb-tutor-warn: #9b580e;
   --sb-tutor-warn-text: #76430a;
-  --sb-warn-bg: #fff2cb;
-  --sb-tutor-error: #b73c4d;
+  --sb-warn-bg: #fff3d6;
+  --sb-tutor-error: #a72537;
   --sb-tutor-error-text: #952138;
-  --sb-error-bg: #ffebea;
+  --sb-error-bg: #ffedef;
   --sb-radius-md: 22px;
   --sb-radius-sm: 12px;
   --sb-space-sm: 8px;

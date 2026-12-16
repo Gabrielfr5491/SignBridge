@@ -115,7 +115,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   navigationClick(
     event: MouseEvent,
-    path: '/' | '/translator' | '/training' | '/room',
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
     tab?: string,
   ): void {
     if (
@@ -131,12 +131,18 @@ export class AppComponent implements OnInit, OnDestroy {
     this.navigateTo(path, tab);
   }
 
-  navigateTo(path: '/' | '/translator' | '/training' | '/room', tab?: string): void {
+  navigateTo(
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    tab?: string,
+  ): void {
     this.activeRoute.set(this.classifyUrl(path));
     void this.router?.navigateByUrl(this.navigationHref(path, tab));
   }
 
-  navigationHref(path: '/' | '/translator' | '/training' | '/room', tab?: string): string {
+  navigationHref(
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    tab?: string,
+  ): string {
     const params =
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)

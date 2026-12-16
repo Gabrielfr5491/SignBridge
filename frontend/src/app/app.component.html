@@ -8,74 +8,80 @@
     <div class="sb-bar">
       <sb-brand [params]="publicOptions" />
       <nav class="sb-nav" aria-label="Navegação principal">
-        @if (home) {
+        <div class="sb-nav-links">
+          @if (home) {
+            <a class="sb-nav-tab" routerLink="/" fragment="onde-usar" queryParamsHandling="preserve"
+              >Onde usar</a
+            >
+            <a
+              class="sb-nav-tab"
+              routerLink="/"
+              fragment="como-funciona"
+              queryParamsHandling="preserve"
+              >Como funciona</a
+            >
+            <a
+              class="sb-nav-tab"
+              routerLink="/translator"
+              [queryParams]="cameraOptions"
+              data-testid="landing-cta-translator"
+              >Tradutor</a
+            >
+          } @else {
+            <a
+              class="sb-nav-tab"
+              data-testid="nav-landing-link"
+              [href]="navigationHref('/')"
+              (click)="navigationClick($event, '/')"
+              >Início</a
+            >
+            <a
+              class="sb-nav-tab"
+              [class.sb-nav-active]="activeRoute() === 'translator'"
+              [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
+              data-testid="nav-translator-link"
+              [href]="navigationHref('/translator')"
+              (click)="navigationClick($event, '/translator')"
+            >
+              Tradutor
+            </a>
+          }
           <a
             class="sb-nav-tab"
-            routerLink="/"
-            fragment="como-funciona"
-            queryParamsHandling="preserve"
-            >Como funciona</a
+            [class.sb-nav-active]="activeRoute() === 'training'"
+            [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
+            data-testid="nav-training-link"
+            [href]="navigationHref('/training', 'tutor')"
+            (click)="navigationClick($event, '/training', 'tutor')"
           >
-          <a class="sb-nav-tab" routerLink="/" fragment="onde-usar" queryParamsHandling="preserve"
-            >Onde usar</a
-          >
-          <a
-            class="sb-nav-tab"
-            routerLink="/translator"
-            [queryParams]="cameraOptions"
-            data-testid="landing-cta-translator"
-            >Tradutor</a
-          >
-        } @else {
-          <a
-            class="sb-nav-tab"
-            data-testid="nav-landing-link"
-            [href]="navigationHref('/')"
-            (click)="navigationClick($event, '/')"
-            >Início</a
-          >
-          <a
-            class="sb-nav-tab"
-            [class.sb-nav-active]="activeRoute() === 'translator'"
-            [attr.aria-current]="activeRoute() === 'translator' ? 'page' : null"
-            data-testid="nav-translator-link"
-            [href]="navigationHref('/translator')"
-            (click)="navigationClick($event, '/translator')"
-          >
-            Tradutor
+            Tutor
           </a>
-        }
-        <a
-          class="sb-nav-tab"
-          [class.sb-nav-active]="activeRoute() === 'training'"
-          [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
-          data-testid="nav-training-link"
-          [href]="navigationHref('/training', 'tutor')"
-          (click)="navigationClick($event, '/training', 'tutor')"
-        >
-          Tutor
-        </a>
-        <a
-          class="sb-nav-tab"
-          [class.sb-nav-active]="activeRoute() === 'room'"
-          [attr.aria-current]="activeRoute() === 'room' ? 'page' : null"
-          data-testid="nav-room-link"
-          [href]="navigationHref('/room')"
-          (click)="navigationClick($event, '/room')"
-        >
-          <span>Sala</span>
-          <span class="sb-beta-tag">Beta</span>
-        </a>
-      </nav>
-
-      <div class="sb-header-actions">
+          <a
+            class="sb-nav-tab"
+            [class.sb-nav-active]="activeRoute() === 'room'"
+            [attr.aria-current]="activeRoute() === 'room' ? 'page' : null"
+            data-testid="nav-room-link"
+            [href]="navigationHref('/room')"
+            (click)="navigationClick($event, '/room')"
+          >
+            <span>Sala</span>
+            <span class="sb-beta-tag">Beta</span>
+          </a>
+        </div>
         @if (activeRoute() === 'demo') {
           <a routerLink="/atendimento/admin" class="sb-top-action">Administrar unidades</a>
-        } @else {
+        } @else if (home) {
           <a routerLink="/demonstracao" class="sb-top-action">Ver demonstração</a>
+        } @else {
+          <a
+            class="sb-top-action"
+            [href]="navigationHref('/demonstracao')"
+            (click)="navigationClick($event, '/demonstracao')"
+            >Atendimento</a
+          >
         }
-        <sb-accessibility />
-      </div>
+      </nav>
+      <sb-accessibility />
     </div>
   </header>
 }

@@ -404,7 +404,7 @@
   grid-template-columns: minmax(0, 1fr);
   padding: 0.625rem clamp(0.875rem, 2.5vw, 1.5rem);
   border-radius: var(--sb-radius-sm);
-  background: var(--mint);
+  background: var(--sb-paper);
 }
 
 .sb-lesson-step {
@@ -415,7 +415,7 @@
   }
 
   .sb-step-kicker {
-    color: var(--green);
+    color: var(--sb-paper-muted);
   }
 
   p {

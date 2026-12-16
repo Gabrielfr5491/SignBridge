@@ -71,6 +71,11 @@ import { IconComponent } from './atendimento/shared';
       vertical-align: middle;
       padding: 3px 9px;
     }
+    @media (min-width: 901px) and (max-height: 850px) {
+      :host {
+        padding-block: 20px;
+      }
+    }
     @media (max-width: 680px) {
       sb-icon {
         display: none;

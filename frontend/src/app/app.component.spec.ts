@@ -21,6 +21,9 @@ describe('AppComponent', () => {
     fixture.componentInstance.activeRoute.set('translator');
     fixture.detectChanges();
     expect(compiled.querySelector('.sb-title')?.textContent?.trim()).toBe('SignBridge');
+    expect(compiled.querySelector('.sb-nav a[href="/demonstracao"]')?.textContent?.trim()).toBe(
+      'Atendimento',
+    );
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();
     expect(compiled.querySelector('img.sb-brand-svg[src="favicon.svg"][alt=""]')).not.toBeNull();
     expect(compiled.querySelector('[data-testid="nav-landing-link"]')?.textContent).toContain(
