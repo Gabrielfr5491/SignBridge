@@ -7,9 +7,19 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import {
+  NavigationCancel,
+  NavigationEnd,
+  NavigationError,
+  NavigationSkipped,
+  NavigationStart,
+  Router,
+  RouterLink,
+  RouterOutlet,
+} from '@angular/router';
 import { BrandComponent } from './atendimento/shared';
-import { filter, Subscription } from 'rxjs';
+import { Subscription } from 'rxjs';
+import { readApiJson } from './config/api-readiness';
 import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { ShellStatusService } from './config/shell-status.service';
 import { SIGNBRIDGE_FETCH_FN } from './translation/text-to-sign.service';
@@ -30,6 +40,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
   readonly menuOpen = signal(false);
+  readonly attendancePending = signal(false);
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly supportNotice = signal('');
@@ -43,7 +54,12 @@ export class AppComponent implements OnInit, OnDestroy {
     const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
     const browserVersion =
       userAgent.match(/(?:Edg|Firefox|Chrome|Version)\/[\d.]+/)?.[0] ?? 'não identificado';
-    const healthLabels = { ready: 'disponível', checking: 'verificando', offline: 'indisponível' };
+    const healthLabels = {
+      ready: 'disponível',
+      checking: 'verificando',
+      starting: 'iniciando',
+      offline: 'indisponível',
+    };
     const avatarLabel =
       this.shellStatus.avatarStageState() === 'unavailable'
         ? 'indisponível'
@@ -77,12 +93,23 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     if (this.router) {
-      this.routerSubscription = this.router.events
-        .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
-        .subscribe((event) => {
+      this.routerSubscription = this.router.events.subscribe((event) => {
+        if (event instanceof NavigationStart) {
+          this.attendancePending.set(
+            /^\/atendimento\/(recepcao|equipe|admin)(?:[/?#]|$)/.test(event.url),
+          );
+        } else if (event instanceof NavigationEnd) {
+          this.attendancePending.set(false);
           this.menuOpen.set(false);
           this.activeRoute.set(this.classifyUrl(event.urlAfterRedirects));
-        });
+        } else if (
+          event instanceof NavigationCancel ||
+          event instanceof NavigationError ||
+          event instanceof NavigationSkipped
+        ) {
+          this.attendancePending.set(false);
+        }
+      });
     }
 
     if (typeof window !== 'undefined' && typeof globalThis.fetch === 'function') {
@@ -166,42 +193,37 @@ export class AppComponent implements OnInit, OnDestroy {
     this.healthRequest = request;
     this.shellStatus.apiHealth.set('checking');
     this.shellStatus.cameraModels.set({ libras: null, asl: null });
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    const stillChecking = () =>
-      this.healthRequest === request && this.shellStatus.apiHealth() === 'checking';
-    try {
-      const normalized = resolveSignBridgeApiBaseUrl().replace(/\/+$/, '');
-      const result = await Promise.race([
-        this.fetchFn(normalized + '/health', { method: 'GET', signal: request.signal }).then(
-          async (res) => {
-            if (!res.ok || typeof res.json !== 'function') return { ok: res.ok, onnx: null };
-            const payload: unknown = await res.json().catch(() => null);
-            const raw = payload as {
-              onnx?: { librasLoaded?: unknown; aslLoaded?: unknown };
-            } | null;
-            return { ok: res.ok, onnx: raw?.onnx ?? null };
-          },
-        ),
-        new Promise<null>((resolve) => {
-          timeout = setTimeout(() => {
-            request.abort();
-            resolve(null);
-          }, 6000);
-        }),
-      ]);
-      if (this.healthRequest === request && result?.ok) {
-        const asFlag = (value: unknown) => (typeof value === 'boolean' ? value : null);
-        this.shellStatus.cameraModels.set({
-          libras: asFlag(result.onnx?.librasLoaded),
-          asl: asFlag(result.onnx?.aslLoaded),
-        });
-      }
-      if (stillChecking()) this.shellStatus.apiHealth.set(result?.ok ? 'ready' : 'offline');
-    } catch {
-      if (stillChecking()) this.shellStatus.apiHealth.set('offline');
-    } finally {
-      clearTimeout(timeout);
-      if (this.healthRequest === request) this.healthRequest = null;
+    const data = await readApiJson({
+      base: resolveSignBridgeApiBaseUrl(),
+      path: '/health',
+      fetchFn: this.fetchFn,
+      timeoutMs: 6000,
+      signal: request.signal,
+      onWait: () => {
+        if (this.healthRequest === request && this.apiHealth() !== 'ready') {
+          this.shellStatus.apiHealth.set('starting');
+        }
+      },
+      decode: (value) => {
+        if (!value || typeof value !== 'object') return null;
+        const health = value as {
+          status?: unknown;
+          onnx?: { librasLoaded?: unknown; aslLoaded?: unknown };
+        };
+        return health.status === 'ok' ? health : null;
+      },
+    });
+    if (this.healthRequest !== request) return;
+    this.healthRequest = null;
+    if (data) {
+      const asFlag = (value: unknown) => (typeof value === 'boolean' ? value : null);
+      this.shellStatus.cameraModels.set({
+        libras: asFlag(data.onnx?.librasLoaded),
+        asl: asFlag(data.onnx?.aslLoaded),
+      });
+      this.shellStatus.apiHealth.set('ready');
+    } else if (this.apiHealth() !== 'ready') {
+      this.shellStatus.apiHealth.set('offline');
     }
   }
 

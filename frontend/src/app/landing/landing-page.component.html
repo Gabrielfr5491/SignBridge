@@ -72,10 +72,16 @@
           Experimente revisar uma frase ou veja um exemplo do Tradutor. Esta atividade é individual
           e fica fora do atendimento da unidade.
         </p>
-        <p data-testid="api-health-pill">
+        <p data-testid="api-health-pill" role="status">
           Serviço:
           {{
-            health() === 'ready' ? 'Online' : health() === 'checking' ? 'Verificando...' : 'Offline'
+            health() === 'ready'
+              ? 'Online'
+              : health() === 'checking'
+                ? 'Verificando...'
+                : health() === 'starting'
+                  ? 'Iniciando…'
+                  : 'Offline'
           }}
         </p>
         @if (isApiOffline()) {

@@ -108,6 +108,11 @@
   </header>
 }
 
+@if (attendancePending()) {
+  <p role="status" class="sb-attendance-pending">
+    Iniciando o atendimento… A primeira conexão pode demorar.
+  </p>
+}
 <router-outlet />
 
 @if (activeRoute() !== 'atendimento') {
@@ -125,6 +130,9 @@
             }
             @case ('checking') {
               Serviço: Verificando...
+            }
+            @case ('starting') {
+              Serviço: Iniciando…
             }
             @default {
               Serviço: Offline

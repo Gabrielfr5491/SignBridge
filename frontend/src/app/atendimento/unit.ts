@@ -1,5 +1,6 @@
 import { ResolveFn, RedirectCommand, Router } from '@angular/router';
 import { inject } from '@angular/core';
+import { readApiJson } from '../config/api-readiness';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { Model } from './recognition';
 
@@ -24,23 +25,24 @@ export interface Unit {
   status: string;
   media: { clips: Record<string, string>; model: Model | null } | null;
 }
-export const loadUnit: ResolveFn<Unit> = async (route) => {
+export function unavailable(router: Router, retryPath?: string): RedirectCommand {
+  return new RedirectCommand(router.parseUrl('/atendimento/indisponivel'), {
+    state: { retryPath },
+  });
+}
+
+export const loadUnit: ResolveFn<Unit> = async (route, state) => {
   const router = inject(Router);
   const id = route.paramMap.get('id') ?? 'demo';
-  try {
-    const response = await fetch(
-      resolveConfiguredApiBaseUrl() + '/api/atendimento/unidades/' + encodeURIComponent(id),
-      {
-        cache: 'no-store',
-        signal: AbortSignal.timeout(20000),
-      },
-    );
-    if (response.ok) {
-      const unit: Unit = await response.json();
-      if (unit.id === id && unit.items.length) return unit;
-    }
-  } catch {
-    // A QR code must never open the previous desk when a lookup fails.
-  }
-  return new RedirectCommand(router.parseUrl('/atendimento/indisponivel'));
+  const unit = await readApiJson({
+    base: resolveConfiguredApiBaseUrl(),
+    path: '/api/atendimento/unidades/' + encodeURIComponent(id),
+    timeoutMs: 20_000,
+    decode: (value: unknown) => {
+      const unit = value as Unit | null;
+      return unit?.id === id && Array.isArray(unit.items) && unit.items.length > 0 ? unit : null;
+    },
+  });
+  // Never show a previous unit or allow access if the configured API did not verify this unit.
+  return unit ?? unavailable(router, state.url.split(/[?#]/)[0]);
 };

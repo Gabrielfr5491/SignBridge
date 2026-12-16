@@ -1,6 +1,8 @@
 import { AccessibilityComponent } from '../accessibility';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
-import { loadUnit } from './unit';
+import { loadUnit, unavailable } from './unit';
+import { Location } from '@angular/common';
+import { readApiJson } from '../config/api-readiness';
 import { CanActivateFn, Router, RouterLink, Routes } from '@angular/router';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
@@ -17,25 +19,42 @@ import { BrandComponent } from './shared';
       <sb-workspace-heading
         title="Atendimento indisponível"
         icon="desk"
-        description="Esta unidade não está atendendo agora. Procure a recepção."
+        [description]="
+          retryPath
+            ? 'Não foi possível conectar ao atendimento. Você pode tentar novamente.'
+            : 'Esta unidade não está atendendo agora. Procure a recepção.'
+        "
       />
+      @if (retryPath) {
+        <p><a class="btn" [routerLink]="retryPath">Tentar novamente</a></p>
+      }
       <a class="btn" routerLink="/demonstracao">Voltar à demonstração</a>
     </main>`,
 })
-class ClosedComponent {}
+class ClosedComponent {
+  private readonly retry = (inject(Location).getState() as { retryPath?: unknown } | null)
+    ?.retryPath;
+  readonly retryPath =
+    typeof this.retry === 'string' &&
+    /^\/atendimento\/(?:admin|(?:recepcao|equipe)(?:\/[a-z0-9-]+)?)$/i.test(this.retry)
+      ? this.retry
+      : null;
+}
 
-const enabled: CanActivateFn = async () => {
+const enabled: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
-  try {
-    const res = await fetch(resolveConfiguredApiBaseUrl() + '/api/atendimento/config', {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    });
-    if (res.ok && (await res.json()).enabled === true) return true;
-  } catch {
-    // An unreachable unit must fail closed.
-  }
-  return router.parseUrl('/atendimento/indisponivel');
+  const configured = await readApiJson({
+    base: resolveConfiguredApiBaseUrl(),
+    path: '/api/atendimento/config',
+    timeoutMs: 8000,
+    decode: (value: unknown) => {
+      const config = value as { enabled?: unknown } | null;
+      return typeof config?.enabled === 'boolean' ? config : null;
+    },
+  });
+  if (configured?.enabled === true) return true;
+  if (configured?.enabled === false) return unavailable(router);
+  return unavailable(router, state.url.split(/[?#]/)[0]);
 };
 
 export const pilotRoutes: Routes = [

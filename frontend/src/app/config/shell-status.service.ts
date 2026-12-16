@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { AvatarStageState } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from './api-base-url';
 
-export type ApiHealthState = 'checking' | 'ready' | 'offline';
+export type ApiHealthState = 'checking' | 'starting' | 'ready' | 'offline';
 
 @Injectable({ providedIn: 'root' })
 export class ShellStatusService {
