@@ -38,10 +38,11 @@ const GUIDE_CONTENT = {
             playsinline
             preload="none"
             [poster]="asset() + '.jpg'"
-            [src]="asset() + '.mp4'"
             [attr.aria-label]="content().title"
             (error)="hasError.set(true)"
           >
+            <source [src]="asset() + '.webm'" type="video/webm" />
+            <source [src]="asset() + '.mp4'" type="video/mp4" (error)="hasError.set(true)" />
             <track
               kind="captions"
               srclang="pt-BR"

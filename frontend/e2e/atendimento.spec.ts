@@ -155,10 +155,14 @@ test('home responsiva, controles com teclado, contraste e acesso ao piloto', asy
   await page.keyboard.press('Tab');
   await expect(page.locator('header .brand')).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Menu' })).toBeFocused();
+  const menu = page.getByRole('button', { name: 'Menu' });
+  const firstLink = page.getByRole('link', { name: 'Onde usar', exact: true });
+  await expect(menu).toBeFocused();
   await page.keyboard.press('Enter');
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(firstLink).toBeVisible();
   await page.keyboard.press('Tab');
-  await expect(page.getByText('Onde usar')).toBeFocused();
+  await expect(firstLink).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByText('Como funciona')).toBeFocused();
   await page.keyboard.press('Enter');

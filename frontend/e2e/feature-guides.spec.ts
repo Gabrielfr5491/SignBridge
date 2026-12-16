@@ -36,11 +36,26 @@ test('guias com IA reproduzem sem API, com legenda e transcrição', async ({ pa
 });
 
 test('a transcrição continua disponível se o vídeo falhar', async ({ page }) => {
-  await page.route('**/como-usar-a-demonstracao.mp4', (route) => route.abort());
+  await page.route(/como-usar-a-demonstracao\.(mp4|webm)$/, (route) => route.abort());
   await page.goto(frontendUrl + '/translator' + query);
   const guide = page.getByTestId('feature-guide-demo');
   await guide.locator('summary').click();
   await guide.locator('video').evaluate((el: HTMLVideoElement) => el.load());
   await expect(guide.getByText('O vídeo não carregou.', { exact: false })).toBeVisible();
   await expect(guide.getByText('Texto do vídeo:')).toBeVisible();
+});
+
+test('os guias têm alternativa WebM quando o MP4 não carrega', async ({ page }) => {
+  await page.route(/\/guias\/[^/]+\.mp4$/, (route) => route.abort());
+  await page.goto(frontendUrl + '/translator' + query);
+  const guide = page.getByTestId('feature-guide-demo');
+  await guide.locator('summary').click();
+  const video = guide.locator('video');
+  await video.evaluate(async (el: HTMLVideoElement) => {
+    el.muted = true;
+    await el.play();
+  });
+  await expect(video).toHaveJSProperty('paused', false);
+  expect(await video.evaluate((el: HTMLVideoElement) => el.currentSrc)).toMatch(/\.webm$/);
+  await expect(guide.getByRole('status')).toHaveCount(0);
 });

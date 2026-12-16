@@ -37,8 +37,12 @@ test('demonstração local com revisão independente da unidade, inclusive com p
 test('menu compacto e etapas do Tutor levam ao conteúdo escolhido no celular', async ({ page }) => {
   await page.goto('/');
   const menu = page.getByRole('button', { name: 'Menu' });
+  const firstLink = page.getByRole('link', { name: 'Onde usar', exact: true });
   await menu.click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await expect(firstLink).toBeVisible();
   await page.keyboard.press('Tab');
+  await expect(firstLink).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
