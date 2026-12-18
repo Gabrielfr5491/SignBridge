@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
+import { guessSign, signFrame, vocabulary } from './isolated-sign';
 import { Clip, Examples, features, parsePhrases, suggest } from './phrase-model';
 
 @Component({
@@ -31,6 +32,9 @@ export class PhraseLabComponent implements OnDestroy {
   readonly busy = signal(false);
   readonly recording = signal(false);
   readonly hands = signal(false);
+  readonly vocabulary = vocabulary.join(', ');
+  private isolated = false;
+  private sequence: (number[] | null)[] = [];
   private clip: Clip = [];
   private timer?: ReturnType<typeof setTimeout>;
   private version = 0;
@@ -83,6 +87,10 @@ export class PhraseLabComponent implements OnDestroy {
           const vector = features(payload);
           this.hands.set(!!vector);
           if (!this.recording()) return;
+          if (this.isolated) {
+            if (this.sequence.length < 240) this.sequence.push(signFrame(payload));
+            return;
+          }
           this.seen++;
           if (vector) this.clip.push(vector);
         },
@@ -106,21 +114,27 @@ export class PhraseLabComponent implements OnDestroy {
     }
   }
 
-  capture(label = '') {
+  capture(label = '', isolated = false) {
     if (
       this.busy() ||
       !this.camera.workerReady() ||
       !this.hands() ||
-      (!label && !this.ready) ||
+      (!isolated && !label && !this.ready) ||
       this.count(label) >= 3
     )
       return;
     this.preview().nativeElement.scrollIntoView({ block: 'center', behavior: 'instant' });
+    this.isolated = isolated;
+    this.sequence = [];
     this.target = label;
     this.clip = [];
     this.seen = 0;
     this.busy.set(true);
-    this.message.set('Prepare-se em 2 segundos. ' + (label || 'Escolha uma das frases.'));
+    this.message.set(
+      isolated
+        ? 'Prepare-se. Em dois segundos, faça um sinal da lista.'
+        : 'Prepare-se em 2 segundos. ' + (label || 'Escolha uma das frases.'),
+    );
     this.timer = setTimeout(() => {
       this.recording.set(true);
       this.message.set('Sinalize agora. ' + label);
@@ -130,6 +144,16 @@ export class PhraseLabComponent implements OnDestroy {
   private finish() {
     this.busy.set(false);
     this.recording.set(false);
+    if (this.isolated) {
+      const result = guessSign(this.sequence);
+      this.sequence = [];
+      this.message.set(
+        result
+          ? 'Sugestão de sinal isolado — ' + result + '. Confira se corresponde ao que você fez.'
+          : 'Sinal inconclusivo. Mantenha as mãos visíveis e tente de novo.',
+      );
+      return;
+    }
     const clip = this.clip;
     this.clip = [];
     if (clip.length < 8 || clip.length < this.seen * 0.6) {
@@ -162,6 +186,7 @@ export class PhraseLabComponent implements OnDestroy {
     ++this.version;
     clearTimeout(this.timer);
     this.clip = [];
+    this.sequence = [];
     this.camera.stop(true);
     this.busy.set(false);
     this.recording.set(false);

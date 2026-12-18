@@ -1,0 +1,5 @@
+data/
+.train/
+.extract/
+signs.json
+sign-weights.ts

@@ -132,3 +132,15 @@ textarea {
   border: 1px solid var(--sb-border-strong);
   border-radius: var(--sb-radius-sm);
 }
+summary {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  padding: 0.65rem 0;
+}
+details {
+  margin-bottom: 0.65rem;
+}
+button + h2 {
+  margin-top: 1rem;
+}
