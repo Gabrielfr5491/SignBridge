@@ -24,6 +24,58 @@
     } @else if (!busy()) {
       <p>Fila indisponível ou atendimento encerrado. Leia o QR Code novamente.</p>
     }
+  } @else if (resetting()) {
+    <div class="entry">
+      <div>
+        <h1>Crie uma nova senha</h1>
+        <p>Use pelo menos 10 caracteres.</p>
+      </div>
+      <form (submit)="$event.preventDefault(); saveNewPassword(nextPassword, repeatPassword)">
+        <label
+          >Nova senha<input
+            #nextPassword
+            type="password"
+            minlength="10"
+            autocomplete="new-password"
+            required
+        /></label>
+        <label
+          >Repita a nova senha<input
+            #repeatPassword
+            type="password"
+            minlength="10"
+            autocomplete="new-password"
+            required
+        /></label>
+        <button class="primary" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : 'Salvar nova senha' }}
+        </button>
+      </form>
+    </div>
+  } @else if (accountHelp()) {
+    <div class="entry">
+      <div>
+        <h1>{{ accountHelp() === 'recover' ? 'Recuperar senha' : 'Reenviar confirmação' }}</h1>
+        <p>
+          {{
+            accountHelp() === 'recover'
+              ? 'Abra o link de recuperação no mesmo navegador em que pediu a troca.'
+              : 'Use o mesmo e-mail que informou no cadastro.'
+          }}
+        </p>
+      </div>
+      <form (submit)="$event.preventDefault(); sendAccountHelp(helpEmail.value)">
+        <label
+          >E-mail<input #helpEmail type="email" autocomplete="email" required maxlength="254"
+        /></label>
+        <button class="primary" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : 'Enviar e-mail' }}
+        </button>
+        <button type="button" [disabled]="busy()" (click)="showAccountHelp(null)">
+          Voltar para entrar
+        </button>
+      </form>
+    </div>
   } @else if (!cloud.session()) {
     <div class="entry">
       <div>
@@ -33,7 +85,7 @@
           Guarde seu progresso no tutor e retome seus treinos em outro aparelho. Se você atende uma
           empresa, use o e-mail cadastrado pela equipe.
         </p>
-        <a routerLink="/demonstracao/ao-vivo">Continuar sem cadastro →</a>
+        <a routerLink="/convite">Continuar sem cadastro →</a>
       </div>
       <form (submit)="$event.preventDefault(); login(email.value, password)">
         <h2>{{ register() ? 'Cadastro' : 'Acesso pessoal e empresarial' }}</h2>
@@ -61,6 +113,16 @@
         >
           {{ register() ? 'Já tenho conta' : 'Criar conta' }}
         </button>
+        <div class="account-help">
+          @if (!register()) {
+            <button type="button" [disabled]="busy()" (click)="showAccountHelp('recover')">
+              Esqueci minha senha
+            </button>
+          }
+          <button type="button" [disabled]="busy()" (click)="showAccountHelp('resend')">
+            Reenviar confirmação
+          </button>
+        </div>
       </form>
     </div>
   } @else {

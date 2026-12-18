@@ -74,6 +74,13 @@
           }
           <a
             class="sb-nav-tab"
+            [class.sb-nav-active]="activeRoute() === 'invite' || activeRoute() === 'live'"
+            [href]="navigationHref('/convite')"
+            (click)="navigationClick($event, '/convite')"
+            >Atendimento</a
+          >
+          <a
+            class="sb-nav-tab"
             [class.sb-nav-active]="activeRoute() === 'training'"
             [attr.aria-current]="activeRoute() === 'training' ? 'page' : null"
             data-testid="nav-training-link"
@@ -93,14 +100,6 @@
             <span>Sala</span>
             <span class="sb-beta-tag">Beta</span>
           </a>
-          @if (!home && activeRoute() !== 'demo') {
-            <a
-              class="sb-nav-tab"
-              [href]="navigationHref('/demonstracao')"
-              (click)="navigationClick($event, '/demonstracao')"
-              >Atendimento</a
-            >
-          }
           <a class="sb-nav-tab account-mobile" routerLink="/conta" (click)="menuOpen.set(false)">{{
             cloud.session() ? 'Minha conta' : 'Entrar'
           }}</a>
@@ -124,8 +123,9 @@
 
 @if (activeRoute() !== 'atendimento') {
   <footer class="sb-app-footer">
-    @if (!home) {
+    @if (activeRoute() === 'translator' || activeRoute() === 'room' || activeRoute() === 'live') {
       <div class="sb-header-status">
+        @let statusLabel = activeRoute() === 'translator' ? 'Serviço' : 'Conexão da sala';
         <span
           class="sb-service-status"
           [class.sb-service-ready]="apiHealth() === 'ready'"
@@ -134,16 +134,16 @@
         >
           @switch (apiHealth()) {
             @case ('ready') {
-              Serviço: Online
+              {{ statusLabel }}: Online
             }
             @case ('checking') {
-              Serviço: Verificando...
+              {{ statusLabel }}: Verificando...
             }
             @case ('starting') {
-              Serviço: Iniciando…
+              {{ statusLabel }}: Iniciando…
             }
             @default {
-              Serviço: Offline
+              {{ statusLabel }}: Offline
             }
           }
         </span>

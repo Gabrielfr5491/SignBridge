@@ -106,17 +106,8 @@ a {
   background: var(--sb-action);
   padding-inline: 16px;
 }
-.unit {
+.simulation-note {
   padding-top: 12px;
-}
-.admin {
-  margin-top: 12px;
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-}
-.admin a {
-  font-size: 0.92rem;
-  color: var(--sb-text-secondary);
 }
 :host-context(.a11y-contrast) .chat p {
   border: 2px solid currentColor;
@@ -130,7 +121,7 @@ a {
     gap: 8px;
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .unit {
+  .simulation-note {
     padding: 0 6px;
   }
   .choice sb-icon:first-child {

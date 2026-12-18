@@ -14,3 +14,7 @@ Execute na raiz com Node, instalando @electric-sql/pglite 0.6.3 em ambiente de t
 ## Limites do piloto
 
 As salas de vídeo continuam por convite. Um link compartilhado permite entrar, independentemente da conta. A fila controla a distribuição do convite e não autentica o papel dentro do SignalR. Suspender a empresa ou fechar uma senha não derruba uma chamada já aberta. Use dados fictícios. Antes de atender pacientes, revisar consentimento, retenção e exclusão, proteção contra abuso, recuperação de conta, auditoria e controle de acesso à mídia. O banco mantém metadados da fila até remoção administrativa. Não grava vídeo nem transcrição no histórico da fila.
+
+## Recuperação de conta
+
+Em Authentication → URL Configuration, autorize a URL exata de `/conta` de cada ambiente de teste e da produção. O link de troca usa PKCE e deve ser aberto no mesmo navegador e origem que iniciou a solicitação; não use uma URL curinga para os previews. Valide o envio no ambiente usando uma caixa de teste autorizada e mantenha a confirmação de e-mail ativa.

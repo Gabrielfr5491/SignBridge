@@ -144,3 +144,19 @@ summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.account-help {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.85rem;
+  margin-top: 0.4rem;
+}
+.account-help button {
+  padding-inline: 0;
+  margin: 0;
+  border: 0;
+  color: var(--green);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}

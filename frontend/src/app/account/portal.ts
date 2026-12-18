@@ -54,6 +54,9 @@ export class PortalComponent implements OnDestroy {
   readonly receipt = signal(this.route.fragment ?? '');
   readonly visitor = signal<Visit | null>(null);
   readonly register = signal(false);
+  readonly accountHelp = signal<'recover' | 'resend' | null>(null);
+  readonly resetting = signal(false);
+  private recoveryToken: string | null = null;
   readonly busy = signal(false);
   readonly note = signal('');
   readonly home = signal<Home | null>(null);
@@ -71,7 +74,8 @@ export class PortalComponent implements OnDestroy {
   private pulse = 0;
   constructor() {
     if (!this.cloud.configured) return;
-    if (this.unit || this.cloud.session()) void this.run(() => this.refresh());
+    if (this.unit) void this.run(() => this.refresh());
+    else void this.openAccount();
     this.interval = window.setInterval(() => void this.poll(), 10000);
   }
   ngOnDestroy() {
@@ -135,6 +139,90 @@ export class PortalComponent implements OnDestroy {
         this.note.set('Sessão removida nesta aba. Não foi possível confirmar a saída no servidor.'),
       );
   }
+  private async openAccount() {
+    const url = new URL(window.location.href);
+    const code = url.searchParams.get('code');
+    const hash = new URLSearchParams(url.hash.slice(1));
+    const invalid = url.searchParams.has('error') || hash.has('error');
+    if (code || hash.has('access_token') || invalid)
+      history.replaceState(history.state, '', url.pathname);
+    if (code) {
+      await this.run(async () => {
+        try {
+          this.recoveryToken = await this.cloud.exchangeRecovery(code);
+          this.resetting.set(true);
+        } catch {
+          this.accountHelp.set('recover');
+          this.note.set('O link não pôde ser usado. Peça outro e abra-o neste mesmo navegador.');
+        }
+      });
+    } else if (invalid) {
+      this.note.set('O link expirou ou já foi usado. Solicite outro na tela de entrada.');
+    } else if (this.cloud.session()) {
+      await this.run(() => this.refresh());
+    }
+  }
+
+  showAccountHelp(mode: 'recover' | 'resend' | null) {
+    this.accountHelp.set(mode);
+    this.register.set(false);
+    this.note.set('');
+  }
+
+  sendAccountHelp(email: string) {
+    const mode = this.accountHelp();
+    if (!mode) return;
+    const sent =
+      mode === 'recover'
+        ? 'Se houver uma conta para esse e-mail, abra o link recebido neste mesmo navegador.'
+        : 'Se houver uma conta aguardando confirmação, você receberá um e-mail. Confira também o spam.';
+    void this.run(async () => {
+      try {
+        if (mode === 'recover') await this.cloud.requestRecovery(email);
+        else await this.cloud.resendConfirmation(email);
+        this.note.set(sent);
+      } catch (error) {
+        const status = error instanceof Error ? error.message : '';
+        this.note.set(
+          status === '429'
+            ? 'Aguarde um pouco antes de pedir outro e-mail.'
+            : ['400', '404', '422'].includes(status)
+              ? sent
+              : 'Não foi possível solicitar o e-mail agora. Tente novamente.',
+        );
+      }
+    });
+  }
+
+  saveNewPassword(password: HTMLInputElement, repeat: HTMLInputElement) {
+    const token = this.recoveryToken;
+    if (!token) return;
+    if (password.value !== repeat.value) {
+      this.note.set('As senhas não coincidem.');
+      repeat.focus();
+      return;
+    }
+    void this.run(async () => {
+      try {
+        await this.cloud.updateRecoveredPassword(password.value, token);
+        this.recoveryToken = null;
+        this.resetting.set(false);
+        this.accountHelp.set(null);
+        if (this.cloud.session()) this.logout();
+        this.note.set('Senha atualizada. Entre com a nova senha.');
+      } catch (error) {
+        if (error instanceof Error && ['401', '403'].includes(error.message)) {
+          this.recoveryToken = null;
+          this.resetting.set(false);
+          this.accountHelp.set('recover');
+        }
+        this.note.set(
+          'Não foi possível atualizar a senha. Confira os dados ou solicite outro link.',
+        );
+      }
+    });
+  }
+
   async refresh() {
     if (this.unit) return this.loadVisit();
     const home = await this.cloud.account<Home>('home');

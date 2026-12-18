@@ -4,16 +4,15 @@
       <div class="copy">
         <h1>Atendimento em Libras no seu balcão</h1>
         <p>
-          Converse por vídeo e texto com um atendente que saiba Libras. Convide a outra pessoa pelo
-          celular, sem cadastro.
+          Sua equipe atende por vídeo e texto. Quem chega com um convite ou QR Code entra sem criar
+          conta.
         </p>
-        <a routerLink="/demonstracao/ao-vivo" class="btn start"
-          >Atendimento ao vivo <sb-icon name="arrow"
-        /></a>
-        <a routerLink="/demonstracao" class="btn solo">Ver demonstração <sb-icon name="arrow" /></a>
-        <p class="scope">
-          Simulação em texto para testar sozinho. Para a chamada, combine com um atendente.
-        </p>
+        <div class="hero-actions">
+          <a routerLink="/convite" class="btn start">Tenho um convite <sb-icon name="arrow" /></a>
+          <a routerLink="/demonstracao" class="btn solo">Testar sozinho</a>
+          <a routerLink="/conta" class="team-entry">Área da equipe</a>
+        </div>
+        <p class="scope">A chamada é com a sua equipe. O SignBridge não fornece intérprete.</p>
       </div>
       <div class="frame">
         <img
@@ -23,75 +22,6 @@
           fetchpriority="high"
           alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
         />
-        <div class="exchange" aria-label="Exemplo de conversa em texto" role="group">
-          <p><strong>Visitante</strong>{{ scenarios[0].question }}</p>
-          <p><strong>Atendente</strong>{{ scenarios[0].answer }}</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="wrap places" id="onde-usar">
-    <h2>Onde o SignBridge pode ser usado</h2>
-    <div class="grid">
-      @for (item of scenarios; track item.id) {
-        <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
-          <sb-icon [name]="item.icon" />
-          <h3>{{ item.place }}</h3>
-          <p>{{ item.question }}</p>
-          <span>Testar conversa <sb-icon name="arrow" /></span>
-        </a>
-      }
-    </div>
-  </section>
-
-  <section class="wrap steps" id="como-funciona">
-    <h2>Da pergunta à resposta</h2>
-    <ol class="grid">
-      <li>
-        <h3>Entre pelo balcão</h3>
-        <p>Leia o QR Code ou use o tablet da unidade. Digite o código que a equipe informar.</p>
-      </li>
-      <li>
-        <h3>Revise a pergunta</h3>
-        <p>Escolha uma opção, confira o texto e confirme para enviar.</p>
-      </li>
-      <li>
-        <h3>Confira a resposta</h3>
-        <p>Veja a orientação da equipe. Você pode perguntar de novo ou encerrar a conversa.</p>
-      </li>
-    </ol>
-    <p class="note">
-      <sb-icon name="chat" /> Você decide o que enviar. A equipe só vê as perguntas que você
-      confirmar.
-    </p>
-  </section>
-
-  <section class="wrap sb-home">
-    <div class="sb-product-row">
-      <div>
-        <h2>Conheça o Tradutor</h2>
-        <p>
-          Experimente revisar uma frase ou veja um exemplo do Tradutor. Esta atividade é individual
-          e fica fora do atendimento da unidade.
-        </p>
-        <p data-testid="api-health-pill" role="status">
-          Serviço:
-          {{
-            health() === 'ready'
-              ? 'Online'
-              : health() === 'checking'
-                ? 'Verificando...'
-                : health() === 'starting'
-                  ? 'Iniciando…'
-                  : 'Offline'
-          }}
-        </p>
-        @if (isApiOffline()) {
-          <p class="sb-home-status" data-testid="landing-offline-badge">
-            O serviço está offline. Ainda dá para digitar e ver os exemplos.
-          </p>
-        }
         <details
           #examplePanel
           (toggle)="onExampleToggle(examplePanel.open)"
@@ -112,7 +42,7 @@
               <circle cx="10" cy="10" r="8" />
               <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
             </svg>
-            <span>Ver vídeo de exemplo em Libras</span>
+            <span>Ver exemplo ilustrativo em Libras</span>
             <svg
               class="sb-example-chevron"
               aria-hidden="true"
@@ -139,7 +69,9 @@
                 <option [value]="phrase">{{ phrase }}</option>
               }
             </select>
-            <p>Vídeo ilustrativo. Nenhuma câmera é ativada.</p>
+            <p>
+              Exemplo ilustrativo do Tradutor, não uma chamada ao vivo. A câmera não será ativada.
+            </p>
             @if (!isVideoPlayingVisible()) {
               <button
                 type="button"
@@ -206,6 +138,74 @@
           </div>
         </details>
       </div>
+    </div>
+  </section>
+
+  <section class="wrap places" id="onde-usar">
+    <h2>Onde o SignBridge pode ser usado</h2>
+    <div class="grid">
+      @for (item of scenarios; track item.id) {
+        <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
+          <sb-icon [name]="item.icon" />
+          <h3>{{ item.place }}</h3>
+          <p>{{ item.question }}</p>
+          <span>Simular em texto <sb-icon name="arrow" /></span>
+        </a>
+      }
+    </div>
+  </section>
+
+  <section class="wrap steps" id="como-funciona">
+    <h2>Como é o atendimento</h2>
+    <ol class="grid">
+      <li>
+        <h3>Abra o convite</h3>
+        <p>Use o link ou o QR Code da unidade. Você não precisa criar conta.</p>
+      </li>
+      <li>
+        <h3>Escolha como conversar</h3>
+        <p>
+          Ligue a câmera quando quiser sinalizar. Você também pode escrever e revisar antes de
+          enviar.
+        </p>
+      </li>
+      <li>
+        <h3>Converse com a equipe</h3>
+        <p>Na chamada, a outra pessoa pode sinalizar se souber Libras ou responder por texto.</p>
+      </li>
+    </ol>
+    <p class="note">
+      <sb-icon name="chat" /> A câmera começa desligada. Na conversa por vídeo, as duas pessoas
+      escolhem quando ligá-la.
+    </p>
+  </section>
+
+  <section class="wrap sb-home">
+    <div class="sb-product-row">
+      <div>
+        <h2>Conheça o Tradutor</h2>
+        <p>
+          Experimente revisar uma frase ou veja um exemplo do Tradutor. Esta atividade é individual
+          e fica fora do atendimento da unidade.
+        </p>
+        <p data-testid="api-health-pill" role="status">
+          Serviço:
+          {{
+            health() === 'ready'
+              ? 'Online'
+              : health() === 'checking'
+                ? 'Verificando...'
+                : health() === 'starting'
+                  ? 'Iniciando…'
+                  : 'Offline'
+          }}
+        </p>
+        @if (isApiOffline()) {
+          <p class="sb-home-status" data-testid="landing-offline-badge">
+            O Tradutor está sem conexão. Ainda dá para digitar e ver os exemplos.
+          </p>
+        }
+      </div>
       <section
         class="sb-message-example"
         aria-labelledby="home-example-title"
@@ -244,6 +244,6 @@
     <a routerLink="/translator">Tradutor</a>
     <a routerLink="/training" [queryParams]="{ tab: 'tutor' }">Tutor</a>
     <a routerLink="/room">Sala Beta</a>
-    <a routerLink="/atendimento/recepcao">Entrada da unidade <sb-icon name="arrow" /></a>
+    <a routerLink="/convite">Abrir convite <sb-icon name="arrow" /></a>
   </nav>
 </footer>

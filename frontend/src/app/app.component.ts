@@ -25,7 +25,17 @@ import { resolveSignBridgeApiBaseUrl } from './config/api-base-url';
 import { ShellStatusService } from './config/shell-status.service';
 import { SIGNBRIDGE_FETCH_FN } from './translation/text-to-sign.service';
 
-type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento' | 'demo';
+type ShellRoute =
+  | 'landing'
+  | 'translator'
+  | 'training'
+  | 'room'
+  | 'atendimento'
+  | 'demo'
+  | 'live'
+  | 'account'
+  | 'invite'
+  | 'queue';
 
 @Component({
   selector: 'sb-root',
@@ -163,7 +173,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   navigationClick(
     event: MouseEvent,
-    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao' | '/convite',
     tab?: string,
   ): void {
     if (
@@ -180,7 +190,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   navigateTo(
-    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao' | '/convite',
     tab?: string,
   ): void {
     this.menuOpen.set(false);
@@ -189,7 +199,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   navigationHref(
-    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao',
+    path: '/' | '/translator' | '/training' | '/room' | '/demonstracao' | '/convite',
     tab?: string,
   ): string {
     const params =
@@ -286,7 +296,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private classifyUrl(url: string): ShellRoute {
-    if (url.startsWith('/conta') || url.startsWith('/fila/')) return 'demo';
+    if (url.startsWith('/conta')) return 'account';
+    if (url.startsWith('/fila/')) return 'queue';
+    if (url.startsWith('/convite')) return 'invite';
+    if (url.startsWith('/demonstracao/ao-vivo')) return 'live';
     if (url.startsWith('/demonstracao')) return 'demo';
     if (url.startsWith('/atendimento')) return 'atendimento';
     if (url.startsWith('/training')) {

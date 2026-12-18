@@ -1,7 +1,6 @@
 <main class="sb-workspace" id="main-content" tabindex="-1">
   <header>
     <div>
-      <strong>SignBridge · Demonstração</strong>
       <h1>
         {{ joined() || invited ? topic().title + ' em Libras' : 'Atendimento ao vivo em Libras' }}
       </h1>
@@ -17,39 +16,52 @@
     }
     <a href="/demonstracao/ao-vivo">Criar outra sala</a> · <a routerLink="/">Voltar ao início</a>
   } @else if (!joined()) {
-    <p>
-      Converse por vídeo com uma pessoa que sabe Libras. Combine antes com o atendente. O site não
-      fornece um intérprete.
+    <p class="entry-intro">
+      Faça uma chamada de vídeo com alguém que sabe Libras. Combine antes com a outra pessoa. O
+      SignBridge não fornece intérprete.
     </p>
     @if (!invited) {
-      <fieldset [disabled]="busy()">
-        <legend>Onde será a conversa?</legend>
-        <div class="topics">
-          @for (t of topics; track t.id) {
-            <button class="topic" [attr.aria-pressed]="topic() === t" (click)="topic.set(t)">
-              <strong>{{ t.title }}</strong><br />{{ t.detail }}
-            </button>
-          }
+      <div class="entry-settings">
+        <div class="scenario">
+          <label for="live-scenario">Onde será a conversa?</label>
+          <select
+            id="live-scenario"
+            #scenario
+            [disabled]="busy()"
+            (change)="selectTopic(scenario.value)"
+          >
+            @for (t of topics; track t.id) {
+              <option [value]="t.id" [selected]="topic() === t">{{ t.title }}</option>
+            }
+          </select>
         </div>
-      </fieldset>
-      <fieldset [disabled]="busy()">
-        <legend>Quem está neste aparelho?</legend>
-        <button [attr.aria-pressed]="!staff()" (click)="staff.set(false)">Visitante</button>
-        <button [attr.aria-pressed]="staff()" (click)="staff.set(true)">Atendente</button>
-      </fieldset>
+        <fieldset [disabled]="busy()">
+          <legend>Quem está neste aparelho?</legend>
+          <div class="roles">
+            <button type="button" [attr.aria-pressed]="!staff()" (click)="staff.set(false)">
+              Visitante
+            </button>
+            <button type="button" [attr.aria-pressed]="staff()" (click)="staff.set(true)">
+              Atendente
+            </button>
+          </div>
+        </fieldset>
+      </div>
     } @else {
-      <p>
-        Convite para entrar como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
+      <p class="invite-role">
+        Você entra como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
       </p>
     }
-    <p class="note">
-      Use dados fictícios. Quem tiver o link poderá entrar. O papel de atendente não é verificado. A
-      câmera começa desligada e o microfone não é usado.
+    <p class="entry-privacy">
+      A câmera começa desligada, sem microfone. Quem tem o link pode entrar; o papel de atendente
+      não é verificado. Use dados fictícios.
     </p>
-    <button class="primary" [disabled]="busy()" (click)="join()">
-      {{ busy() ? 'Conectando…' : invited ? 'Entrar na conversa' : 'Criar sala e convite' }}
-    </button>
-    <a routerLink="/demonstracao">Ver simulação individual</a>
+    <div class="entry-actions">
+      <button type="button" class="primary" [disabled]="busy()" (click)="join()">
+        {{ busy() ? 'Conectando…' : invited ? 'Entrar na conversa' : 'Criar convite' }}
+      </button>
+      <a routerLink="/demonstracao">Testar sozinho</a>
+    </div>
   } @else {
     @if (!connected()) {
       <p role="status">Conexão interrompida. Aguarde a reconexão ou encerre e crie outra sala.</p>

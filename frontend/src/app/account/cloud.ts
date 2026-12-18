@@ -10,6 +10,7 @@ interface Session {
   email: string;
   until: number;
 }
+const recoveryKey = 'signbridge.recovery.v1';
 const sessionKey = 'signbridge.session.v1';
 function saved() {
   try {
@@ -25,10 +26,10 @@ export class Cloud {
   private readonly config = typeof window === 'undefined' ? undefined : window.__SB_PUBLIC__;
   readonly configured = !!this.config?.url && !!this.config?.key;
   readonly session = signal(saved());
-  private async post<T>(path: string, body: object, token?: string): Promise<T> {
+  private async post<T>(path: string, body: object, token?: string, method = 'POST'): Promise<T> {
     if (!this.configured || !this.config) throw Error('config');
     const res = await fetch(this.config.url + path, {
-      method: 'POST',
+      method,
       headers: {
         apikey: this.config.key,
         'Content-Type': 'application/json',
@@ -45,6 +46,59 @@ export class Cloud {
     const value = await res.text();
     return JSON.parse(value || 'null') as T;
   }
+  private authRedirect() {
+    return encodeURIComponent(new URL('/conta', window.location.origin).href);
+  }
+
+  async resendConfirmation(email: string) {
+    await this.post('/auth/v1/resend?redirect_to=' + this.authRedirect(), {
+      email: email.trim(),
+      type: 'signup',
+    });
+  }
+
+  async requestRecovery(email: string) {
+    const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+    const pending = JSON.stringify({ verifier, until: Date.now() + 60 * 60 * 1000 });
+    localStorage.setItem(recoveryKey, pending);
+    try {
+      await this.post('/auth/v1/recover?redirect_to=' + this.authRedirect(), {
+        email: email.trim(),
+        code_challenge: challenge,
+        code_challenge_method: 's256',
+      });
+    } catch (error) {
+      if (localStorage.getItem(recoveryKey) === pending) localStorage.removeItem(recoveryKey);
+      throw error;
+    }
+  }
+
+  async exchangeRecovery(code: string) {
+    const cached = localStorage.getItem(recoveryKey);
+    localStorage.removeItem(recoveryKey);
+    const value = JSON.parse(cached ?? 'null') as { verifier: string; until: number } | null;
+    if (!value || value.until <= Date.now() || !/^[0-9a-f]{64}$/.test(value.verifier))
+      throw Error('recovery verifier');
+    const result = await this.post<{ access_token?: string }>('/auth/v1/token?grant_type=pkce', {
+      auth_code: code,
+      code_verifier: value.verifier,
+    });
+    if (!result.access_token) throw Error('recovery token');
+    return result.access_token;
+  }
+
+  async updateRecoveredPassword(password: string, token: string) {
+    await this.post('/auth/v1/user', { password }, token, 'PUT');
+    await this.post('/auth/v1/logout?scope=local', {}, token).catch(() => undefined);
+  }
+
   async login(email: string, password: string, register: boolean) {
     const result = await this.post<{
       access_token?: string;

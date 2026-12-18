@@ -50,6 +50,11 @@ export const routes: Routes = [
       import('./room/bilingual-call-room.component').then((m) => m.BilingualCallRoomComponent),
   },
   {
+    path: 'convite',
+    title: 'Abrir convite | SignBridge',
+    loadComponent: () => import('./atendimento/invite').then((m) => m.InviteComponent),
+  },
+  {
     path: 'conta',
     title: 'Minha conta | SignBridge',
     loadComponent: () => import('./account/portal').then((m) => m.PortalComponent),

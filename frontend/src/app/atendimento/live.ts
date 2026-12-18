@@ -128,6 +128,10 @@ export class LiveComponent implements OnDestroy {
         });
     });
   }
+  selectTopic(id: string) {
+    const topic = this.topics.find((item) => item.id === id);
+    if (topic && !this.invited && !this.busy()) this.topic.set(topic);
+  }
   async join() {
     if (this.invalid || this.busy() || this.joined() || this.ended()) return;
     this.busy.set(true);

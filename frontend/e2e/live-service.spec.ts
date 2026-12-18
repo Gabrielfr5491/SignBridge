@@ -11,8 +11,8 @@ test('hospital em dois aparelhos: convite, vídeo bidirecional sem áudio, texto
   const a = await context.newPage();
   const b = await context.newPage();
   await a.goto(base + '/demonstracao/ao-vivo');
-  await a.getByRole('button', { name: /Hospital/ }).click();
-  await a.getByText('Criar sala e convite').click();
+  await a.getByLabel('Onde será a conversa?').selectOption('hospital');
+  await a.getByRole('button', { name: 'Criar convite' }).click();
   const input = a.getByLabel('Link de entrada');
   await expect(input).toBeVisible({ timeout: 15000 });
   const link = await input.inputValue();
@@ -62,12 +62,28 @@ test('hospital em dois aparelhos: convite, vídeo bidirecional sem áudio, texto
   }
 });
 
-test('farmácia: visitante pode escolher atendimento humano sem ativar câmera', async ({ page }) => {
-  await page.goto(base + '/demonstracao/ao-vivo?cenario=farmacia');
-  await expect(page.getByRole('button', { name: /Farmácia/ })).toHaveAttribute(
+test('entrada móvel mantém o convite na primeira tela, papel e câmera desligada', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(base + '/demonstracao/ao-vivo?cenario=farmacia&papel=equipe');
+  const scenario = page.getByLabel('Onde será a conversa?');
+  await expect(scenario).toHaveValue('farmacia');
+  await expect(page.getByRole('button', { name: /Atendente/ })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
+  await scenario.selectOption('recepcao');
+  await expect(scenario).toHaveValue('recepcao');
+  await expect(page.getByRole('button', { name: 'Criar convite' })).toBeInViewport();
+  await expect(page.locator('video')).toHaveCount(0);
+  await page.goto(
+    base +
+      '/demonstracao/ao-vivo?cenario=faculdade&papel=visitante#sb-0123456789abcdef0123456789abcdef',
+  );
+  await expect(page.getByRole('heading', { name: 'Faculdade em Libras' })).toBeVisible();
+  await expect(page.getByText('Você entra como visitante.')).toBeVisible();
+  await expect(scenario).toHaveCount(0);
   await expect(page.locator('video')).toHaveCount(0);
   await page.goto(base + '/demonstracao/ao-vivo#invalido');
   await expect(page.getByText(/link está incompleto/)).toBeVisible();
