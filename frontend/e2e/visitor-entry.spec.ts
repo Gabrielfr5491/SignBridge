@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const base = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
@@ -43,3 +44,38 @@ test('home separa convite, simulação e equipe, com entrada segura pelo celular
   await expect(page.getByRole('button', { name: 'Entrar na conversa' })).toBeInViewport();
   await expect(page.locator('video')).toHaveCount(0);
 });
+
+for (const width of [320, 390, 1280]) {
+  test(`convite organiza o link, o código da unidade e o teste em ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(base + '/convite');
+    const field = page.getByLabel('Link do convite');
+    const submit = page.getByRole('button', { name: 'Abrir convite' });
+    const code = page.getByRole('link', { name: 'Tenho um código da unidade' });
+    const trial = page.getByRole('link', { name: 'Criar convite de teste' });
+
+    await expect(submit).toBeInViewport();
+    for (const control of [submit, code]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+    }
+    expect((await code.boundingBox())?.y).toBeLessThan((await trial.boundingBox())?.y ?? 0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+    const a11y = await new AxeBuilder({ page }).include('main').analyze();
+    expect(a11y.violations).toEqual([]);
+
+    await field.focus();
+    await page.keyboard.press('Tab');
+    await expect(submit).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(code).toBeFocused();
+    await expect(code).toHaveAttribute('href', '/atendimento/recepcao');
+    await page.keyboard.press('Tab');
+    await expect(trial).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Teste uma chamada em Libras' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Criar convite' })).toBeInViewport();
+    await expect(page.locator('video')).toHaveCount(0);
+  });
+}
