@@ -68,6 +68,16 @@ export class DeskComponent implements OnDestroy {
   private readonly route = inject(ActivatedRoute);
   readonly staff = this.route.snapshot.data['staff'] === true;
   readonly unit = this.route.snapshot.data['unit'] as Unit;
+  readonly heading = this.unit.simulation
+    ? 'Simulação em texto'
+    : this.staff
+      ? 'Balcão de atendimento'
+      : 'Atendimento em Libras';
+  readonly entryHeading = this.staff
+    ? 'Acesso da equipe'
+    : this.unit.simulation
+      ? 'Entre com o código de teste'
+      : 'Iniciar atendimento em Libras';
   readonly url =
     location.origin + '/atendimento/recepcao' + (this.unit.id === 'demo' ? '' : '/' + this.unit.id);
   readonly messages: Record<string, string> = Object.fromEntries(

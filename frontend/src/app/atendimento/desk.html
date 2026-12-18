@@ -12,7 +12,7 @@
 </header>
 <main id="main-content" class="shell" tabindex="-1">
   <sb-workspace-heading
-    [title]="staff ? 'Balcão de atendimento' : 'Atendimento em Libras'"
+    [title]="heading"
     [icon]="staff ? 'desk' : 'chat'"
     [description]="unit.organization + ' · ' + unit.name + (staff ? ' · Equipe' : ' · Visitante')"
   />
@@ -21,7 +21,10 @@
       <a class="back" routerLink="/demonstracao">Voltar à demonstração</a>
     }
     @if (unit.simulation) {
-      <p>Simulação em texto. Nenhum vídeo de Libras validado para esta demonstração.</p>
+      <p>
+        Esta recepção é fictícia. Use dados de teste. Não há atendimento real nem vídeos validados
+        em Libras.
+      </p>
     } @else if (!staff && unit.status === 'open') {
       <button class="secondary" (click)="search.set(''); showText.set(!showText())">
         {{ showText() ? 'Ocultar português das mensagens' : 'Mostrar português' }}
@@ -226,7 +229,7 @@
       }
     } @else {
       <section>
-        <h2>{{ staff ? 'Acesso da equipe' : 'Iniciar atendimento em Libras' }}</h2>
+        <h2>{{ entryHeading }}</h2>
         @if (!staff) {
           <sb-clip [src]="clips['inicio']" label="Como iniciar o atendimento e obter um código" />
         }

@@ -51,7 +51,7 @@ for (const width of [320, 390, 1280]) {
     await page.goto(base + '/convite');
     const field = page.getByLabel('Link do convite');
     const submit = page.getByRole('button', { name: 'Abrir convite' });
-    const code = page.getByRole('link', { name: 'Tenho um código da unidade' });
+    const code = page.getByRole('link', { name: 'Testar com um código' });
     const trial = page.getByRole('link', { name: 'Criar convite de teste' });
 
     await expect(submit).toBeInViewport();
@@ -79,3 +79,51 @@ for (const width of [320, 390, 1280]) {
     await expect(page.locator('video')).toHaveCount(0);
   });
 }
+
+test('o código de teste abre uma recepção fictícia identificada antes de pedir dados', async ({
+  page,
+}) => {
+  await page.route('**/api/atendimento/config', (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  );
+  await page.route('**/api/atendimento/unidades/demo', (route) =>
+    route.fulfill({
+      json: {
+        id: 'demo',
+        organization: 'SignBridge',
+        name: 'Recepção fictícia',
+        simulation: true,
+        camera: false,
+        status: 'open',
+        items: [
+          {
+            id: 'retirar-documento',
+            question: 'Onde retiro meu documento?',
+            reply: 'balcao-2',
+            answer: 'No balcão 2.',
+          },
+        ],
+      },
+    }),
+  );
+  await page.goto(base + '/convite');
+  await page.getByRole('link', { name: 'Testar com um código' }).click();
+  await expect(page.getByRole('heading', { name: 'Simulação em texto', level: 1 })).toBeVisible();
+  await expect(page).toHaveTitle('Simulação em texto | SignBridge');
+  await expect(page.getByRole('heading', { name: 'Entre com o código de teste' })).toBeVisible();
+  await expect(page.getByLabel('Código informado pelo atendente')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /atendimento em libras/i })).toHaveCount(0);
+  await expect(page.locator('video')).toHaveCount(0);
+});
+
+test('a home mantém os links inferiores sem duplicar o marco de rodapé', async ({ page }) => {
+  await page.goto(base);
+  await expect(page.getByRole('contentinfo')).toHaveCount(1);
+  await expect(
+    page.getByRole('navigation', { name: 'Outros acessos' }).getByRole('link', { name: 'Início' }),
+  ).toBeVisible();
+  const a11y = await new AxeBuilder({ page })
+    .withRules(['landmark-no-duplicate-contentinfo', 'landmark-unique'])
+    .analyze();
+  expect(a11y.violations).toEqual([]);
+});
