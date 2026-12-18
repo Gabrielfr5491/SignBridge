@@ -1,8 +1,8 @@
 <a routerLink="/translator" [queryParams]="{ mode: 'sign-to-text' }">Voltar ao Tradutor</a>
 <h1>Treinar frases em Libras</h1>
 <p>
-  Ensine duas frases com três repetições de cada uma. O teste só compara essas duas opções e pode
-  errar.
+  Repita cada frase três vezes. O teste compara seus movimentos apenas com as frases desta lista e
+  pode errar.
 </p>
 <section>
   <div>
@@ -46,25 +46,52 @@
   </div>
   <div>
     <h2>Suas repetições</h2>
-    <p>Selecione a frase e aguarde o aviso “Sinalize agora”. Você terá quatro segundos.</p>
-    @for (p of phrases; track p) {
-      <button
-        class="sb-btn phrase"
-        [disabled]="busy() || !camera.workerReady() || !hands() || count(p) === 3"
-        (click)="capture(p)"
-      >
-        {{ p }} <strong>{{ count(p) }} / 3</strong>
+    @if (editing) {
+      <label for="phrase-list">Digite de 2 a 6 frases curtas, uma por linha</label>
+      <textarea
+        id="phrase-list"
+        #list
+        rows="6"
+        maxlength="600"
+        [value]="phrases.join('\n')"
+        [attr.aria-invalid]="!!editError"
+        aria-describedby="edit-feedback"
+        (input)="editError = ''"
+      ></textarea>
+      <p id="edit-feedback" role="alert">{{ editError }}</p>
+      <button class="sb-btn sb-btn-primary" [disabled]="busy()" (click)="savePhrases(list.value)">
+        Salvar lista
       </button>
-    }
-    <button
-      class="sb-btn sb-btn-primary"
-      [disabled]="!ready || busy() || !hands() || !camera.workerReady()"
-      (click)="capture()"
-    >
-      Testar uma frase
-    </button>
-    @if (examples.size) {
-      <button class="sb-btn" (click)="reset()">Apagar exemplos</button>
+      <button class="sb-btn" (click)="editing = false; editError = ''">Cancelar</button>
+    } @else {
+      @if (!examples.size) {
+        <button class="sb-btn" [disabled]="busy()" (click)="editing = true">
+          Escolher outras frases
+        </button>
+      }
+      <p>Selecione a frase e aguarde o aviso “Sinalize agora”. Você terá quatro segundos.</p>
+      @for (p of phrases; track p) {
+        <button
+          class="sb-btn phrase"
+          [disabled]="busy() || !camera.workerReady() || !hands() || count(p) === 3"
+          (click)="capture(p)"
+        >
+          {{ p }} <strong>{{ count(p) }} / 3</strong>
+        </button>
+      }
+      <button
+        class="sb-btn sb-btn-primary"
+        [disabled]="!ready || busy() || !hands() || !camera.workerReady()"
+        (click)="capture()"
+      >
+        Testar uma frase
+      </button>
+      @if (examples.size) {
+        <button class="sb-btn" [disabled]="busy()" (click)="undo()">
+          Desfazer última repetição
+        </button>
+        <button class="sb-btn" (click)="reset()">Apagar exemplos</button>
+      }
     }
     <p class="privacy">
       Os movimentos ficam na memória desta página. Ao sair ou recarregar, você perde o treino. Vídeo

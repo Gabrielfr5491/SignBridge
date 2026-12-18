@@ -1,4 +1,4 @@
-import { Clip, Examples, suggest } from './phrase-model';
+import { Clip, Examples, parsePhrases, suggest } from './phrase-model';
 
 const motion = (steps: number, reverse = false): Clip =>
   Array.from({ length: steps }, (_, i) => [4 * (reverse ? 1 - i / (steps - 1) : i / (steps - 1))]);
@@ -42,5 +42,36 @@ describe('Comparação temporal de frases', () => {
         a,
       ),
     ).toBeNull();
+  });
+});
+
+describe('Vocabulário da sessão', () => {
+  it('preserva acentos e descarta linhas vazias', () => {
+    expect(parsePhrases('  Eu  preciso de ajuda.\r\n\nOnde é a sala? ')).toEqual([
+      'Eu preciso de ajuda.',
+      'Onde é a sala?',
+    ]);
+  });
+  it('impede duplicatas e listas inválidas', () => {
+    for (const input of [
+      'Oi!\nOI',
+      '?\nSim',
+      'Sozinha',
+      'a\nb\nc\nd\ne\nf\ng',
+      'a'.repeat(81) + '\nb',
+    ]) {
+      expect(typeof parsePhrases(input)).toBe('string');
+    }
+  });
+  it('distingue uma terceira trajetória de teste', () => {
+    const set = new Map(samples);
+    const third = a.map(([v]) => [v + 6]);
+    set.set('longe', [third, third, third]);
+    expect(
+      suggest(
+        set,
+        motion(24).map(([v]) => [v + 6.1]),
+      ),
+    ).toBe('longe');
   });
 });

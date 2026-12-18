@@ -59,3 +59,23 @@ export function suggest(examples: Examples, clip: Clip): string | null {
   const best = ranked[0];
   return best.score < 1.25 && best.score < 0.8 * ranked[1].score ? best.label : null;
 }
+
+// Keep the displayed Portuguese spelling, but ignore punctuation and case in duplicate checks.
+export function parsePhrases(text: string): string[] | string {
+  const labels = text
+    .split(/\r?\n/)
+    .map((line) => line.normalize('NFC').trim().replace(/\s+/g, ' '))
+    .filter(Boolean);
+  if (labels.length < 2 || labels.length > 6) return 'Escreva de 2 a 6 frases, uma por linha.';
+  const keys = labels.map((label) =>
+    label
+      .toLocaleLowerCase('pt-BR')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim(),
+  );
+  if (keys.some((key) => !key) || labels.some((label) => label.length > 80))
+    return 'Use letras ou números e até 80 caracteres por frase.';
+  if (new Set(keys).size !== labels.length)
+    return 'Há frases repetidas. Troque uma delas antes de continuar.';
+  return labels;
+}

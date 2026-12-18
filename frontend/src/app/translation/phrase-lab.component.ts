@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
-import { Clip, Examples, features, suggest } from './phrase-model';
+import { Clip, Examples, features, parsePhrases, suggest } from './phrase-model';
 
 @Component({
   standalone: true,
@@ -22,7 +22,10 @@ import { Clip, Examples, features, suggest } from './phrase-model';
 export class PhraseLabComponent implements OnDestroy {
   private readonly preview = viewChild.required<ElementRef<HTMLElement>>('preview');
   readonly camera = inject(HolisticCaptureService).createSession();
-  readonly phrases = ['Quero água, por favor', 'Onde fica o banheiro?'];
+  phrases = ['Quero água, por favor', 'Onde fica o banheiro?'];
+  editing = false;
+  editError = '';
+  private readonly history: string[] = [];
   readonly examples: Examples = new Map();
   readonly message = signal('Enquadre as mãos e o tronco. Deixe espaço para mover os braços.');
   readonly busy = signal(false);
@@ -38,6 +41,30 @@ export class PhraseLabComponent implements OnDestroy {
   }
   count(p: string) {
     return this.examples.get(p)?.length ?? 0;
+  }
+
+  savePhrases(value: string) {
+    if (this.busy() || this.examples.size) return;
+    const labels = parsePhrases(value);
+    if (typeof labels === 'string') {
+      this.editError = labels;
+      return;
+    }
+    this.phrases = labels;
+    this.editing = false;
+    this.editError = '';
+    this.message.set('Lista atualizada. Faça três repetições por frase.');
+  }
+
+  undo() {
+    if (this.busy()) return;
+    const label = this.history.pop();
+    if (!label) return;
+    const clips = this.examples.get(label);
+    if (!clips) return;
+    clips.pop();
+    if (!clips.length) this.examples.delete(label);
+    this.message.set('Última repetição removida — ' + label);
   }
 
   async open(video: HTMLVideoElement) {
@@ -93,7 +120,7 @@ export class PhraseLabComponent implements OnDestroy {
     this.clip = [];
     this.seen = 0;
     this.busy.set(true);
-    this.message.set('Prepare-se em 2 segundos. ' + (label || 'Escolha uma das duas frases.'));
+    this.message.set('Prepare-se em 2 segundos. ' + (label || 'Escolha uma das frases.'));
     this.timer = setTimeout(() => {
       this.recording.set(true);
       this.message.set('Sinalize agora. ' + label);
@@ -123,6 +150,7 @@ export class PhraseLabComponent implements OnDestroy {
       return;
     }
     const list = this.examples.get(this.target) ?? [];
+    this.history.push(this.target);
     this.examples.set(this.target, [...list, clip]);
     this.message.set(
       this.ready
@@ -143,6 +171,7 @@ export class PhraseLabComponent implements OnDestroy {
   reset() {
     this.close();
     this.examples.clear();
+    this.history.length = 0;
     this.message.set('Exemplos apagados e câmera desligada.');
   }
   ngOnDestroy() {
