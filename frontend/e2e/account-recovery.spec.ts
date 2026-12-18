@@ -41,8 +41,15 @@ test('recuperação PKCE no mesmo navegador e reenvio, sem e-mail real', async (
   await page.goto(base + '/conta');
   await expect(page.getByTestId('api-health-pill')).toHaveCount(0);
   await page.getByRole('button', { name: 'Esqueci minha senha' }).click();
-  await page.getByLabel('E-mail').fill('teste@example.invalid');
-  await page.getByRole('button', { name: 'Enviar e-mail' }).click();
+  await expect(page.getByRole('heading', { name: 'Recuperar senha' })).toBeVisible();
+  const recoveryEmail = page.getByLabel('E-mail');
+  await recoveryEmail.fill('teste@example.invalid');
+  await expect(recoveryEmail).toHaveValue('teste@example.invalid');
+  const recoveryRequested = page.waitForRequest(
+    (request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/recover'),
+  );
+  await recoveryEmail.press('Enter');
+  await recoveryRequested;
   await expect(page.getByText(/abra o link recebido neste mesmo navegador/)).toBeVisible();
   const callback = await context.newPage();
   await callback.goto(base + '/conta?code=test-code');
