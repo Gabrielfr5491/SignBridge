@@ -27,8 +27,7 @@
         <div class="topics">
           @for (t of topics; track t.id) {
             <button class="topic" [attr.aria-pressed]="topic() === t" (click)="topic.set(t)">
-              <strong>{{ t.title }}</strong
-              ><br />{{ t.detail }}
+              <strong>{{ t.title }}</strong><br />{{ t.detail }}
             </button>
           }
         </div>
@@ -40,8 +39,7 @@
       </fieldset>
     } @else {
       <p>
-        Convite para entrar como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong
-        >.
+        Convite para entrar como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
       </p>
     }
     <p class="note">
@@ -146,8 +144,9 @@
         <div #log role="log" aria-label="Mensagens da sala" tabindex="0">
           @for (m of room.chatMessages(); track $index) {
             <p [class.mine]="m.senderId === room.selfConnectionId()">
-              <strong>{{ m.senderId === room.selfConnectionId() ? 'Você' : m.senderName }}</strong
-              >{{ m.text }}
+              <strong>{{
+                m.senderId === room.selfConnectionId() ? 'Você' : m.senderName
+              }}</strong>{{ m.text }}
             </p>
           } @empty {
             <p>Escreva uma mensagem ou escolha uma frase para revisar.</p>
