@@ -1,0 +1,188 @@
+<main class="sb-workspace" id="main-content" tabindex="-1">
+  <header>
+    <div>
+      <strong>SignBridge · Demonstração</strong>
+      <h1>
+        {{ joined() || invited ? topic().title + ' em Libras' : 'Atendimento ao vivo em Libras' }}
+      </h1>
+    </div>
+    @if (!ended() && (joined() || busy())) {
+      <button type="button" (click)="finish()">Encerrar atendimento</button>
+    }
+  </header>
+  <p role="status" class="notice">{{ notice() }}</p>
+  @if (invalid || ended()) {
+    @if (invalid) {
+      <p>O link está incompleto. Peça um novo convite.</p>
+    }
+    <a href="/demonstracao/ao-vivo">Criar outra sala</a> · <a routerLink="/">Voltar ao início</a>
+  } @else if (!joined()) {
+    <p>
+      Converse por vídeo com uma pessoa que sabe Libras. Combine antes com o atendente. O site não
+      fornece um intérprete.
+    </p>
+    @if (!invited) {
+      <fieldset [disabled]="busy()">
+        <legend>Onde será a conversa?</legend>
+        <div class="topics">
+          @for (t of topics; track t.id) {
+            <button class="topic" [attr.aria-pressed]="topic() === t" (click)="topic.set(t)">
+              <strong>{{ t.title }}</strong><br />{{ t.detail }}
+            </button>
+          }
+        </div>
+      </fieldset>
+      <fieldset [disabled]="busy()">
+        <legend>Quem está neste aparelho?</legend>
+        <button [attr.aria-pressed]="!staff()" (click)="staff.set(false)">Visitante</button>
+        <button [attr.aria-pressed]="staff()" (click)="staff.set(true)">Atendente</button>
+      </fieldset>
+    } @else {
+      <p>
+        Convite para entrar como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
+      </p>
+    }
+    <p class="note">
+      Use dados fictícios. Quem tiver o link poderá entrar. O papel de atendente não é verificado. A
+      câmera começa desligada e o microfone não é usado.
+    </p>
+    <button class="primary" [disabled]="busy()" (click)="join()">
+      {{ busy() ? 'Conectando…' : invited ? 'Entrar na conversa' : 'Criar sala e convite' }}
+    </button>
+    <a routerLink="/demonstracao">Ver simulação individual</a>
+  } @else {
+    @if (!connected()) {
+      <p role="status">Conexão interrompida. Aguarde a reconexão ou encerre e crie outra sala.</p>
+    } @else if (!paired()) {
+      <section class="invite">
+        @if (!invited) {
+          @if (qr()) {
+            <img
+              [src]="qr()"
+              width="252"
+              height="252"
+              alt="QR Code com o link de entrada na sala"
+            />
+          }
+          <div>
+            <h2>Convide {{ staff() ? 'o visitante' : 'o atendente' }}</h2>
+            <p>
+              Peça à outra pessoa que leia o QR Code no segundo aparelho ou envie o link diretamente
+              a ela.
+            </p>
+            <label
+              >Link de entrada<input readonly [value]="invite()" (focus)="link.select()" #link
+            /></label>
+            <button class="primary" (click)="copy()">Copiar convite</button>
+          </div>
+        } @else {
+          <p role="status">
+            Aguardando a pessoa que enviou o convite. Se a sala já foi encerrada, peça outro link.
+          </p>
+        }
+      </section>
+    }
+    <div class="call" [hidden]="!paired()">
+      <section>
+        <h2>{{ staff() ? 'Visitante' : 'Atendente' }} · {{ topic().title }}</h2>
+        <div class="stage">
+          <video
+            #remote
+            data-testid="live-remote"
+            muted
+            autoplay
+            playsinline
+            aria-label="Vídeo da outra pessoa"
+          ></video>
+          @if (!room.hasRemoteVideo()) {
+            <p role="status">
+              {{
+                delayed()
+                  ? 'Confira se os dois ligaram as câmeras. Se o vídeo não aparecer, desliguem e liguem novamente ou usem o chat.'
+                  : active()
+                    ? 'Aguardando vídeo da outra pessoa.'
+                    : 'Cada pessoa precisa ligar sua câmera para conversar em Libras.'
+              }}
+            </p>
+          }
+        </div>
+        @if (room.chatMessages().at(-1); as last) {
+          <p class="latest" aria-hidden="true">
+            <strong>{{
+              last.senderId === room.selfConnectionId() ? 'Você' : last.senderName
+            }}</strong>
+            {{ last.text }}
+          </p>
+        }
+        <div class="controls">
+          <video
+            #local
+            [hidden]="!active()"
+            data-testid="live-local"
+            muted
+            autoplay
+            playsinline
+            aria-label="Sua câmera espelhada"
+          ></video>
+          <button class="primary" (click)="active() || pending() ? stop() : start()">
+            {{ active() ? 'Desligar câmera' : pending() ? 'Cancelar câmera' : 'Ligar câmera' }}
+          </button>
+        </div>
+        <p>
+          Ao ligar a câmera, você compartilha sua imagem ao vivo. Enquadre rosto, mãos e tronco. Sem
+          áudio ou tradução automática.
+        </p>
+        @if (topic().id === 'hospital' || topic().id === 'farmacia') {
+          <p class="note">
+            Simulação de balcão. Não compartilhe informações de saúde, documentos ou receitas. Use o
+            atendimento da unidade para questões clínicas.
+          </p>
+        }
+      </section>
+      <section>
+        <h2>Conversa por texto</h2>
+        <div #log role="log" aria-label="Mensagens da sala" tabindex="0">
+          @for (m of room.chatMessages(); track $index) {
+            <p [class.mine]="m.senderId === room.selfConnectionId()">
+              <strong>{{
+                m.senderId === room.selfConnectionId() ? 'Você' : m.senderName
+              }}</strong>{{ m.text }}
+            </p>
+          } @empty {
+            <p>Escreva uma mensagem ou escolha uma frase para revisar.</p>
+          }
+        </div>
+        <form (submit)="$event.preventDefault(); send()">
+          <label
+            >Mensagem<textarea
+              #input
+              rows="3"
+              maxlength="500"
+              [value]="draft()"
+              (input)="draft.set(input.value)"
+            ></textarea>
+          </label>
+          <button
+            type="submit"
+            class="primary"
+            [disabled]="!paired() || sending() || !draft().trim()"
+          >
+            Enviar mensagem
+          </button>
+        </form>
+        <details open>
+          <summary>Frases de apoio</summary>
+          @for (cue of prompts(); track cue) {
+            <button (click)="draft.set(cue); input.focus()">{{ cue }}</button>
+          }
+          <button (click)="draft.set('Pode repetir mais devagar?'); input.focus()">
+            Pode repetir mais devagar?
+          </button>
+          <button (click)="draft.set('Entendi. Obrigado pelo atendimento!'); input.focus()">
+            Entendi, obrigado!
+          </button>
+        </details>
+      </section>
+    </div>
+  }
+</main>

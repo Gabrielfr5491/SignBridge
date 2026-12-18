@@ -11,6 +11,9 @@ import {
   viewChild,
 } from '@angular/core';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
+import { features, suggest as match, Examples } from '../translation/phrase-model';
+import { atRest, TurnDetector } from './turn-detector';
+import type { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { feature, Model, suggest, vector } from './recognition';
 import { IconComponent } from './shared';
 import { ClipComponent } from './clip';
@@ -28,7 +31,12 @@ import { ClipComponent } from './clip';
         pontos corporais não são gravados nem enviados à equipe. Só a opção confirmada sai desta
         tela.
       </p>
-      @if (!model()) {
+      @if (prompts().length) {
+        <p>
+          Prática local. Ensine as perguntas desta situação três vezes cada. A câmera compara
+          movimentos e pode errar. Os exemplos são apagados ao desligar.
+        </p>
+      } @else if (!model()) {
         <p>
           <strong>Teste de câmera sem reconhecimento.</strong> Você escolhe a sugestão simulada.
           Nenhum gesto é traduzido.
@@ -54,19 +62,43 @@ import { ClipComponent } from './clip';
       <button class="secondary" (click)="stop()">Desligar câmera</button>
       @if (canAsk() && capture.isStreaming()) {
         <sb-clip [src]="clips()['sinalizar']" label="Como sinalizar" />
-        @if (model()) {
+        @if (prompts().length || model()) {
+          @if (!continuous()) {
+            <button [disabled]="!capture.workerReady() || recording()" (click)="toggleContinuous()">
+              Iniciar conversa contínua
+            </button>
+          } @else {
+            <p>
+              Baixe as mãos por dois segundos entre as perguntas. Confira cada sugestão antes de
+              confirmar.
+            </p>
+            @if (trainingLabel(); as label) {
+              <p>
+                <strong>Ensine a pergunta {{ trained() + 1 }} de {{ prompts().length }}</strong>
+              </p>
+              <p>{{ label }}</p>
+              <p>Repetição {{ count() + 1 }} de 3</p>
+            }
+            <button class="secondary" (click)="toggleContinuous()">Pausar conversa</button>
+          }
+        }
+        @if (model() && !continuous()) {
           @if (!recording()) {
             <button (click)="begin()" [disabled]="!capture.workerReady()">Iniciar pergunta</button>
           } @else {
             <button (click)="review()">Revisar mensagem</button>
           }
-        } @else {
+        } @else if (!model() && !prompts().length) {
           <button (click)="selected.emit('retirar-documento')">Simular sugestão de retirada</button>
           <button class="secondary" (click)="refuse()">Simular dúvida</button>
         }
       }
     }
-    <p role="status">{{ notice() }}</p>
+    @if (continuous() && !canAsk()) {
+      <p role="status">Leitura pausada. Confira a mensagem ou aguarde a resposta.</p>
+    } @else {
+      <p role="status">{{ notice() }}</p>
+    }
     @if (feedback() && feedback() !== 'enquadrar') {
       <sb-clip [src]="clips()[feedback()]" label="Orientação da câmera" />
     }
@@ -75,6 +107,7 @@ import { ClipComponent } from './clip';
     video {
       display: block;
       width: 100%;
+      max-height: 36vh;
       aspect-ratio: 4/3;
       object-fit: contain;
       transform: scaleX(-1);
@@ -83,6 +116,14 @@ import { ClipComponent } from './clip';
       margin: 14px 0;
     }
     button {
+      cursor: pointer;
+      min-height: 44px;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: var(--soft);
+      border: 1px solid var(--sb-border-strong);
+      border-radius: 10px;
+      font: inherit;
       margin: 6px 8px 6px 0;
     }
   `,
@@ -91,6 +132,83 @@ export class CameraComponent implements OnDestroy {
   readonly clips = input.required<Record<string, string>>();
   readonly model = input.required<Model | null>();
   readonly canAsk = input.required<boolean>();
+  readonly prompts = input<readonly string[]>([]);
+  readonly continuous = signal(false);
+  readonly trained = signal(0);
+  readonly count = signal(0);
+  private readonly turns = new TurnDetector();
+  private readonly examples: Examples = new Map();
+  trainingLabel() {
+    return this.prompts()[this.trained()];
+  }
+  toggleContinuous() {
+    this.clearDraft();
+    this.continuous.update((v) => !v);
+    if (this.continuous()) this.notice.set('Baixe as mãos para começar.');
+  }
+  private readTurn(frame: HolisticFramePayload, time: number) {
+    if (!this.canAsk()) {
+      this.turns.reset();
+      return;
+    }
+    if (frame.poseWorldLandmarks.length !== 99) {
+      this.turns.reset();
+      this.notice.set('Enquadre o tronco e as mãos novamente.');
+      return;
+    }
+    const local = this.prompts().length > 0;
+    const before = this.turns.stage;
+    const row = atRest(frame) ? null : local ? features(frame) : feature(frame);
+    const turn = this.turns.push(row, time);
+    if (!turn) {
+      if (this.turns.stage !== before || !this.notice()) {
+        this.notice.set(
+          this.turns.stage === 'ready'
+            ? 'Pode sinalizar agora.'
+            : this.turns.stage === 'signing'
+              ? 'Lendo movimentos. Baixe as mãos ao terminar.'
+              : 'Baixe as mãos para começar.',
+        );
+      }
+      return;
+    }
+    this.feedback.set('');
+    if (turn === 'retry') {
+      this.refuse();
+      return;
+    }
+    if (local) {
+      const moving = turn.some((r) =>
+        r.slice(0, 12).some((v, i) => Math.abs(v - turn[0][i]) > 0.12),
+      );
+      if (!moving) {
+        this.refuse();
+        return;
+      }
+      const label = this.trainingLabel();
+      if (label) {
+        const clips = this.examples.get(label) ?? [];
+        clips.push(turn);
+        this.examples.set(label, clips);
+        this.count.set(clips.length % 3);
+        if (clips.length === 3) this.trained.update((v) => v + 1);
+        this.notice.set(
+          this.trainingLabel()
+            ? 'Exemplo registrado. Baixe as mãos antes de continuar.'
+            : 'Treino concluído. Agora sinalize uma das perguntas.',
+        );
+        return;
+      }
+      const item = match(this.examples, turn);
+      if (item) this.selected.emit(item);
+      else this.refuse();
+      return;
+    }
+    const model = this.model();
+    const item = model ? suggest(vector(turn), model) : null;
+    if (item) this.selected.emit(item);
+    else this.refuse();
+  }
   readonly selected = output<string>();
   readonly active = signal(false);
   readonly recording = signal(false);
@@ -115,8 +233,13 @@ export class CameraComponent implements OnDestroy {
         audio: false,
         getSourceLanguage: () => 'LIBRAS-BR',
         getIsMirrored: () => false,
-        onFrame: (frame) => {
-          if (!this.recording() || id !== this.generation) return;
+        onFrame: (frame, time) => {
+          if (id !== this.generation) return;
+          if (this.continuous()) {
+            this.readTurn(frame, time);
+            return;
+          }
+          if (!this.recording()) return;
           const f = feature(frame);
           this.last = performance.now();
           if (this.frames.length >= 360) {
@@ -172,6 +295,7 @@ export class CameraComponent implements OnDestroy {
     else this.refuse();
   }
   clearDraft() {
+    this.turns.reset();
     this.recording.set(false);
     this.frames = [];
     this.notice.set('');
@@ -187,6 +311,10 @@ export class CameraComponent implements OnDestroy {
     if (document.hidden) this.stop();
   }
   stop() {
+    this.continuous.set(false);
+    this.examples.clear();
+    this.trained.set(0);
+    this.count.set(0);
     this.generation++;
     clearInterval(this.watchdog);
     this.capture.stop();

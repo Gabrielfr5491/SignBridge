@@ -22,3 +22,31 @@ export const scenarios = [
     answer: 'Siga até o bloco B e entre na primeira sala à direita.',
   },
 ] as const;
+
+export interface Exchange {
+  question: string;
+  answer: string;
+}
+export const followUps: Record<(typeof scenarios)[number]['id'], Exchange[]> = {
+  recepcao: [
+    { question: 'Até que horas posso retirar?', answer: 'O balcão 3 atende até as 17h de hoje.' },
+    {
+      question: 'Preciso pegar senha?',
+      answer: 'Sim. Escolha “Retirada” no painel ao lado da entrada.',
+    },
+  ],
+  loja: [
+    { question: 'Quanto custa?', answer: 'Nesta simulação, o protetor solar custa R$ 39,90.' },
+    { question: 'Onde posso pagar?', answer: 'No caixa junto à saída, depois do corredor 2.' },
+  ],
+  faculdade: [
+    {
+      question: 'Até que horas a secretaria atende?',
+      answer: 'Hoje a secretaria do bloco B atende até as 18h.',
+    },
+    {
+      question: 'Como chego lá sem usar escadas?',
+      answer: 'Use a rampa junto à biblioteca para chegar ao bloco B.',
+    },
+  ],
+};

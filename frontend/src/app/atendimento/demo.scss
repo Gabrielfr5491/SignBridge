@@ -137,3 +137,46 @@ a {
     display: none;
   }
 }
+.history {
+  max-height: min(42vh, 26rem);
+  overflow: auto;
+  padding: 4px;
+  scrollbar-gutter: stable;
+}
+.history:empty {
+  display: none;
+}
+.follow,
+.review {
+  display: block;
+  width: 100%;
+  margin: 0.55rem 0;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 12px;
+  padding: 0.8rem 1rem;
+  text-align: left;
+  background: var(--paper);
+}
+.follow:hover,
+.review {
+  background: var(--soft);
+}
+sb-camera {
+  display: block;
+  margin: 1.2rem 0;
+  border-block: 1px solid var(--line);
+  padding-block: 1rem;
+}
+:host {
+  display: block;
+}
+.actions .btn {
+  min-height: 48px;
+  border-radius: 12px;
+  border: 1px solid var(--sb-border-strong);
+  padding: 0.65rem 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}

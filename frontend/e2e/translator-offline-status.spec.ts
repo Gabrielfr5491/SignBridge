@@ -40,3 +40,17 @@ test('o rodapé se recupera quando o navegador volta a ficar online', async ({ p
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(badge).toHaveText('Serviço: Online');
 });
+
+test('avisa quando a rede cai e preserva a mensagem ao reconectar', async ({ page, context }) => {
+  await page.route(api + '/health', (route) => route.fulfill({ json: { status: 'ok' } }));
+  await page.goto(frontend + '/translator?webgl=0');
+  const badge = page.getByTestId('api-health-pill');
+  await expect(badge).toHaveText('Serviço: Online');
+  const input = page.getByTestId('via2-text-input');
+  await input.fill('Ainda estou escrevendo');
+  await context.setOffline(true);
+  await expect(badge).toHaveText('Serviço: Offline');
+  await context.setOffline(false);
+  await expect(badge).toHaveText('Serviço: Online');
+  await expect(input).toHaveValue('Ainda estou escrevendo');
+});

@@ -188,6 +188,14 @@
         </span>
       </div>
 
+      @if (!isStreaming() && !isStartingCamera() && via1SourceLocale() !== 'ASL-US') {
+        <p>
+          Esta câmera reconhece sinais isolados.
+          <a href="/training/frases" target="_blank" rel="noopener">
+            Treinar frases em Libras (abre outra aba)
+          </a>
+        </p>
+      }
       <div class="sb-capture-toolbar">
         <button
           type="button"
