@@ -78,6 +78,10 @@ footer a:hover {
   --home-button: var(--sb-accent);
   --home-line: var(--line);
   color: var(--ink);
+  background: var(--home-paper);
+  border: 1px solid var(--home-line);
+  border-radius: var(--sb-radius-md);
+  padding-inline: 0.8rem;
   margin-top: 0.8rem;
 }
 .scope {
