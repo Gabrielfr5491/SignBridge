@@ -57,9 +57,9 @@ test('mantém a ordem aprovada na home e leva ao Atendimento a partir do Traduto
   await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible();
   await expect(page.getByTestId('nav-translator-link')).toHaveAttribute('aria-current', 'page');
   await page.getByRole('link', { name: 'Atendimento', exact: true }).click();
-  await expect(page).toHaveURL(/\/demonstracao\?/);
-  await expect(page.getByRole('heading', { name: 'Experimente em duas telas' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Entrada da unidade' })).toBeVisible();
+  await expect(page).toHaveURL(/\/convite\?/);
+  await expect(page.getByRole('heading', { name: 'Entre com seu convite' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tenho um código da unidade' })).toBeVisible();
 });
 
 test('identidade clara, foco e acessibilidade nas telas internas', async ({ page }) => {

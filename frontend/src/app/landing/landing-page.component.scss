@@ -56,32 +56,33 @@ footer a:hover {
   object-fit: cover;
   border-radius: 30px;
 }
-.exchange {
-  position: relative;
-  display: grid;
-  margin: -48px 4% 0;
-  gap: 6px;
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }
-.exchange p {
+.team-entry {
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.25rem;
+  font-weight: 750;
+  text-underline-offset: 0.2em;
+}
+.hero .frame .sb-example {
+  --home-ink: var(--ink);
+  --home-muted: var(--sb-text-secondary);
+  --home-paper: var(--paper);
+  --home-button: var(--sb-accent);
+  --home-line: var(--line);
   color: var(--ink);
-  background: var(--paper);
-  margin: 0;
-  max-width: 94%;
-  width: fit-content;
-  padding: 12px 18px;
-  box-shadow: 0 8px 24px #00183d26;
-  border-radius: 16px 16px 16px 3px;
-  font-weight: 650;
-}
-.exchange p + p {
-  background: var(--mint);
-  justify-self: end;
-  border-radius: 16px 16px 3px 16px;
-}
-.exchange strong {
-  display: block;
-  font-size: 0.8rem;
-  color: var(--green);
+  background: var(--home-paper);
+  border: 1px solid var(--home-line);
+  border-radius: var(--sb-radius-md);
+  padding-inline: 0.8rem;
+  margin-top: 0.8rem;
 }
 .scope {
   font-size: 0.92rem;
@@ -161,7 +162,7 @@ h2 {
 .scenario h3 {
   margin: 0;
 }
-:host-context(.a11y-contrast) :is(.scenario, .exchange p) {
+:host-context(.a11y-contrast) .scenario {
   border: 2px solid currentColor;
 }
 h3 {
@@ -241,10 +242,6 @@ footer .wrap {
     max-width: 580px;
     gap: 26px;
     padding-block: 36px;
-  }
-  .exchange {
-    margin: -24px 3% 0;
-    font-size: 0.93rem;
   }
   .frame img {
     aspect-ratio: 1.62;

@@ -21,7 +21,7 @@ describe('AppComponent', () => {
     fixture.componentInstance.activeRoute.set('translator');
     fixture.detectChanges();
     expect(compiled.querySelector('.sb-title')?.textContent?.trim()).toBe('SignBridge');
-    expect(compiled.querySelector('.sb-nav a[href="/demonstracao"]')?.textContent?.trim()).toBe(
+    expect(compiled.querySelector('.sb-nav a[href="/convite"]')?.textContent?.trim()).toBe(
       'Atendimento',
     );
     expect(compiled.querySelector('a.skip-link[href="#main-content"]')).not.toBeNull();

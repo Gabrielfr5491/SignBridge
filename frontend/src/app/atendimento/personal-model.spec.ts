@@ -28,3 +28,13 @@ describe('Treino pessoal de frases', () => {
     expect(model.read(movement(0, 12)).phrase).toBe('A');
   });
 });
+
+it('restaura as trajetórias sem vídeos e rejeita uma cópia incompleta', () => {
+  const model = new PersonalModel(['Primeira', 'Segunda']);
+  const sample = (x: number) => movement(x).map((row) => [...row, ...Array(184).fill(0)]);
+  for (const x of [0, 0, 0, 2, 2, 2, 0, 2]) model.read(sample(x));
+  const copy = JSON.parse(JSON.stringify(model.snapshot()));
+  expect(PersonalModel.restore(copy).read(sample(2)).phrase).toBe('Segunda');
+  copy.clips[0].pop();
+  expect(() => PersonalModel.restore(copy)).toThrow();
+});

@@ -1,8 +1,8 @@
 <main id="main-content" class="sb-workspace" tabindex="-1">
   <sb-workspace-heading
-    title="Demonstração de atendimento"
+    title="Teste o atendimento sozinho"
     icon="chat"
-    description="Simulação em texto com câmera opcional. As respostas são fictícias."
+    description="Simulação em texto com respostas fictícias. Você não precisa de outra pessoa."
   />
   <div class="layout">
     <section class="guide" aria-labelledby="guide-title">
@@ -45,9 +45,6 @@
             <button class="btn" type="button" (click)="go('reply', guide)">
               Confirmar e ver resposta <sb-icon name="arrow" />
             </button>
-            <button class="change" type="button" (click)="useCamera.set(true); go('reply', guide)">
-              Começar pela câmera
-            </button>
             <button class="change" type="button" (click)="go('choose', guide)">
               Trocar pergunta
             </button>
@@ -62,15 +59,6 @@
               <p class="answer"><strong>Atendente</strong>{{ turn.answer }}</p>
             }
           </div>
-          @if (useCamera()) {
-            <sb-camera
-              [clips]="emptyClips"
-              [model]="null"
-              [prompts]="prompts()"
-              [canAsk]="!draft()"
-              (selected)="propose($event)"
-            />
-          }
           @if (draft(); as item) {
             <div #review class="review" role="status">
               <strong>Confira sua pergunta</strong>{{ item.question }}
@@ -92,11 +80,6 @@
                 }}
               </button>
             }
-            @if (!useCamera()) {
-              <button type="button" class="change" (click)="useCamera.set(true)">
-                Continuar pela câmera
-              </button>
-            }
           }
           <p class="hint">Ao trocar de situação, a conversa e os exemplos serão apagados.</p>
           <div class="actions">
@@ -108,26 +91,15 @@
         }
       }
     </section>
-    <section class="unit">
-      <h2>Converse com uma pessoa</h2>
+    <aside class="simulation-note">
+      <h2>O que você está testando</h2>
       <p>
-        Abra uma sala de vídeo e texto com um atendente que saiba Libras. Para hospital, farmácia,
-        loja, recepção ou faculdade.
+        Você escolhe uma pergunta, confere o texto e lê uma resposta de exemplo. Nada é enviado a
+        uma equipe.
       </p>
-      <a
-        routerLink="/demonstracao/ao-vivo"
-        [queryParams]="phase() === 'choose' ? {} : { cenario: current().id }"
-        >Atendimento ao vivo <sb-icon name="arrow"
-      /></a>
-      <h2>Experimente em duas telas</h2>
-      <p>Use estes acessos se a unidade tiver um balcão habilitado.</p>
-      <h3>Sou visitante</h3>
-      <p>Leia o QR Code ou digite o código fornecido pela equipe.</p>
-      <a routerLink="/atendimento/recepcao">Entrada da unidade <sb-icon name="arrow" /></a>
-      <h3>Sou atendente</h3>
-      <p>Peça a chave ao responsável pela unidade para abrir o balcão.</p>
-      <a routerLink="/atendimento/equipe">Área do atendente <sb-icon name="arrow" /></a>
-      <div class="admin"><a routerLink="/atendimento/admin">Administrar unidades</a></div>
-    </section>
+      @if (phase() !== 'reply') {
+        <a routerLink="/">Voltar ao início</a>
+      }
+    </aside>
   </div>
 </main>

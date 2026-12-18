@@ -13,8 +13,8 @@ test('demonstração local com revisão independente da unidade, inclusive com p
     return route.fulfill({ json: { enabled: false } });
   });
   await page.goto('/');
-  await expect(page.getByText(/Simulação em texto/)).toBeInViewport();
-  await page.getByRole('link', { name: /Ver demonstração/ }).click();
+  await expect(page.getByRole('link', { name: 'Testar sozinho', exact: true })).toBeInViewport();
+  await page.getByRole('link', { name: /Testar sozinho/ }).click();
   await page.getByRole('button', { name: /Recepção/ }).click();
   await expect(page.getByText(/No balcão 3/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Trocar pergunta' }).click();
@@ -28,7 +28,8 @@ test('demonstração local com revisão independente da unidade, inclusive com p
   await page.getByRole('button', { name: 'Confirmar e ver resposta' }).click();
   await expect(page.getByRole('log')).toContainText('corredor 2');
   expect(requests).toEqual([]);
-  await page.getByRole('link', { name: 'Área do atendente' }).click();
+  await expect(page.getByRole('link', { name: 'Área do atendente' })).toHaveCount(0);
+  await page.goto('/atendimento/equipe');
   await expect(page).toHaveURL(/atendimento\/indisponivel/);
   await page.getByRole('link', { name: 'Voltar à demonstração' }).click();
   await expect(page.getByRole('heading', { name: 'Escolha uma pergunta' })).toBeVisible();

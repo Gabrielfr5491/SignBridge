@@ -1,0 +1,345 @@
+<main id="main-content" tabindex="-1" [attr.aria-busy]="busy()">
+  @if (!cloud.configured) {
+    <h1>{{ unit ? 'Fila de atendimento' : 'Minha conta' }}</h1>
+    <p>
+      O acesso às contas e filas ainda não está configurado. A sala por convite continua disponível.
+    </p>
+    <a routerLink="/demonstracao/ao-vivo">Atendimento sem cadastro</a>
+  } @else if (unit) {
+    <h1>Fila de atendimento</h1>
+    @if (visitor(); as v) {
+      <h2>{{ v.company }} · {{ v.unit }}</h2>
+      @if (v.room) {
+        <a class="primary" [href]="roomLink(v.room, v.topic, false)">Entrar na conversa</a>
+      } @else if (receipt()) {
+        <p role="status">
+          Você está na fila. Mantenha esta página aberta. Quando a equipe chamar, o botão de entrada
+          aparecerá aqui.
+        </p>
+        <button [disabled]="busy()" (click)="queue(true)">Sair da fila</button>
+      } @else {
+        <p>Peça atendimento em Libras sem cadastro. Não informe dados pessoais ou clínicos.</p>
+        <button class="primary" [disabled]="busy()" (click)="queue()">Entrar na fila</button>
+      }
+    } @else if (!busy()) {
+      <p>Fila indisponível ou atendimento encerrado. Leia o QR Code novamente.</p>
+    }
+  } @else if (resetting()) {
+    <div class="entry">
+      <div>
+        <h1>Crie uma nova senha</h1>
+        <p>Use pelo menos 10 caracteres.</p>
+      </div>
+      <form (submit)="$event.preventDefault(); saveNewPassword(nextPassword, repeatPassword)">
+        <label
+          >Nova senha<input
+            #nextPassword
+            type="password"
+            minlength="10"
+            autocomplete="new-password"
+            required
+        /></label>
+        <label
+          >Repita a nova senha<input
+            #repeatPassword
+            type="password"
+            minlength="10"
+            autocomplete="new-password"
+            required
+        /></label>
+        <button class="primary" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : 'Salvar nova senha' }}
+        </button>
+      </form>
+    </div>
+  } @else if (accountHelp()) {
+    <div class="entry">
+      <div>
+        <h1>{{ accountHelp() === 'recover' ? 'Recuperar senha' : 'Reenviar confirmação' }}</h1>
+        <p>
+          {{
+            accountHelp() === 'recover'
+              ? 'Abra o link de recuperação no mesmo navegador em que pediu a troca.'
+              : 'Use o mesmo e-mail que informou no cadastro.'
+          }}
+        </p>
+      </div>
+      <form (submit)="$event.preventDefault(); sendAccountHelp(helpEmail.value)">
+        <label
+          >E-mail<input #helpEmail type="email" autocomplete="email" required maxlength="254"
+        /></label>
+        <button class="primary" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : 'Enviar e-mail' }}
+        </button>
+        <button type="button" [disabled]="busy()" (click)="showAccountHelp(null)">
+          Voltar para entrar
+        </button>
+      </form>
+    </div>
+  } @else if (!cloud.session()) {
+    <div class="entry">
+      <div>
+        <span class="eyebrow">SignBridge · Minha conta</span>
+        <h1>{{ register() ? 'Crie sua conta' : 'Entre no SignBridge' }}</h1>
+        <p>
+          Guarde seu progresso no tutor e retome seus treinos em outro aparelho. Se você atende uma
+          empresa, use o e-mail cadastrado pela equipe.
+        </p>
+        <a routerLink="/convite">Continuar sem cadastro →</a>
+      </div>
+      <form (submit)="$event.preventDefault(); login(email.value, password)">
+        <h2>{{ register() ? 'Cadastro' : 'Acesso pessoal e empresarial' }}</h2>
+        <label
+          >E-mail<input #email type="email" autocomplete="email" required maxlength="254"
+        /></label>
+        <label
+          >Senha<input
+            #password
+            type="password"
+            [attr.autocomplete]="register() ? 'new-password' : 'current-password'"
+            [minLength]="register() ? 10 : 1"
+            required
+        /></label>
+        @if (register()) {
+          <small>Use pelo menos 10 caracteres.</small>
+        }
+        <button class="primary" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : register() ? 'Cadastrar' : 'Entrar' }}
+        </button>
+        <button
+          type="button"
+          [disabled]="busy()"
+          (click)="register.set(!register()); password.value = ''; note.set('')"
+        >
+          {{ register() ? 'Já tenho conta' : 'Criar conta' }}
+        </button>
+        <div class="account-help">
+          @if (!register()) {
+            <button type="button" [disabled]="busy()" (click)="showAccountHelp('recover')">
+              Esqueci minha senha
+            </button>
+          }
+          <button type="button" [disabled]="busy()" (click)="showAccountHelp('resend')">
+            Reenviar confirmação
+          </button>
+        </div>
+      </form>
+    </div>
+  } @else {
+    <header>
+      <div>
+        <span class="eyebrow">{{ cloud.session()?.email }}</span>
+        <h1>{{ org()?.title ?? 'Minha conta' }}</h1>
+      </div>
+      <div>
+        @if (org()) {
+          <button (click)="choose(null)">Minha conta</button>
+        }
+        <button (click)="refreshNow()" [disabled]="busy()">Atualizar</button
+        ><button (click)="logout()" [disabled]="busy()">Sair</button>
+      </div>
+    </header>
+    @if (home(); as h) {
+      @if (!org()) {
+        <div class="columns">
+          <section>
+            <h2>Meu aprendizado</h2>
+            <a routerLink="/training">Abrir tutor</a> ·
+            <a routerLink="/demonstracao/ao-vivo">Treinar frases</a>
+            <h3>Frases favoritas</h3>
+            <form (submit)="$event.preventDefault(); addFavorite(favorite)">
+              <label>Frase de apoio<input #favorite required maxlength="100" /></label
+              ><button>Adicionar</button>
+            </form>
+            @for (f of favorites(); track f) {
+              <p>{{ f }} <button (click)="removeFavorite(f)">Remover</button></p>
+            }
+            <p>
+              Salve favoritas, progresso do tutor e acessibilidade juntos. Salvar substitui a cópia
+              da conta. Restaurar substitui os dados correspondentes deste navegador. Use um
+              aparelho pessoal.
+            </p>
+            <button class="primary" (click)="sync(false)" [disabled]="busy()">
+              Salvar na conta
+            </button>
+            @if (h.slots['settings']) {
+              <button (click)="sync(true)" [disabled]="busy()">Restaurar neste aparelho</button>
+            }
+            <h3>Cópias salvas</h3>
+            @for (
+              t of ['settings', 'hospital', 'farmacia', 'recepcao', 'loja', 'faculdade'];
+              track t
+            ) {
+              @if (h.slots[t]) {
+                <details>
+                  <summary>{{ title(t) }} · {{ time(h.slots[t]) }}</summary>
+                  @if (t !== 'settings') {
+                    <a routerLink="/demonstracao/ao-vivo" [queryParams]="{ cenario: t }"
+                      >Abrir treino</a
+                    >
+                  }
+                  <button [disabled]="busy()" (click)="action('delete', { slot: t })">
+                    Excluir cópia da conta
+                  </button>
+                </details>
+              }
+            }
+          </section>
+          <section>
+            <h2>Empresas e equipes</h2>
+            @for (c of h.companies; track c.id) {
+              <button (click)="choose(c)">
+                {{ c.title }} · {{ c.manager ? 'Gestão' : 'Atendimento' }}
+              </button>
+            } @empty {
+              <p>
+                Para trabalhar em uma equipe existente, peça ao gestor que adicione seu e-mail
+                confirmado.
+              </p>
+            }
+            <details>
+              <summary>Cadastrar minha empresa</summary>
+              <form (submit)="$event.preventDefault(); action('create', { title: company.value })">
+                <label
+                  >Nome da empresa<input #company required minlength="2" maxlength="80" /></label
+                ><button class="primary" [disabled]="busy()">Criar empresa</button>
+              </form>
+            </details>
+            @if (h.admin) {
+              <h2>Administração da plataforma</h2>
+              @for (c of companies(); track c.id) {
+                <p>
+                  {{ c.title }}
+                  <button (click)="action('company_status', { org: c.id, enabled: !c.enabled })">
+                    {{ c.enabled ? 'Suspender' : 'Reativar' }}
+                  </button>
+                </p>
+              }
+            }
+          </section>
+        </div>
+      }
+      @if (board(); as b) {
+        <div class="metrics">
+          <div>
+            Na fila<strong>{{ count(b, false) }}</strong>
+          </div>
+          <div>
+            Em atendimento<strong>{{ count(b, true) }}</strong>
+          </div>
+          <div>
+            Disponíveis<strong>{{ online(b) }}</strong>
+          </div>
+          <div>
+            Tempo médio · 30 dias<strong>{{ b.report.minutes }} min</strong>
+          </div>
+        </div>
+        <button class="primary" (click)="togglePresence()">
+          {{ available() ? 'Ficar indisponível' : 'Ficar disponível' }}
+        </button>
+        <div class="columns">
+          <section>
+            <h2>Fila da equipe</h2>
+            @for (t of b.tickets; track t.id) {
+              <article>
+                <strong>{{ t.unit }} · {{ time(t.created) }}</strong>
+                @if (!t.started) {
+                  <button (click)="action('claim', { id: t.id })" [disabled]="busy()">
+                    Assumir atendimento
+                  </button>
+                } @else if (t.room) {
+                  <a
+                    class="primary"
+                    [href]="roomLink(t.room, t.topic, true)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >Abrir sala em outra aba</a
+                  >
+                } @else {
+                  <p>Em atendimento com a equipe</p>
+                }
+                @if (t.room || org()?.manager) {
+                  <button (click)="action('finish', { id: t.id })">
+                    {{ t.started ? 'Finalizar na fila' : 'Cancelar senha' }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <p>Ninguém aguardando. A fila é atualizada a cada dez segundos.</p>
+            }
+            <p>Ao terminar a conversa, encerre a sala e finalize o atendimento aqui.</p>
+            <h2>Relatório · 30 dias</h2>
+            <p>{{ b.report.total }} atendimentos concluídos</p>
+            @for (day of b.days; track day.day) {
+              <div class="day">
+                {{ day.day }}
+                <meter
+                  min="0"
+                  [max]="b.report.total"
+                  [value]="day.total"
+                  [attr.aria-label]="day.day"
+                ></meter>
+                {{ day.total }}
+              </div>
+            }
+          </section>
+          <section>
+            <h2>Unidades</h2>
+            @for (u of b.units; track u.id) {
+              <article>
+                <strong>{{ u.title }} · {{ title(u.topic) }}</strong>
+                @if (u.enabled) {
+                  <button (click)="showQR(u.id)">Gerar QR Code</button>
+                }
+                @if (org()?.manager) {
+                  <button (click)="action('unit_status', { id: u.id, enabled: !u.enabled })">
+                    {{ u.enabled ? 'Pausar fila' : 'Reabrir fila' }}
+                  </button>
+                }
+              </article>
+            }
+            @if (link()) {
+              <img [src]="qr()" alt="QR Code para a fila da unidade" width="240" height="240" /><a
+                [href]="link()"
+                >{{ link() }}</a
+              >
+            }
+            @if (org()?.manager) {
+              <form
+                (submit)="
+                  $event.preventDefault();
+                  action('unit', { title: unitName.value, topic: topic.value })
+                "
+              >
+                <label>Nova unidade<input #unitName required minlength="2" maxlength="80" /></label>
+                <label
+                  >Área<select #topic>
+                    @for (t of topics; track t.id) {
+                      <option [value]="t.id">{{ t.title }}</option>
+                    }
+                  </select></label
+                >
+                <button [disabled]="busy()">Adicionar unidade</button>
+              </form>
+              <h2>Equipe</h2>
+              @for (m of b.team; track m.id) {
+                <article>
+                  {{ m.email }} · {{ m.manager ? 'Gestor' : 'Atendente' }} ·
+                  {{ m.online ? 'Disponível' : 'Ausente' }}
+                  @if (!m.manager) {
+                    <button (click)="action('remove', { id: m.id })">Remover acesso</button>
+                  }
+                </article>
+              }
+              <form (submit)="$event.preventDefault(); action('add', { email: staff.value })">
+                <label>E-mail de uma conta confirmada<input #staff type="email" required /></label>
+                <button [disabled]="busy()">Adicionar atendente</button>
+              </form>
+            }
+          </section>
+        </div>
+      }
+    }
+  }
+  <p class="notice" role="status">{{ note() }}</p>
+</main>

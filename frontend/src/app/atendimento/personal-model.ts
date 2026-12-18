@@ -1,5 +1,11 @@
 import type { HolisticFramePayload } from '../contracts/holistic.contracts';
-import { features, suggest, type Clip, type Examples } from '../translation/phrase-model';
+import {
+  features,
+  suggest,
+  parsePhrases,
+  type Clip,
+  type Examples,
+} from '../translation/phrase-model';
 
 // Keep the order of the movement. Facial coefficients supplement matching, never determine meaning.
 export function phraseFrame(frame: HolisticFramePayload) {
@@ -14,6 +20,56 @@ export class PersonalModel {
   private readonly examples: Examples = new Map();
   step = 0;
   constructor(readonly labels: string[]) {}
+  snapshot() {
+    if (!this.ready) throw Error('Incomplete');
+    // Retain only the 32 time points used by DTW. No image, audio or source video.
+    return {
+      version: 1,
+      labels: this.labels,
+      clips: this.labels.map((label) =>
+        this.examples
+          .get(label)
+          ?.map((clip) =>
+            Array.from({ length: 32 }, (_, i) =>
+              clip[Math.round((i * (clip.length - 1)) / 31)].map(
+                (v) => Math.round(v * 10000) / 10000,
+              ),
+            ),
+          ),
+      ),
+    };
+  }
+  static restore(data: { version: number; labels: string[]; clips: Clip[][] }) {
+    if (
+      data?.version !== 1 ||
+      !Array.isArray(data.labels) ||
+      !Array.isArray(data.clips) ||
+      data.labels.length !== data.clips.length
+    )
+      throw Error('Invalid version');
+    const labels = parsePhrases(data.labels.join('\n'));
+    if (typeof labels === 'string' || labels.length !== data.labels.length)
+      throw Error('Invalid phrases');
+    const model = new PersonalModel(labels);
+    for (const [i, group] of data.clips.entries()) {
+      if (
+        !Array.isArray(group) ||
+        group.length !== 3 ||
+        group.some(
+          (clip) =>
+            !Array.isArray(clip) ||
+            clip.length !== 32 ||
+            clip.some(
+              (row) => !Array.isArray(row) || row.length !== 186 || !row.every(Number.isFinite),
+            ),
+        )
+      )
+        throw Error('Invalid examples');
+      model.examples.set(labels[i], group);
+    }
+    model.step = 4 * labels.length;
+    return model;
+  }
   get ready() {
     return this.step === this.labels.length * 4;
   }
