@@ -10,12 +10,10 @@ describe('Supabase do SignBridge', () => {
   });
   it('mantém o token fora das operações anônimas e remove a sessão ao sair', async () => {
     window.__SB_PUBLIC__ = { url: 'https://test.supabase.co', key: 'sb_publishable_test' };
-    const post = jest
-      .fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>()
-      .mockResolvedValue({
-        ok: true,
-        text: async () => JSON.stringify({ access_token: 'example', expires_in: 3600 }),
-      } as Response);
+    const post = jest.fn<ReturnType<typeof fetch>, Parameters<typeof fetch>>().mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ access_token: 'example', expires_in: 3600 }),
+    } as Response);
     const previous = globalThis.fetch;
     globalThis.fetch = post;
     try {
