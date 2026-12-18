@@ -46,7 +46,8 @@ test('recuperação PKCE no mesmo navegador e reenvio, sem e-mail real', async (
   await recoveryEmail.fill('teste@example.invalid');
   await expect(recoveryEmail).toHaveValue('teste@example.invalid');
   const recoveryRequested = page.waitForRequest(
-    (request) => request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/recover'),
+    (request) =>
+      request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/recover'),
   );
   await recoveryEmail.press('Enter');
   await recoveryRequested;
