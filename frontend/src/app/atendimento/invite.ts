@@ -57,18 +57,20 @@ export function invitePath(raw: string, origin: string): string | null {
           [attr.aria-describedby]="error() ? 'invite-error' : null"
           (input)="error.set('')"
         />
-        <button class="btn" type="submit">Abrir convite</button>
+        <button class="sb-btn sb-btn-primary" type="submit">Abrir convite</button>
         <p id="invite-error" role="status">{{ error() }}</p>
       </form>
       <section aria-labelledby="other-ways">
-        <h2 id="other-ways">Ainda não tem um link?</h2>
-        <p>
-          Se estiver em uma unidade, peça o link ou QR Code à equipe. Para uma chamada combinada,
-          você pode criar um convite.
-        </p>
-        <div class="links">
-          <a routerLink="/demonstracao/ao-vivo">Criar convite de vídeo</a>
-          <a routerLink="/atendimento/recepcao">Tenho um código da unidade</a>
+        <h2 id="other-ways">Outras formas de entrar</h2>
+        <div class="entry-option">
+          <a class="unit-link sb-btn" routerLink="/atendimento/recepcao">
+            Tenho um código da unidade
+          </a>
+          <p>Se não recebeu um link ou código, peça à equipe do local.</p>
+        </div>
+        <div class="entry-option">
+          <a class="test-link" routerLink="/demonstracao/ao-vivo">Criar convite de teste</a>
+          <p>Experimente a chamada de vídeo com alguém. Não conecta você a uma unidade.</p>
         </div>
       </section>
     </main>
@@ -109,16 +111,32 @@ export function invitePath(raw: string, origin: string): string | null {
     #invite-error:empty {
       display: none;
     }
-    .links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem 1rem;
+    .entry-option + .entry-option {
+      margin-top: 1.25rem;
+      padding-top: 0.5rem;
+      border-top: 1px solid var(--line);
     }
-    .links a {
+    .entry-option p {
+      margin: 0.35rem 0 0;
+      color: var(--sb-text-secondary);
+    }
+    .unit-link {
+      text-decoration: none;
+      text-align: center;
+    }
+    .test-link {
       display: inline-flex;
       align-items: center;
       min-height: 44px;
+      color: var(--sb-accent);
+      font-weight: 750;
       text-underline-offset: 0.2em;
+    }
+    @media (max-width: 480px) {
+      form button,
+      .unit-link {
+        width: 100%;
+      }
     }
   `,
 })

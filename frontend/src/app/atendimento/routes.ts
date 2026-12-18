@@ -65,7 +65,7 @@ export const pilotRoutes: Routes = [
   },
   {
     path: 'demonstracao/ao-vivo',
-    title: 'Atendimento ao vivo em Libras | SignBridge',
+    title: 'Chamada de teste em Libras | SignBridge',
     loadComponent: () => import('./live').then((m) => m.LiveComponent),
   },
   {

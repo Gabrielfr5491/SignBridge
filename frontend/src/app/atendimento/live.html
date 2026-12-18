@@ -2,7 +2,7 @@
   <header>
     <div>
       <h1>
-        {{ joined() || invited ? topic().title + ' em Libras' : 'Atendimento ao vivo em Libras' }}
+        {{ joined() || invited ? topic().title + ' em Libras' : 'Teste uma chamada em Libras' }}
       </h1>
     </div>
     @if (!ended() && (joined() || busy())) {
@@ -17,8 +17,12 @@
     <a href="/demonstracao/ao-vivo">Criar outra sala</a> · <a routerLink="/">Voltar ao início</a>
   } @else if (!joined()) {
     <p class="entry-intro">
-      Faça uma chamada de vídeo com alguém que sabe Libras. Combine antes com a outra pessoa. O
-      SignBridge não fornece intérprete.
+      @if (invited) {
+        Fale por vídeo com quem enviou o convite. O SignBridge não fornece intérprete.
+      } @else {
+        Esta é uma chamada de teste. Combine com alguém que sinalize em Libras. O SignBridge não
+        conecta você a uma unidade nem fornece intérprete.
+      }
     </p>
     @if (!invited) {
       <div class="entry-settings">
