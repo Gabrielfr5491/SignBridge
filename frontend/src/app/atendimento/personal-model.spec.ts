@@ -1,0 +1,30 @@
+import { PersonalModel } from './personal-model';
+import { topics } from './live-topics';
+import { phraseBank } from './phrase-bank';
+
+const movement = (x: number, n = 16) =>
+  Array.from({ length: n }, (_, i) => [x, Math.sin((i / (n - 1)) * Math.PI)]);
+describe('Treino pessoal de frases', () => {
+  it('oferece 100 frases diferentes por contexto', () => {
+    const banks = topics.map(phraseBank);
+    expect(banks.map((b) => b.length)).toEqual([30, 25, 15, 15, 15]);
+    expect(new Set(banks.flat()).size).toBe(100);
+  });
+  it('recusa repouso, valida cada frase separadamente e rejeita dúvida', () => {
+    const model = new PersonalModel(['A', 'B']);
+    expect(model.read([[0]]).error).toBeTruthy();
+    expect(model.read(Array(16).fill([0])).error).toBeTruthy();
+    expect(model.step).toBe(0);
+    for (const x of [0, 0, 0, 2, 2, 2]) model.read(movement(x));
+    expect(model.checking).toBe(true);
+    expect(model.read(movement(2)).error).toBeTruthy();
+    expect(model.step).toBe(6);
+    model.read(movement(0, 20));
+    model.read(movement(2, 21));
+    expect(model.ready).toBe(true);
+    expect(model.read(movement(1)).phrase).toBeUndefined();
+    expect(model.read(movement(5)).phrase).toBeUndefined();
+    expect(model.read(movement(2, 24)).phrase).toBe('B');
+    expect(model.read(movement(0, 12)).phrase).toBe('A');
+  });
+});

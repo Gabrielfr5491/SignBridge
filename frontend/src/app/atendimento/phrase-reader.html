@@ -1,0 +1,109 @@
+<section aria-label="Treino pessoal de frases">
+  <button class="toggle" [attr.aria-expanded]="open()" (click)="open.set(!open()); stop()">
+    {{ open() ? 'Recolher treino' : 'Treinar e reconhecer frases' }}
+    {{ model?.ready ? '· Treinado' : '' }}
+  </button>
+  @if (open()) {
+    <p>
+      Ensine de 2 a 6 frases completas. O leitor compara seus movimentos com os exemplos desta aba.
+      Ele pode errar e não traduz Libras livremente.
+    </p>
+    <p>
+      Esta câmera é privada. O vídeo não é gravado. Os pontos das mãos, do corpo e do rosto ficam na
+      memória até apagar o treino, trocar de cenário ou sair da página.
+    </p>
+    @if (!model) {
+      <fieldset>
+        <legend>Escolha suas frases · {{ labels().length }} de 6</legend>
+        @for (label of bank(); track label) {
+          <label
+            ><input
+              type="checkbox"
+              [checked]="labels().includes(label)"
+              [disabled]="labels().length >= 6 && !labels().includes(label)"
+              (change)="toggle(label)"
+            />{{ label }}</label
+          >
+        }
+        @for (label of labels(); track label) {
+          @if (!bank().includes(label)) {
+            <label><input type="checkbox" checked (change)="toggle(label)" />{{ label }}</label>
+          }
+        }
+      </fieldset>
+      <label
+        >Outra frase
+        <input
+          #custom
+          type="text"
+          maxlength="80"
+          [value]="draft()"
+          (input)="draft.set(custom.value)"
+          placeholder="Use exemplos fictícios"
+      /></label>
+      <button [disabled]="!draft().trim() || labels().length >= 6" (click)="add()">
+        Adicionar frase
+      </button>
+      <p>
+        Faça três repetições por frase e uma quarta para conferência. Mantenha as mãos baixas por
+        dois segundos entre as frases.
+      </p>
+    }
+    @if (occupied()) {
+      <p>Desligue a câmera da chamada antes de usar o leitor privado.</p>
+    }
+    @if (!active()) {
+      <button class="primary" [disabled]="occupied() || labels().length < 2" (click)="start()">
+        {{ model ? 'Retomar câmera privada' : 'Iniciar treino com câmera privada' }}
+      </button>
+    } @else {
+      <button (click)="stop()">Pausar e desligar câmera privada</button>
+    }
+    @if (model) {
+      @if (model.target) {
+        <p>
+          {{
+            model.checking
+              ? 'Conferência sem treinar'
+              : 'Repetição ' + ((progress() % 3) + 1) + ' de 3'
+          }}
+          · Etapa {{ progress() + 1 }} de {{ labels().length * 4 }}
+        </p>
+        <h3>{{ model.target }}</h3>
+      } @else {
+        <details>
+          <summary>Frases treinadas</summary>
+          @for (label of labels(); track label) {
+            <p>{{ label }}</p>
+          }
+        </details>
+      }
+    }
+    <video
+      #preview
+      [hidden]="!active()"
+      playsinline
+      muted
+      autoplay
+      aria-label="Prévia privada"
+    ></video>
+    @if (active() && !capture.workerReady()) {
+      <p>{{ capture.workerStatus() }}</p>
+    }
+    <p role="status">
+      {{ blocked() ? 'Leitura pausada. Envie ou apague a mensagem em edição.' : message() }}
+    </p>
+    @if (candidate()) {
+      <h3>{{ candidate() }}</h3>
+      @if (paired()) {
+        <button class="primary" [disabled]="blocked()" (click)="accept()">Revisar no chat</button>
+      } @else {
+        <p>Ensaio local. Entre na sala para usar as sugestões no chat.</p>
+      }
+      <button (click)="dismiss()">Tentar outra frase</button>
+    }
+    @if (model) {
+      <button (click)="reset()">Apagar treino</button>
+    }
+  }
+</section>

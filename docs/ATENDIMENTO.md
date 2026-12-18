@@ -4,7 +4,7 @@ Na página inicial, selecione **Ver demonstração** ou **Testar conversa** em u
 
 Para usar o piloto por código da unidade em duas telas, a unidade precisa estar habilitada. Essa modalidade vem desativada. O visitante usa o código temporário fornecido pela equipe, sem cadastro. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
 
-Use apenas perguntas administrativas simples. Mantenha os canais acessíveis da instituição. Exclua urgência, triagem, diagnóstico, dosagem, consentimento clínico e decisões que afetem direitos. Não digite dados pessoais. O produto não fornece intérprete, chamada de vídeo, respostas livres ou integração com sistemas oficiais.
+Use apenas perguntas administrativas simples. Mantenha os canais acessíveis da instituição. Exclua urgência, triagem, diagnóstico, dosagem, consentimento clínico e decisões que afetem direitos. Não digite dados pessoais. A simulação individual não fornece intérprete, chamada de vídeo, respostas livres ou integração com sistemas oficiais.
 
 ## Apresentação ao vivo com uma pessoa que sabe Libras
 
@@ -88,3 +88,13 @@ read -rsp 'Chave de gestão de teste ' Atendimento__Admin
 export Atendimento__Chave Atendimento__Admin Atendimento__Camera=true
 E2E_API_URL=http://127.0.0.1:5050 npm run test:e2e
 ```
+
+## Treino pessoal na sala ao vivo
+
+1. Em /demonstracao/ao-vivo, escolha o cenário e abra **Treinar e reconhecer frases**. O catálogo tem 30 opções de hospital, 25 de farmácia e 15 em cada um dos outros três cenários. São textos de referência. Selecione de duas a seis frases diferentes, inclusive textos próprios de até 80 caracteres. Para o primeiro ensaio, use duas.
+2. Inicie o treino com câmera privada. Enquadre mãos, rosto e tronco. Aguarde o aviso, sinalize a frase inteira em até dez segundos e baixe as mãos por dois segundos. Faça três exemplos de cada frase e depois a conferência de cada uma. Uma tentativa de conferência não entra no treino. Se confundir frases com frequência, apague o treino e escolha exemplos mais distintos.
+3. Experimente as frases fora de ordem. Faça também um gesto não cadastrado. Confira as sugestões e descarte erros. O leitor compara sequências de movimentos por alinhamento temporal (DTW), incluindo coeficientes faciais quando disponíveis. Não verifica a correção linguística dos exemplos nem interpreta frases inéditas. Pode sugerir uma frase errada mesmo depois da conferência.
+4. Na mesma aba, crie a sala e convide o atendente. Após a entrada, sinalize novamente, escolha **Revisar no chat**, corrija o texto e use **Enviar mensagem**. A leitura pausa durante a edição. Apenas o texto enviado aparece no outro aparelho.
+5. Para conversar por vídeo, pause a câmera privada antes de ligar a da chamada. Pode retomar o leitor após desligar a chamada de vídeo. Pausar ou ocultar a aba preserva o treino em memória. Apagar o treino, mudar de cenário, encerrar, recarregar ou sair da página descarta os exemplos.
+
+Use exemplos fictícios. Antes da apresentação, ensaie com a própria pessoa que vai sinalizar, no mesmo aparelho, com a mesma iluminação e distância. O desempenho com falantes de Libras ainda precisa de avaliação independente.

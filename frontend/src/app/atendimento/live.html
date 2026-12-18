@@ -124,7 +124,11 @@
             playsinline
             aria-label="Sua câmera espelhada"
           ></video>
-          <button class="primary" (click)="active() || pending() ? stop() : start()">
+          <button
+            class="primary"
+            [disabled]="privateCamera()"
+            (click)="active() || pending() ? stop() : start()"
+          >
             {{ active() ? 'Desligar câmera' : pending() ? 'Cancelar câmera' : 'Ligar câmera' }}
           </button>
         </div>
@@ -184,5 +188,15 @@
         </details>
       </section>
     </div>
+  }
+  @if (!ended() && !invalid) {
+    <sb-phrase-reader
+      [bank]="bank()"
+      [paired]="paired()"
+      [occupied]="active() || pending()"
+      [blocked]="!!draft().trim() || sending()"
+      (cameraChange)="privateCamera.set($event)"
+      (selected)="reviewPhrase($event)"
+    />
   }
 </main>

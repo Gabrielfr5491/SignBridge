@@ -13,13 +13,15 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { BilingualRoomService } from '../room/bilingual-room.service';
+import { phraseBank } from './phrase-bank';
+import { PhraseReaderComponent } from './phrase-reader';
 import { topics } from './live-topics';
 
 @Component({
   selector: 'sb-live',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, PhraseReaderComponent],
   providers: [BilingualRoomService],
   templateUrl: './live.html',
   styleUrl: './live.scss',
@@ -68,6 +70,8 @@ export class LiveComponent implements OnDestroy {
     () =>
       this.joined() && this.connected() && this.room.participants().length === 2 && !!this.peer(),
   );
+  readonly privateCamera = signal(false);
+  readonly bank = computed(() => phraseBank(this.topic()));
   readonly prompts = computed(() => (this.staff() ? this.topic().staff : this.topic().visitor));
   private readonly local = viewChild<ElementRef<HTMLVideoElement>>('local');
   private readonly remote = viewChild<ElementRef<HTMLVideoElement>>('remote');
@@ -141,7 +145,7 @@ export class LiveComponent implements OnDestroy {
     }
   }
   async start() {
-    if (!this.paired() || this.pending() || this.active()) return;
+    if (this.privateCamera() || !this.paired() || this.pending() || this.active()) return;
     const attempt = ++this.attempt;
     this.pending.set(true);
     this.notice.set('');
@@ -188,6 +192,13 @@ export class LiveComponent implements OnDestroy {
     this.room.stopWebRtcVideo();
     this.active.set(false);
     this.pending.set(false);
+  }
+  private readonly editor = viewChild<ElementRef<HTMLTextAreaElement>>('input');
+  reviewPhrase(text: string) {
+    if (this.paired() && !this.draft().trim() && !this.sending()) {
+      this.draft.set(text);
+      this.editor()?.nativeElement.focus();
+    }
   }
   async send() {
     const text = this.draft().trim();
