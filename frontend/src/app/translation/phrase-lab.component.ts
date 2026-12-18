@@ -1,10 +1,19 @@
-import { Component, ElementRef, viewChild, inject, OnDestroy, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  viewChild,
+  inject,
+  OnDestroy,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { Clip, Examples, features, suggest } from './phrase-model';
 
 @Component({
   standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'sb-phrase-lab',
   imports: [RouterLink],
   templateUrl: './phrase-lab.component.html',
