@@ -2,7 +2,7 @@
   <sb-workspace-heading
     title="Demonstração de atendimento"
     icon="chat"
-    description="Simulação em texto, sem cadastro nem chave. Os vídeos em Libras ainda precisam de validação."
+    description="Simulação em texto com câmera opcional. As respostas são fictícias."
   />
   <div class="layout">
     <section class="guide" aria-labelledby="guide-title">
@@ -15,7 +15,7 @@
             Confira sua pergunta
           }
           @case ('reply') {
-            Resposta da equipe
+            {{ history().length ? 'Resposta da equipe' : current().place }}
           }
         }
       </h2>
@@ -34,30 +34,78 @@
           }
         </div>
       } @else {
-        <div class="chat" role="log" aria-label="Conversa simulada">
-          <p class="question">
-            <strong>Você · {{ current().place }}</strong
-            >{{ current().question }}
-          </p>
-          @if (phase() === 'reply') {
-            <p class="answer"><strong>Atendente</strong>{{ current().answer }}</p>
-          }
-        </div>
-        <div class="actions">
-          @if (phase() === 'review') {
+        @if (phase() === 'review') {
+          <div class="chat">
+            <p class="question">
+              <strong>Você · {{ current().place }}</strong
+              >{{ current().question }}
+            </p>
+          </div>
+          <div class="actions">
             <button class="btn" type="button" (click)="go('reply', guide)">
               Confirmar e ver resposta <sb-icon name="arrow" />
+            </button>
+            <button class="change" type="button" (click)="useCamera.set(true); go('reply', guide)">
+              Começar pela câmera
             </button>
             <button class="change" type="button" (click)="go('choose', guide)">
               Trocar pergunta
             </button>
+          </div>
+        } @else {
+          <div #log class="chat history" role="log" tabindex="0" aria-label="Conversa simulada">
+            @for (turn of history(); track $index) {
+              <p class="question">
+                <strong>Você · {{ current().place }}</strong
+                >{{ turn.question }}
+              </p>
+              <p class="answer"><strong>Atendente</strong>{{ turn.answer }}</p>
+            }
+          </div>
+          @if (useCamera()) {
+            <sb-camera
+              [clips]="emptyClips"
+              [model]="null"
+              [prompts]="prompts()"
+              [canAsk]="!draft()"
+              (selected)="propose($event)"
+            />
+          }
+          @if (draft(); as item) {
+            <div #review class="review" role="status">
+              <strong>Confira sua pergunta</strong>{{ item.question }}
+            </div>
+            <div class="actions">
+              <button class="btn" type="button" (click)="confirm()">
+                Confirmar e ver resposta
+              </button>
+              <button class="change" type="button" (click)="cancel()">Descartar</button>
+            </div>
           } @else {
-            <button type="button" class="btn" (click)="go('choose', guide)">
+            <h3>Continuar em {{ current().place }}</h3>
+            @for (item of choices(); track item.question) {
+              <button type="button" class="follow" (click)="propose(item.question)">
+                {{
+                  item.question === current().question && history().length
+                    ? 'Repetir a primeira pergunta'
+                    : item.question
+                }}
+              </button>
+            }
+            @if (!useCamera()) {
+              <button type="button" class="change" (click)="useCamera.set(true)">
+                Continuar pela câmera
+              </button>
+            }
+          }
+          <p class="hint">Ao trocar de situação, a conversa e os exemplos serão apagados.</p>
+          <div class="actions">
+            <button type="button" class="change" (click)="go('choose', guide)">
               Fazer outra pergunta
             </button>
             <a routerLink="/">Voltar ao início</a>
-          }
-        </div>
+          </div>
+        }
       }
     </section>
     <section class="unit">

@@ -77,7 +77,9 @@
           <sb-camera
             [model]="model"
             [clips]="clips"
-            [canAsk]="session.turns.length % 2 === 0 && !review()"
+            [canAsk]="
+              session.turns.length < 100 && session.turns.length % 2 === 0 && !review() && !busy()
+            "
             (selected)="choose($event, true)"
           />
         }
@@ -136,7 +138,8 @@
                     ? 'Escolha uma resposta'
                     : session.turns.length
                       ? 'Pergunte novamente'
-                      : 'Escolha uma pergunta'
+                      : 'Escolha
+        uma pergunta'
                 }}
               </h3>
               @if (!staff && showText() && unit.items.length > 1) {
@@ -164,7 +167,11 @@
                   "
                 >
                   <sb-icon [name]="staff ? 'reply' : 'review'" />{{
-                    showText() ? messages[item] : 'Escolher opção ' + (n + 1)
+                    showText()
+                      ? messages[item]
+                      : 'Escolher
+        opção ' +
+                        (n + 1)
                   }}
                 </button>
               } @empty {
@@ -199,7 +206,13 @@
           }
         </section>
         @if (!staff) {
-          @if (session.turns.length > 0 && session.turns.length % 2 === 0 && !review()) {
+          @if (
+            session.turns.length > 0 &&
+            session.turns.length < 100 &&
+            session.turns.length % 2 === 0 &&
+            !review() &&
+            !busy()
+          ) {
             <section>
               <h2>Conseguiu entender?</h2>
               <sb-clip [src]="clips['resolvido']" label="Entendi e quero encerrar" />
