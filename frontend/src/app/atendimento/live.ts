@@ -15,6 +15,7 @@ import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { BilingualRoomService } from '../room/bilingual-room.service';
 import { phraseBank } from './phrase-bank';
 import { PhraseReaderComponent } from './phrase-reader';
+import { Cloud } from '../account/cloud';
 import { topics } from './live-topics';
 
 @Component({
@@ -27,6 +28,23 @@ import { topics } from './live-topics';
   styleUrl: './live.scss',
 })
 export class LiveComponent implements OnDestroy {
+  readonly cloud = inject(Cloud);
+  readonly favorites = signal<string[]>([]);
+  async loadFavorites() {
+    try {
+      const data = await this.cloud.account<{ favorites: string[] } | null>('read', {
+        slot: 'settings',
+      });
+      if (!this.ended()) {
+        this.favorites.set(data?.favorites ?? []);
+        this.notice.set(
+          data?.favorites?.length ? 'Favoritas disponíveis abaixo.' : 'Nenhuma favorita salva.',
+        );
+      }
+    } catch {
+      this.notice.set('Não foi possível acessar as favoritas.');
+    }
+  }
   readonly room = inject(BilingualRoomService);
   private readonly route = inject(ActivatedRoute).snapshot;
   readonly topics = topics;

@@ -9,9 +9,28 @@
       Ele pode errar e não traduz Libras livremente.
     </p>
     <p>
-      Esta câmera é privada. O vídeo não é gravado. Os pontos das mãos, do corpo e do rosto ficam na
-      memória até apagar o treino, trocar de cenário ou sair da página.
+      Esta câmera é privada. O vídeo não é gravado. Os pontos das mãos, do corpo e do rosto ficam,
+      por padrão, na memória até apagar o treino, trocar de cenário ou sair da página.
     </p>
+    @if (cloud.session()) {
+      @if (!active() && !model) {
+        <button [disabled]="syncing()" (click)="transfer(false)">Carregar treino desta área</button>
+      }
+      @if (model?.ready && !active()) {
+        <label
+          ><input #consent type="checkbox" (change)="status.set('')" />Autorizo salvar as frases e
+          amostras de movimentos das mãos, corpo e rosto na minha conta Supabase. Esta cópia
+          substitui a anterior nesta área. Posso excluí-la em Minha conta.</label
+        >
+        <button [disabled]="syncing() || !consent.checked" (click)="transfer(true, consent)">
+          Salvar treino na conta
+        </button>
+      }
+      @if (active() && model?.ready) {
+        <p>Pause a câmera para salvar o treino na sua conta.</p>
+      }
+      <p role="status">{{ status() }}</p>
+    }
     @if (!model) {
       <fieldset>
         <legend>Escolha suas frases · {{ labels().length }} de 6</legend>
@@ -53,7 +72,11 @@
       <p>Desligue a câmera da chamada antes de usar o leitor privado.</p>
     }
     @if (!active()) {
-      <button class="primary" [disabled]="occupied() || labels().length < 2" (click)="start()">
+      <button
+        class="primary"
+        [disabled]="occupied() || labels().length < 2 || syncing()"
+        (click)="start()"
+      >
         {{ model ? 'Retomar câmera privada' : 'Iniciar treino com câmera privada' }}
       </button>
     } @else {
@@ -103,7 +126,7 @@
       <button (click)="dismiss()">Tentar outra frase</button>
     }
     @if (model) {
-      <button (click)="reset()">Apagar treino</button>
+      <button (click)="reset()">Apagar treino desta aba</button>
     }
   }
 </section>

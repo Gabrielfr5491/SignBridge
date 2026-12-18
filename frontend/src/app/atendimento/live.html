@@ -176,6 +176,12 @@
         </form>
         <details open>
           <summary>Frases de apoio</summary>
+          @if (cloud.session()) {
+            <button (click)="loadFavorites()">Carregar favoritas</button>
+            @for (f of favorites(); track f) {
+              <button (click)="draft.set(f); input.focus()">{{ f }}</button>
+            }
+          }
           @for (cue of prompts(); track cue) {
             <button (click)="draft.set(cue); input.focus()">{{ cue }}</button>
           }
@@ -191,6 +197,7 @@
   }
   @if (!ended() && !invalid) {
     <sb-phrase-reader
+      [slot]="topic().id"
       [bank]="bank()"
       [paired]="paired()"
       [occupied]="active() || pending()"

@@ -15,6 +15,7 @@ import {
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { parsePhrases } from '../translation/phrase-model';
 import { TurnDetector, atRest } from './turn-detector';
+import { Cloud } from '../account/cloud';
 import { PersonalModel, phraseFrame } from './personal-model';
 
 @Component({
@@ -25,6 +26,47 @@ import { PersonalModel, phraseFrame } from './personal-model';
   styleUrl: './phrase-reader.scss',
 })
 export class PhraseReaderComponent implements OnChanges, OnDestroy {
+  readonly cloud = inject(Cloud);
+  readonly slot = input.required<string>();
+  readonly syncing = signal(false);
+  readonly status = signal('');
+  async transfer(save: boolean, consent?: HTMLInputElement) {
+    if (
+      this.syncing() ||
+      this.active() ||
+      !this.cloud.session() ||
+      (save && (!consent?.checked || !this.model?.ready))
+    )
+      return;
+    const slot = this.slot();
+    const id = this.token;
+    this.syncing.set(true);
+    try {
+      if (save) {
+        await this.cloud.account('save', { slot, consent: true, data: this.model?.snapshot() });
+        if (consent) consent.checked = false;
+        if (id === this.token) this.status.set('Treino salvo na sua conta.');
+      } else {
+        const data = await this.cloud.account<Parameters<typeof PersonalModel.restore>[0] | null>(
+          'read',
+          { slot },
+        );
+        if (id !== this.token || this.slot() !== slot) return;
+        if (!data) {
+          this.status.set('Nenhum treino salvo nesta área.');
+          return;
+        }
+        this.model = PersonalModel.restore(data);
+        this.labels.set(this.model.labels);
+        this.progress.set(this.model.step);
+        this.status.set('Treino restaurado. Retome a câmera para sinalizar.');
+      }
+    } catch {
+      this.status.set('Não foi possível acessar a cópia. Confira sua sessão.');
+    } finally {
+      this.syncing.set(false);
+    }
+  }
   readonly bank = input.required<string[]>();
   readonly paired = input.required<boolean>();
   readonly blocked = input.required<boolean>();
@@ -182,6 +224,7 @@ export class PhraseReaderComponent implements OnChanges, OnDestroy {
     this.message.set('');
   }
   reset() {
+    this.status.set('');
     this.stop();
     this.model = undefined;
     this.progress.set(0);

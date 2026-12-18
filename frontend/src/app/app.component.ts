@@ -1,3 +1,4 @@
+import { Cloud } from './account/cloud';
 import { AccessibilityComponent } from './accessibility';
 import {
   ChangeDetectionStrategy,
@@ -44,6 +45,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
 
+  readonly cloud = inject(Cloud);
   readonly menuOpen = signal(false);
   readonly attendancePending = signal(false);
   readonly activeRoute = signal<ShellRoute>(this.detectActiveRoute());
@@ -284,6 +286,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private classifyUrl(url: string): ShellRoute {
+    if (url.startsWith('/conta') || url.startsWith('/fila/')) return 'demo';
     if (url.startsWith('/demonstracao')) return 'demo';
     if (url.startsWith('/atendimento')) return 'atendimento';
     if (url.startsWith('/training')) {

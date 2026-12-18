@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.com/vercel.json",
   "framework": "angular",
-  "buildCommand": "npm run build",
+  "buildCommand": "npm run build && node configure-supabase.mjs",
   "outputDirectory": "dist/signbridge-frontend/browser",
   "rewrites": [
     {
@@ -30,4 +30,5 @@
     }
   ]
 }
+
 

@@ -101,9 +101,16 @@
               >Atendimento</a
             >
           }
+          <a class="sb-nav-tab account-mobile" routerLink="/conta" (click)="menuOpen.set(false)">{{
+            cloud.session() ? 'Minha conta' : 'Entrar'
+          }}</a>
         </div>
       </nav>
-      <sb-accessibility />
+      <div class="account-actions">
+        <sb-accessibility /><a class="signin" routerLink="/conta">{{
+          cloud.session() ? 'Minha conta' : 'Entrar'
+        }}</a>
+      </div>
     </div>
   </header>
 }

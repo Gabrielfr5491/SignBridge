@@ -49,6 +49,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./room/bilingual-call-room.component').then((m) => m.BilingualCallRoomComponent),
   },
+  {
+    path: 'conta',
+    title: 'Minha conta | SignBridge',
+    loadComponent: () => import('./account/portal').then((m) => m.PortalComponent),
+  },
+  {
+    path: 'fila/:unit',
+    title: 'Fila de atendimento | SignBridge',
+    loadComponent: () => import('./account/portal').then((m) => m.PortalComponent),
+  },
   ...pilotRoutes,
   {
     path: '**',
