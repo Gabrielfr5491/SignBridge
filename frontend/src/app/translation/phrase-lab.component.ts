@@ -1,0 +1,142 @@
+import { Component, ElementRef, viewChild, inject, OnDestroy, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { HolisticCaptureService } from '../vision/holistic-capture.service';
+import { Clip, Examples, features, suggest } from './phrase-model';
+
+@Component({
+  standalone: true,
+  selector: 'sb-phrase-lab',
+  imports: [RouterLink],
+  templateUrl: './phrase-lab.component.html',
+  styleUrl: './phrase-lab.component.scss',
+})
+export class PhraseLabComponent implements OnDestroy {
+  private readonly preview = viewChild.required<ElementRef<HTMLElement>>('preview');
+  readonly camera = inject(HolisticCaptureService).createSession();
+  readonly phrases = ['Quero água, por favor', 'Onde fica o banheiro?'];
+  readonly examples: Examples = new Map();
+  readonly message = signal('Enquadre as mãos e o tronco. Deixe espaço para mover os braços.');
+  readonly busy = signal(false);
+  readonly recording = signal(false);
+  readonly hands = signal(false);
+  private clip: Clip = [];
+  private timer?: ReturnType<typeof setTimeout>;
+  private version = 0;
+  private seen = 0;
+  private target = '';
+  get ready() {
+    return this.phrases.every((p) => this.count(p) === 3);
+  }
+  count(p: string) {
+    return this.examples.get(p)?.length ?? 0;
+  }
+
+  async open(video: HTMLVideoElement) {
+    const version = ++this.version;
+    this.busy.set(true);
+    this.message.set('Permita o uso da câmera para começar.');
+    try {
+      const ok = await this.camera.start({
+        videoElement: video,
+        audio: false,
+        sessionId: crypto.randomUUID(),
+        getSourceLanguage: () => 'LIBRAS-BR',
+        getIsMirrored: () => true,
+        onFrame: (payload) => {
+          if (version !== this.version) return;
+          const vector = features(payload);
+          this.hands.set(!!vector);
+          if (!this.recording()) return;
+          this.seen++;
+          if (vector) this.clip.push(vector);
+        },
+      });
+      if (version !== this.version) return;
+      if (!ok) {
+        this.close();
+        this.message.set(this.camera.workerStatus());
+        return;
+      }
+      this.message.set('Escolha uma frase. A captura começa após dois segundos e dura quatro.');
+    } catch {
+      if (version === this.version) {
+        this.close();
+        this.message.set(
+          'Não foi possível abrir a câmera. Confira as permissões e tente novamente.',
+        );
+      }
+    } finally {
+      if (version === this.version) this.busy.set(false);
+    }
+  }
+
+  capture(label = '') {
+    if (
+      this.busy() ||
+      !this.camera.workerReady() ||
+      !this.hands() ||
+      (!label && !this.ready) ||
+      this.count(label) >= 3
+    )
+      return;
+    this.preview().nativeElement.scrollIntoView({ block: 'center', behavior: 'instant' });
+    this.target = label;
+    this.clip = [];
+    this.seen = 0;
+    this.busy.set(true);
+    this.message.set('Prepare-se em 2 segundos. ' + (label || 'Escolha uma das duas frases.'));
+    this.timer = setTimeout(() => {
+      this.recording.set(true);
+      this.message.set('Sinalize agora. ' + label);
+      this.timer = setTimeout(() => this.finish(), 4000);
+    }, 2000);
+  }
+  private finish() {
+    this.busy.set(false);
+    this.recording.set(false);
+    const clip = this.clip;
+    this.clip = [];
+    if (clip.length < 8 || clip.length < this.seen * 0.6) {
+      this.message.set('Perdi as mãos durante a captura. Ajuste o enquadramento e repita.');
+      return;
+    }
+    if (!clip.some((row) => row.some((v, i) => Math.abs(v - clip[0][i]) > 0.12))) {
+      this.message.set('Quase não houve movimento. Sinalize a frase inteira e tente de novo.');
+      return;
+    }
+    if (!this.target) {
+      const result = suggest(this.examples, clip);
+      this.message.set(
+        result
+          ? 'Sugestão experimental — ' + result
+          : 'Não consegui distinguir as frases. Repita o teste.',
+      );
+      return;
+    }
+    const list = this.examples.get(this.target) ?? [];
+    this.examples.set(this.target, [...list, clip]);
+    this.message.set(
+      this.ready
+        ? 'Treino concluído. Teste uma das frases sem indicar qual.'
+        : 'Exemplo registrado. ' + this.target + ' (' + this.count(this.target) + ' de 3).',
+    );
+  }
+  close() {
+    ++this.version;
+    clearTimeout(this.timer);
+    this.clip = [];
+    this.camera.stop(true);
+    this.busy.set(false);
+    this.recording.set(false);
+    this.hands.set(false);
+    this.message.set('Câmera desligada. Os exemplos continuam nesta tela.');
+  }
+  reset() {
+    this.close();
+    this.examples.clear();
+    this.message.set('Exemplos apagados e câmera desligada.');
+  }
+  ngOnDestroy() {
+    this.reset();
+  }
+}

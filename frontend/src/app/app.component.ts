@@ -34,6 +34,7 @@ type ShellRoute = 'landing' | 'translator' | 'training' | 'room' | 'atendimento'
   styleUrl: './app.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
+    '(window:offline)': 'markOffline()',
     '(window:online)': 'recheckWhenVisible()',
     '(document:visibilitychange)': 'recheckWhenVisible()',
   },
@@ -203,6 +204,13 @@ export class AppComponent implements OnInit, OnDestroy {
     return path + (next.size ? '?' + next.toString() : '');
   }
 
+  markOffline(): void {
+    this.healthRequest?.abort();
+    this.healthRequest = null;
+    this.shellStatus.cameraModels.set({ libras: null, asl: null });
+    this.shellStatus.apiHealth.set('offline');
+  }
+
   recheckWhenVisible(): void {
     if (
       this.apiHealth() === 'offline' &&
@@ -221,6 +229,10 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   async checkApiHealth(): Promise<void> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.markOffline();
+      return;
+    }
     this.healthRequest?.abort();
     const request = new AbortController();
     this.healthRequest = request;

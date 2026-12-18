@@ -32,6 +32,12 @@ export const routes: Routes = [
       import('./translation/translator-page.component').then((m) => m.TranslatorPageComponent),
   },
   {
+    path: 'training/frases',
+    title: 'Treinar frases em Libras | SignBridge',
+    loadComponent: () =>
+      import('./translation/phrase-lab.component').then((m) => m.PhraseLabComponent),
+  },
+  {
     path: 'training',
     title: 'Tutor de sinais | SignBridge',
     loadComponent: () =>

@@ -1,0 +1,74 @@
+<a routerLink="/translator" [queryParams]="{ mode: 'sign-to-text' }">Voltar ao Tradutor</a>
+<h1>Treinar frases em Libras</h1>
+<p>
+  Ensine duas frases com três repetições de cada uma. O teste só compara essas duas opções e pode
+  errar.
+</p>
+<section>
+  <div>
+    <div class="preview" #preview [class.idle]="!camera.isStreaming()">
+      <video #video muted playsinline autoplay aria-label="Prévia espelhada da câmera"></video>
+      @if (!camera.isStreaming()) {
+        <svg
+          width="120"
+          height="100"
+          viewBox="0 0 120 100"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M8 27V9H27M93 9H112V27M112 73V91H93M27 91H8V73" />
+          <circle cx="60" cy="36" r="16" />
+          <path d="M26 80C30 51 90 51 94 80" /></svg
+        ><span>{{ busy() ? 'Aguardando permissão' : 'Câmera desligada' }}</span>
+      } @else {
+        <span>{{
+          recording()
+            ? 'Capturando'
+            : !camera.workerReady()
+              ? camera.workerStatus()
+              : hands()
+                ? 'Mão detectada'
+                : 'Mostre as mãos'
+        }}</span>
+      }
+    </div>
+    <p role="status">{{ message() }}</p>
+    @if (camera.isStreaming() || busy()) {
+      <button class="sb-btn" (click)="close()">
+        {{ busy() ? 'Cancelar e desligar câmera' : 'Desligar câmera' }}
+      </button>
+    } @else {
+      <button class="sb-btn sb-btn-primary" (click)="open(video)">Ativar câmera</button>
+    }
+  </div>
+  <div>
+    <h2>Suas repetições</h2>
+    <p>Selecione a frase e aguarde o aviso “Sinalize agora”. Você terá quatro segundos.</p>
+    @for (p of phrases; track p) {
+      <button
+        class="sb-btn phrase"
+        [disabled]="busy() || !camera.workerReady() || !hands() || count(p) === 3"
+        (click)="capture(p)"
+      >
+        {{ p }} <strong>{{ count(p) }} / 3</strong>
+      </button>
+    }
+    <button
+      class="sb-btn sb-btn-primary"
+      [disabled]="!ready || busy() || !hands() || !camera.workerReady()"
+      (click)="capture()"
+    >
+      Testar uma frase
+    </button>
+    @if (examples.size) {
+      <button class="sb-btn" (click)="reset()">Apagar exemplos</button>
+    }
+    <p class="privacy">
+      Os movimentos ficam na memória desta página. Ao sair ou recarregar, você perde o treino. Vídeo
+      e exemplos não são enviados ao servidor.
+    </p>
+  </div>
+</section>
