@@ -109,6 +109,16 @@
       }
     </section>
     <section class="unit">
+      <h2>Converse com uma pessoa</h2>
+      <p>
+        Abra uma sala de vídeo e texto com um atendente que saiba Libras. Para hospital, farmácia,
+        loja, recepção ou faculdade.
+      </p>
+      <a
+        routerLink="/demonstracao/ao-vivo"
+        [queryParams]="phase() === 'choose' ? {} : { cenario: current().id }"
+        >Atendimento ao vivo <sb-icon name="arrow"
+      /></a>
       <h2>Experimente em duas telas</h2>
       <p>Use estes acessos se a unidade tiver um balcão habilitado.</p>
       <h3>Sou visitante</h3>

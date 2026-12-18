@@ -486,3 +486,14 @@ footer .wrap {
   outline: 2px solid var(--home-focus, var(--sb-focus-ring));
   outline-offset: 3px;
 }
+.copy .solo {
+  margin: 0.5rem 0 0.5rem 0.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+}
+@media (max-width: 520px) {
+  .copy .solo {
+    margin-left: 0;
+  }
+}

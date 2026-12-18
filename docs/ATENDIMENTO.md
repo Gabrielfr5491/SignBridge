@@ -2,9 +2,21 @@
 
 Na página inicial, selecione **Ver demonstração** ou **Testar conversa** em um dos três cenários. A rota pública `/demonstracao` funciona mesmo com o piloto desligado. As perguntas e respostas são fictícias e predefinidas. A seleção, a revisão e a confirmação ocorrem no navegador sem chave nem envio à equipe. A câmera é opcional.
 
-Para usar duas telas, a unidade precisa estar habilitada. Essa modalidade vem desativada. O visitante usa o código temporário fornecido pela equipe, sem cadastro. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
+Para usar o piloto por código da unidade em duas telas, a unidade precisa estar habilitada. Essa modalidade vem desativada. O visitante usa o código temporário fornecido pela equipe, sem cadastro. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
 
 Use apenas perguntas administrativas simples. Mantenha os canais acessíveis da instituição. Exclua urgência, triagem, diagnóstico, dosagem, consentimento clínico e decisões que afetem direitos. Não digite dados pessoais. O produto não fornece intérprete, chamada de vídeo, respostas livres ou integração com sistemas oficiais.
+
+## Apresentação ao vivo com uma pessoa que sabe Libras
+
+Abra **Atendimento ao vivo** na página inicial ou acesse `/demonstracao/ao-vivo`. Use dois aparelhos com HTTPS, de preferência com a internet que será usada na apresentação. A sala compartilha vídeo sem áudio e chat livre pelo serviço de salas. Não há fila de atendentes, autenticação profissional, intérprete fornecido pela plataforma ou análise de sinais pela IA nessa chamada. O atendimento ao vivo é separado do piloto por código da unidade.
+
+1. No computador, escolha Hospital e Atendente. Clique em **Criar sala e convite**.
+2. No celular, leia o QR Code ou abra o convite. Confira o papel de visitante e entre. Só compartilhe o convite com o participante combinado.
+3. Em ambos, clique em **Ligar câmera** e permita a câmera. Posicione o aparelho para mostrar mãos, tronco e rosto. Confirme que cada pessoa vê a outra.
+4. O visitante sinaliza uma pergunta fictícia sobre a recepção de consultas. O atendente confirma o assunto em Libras e indica o caminho. Digite uma orientação ou revise uma frase antes de enviá-la. O visitante pode pedir para repetir e confirmar que entendeu.
+5. Encerre e verifique que os vídeos foram desligados. Crie outra sala para Farmácia, Loja, Recepção ou Faculdade. Na farmácia, simule a retirada de um pedido e a localização do balcão. Não use informações reais de pacientes, medicamentos ou documentos.
+
+Se o vídeo não conectar, confirme a permissão nos dois aparelhos e teste o chat. Em redes com NAT ou firewall restritivo, confira o TURN do servidor antes da apresentação. O chat não substitui a conversa em Libras. Ao sair, encerre em ambos os aparelhos e descarte o link. Ele não tem autenticação nem revogação garantida.
 
 ## Conversa por turnos
 
