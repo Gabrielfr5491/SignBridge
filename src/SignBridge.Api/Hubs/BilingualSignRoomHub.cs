@@ -11,6 +11,11 @@ namespace SignBridge.Api.Hubs;
 /// </summary>
 public sealed class BilingualSignRoomHub : Hub
 {
+    // Hubs are transient. Bound the number of gates even when room names are user-supplied.
+    private static readonly SemaphoreSlim[] ParticipantGates = Enumerable.Range(0, 128)
+        .Select(static _ => new SemaphoreSlim(1, 1))
+        .ToArray();
+
     private readonly BilingualRoomCoordinator _coordinator;
 
     public BilingualSignRoomHub(BilingualRoomCoordinator coordinator)
@@ -35,9 +40,7 @@ public sealed class BilingualSignRoomHub : Hub
 
         await Groups.AddToGroupAsync(Context.ConnectionId, safeRoomId, Context.ConnectionAborted).ConfigureAwait(false);
 
-        await Clients.Group(safeRoomId)
-            .SendAsync("RoomParticipantsChanged", joined.Participants, Context.ConnectionAborted)
-            .ConfigureAwait(false);
+        await PublishParticipantsAsync(safeRoomId).ConfigureAwait(false);
 
         return joined;
     }
@@ -46,11 +49,8 @@ public sealed class BilingualSignRoomHub : Hub
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
         string safeRoomId = roomId.Trim();
-        IReadOnlyList<RoomParticipantDto> participants = _coordinator.UpdateLocale(safeRoomId, Context.ConnectionId, locale);
-
-        await Clients.Group(safeRoomId)
-            .SendAsync("RoomParticipantsChanged", participants, Context.ConnectionAborted)
-            .ConfigureAwait(false);
+        _coordinator.UpdateLocale(safeRoomId, Context.ConnectionId, locale);
+        await PublishParticipantsAsync(safeRoomId).ConfigureAwait(false);
     }
 
     public Task SendOffer(string roomId, string? targetConnectionId, string payloadJson)
@@ -184,15 +184,32 @@ public sealed class BilingualSignRoomHub : Hub
             .ConfigureAwait(false);
     }
 
+    private async Task PublishParticipantsAsync(string roomId)
+    {
+        // Membership may have changed while SignalR was adding or removing the caller.
+        // Read only after acquiring the gate so an older snapshot cannot arrive last.
+        int index = (StringComparer.Ordinal.GetHashCode(roomId) & int.MaxValue) % ParticipantGates.Length;
+        SemaphoreSlim gate = ParticipantGates[index];
+        await gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            var current = _coordinator.GetParticipants(roomId);
+            await Clients.Group(roomId).SendAsync("RoomParticipantsChanged", current, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        (string? roomId, IReadOnlyList<RoomParticipantDto> remaining) = _coordinator.RemoveConnection(Context.ConnectionId);
+        var (roomId, _) = _coordinator.RemoveConnection(Context.ConnectionId);
         if (!string.IsNullOrWhiteSpace(roomId))
         {
             await Groups.RemoveFromGroupAsync(Context.ConnectionId, roomId, CancellationToken.None).ConfigureAwait(false);
-            await Clients.Group(roomId)
-                .SendAsync("RoomParticipantsChanged", remaining, CancellationToken.None)
-                .ConfigureAwait(false);
+            await PublishParticipantsAsync(roomId).ConfigureAwait(false);
         }
 
         await base.OnDisconnectedAsync(exception).ConfigureAwait(false);
