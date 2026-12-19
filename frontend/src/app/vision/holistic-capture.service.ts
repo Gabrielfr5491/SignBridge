@@ -1,5 +1,9 @@
 import { inject, Injectable, NgZone, signal } from '@angular/core';
-import { HolisticFramePayload, WorkerOutboundMessage } from '../contracts/holistic.contracts';
+import {
+  HandImageLandmarks,
+  HolisticFramePayload,
+  WorkerOutboundMessage,
+} from '../contracts/holistic.contracts';
 import { computeAverageFps } from '../telemetry/telemetry.utils';
 import { VISION_WORKER_FACTORY, VisionWorkerFactory } from './vision-worker.factory';
 
@@ -10,7 +14,12 @@ export interface HolisticCaptureStartOptions {
   sessionId: string;
   getSourceLanguage: () => string;
   getIsMirrored: () => boolean;
-  onFrame: (payload: HolisticFramePayload, capturedAtMs: number) => void;
+  includeHandImageLandmarks?: () => boolean;
+  onFrame: (
+    payload: HolisticFramePayload,
+    capturedAtMs: number,
+    handImageLandmarks?: HandImageLandmarks,
+  ) => void;
   onStatusChange?: (status: string) => void;
 }
 
@@ -186,7 +195,7 @@ export class HolisticCaptureSession {
           // Immediately free the worker for the next 30 FPS frame without waiting on network RTT.
           this.workerBusy = false;
           this.recordWorkerFps();
-          options.onFrame(msg.payload, this.lastDispatchedAtMs);
+          options.onFrame(msg.payload, this.lastDispatchedAtMs, msg.handImageLandmarks);
         }
       });
     };
@@ -245,6 +254,7 @@ export class HolisticCaptureSession {
         sessionId: options.sessionId,
         sourceLanguage: options.getSourceLanguage(),
         isMirrored: options.getIsMirrored(),
+        includeHandImageLandmarks: options.includeHandImageLandmarks?.() ?? false,
       },
       [bitmap],
     );

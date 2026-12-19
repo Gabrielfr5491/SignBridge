@@ -233,6 +233,14 @@
           [class.sb-video-mirrored]="isMirrored()"
           aria-label="Visualização da câmera"
         ></video>
+        <canvas
+          #handOverlay
+          class="sb-hand-overlay"
+          [class.sb-video-mirrored]="isMirrored()"
+          [hidden]="!isStreaming() || !showHandLines()"
+          data-testid="hand-lines-overlay"
+          aria-hidden="true"
+        ></canvas>
         @if (!isStreaming()) {
           <div class="sb-video-overlay">
             <p class="sb-video-overlay-title">
@@ -248,10 +256,16 @@
       @if (cameraInstruction(); as instruction) {
         <p role="status" class="sb-camera-instruction">{{ instruction }}</p>
       }
-      <label class="sb-checkbox sb-camera-mirror" [hidden]="!isStreaming()">
-        <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
-        Espelhar imagem
-      </label>
+      <div class="sb-camera-options" [hidden]="!isStreaming()">
+        <label class="sb-checkbox">
+          <input type="checkbox" [checked]="showHandLines()" (change)="toggleHandLines()" />
+          Mostrar linhas das mãos
+        </label>
+        <label class="sb-checkbox">
+          <input type="checkbox" [checked]="isMirrored()" (change)="toggleMirror()" />
+          Espelhar imagem
+        </label>
+      </div>
     </section>
 
     <div class="sb-stage-area">

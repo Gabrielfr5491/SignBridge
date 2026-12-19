@@ -279,6 +279,15 @@
   display: block;
 }
 
+.sb-hand-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
 .sb-video-mirrored {
   transform: scaleX(-1);
 }
@@ -379,7 +388,10 @@
   }
 }
 
-.sb-camera-mirror {
+.sb-camera-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sb-space-md);
   margin-block-start: var(--sb-space-sm);
 }
 
@@ -413,10 +425,6 @@
 .sb-main .sb-caption-label {
   color: var(--green);
 }
-.sb-camera-mirror[hidden] {
-  display: none;
-}
-
 .sb-light-disclosure summary {
   cursor: pointer;
   min-height: 48px;

@@ -9,6 +9,12 @@ export interface HolisticFramePayload {
   faceBlendshapes: number[];
 }
 
+/** Image-space points used only to draw the local camera preview. */
+export interface HandImageLandmarks {
+  left: readonly { x: number; y: number }[];
+  right: readonly { x: number; y: number }[];
+}
+
 export interface HolisticEchoDto {
   sessionId: string;
   clientTimestampMs: number;
@@ -50,6 +56,7 @@ export type WorkerOutboundMessage =
       type: 'RESULT';
       payload: HolisticFramePayload;
       detectMs: number;
+      handImageLandmarks?: HandImageLandmarks;
     }
   | {
       type: 'DETECT_ERROR';
@@ -63,6 +70,7 @@ export type WorkerInboundMessage =
   | {
       type: 'FRAME';
       bitmap: ImageBitmap;
+      includeHandImageLandmarks?: boolean;
       timestampMs: number;
       sessionId: string;
       sourceLanguage: string;

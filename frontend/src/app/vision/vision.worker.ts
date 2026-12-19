@@ -144,6 +144,12 @@ self.addEventListener('message', (event: MessageEvent<WorkerInboundMessage>) => 
         type: 'RESULT',
         payload,
         detectMs: Number(detectMs.toFixed(2)),
+        ...(msg.includeHandImageLandmarks && {
+          handImageLandmarks: {
+            left: (result.leftHandLandmarks?.[0] ?? []).map(({ x, y }) => ({ x, y })),
+            right: (result.rightHandLandmarks?.[0] ?? []).map(({ x, y }) => ({ x, y })),
+          },
+        }),
       });
     } catch (err: unknown) {
       postOutbound({
