@@ -19,11 +19,12 @@ import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { isRenderApi, readApiJson } from '../config/api-readiness';
 import { ShellStatusService } from '../config/shell-status.service';
-import { HolisticFramePayload } from '../contracts/holistic.contracts';
+import { HandImageLandmarks, HolisticFramePayload } from '../contracts/holistic.contracts';
 import { computePercentile } from '../telemetry/telemetry.utils';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
+import { clearHandOverlay, drawHandOverlay } from '../vision/hand-preview';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
@@ -111,6 +112,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   private readonly videoRef = viewChild<ElementRef<HTMLVideoElement>>('webcamVideo');
+  private readonly handOverlay = viewChild<ElementRef<HTMLCanvasElement>>('handOverlay');
+  readonly showHandLines = signal(true);
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly captureSession = this.captureService.createSession();
 
@@ -449,6 +452,11 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   toggleMirror(): void {
     this.isMirrored.update((current) => !current);
+  }
+
+  toggleHandLines(): void {
+    this.showHandLines.update((current) => !current);
+    if (!this.showHandLines()) clearHandOverlay(this.handOverlay()?.nativeElement);
   }
 
   onPulseLeftHand(): void {
@@ -846,8 +854,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       sessionId: this.sessionId,
       getSourceLanguage: () => this.via1SourceLocale(),
       getIsMirrored: () => this.isMirrored(),
-      onFrame: (payload, capturedAtMs) => {
-        if (isCurrent()) this.handleCapturedFrame(payload, capturedAtMs);
+      includeHandImageLandmarks: () => this.showHandLines(),
+      onFrame: (payload, capturedAtMs, hands) => {
+        if (isCurrent()) this.handleCapturedFrame(payload, capturedAtMs, hands);
       },
     });
 
@@ -877,6 +886,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.captureSession.stop(true);
+    clearHandOverlay(this.handOverlay()?.nativeElement);
     this.consecutiveNoHandFrames = 0;
     this.localCameraStatus.set(null);
     void this.signHub.disconnect().catch(() => undefined);
@@ -886,7 +896,16 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.avatarFps.set(fps);
   }
 
-  private handleCapturedFrame(payload: HolisticFramePayload, capturedAtMs: number): void {
+  private handleCapturedFrame(
+    payload: HolisticFramePayload,
+    capturedAtMs: number,
+    hands?: HandImageLandmarks,
+  ): void {
+    const canvas = this.handOverlay()?.nativeElement;
+    const video = this.videoRef()?.nativeElement;
+    if (this.showHandLines() && canvas && video && hands) {
+      drawHandOverlay(canvas, video.videoWidth, video.videoHeight, hands);
+    }
     this.totalWorkerResults++;
     const e2eMs = Math.max(0, performance.now() - capturedAtMs);
 
