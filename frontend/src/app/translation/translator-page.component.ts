@@ -193,13 +193,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly isStreaming = this.captureSession.isStreaming;
   readonly isStartingCamera = signal(false);
   readonly cameraNotice = signal<string | null>(null);
+  private readonly singleHandFramingHint = signal(false);
   readonly cameraInstruction = computed(() => {
     switch (this.effectiveCameraStatus()?.state) {
       case 'HANDS_OUT_OF_FRAME':
-        return 'Mãos fora do quadro. Mantenha rosto, tronco e mãos visíveis.';
-      case 'UNRECOGNIZED_SIGN':
-        return 'Não reconhecemos esse sinal. Repita mais devagar.';
+        return 'Mãos fora do quadro. Afaste um pouco o celular e mantenha rosto, tronco e mãos visíveis.';
       default:
+        if (this.isStreaming() && this.singleHandFramingHint()) {
+          return 'Só uma mão está visível. Se o sinal usa as duas, afaste um pouco o celular.';
+        }
         return this.cameraNotice();
     }
   });
@@ -269,6 +271,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly e2eSamples: number[] = [];
   private totalWorkerResults = 0;
   private consecutiveNoHandFrames = 0;
+  private singleHandSinceMs: number | null = null;
+  private sawBothHands = false;
   private readonly sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
 
   constructor() {
@@ -888,6 +892,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.captureSession.stop(true);
     clearHandOverlay(this.handOverlay()?.nativeElement);
     this.consecutiveNoHandFrames = 0;
+    this.singleHandSinceMs = null;
+    this.sawBothHands = false;
+    this.singleHandFramingHint.set(false);
     this.localCameraStatus.set(null);
     void this.signHub.disconnect().catch(() => undefined);
   }
@@ -912,6 +919,16 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     const hasLeft = payload.leftHandWorldLandmarks.length >= 63;
     const hasRight = payload.rightHandWorldLandmarks.length >= 63;
     this.hasLeftHand.set(hasLeft);
+
+    // Do not flag a one-handed signer who has never shown both hands.
+    if (hasLeft && hasRight) this.sawBothHands = true;
+    if (this.sawBothHands && hasLeft !== hasRight) {
+      this.singleHandSinceMs ??= capturedAtMs;
+      this.singleHandFramingHint.set(capturedAtMs - this.singleHandSinceMs >= 450);
+    } else {
+      this.singleHandSinceMs = null;
+      this.singleHandFramingHint.set(false);
+    }
 
     if (!hasLeft && !hasRight) {
       this.consecutiveNoHandFrames++;

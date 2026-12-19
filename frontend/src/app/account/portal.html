@@ -10,6 +10,10 @@
     @if (visitor(); as v) {
       <h2>{{ v.company }} · {{ v.unit }}</h2>
       @if (v.room) {
+        <p>
+          A unidade chamou você. A câmera começa desligada. A chamada ainda não verifica quem está
+          na sala, então use somente dados de teste.
+        </p>
         <a class="primary" [href]="roomLink(v.room, v.topic, false)">Entrar na conversa</a>
       } @else if (receipt()) {
         <p role="status">
@@ -18,7 +22,10 @@
         </p>
         <button [disabled]="busy()" (click)="queue(true)">Sair da fila</button>
       } @else {
-        <p>Peça atendimento em Libras sem cadastro. Não informe dados pessoais ou clínicos.</p>
+        <p>
+          Este QR abre a fila de {{ v.unit }}. Você pode entrar sem conta. Não informe dados
+          pessoais ou clínicos.
+        </p>
         <button class="primary" [disabled]="busy()" (click)="queue()">Entrar na fila</button>
       }
     } @else if (!busy()) {
