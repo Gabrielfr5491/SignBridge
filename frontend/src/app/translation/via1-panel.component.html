@@ -39,6 +39,18 @@
       <p class="sb-result-sentence" data-testid="via1-refined-sentence">{{ refinedSentence() }}</p>
     </div>
 
+    @if (recognitionHelp(); as help) {
+      <div class="sb-recognition-recovery">
+        <p role="status">{{ help }}</p>
+        <div class="sb-draft-actions">
+          <button type="button" class="sb-btn" (click)="retryRecognition()">Tentar de novo</button>
+          <button type="button" class="sb-outline-btn" (click)="focusDraft()">
+            Corrigir texto
+          </button>
+        </div>
+      </div>
+    }
+
     <div class="sb-field">
       <label class="sb-label" for="via1-draft-input">Sua mensagem</label>
       <textarea

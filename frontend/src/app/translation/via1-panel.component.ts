@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
@@ -157,6 +158,14 @@ export class Via1PanelComponent {
     'IDLE' | 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED'
   >('IDLE');
   readonly lowConfidenceWarning = signal(false);
+  readonly retryRequested = signal(false);
+  readonly recognitionHelp = computed(() => {
+    if (!this.isRealCapture()) return '';
+    if (this.retryRequested()) return 'Câmera ativa. Sinalize novamente quando estiver pronto.';
+    return this.recognitionState() === 'UNRECOGNIZED_SIGN'
+      ? 'Não consegui reconhecer. Tente o sinal novamente ou digite a mensagem.'
+      : '';
+  });
   readonly errorMessage = signal<string | null>(null);
   readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
   readonly presets = PRESET_SCENARIOS;
@@ -183,6 +192,32 @@ export class Via1PanelComponent {
 
   focusDraft(): void {
     this.draftField()?.nativeElement.focus();
+  }
+
+  retryRecognition(): void {
+    this.clearCameraSuggestion();
+    this.stageStatus.set('Aguardando sinal');
+    this.recognitionState.set('IDLE');
+    this.retryRequested.set(true);
+  }
+
+  private clearCameraSuggestion(): void {
+    this.previewOrigin.set(null);
+    this.refinedSentence.set('Nenhuma sugestão ainda.');
+    this.provisionalGloss.set('Aguardando sinal');
+    this.directionalVector.set('NONE');
+    this.lowConfidenceWarning.set(false);
+    if (!this.manualDraft && this.origin() === 'câmera') {
+      this.origin.set('manual');
+      this.draftSentence.set('');
+    }
+  }
+
+  private markUnrecognized(): void {
+    this.clearCameraSuggestion();
+    this.retryRequested.set(false);
+    this.stageStatus.set('Aguardando sinal');
+    this.recognitionState.set('UNRECOGNIZED_SIGN');
   }
 
   useQuickMessage(text: string): void {
@@ -250,18 +285,22 @@ export class Via1PanelComponent {
   constructor() {
     effect(() => {
       if (!this.isRealCapture()) return;
-      this.demoRequest++;
-      if (this.origin() === 'simulação' && !this.manualDraft) {
-        this.draftSentence.set('');
-        this.refinedSentence.set('Aguardando reconhecimento');
-        this.previewOrigin.set(null);
-        this.origin.set('manual');
-        this.recognitionState.set('IDLE');
-        this.lowConfidenceWarning.set(false);
-        this.stageStatus.set('Câmera ativa');
-        this.provisionalGloss.set('Aguardando sinal');
-        this.directionalVector.set('NONE');
-      }
+      untracked(() => {
+        this.demoRequest++;
+        this.retryRequested.set(false);
+        if (this.recognitionState() === 'UNRECOGNIZED_SIGN') this.recognitionState.set('IDLE');
+        if (this.origin() === 'simulação' && !this.manualDraft) {
+          this.draftSentence.set('');
+          this.refinedSentence.set('Aguardando reconhecimento');
+          this.previewOrigin.set(null);
+          this.origin.set('manual');
+          this.recognitionState.set('IDLE');
+          this.lowConfidenceWarning.set(false);
+          this.stageStatus.set('Câmera ativa');
+          this.provisionalGloss.set('Aguardando sinal');
+          this.directionalVector.set('NONE');
+        }
+      });
     });
     effect(() => {
       const camStatus = this.cameraStatus();
@@ -269,7 +308,9 @@ export class Via1PanelComponent {
         return;
       }
 
-      if (camStatus.state === 'PARTIAL_RESULT') {
+      if (camStatus.state === 'UNRECOGNIZED_SIGN' && this.isRealCapture()) {
+        untracked(() => this.markUnrecognized());
+      } else if (camStatus.state === 'PARTIAL_RESULT') {
         this.recognitionState.set('PARTIAL_RESULT');
         this.lowConfidenceWarning.set(true);
       } else if (camStatus.state === 'RECOGNIZED') {
@@ -285,6 +326,11 @@ export class Via1PanelComponent {
       }
 
       this.demoRequest++;
+      if (update.isLowConfidence || (update.isFinal && !update.refinedSentence?.trim())) {
+        untracked(() => this.markUnrecognized());
+        return;
+      }
+      this.retryRequested.set(false);
       this.provisionalGloss.set(update.provisionalGloss);
       this.directionalVector.set(update.directionalVector ?? 'NONE');
       this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));

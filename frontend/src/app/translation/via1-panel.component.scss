@@ -1,3 +1,11 @@
+.sb-recognition-recovery {
+  margin-block-end: var(--sb-space-sm);
+
+  p {
+    margin-block: 0 var(--sb-space-sm);
+  }
+}
+
 .sb-via1-panel {
   display: flex;
   flex-direction: column;

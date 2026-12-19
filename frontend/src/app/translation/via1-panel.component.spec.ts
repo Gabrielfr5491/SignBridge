@@ -188,4 +188,50 @@ describe('Via1PanelComponent', () => {
       'Não quero água.',
     );
   });
+  it('withholds uncertain results and lets the user retry or correct without losing manual text', async () => {
+    await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(Via1PanelComponent);
+    fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+    fixture.componentRef.setInput('isRealCapture', true);
+    fixture.detectChanges();
+    const result = {
+      sessionId: 'test-camera',
+      timestampMs: 100,
+      conceptId: 'TEST',
+      provisionalGloss: 'TESTE',
+      refinedSentence: 'Sugestão possível.',
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: null,
+      confidence: 0.95,
+      isFinal: true,
+    };
+    fixture.componentRef.setInput('liveUpdate', result);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.draftSentence()).toBe('Sugestão possível.');
+    fixture.componentRef.setInput('liveUpdate', {
+      ...result,
+      confidence: 0.2,
+      isLowConfidence: true,
+      refinedSentence: 'Palpite incerto.',
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Palpite incerto.');
+    expect(fixture.componentInstance.draftSentence()).toBe('');
+    expect(el.textContent).toContain('Não consegui reconhecer');
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
+    button('Corrigir texto').click();
+    const draft = el.querySelector<HTMLTextAreaElement>('[data-testid="via1-draft-input"]')!;
+    expect(document.activeElement).toBe(draft);
+    draft.value = 'Mensagem escrita.';
+    draft.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button('Tentar de novo').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Câmera ativa. Sinalize novamente');
+    expect(fixture.componentInstance.isRealCapture()).toBe(true);
+    expect(draft.value).toBe('Mensagem escrita.');
+  });
 });

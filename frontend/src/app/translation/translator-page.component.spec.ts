@@ -304,7 +304,7 @@ describe('TranslatorPageComponent', () => {
       await start.mock.results[start.mock.results.length - 1].value;
       fixture.detectChanges();
     };
-    const frame = (hand?: 'left' | 'right') => {
+    const frame = (hand?: 'left' | 'right' | 'both', at = performance.now()) => {
       const points = Array<number>(63).fill(0.1);
       capture.onFrame(
         {
@@ -314,10 +314,10 @@ describe('TranslatorPageComponent', () => {
           isMirrored: false,
           poseWorldLandmarks: [],
           faceBlendshapes: [],
-          leftHandWorldLandmarks: hand === 'left' ? points : [],
-          rightHandWorldLandmarks: hand === 'right' ? points : [],
+          leftHandWorldLandmarks: hand === 'left' || hand === 'both' ? points : [],
+          rightHandWorldLandmarks: hand === 'right' || hand === 'both' ? points : [],
         },
-        performance.now(),
+        at,
       );
       fixture.detectChanges();
     };
@@ -342,9 +342,19 @@ describe('TranslatorPageComponent', () => {
       hubEvent(first, 'HANDS_OUT_OF_FRAME');
       expect(instruction()).toContain('Câmera ativa');
     }
+    const now = performance.now() - 600;
+    frame('right', now);
+    frame('right', now + 500);
+    expect(instruction()).not.toContain('Só uma mão');
+    frame('both', now);
+    frame('left', now);
+    frame('left', now + 500);
+    expect(instruction()).toContain('Só uma mão está visível');
+    frame('both');
+    expect(instruction()).toContain('Câmera ativa');
     hubEvent(first, 'UNRECOGNIZED_SIGN');
     hubEvent(first, 'HANDS_OUT_OF_FRAME');
-    expect(instruction()).toContain('Não reconhecemos esse sinal');
+    expect(el.textContent).toContain('Não consegui reconhecer');
     first.onreconnecting.mock.calls[0][0]();
     first.onreconnected.mock.calls[0][0]();
     fixture.detectChanges();

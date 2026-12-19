@@ -91,6 +91,7 @@ test('equipe entra na conta e atende a fila sem exigir cadastro do visitante', a
 
     const visitor = await guest.newPage();
     await visitor.goto(base + '/fila/' + unit);
+    await expect(visitor.getByText('Você pode entrar sem conta.', { exact: false })).toBeVisible();
     await visitor.getByRole('button', { name: 'Entrar na fila' }).click();
     await expect(visitor.getByText('Você está na fila.', { exact: false })).toBeVisible();
     await expect(visitor).toHaveURL(new RegExp('#' + receipt + '$'));
@@ -113,6 +114,9 @@ test('equipe entra na conta e atende a fila sem exigir cadastro do visitante', a
       '/demonstracao/ao-vivo?cenario=recepcao&papel=equipe' + roomId,
     );
     await visitor.reload();
+    await expect(
+      visitor.getByText('não verifica quem está na sala', { exact: false }),
+    ).toBeVisible();
     await expect(visitor.getByRole('link', { name: 'Entrar na conversa' })).toHaveAttribute(
       'href',
       '/demonstracao/ao-vivo?cenario=recepcao&papel=visitante' + roomId,
