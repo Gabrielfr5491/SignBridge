@@ -168,7 +168,7 @@ test('home responsiva, controles com teclado, contraste e acesso ao piloto', asy
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#como-funciona$/);
   await page.getByRole('link', { name: 'Tenho um convite' }).click();
-  await page.getByText('Tenho um código da unidade').click();
+  await page.getByText('Testar com um código').click();
   await expect(page.locator('input')).toHaveValue('');
 });
 

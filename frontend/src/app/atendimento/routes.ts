@@ -80,13 +80,13 @@ export const pilotRoutes: Routes = [
     loadComponent: () => import('./admin').then((m) => m.AdminComponent),
   },
   ...[
-    { path: 'atendimento/recepcao', staff: false, title: 'Atendimento em Libras | SignBridge' },
+    { path: 'atendimento/recepcao', staff: false, title: 'Recepção | SignBridge' },
     { path: 'atendimento/equipe', staff: true, title: 'Área da equipe | SignBridge' },
   ].flatMap(({ path, staff, title }) =>
     [path, path + '/:id'].map((route) => ({
       path: route,
       resolve: { unit: loadUnit },
-      title,
+      title: route === path ? 'Simulação em texto | SignBridge' : title,
       canActivate: [enabled],
       data: { staff },
       loadComponent: () => import('./desk').then((m) => m.DeskComponent),
