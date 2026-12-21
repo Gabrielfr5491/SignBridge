@@ -278,6 +278,7 @@
           #messagePanel
           [apiBaseUrl]="apiBaseUrl()"
           [isRealCapture]="isStreaming()"
+          [startInConversation]="startInConversation()"
           [liveUpdate]="latestVia1Update()"
           [cameraStatus]="effectiveCameraStatus()"
           (requestCameraFocus)="cameraAction.focus()"
@@ -285,6 +286,7 @@
           (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
           (targetLanguageChanged)="onVia1TargetLanguageChanged($event)"
           (presetTriggered)="onVia1PresetTriggered($event)"
+          (signReplyRequested)="prepareConversationReply($event)"
         />
       </section>
 
@@ -294,51 +296,91 @@
         tabindex="-1"
         (fullscreenchange)="fullScreen.set(documentInFullscreen())"
         aria-label="Palco do avatar de sinais e legenda"
-        [hidden]="translatorMode() !== 'text-to-sign'"
+        [hidden]="translatorMode() !== 'text-to-sign' && conversationReplyText() === null"
       >
-        <div class="sb-stage-header">
-          <div class="sb-stage-title-wrap">
-            <h2 class="sb-section-title">Palco de sinais</h2>
-            @if (isLocalDemoActive() && preferVideoDemo()) {
-              <span class="sb-beta-tag" data-testid="stage-demo-badge">Demonstração em Libras</span>
-            }
-          </div>
-          <div class="view-tools">
-            <button type="button" class="sb-outline-btn edit" (click)="textInput.focus()">
-              Editar frase
-            </button>
-            @if (supportsFullscreen) {
-              <button type="button" class="sb-outline-btn" (click)="toggleFullscreen(stage)">
-                {{ fullScreen() ? 'Sair da tela cheia' : 'Tela cheia' }}
-              </button>
-            }
+        @if (conversationReplyText(); as reply) {
+          <div class="sb-stage-header">
+            <h2 class="sb-section-title">Resposta em Libras (experimental)</h2>
             <button
               type="button"
               class="sb-outline-btn"
-              data-testid="stage-video-mode-toggle"
-              [attr.aria-pressed]="preferVideoDemo()"
-              (click)="toggleVideoDemoMode()"
+              data-testid="conversation-reply-close"
+              (click)="closeConversationReply()"
             >
-              {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Vídeos' }}
+              Voltar à conversa
             </button>
           </div>
-        </div>
-        @if (fullscreenError()) {
-          <p role="status">Não foi possível alternar a tela cheia neste navegador.</p>
+          <p data-testid="conversation-reply-text">{{ reply }}</p>
+          <p role="status" data-testid="conversation-reply-status">
+            {{ conversationReplyNotice() }}
+          </p>
+          @if (isStreaming()) {
+            <p>A câmera permanece ativa. Reconhecimento pausado durante a resposta.</p>
+          }
+          @if (conversationReplyStatus() === 'ready') {
+            <button type="button" class="sb-outline-btn" (click)="prepareConversationReply(reply)">
+              Repetir resposta
+            </button>
+          }
+          @if (conversationReplyStatus() === 'unavailable') {
+            <button type="button" class="sb-outline-btn" (click)="prepareConversationReply(reply)">
+              Tentar novamente
+            </button>
+          }
+        } @else {
+          <div class="sb-stage-header">
+            <div class="sb-stage-title-wrap">
+              <h2 class="sb-section-title">Palco de sinais</h2>
+              @if (isLocalDemoActive() && preferVideoDemo()) {
+                <span class="sb-beta-tag" data-testid="stage-demo-badge"
+                  >Demonstração em Libras</span
+                >
+              }
+            </div>
+            <div class="view-tools">
+              <button type="button" class="sb-outline-btn edit" (click)="textInput.focus()">
+                Editar frase
+              </button>
+              @if (supportsFullscreen) {
+                <button type="button" class="sb-outline-btn" (click)="toggleFullscreen(stage)">
+                  {{ fullScreen() ? 'Sair da tela cheia' : 'Tela cheia' }}
+                </button>
+              }
+              <button
+                type="button"
+                class="sb-outline-btn"
+                data-testid="stage-video-mode-toggle"
+                [attr.aria-pressed]="preferVideoDemo()"
+                (click)="toggleVideoDemoMode()"
+              >
+                {{ preferVideoDemo() ? 'Ver avatar 3D' : 'Vídeos' }}
+              </button>
+            </div>
+          </div>
+          @if (fullscreenError()) {
+            <p role="status">Não foi possível alternar a tela cheia neste navegador.</p>
+          }
         }
         <sb-avatar-viewer
+          [hidden]="conversationReplyText() !== null && conversationReplyStatus() !== 'ready'"
           (stopRequested)="onStopAvatarSequence()"
           [compact]="translatorMode() === 'sign-to-text'"
-          [fallbackVideoUrl]="fallbackVideoUrl()"
-          [fallbackCaptionVttUrl]="fallbackCaptionVttUrl()"
-          [fallbackPosterUrl]="fallbackPosterUrl()"
-          [fallbackCoverageState]="fallbackCoverageState()"
+          [fallbackVideoUrl]="conversationReplyText() !== null ? null : fallbackVideoUrl()"
+          [fallbackCaptionVttUrl]="
+            conversationReplyText() !== null ? null : fallbackCaptionVttUrl()
+          "
+          [fallbackPosterUrl]="conversationReplyText() !== null ? null : fallbackPosterUrl()"
+          [fallbackCoverageState]="
+            conversationReplyText() !== null ? 'idle' : fallbackCoverageState()
+          "
           [fallbackUncoveredKind]="fallbackUncoveredKind()"
-          [fallbackTargetLocale]="via2TargetLocale()"
-          [isLocalDemo]="isLocalDemoActive()"
+          [fallbackTargetLocale]="
+            conversationReplyText() !== null ? 'LIBRAS-BR' : via2TargetLocale()
+          "
+          [isLocalDemo]="conversationReplyText() === null && isLocalDemoActive()"
           [demoPhraseLabel]="activeDemoPhraseLabel()"
-          [availableExamplePhrases]="availableVideoExamples"
-          [preferVideoDemo]="preferVideoDemo()"
+          [availableExamplePhrases]="conversationReplyText() !== null ? [] : availableVideoExamples"
+          [preferVideoDemo]="conversationReplyText() === null && preferVideoDemo()"
           (fpsChanged)="onAvatarFpsChanged($event)"
           (activeClipChanged)="onActiveClipChanged($event)"
           (playedCountChanged)="onPlayedCountChanged($event)"
@@ -348,7 +390,11 @@
           (requestExamplePhrase)="onRequestExamplePhrase($event)"
         />
 
-        <div class="sb-captions" aria-label="Legenda ao vivo">
+        <div
+          class="sb-captions"
+          aria-label="Legenda ao vivo"
+          [hidden]="conversationReplyText() !== null"
+        >
           <span class="sb-caption-label">Legenda</span>
           <p role="status" aria-live="polite" class="sb-caption-text">
             {{ subtitleText() }}

@@ -8,6 +8,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
@@ -137,6 +138,7 @@ export class Via1PanelComponent {
   readonly apiBaseUrl = input.required<string>();
   readonly liveUpdate = input<UnifiedTranslationResult | null>(null);
   readonly isRealCapture = input(false);
+  readonly startInConversation = input(false);
   readonly cameraStatus = input<CameraRecognitionStatusUpdate | null>(null);
 
   readonly requestCameraFocus = output<void>();
@@ -144,6 +146,7 @@ export class Via1PanelComponent {
   readonly sourceLocaleChanged = output<Via1SourceSignLocale>();
   readonly targetLanguageChanged = output<Via1TargetSpokenLanguage>();
   readonly presetTriggered = output<readonly GlossToSentenceToken[]>();
+  readonly signReplyRequested = output<string>();
 
   readonly sourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly targetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
@@ -164,9 +167,216 @@ export class Via1PanelComponent {
   readonly origin = signal<'manual' | 'simulação' | 'câmera'>('manual');
   readonly previewOrigin = signal<'simulação' | 'câmera' | null>(null);
   readonly confirmationStatus = signal('');
-  readonly canConfirm = computed(() => !!this.draftSentence().trim());
+  readonly canConfirm = computed(
+    () => !!this.draftSentence().trim() && this.pendingSegments().length === 0,
+  );
   readonly conversationMode = signal(false);
   readonly conversationTurn = signal<1 | 2>(1);
+  readonly pendingSegments = signal<readonly { key: string; text: string }[]>([]);
+  readonly collectedSegments = signal(0);
+  readonly segmentNotice = signal('');
+  private readonly reviewTokens = signal<readonly (GlossToSentenceToken | null)[]>([]);
+  readonly sentenceSuggestion = signal<string | null>(null);
+  readonly reviewBusy = signal(false);
+  private reviewGeneration = 0;
+  readonly canReviewWhole = computed(
+    () =>
+      this.conversationMode() &&
+      this.origin() === 'câmera' &&
+      this.reviewTokens().length >= 2 &&
+      this.reviewTokens().every((token) => token !== null) &&
+      !this.pendingSegments().length,
+  );
+
+  private invalidateSentenceReview(): void {
+    this.reviewGeneration++;
+    this.sentenceSuggestion.set(null);
+    this.reviewBusy.set(false);
+  }
+
+  async reviewWholeSentence(): Promise<void> {
+    if (!this.canReviewWhole() || this.reviewBusy()) return;
+    const tokens = this.reviewTokens().filter(
+      (token): token is GlossToSentenceToken => token !== null,
+    );
+    const version = ++this.reviewGeneration;
+    this.reviewBusy.set(true);
+    this.sentenceSuggestion.set(null);
+    try {
+      const result = await this.glossToSentence.synthesize(this.apiBaseUrl(), {
+        tokens,
+        sourceSignLocale: this.sourceLocale(),
+        targetLanguage: this.targetLanguage(),
+      });
+      if (version !== this.reviewGeneration) return;
+      if (
+        !result.sentence?.trim() ||
+        result.sentence.trim().length > 1200 ||
+        result.targetLanguage !== this.targetLanguage() ||
+        result.sourceSignLocale !== this.sourceLocale()
+      ) {
+        this.segmentNotice.set('Não foi possível refinar com segurança. Seu rascunho foi mantido.');
+        return;
+      }
+      this.sentenceSuggestion.set(result.sentence.trim());
+      this.segmentNotice.set(
+        'Sugestão de frase inteira disponível. Verifique se preserva o significado.',
+      );
+    } catch {
+      if (version === this.reviewGeneration)
+        this.segmentNotice.set('Não foi possível refinar. Seu rascunho foi mantido.');
+    } finally {
+      if (version === this.reviewGeneration) this.reviewBusy.set(false);
+    }
+  }
+
+  useWholeSentenceSuggestion(): void {
+    const suggestion = this.sentenceSuggestion();
+    if (!suggestion || !this.canReviewWhole()) return;
+    this.useQuickMessage(suggestion);
+    this.segmentNotice.set(
+      'Sugestão aplicada ao rascunho. Confirme somente se o significado estiver correto.',
+    );
+  }
+  private readonly seenFinals = new Set<string>();
+
+  toggleConversation(): void {
+    if (this.pendingSegments().length) {
+      this.segmentNotice.set('Revise ou descarte os trechos pendentes antes de sair deste modo.');
+      return;
+    }
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
+    this.conversationMode.update((current) => !current);
+    if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
+    this.pendingSegments.set([]);
+    this.collectedSegments.set(0);
+    this.segmentNotice.set('');
+  }
+
+  private appendSegment(text: string): boolean {
+    const draft = [this.draftSentence().trim(), text.trim()].filter(Boolean).join(' ');
+    if (draft.length > 1200) {
+      this.segmentNotice.set(
+        'A mensagem ficou longa. Confirme ou corrija antes de adicionar outro trecho.',
+      );
+      return false;
+    }
+    this.invalidateSentenceReview();
+    this.draftSentence.set(draft);
+    this.collectedSegments.update((count) => count + 1);
+    this.confirmationStatus.set('');
+    return true;
+  }
+
+  addPendingSegment(key: string): void {
+    const item = this.pendingSegments().find((entry) => entry.key === key);
+    if (!item || !this.appendSegment(item.text)) return;
+    this.reviewTokens.set([]);
+    this.manualDraft = true;
+    this.origin.set('manual');
+    this.pendingSegments.update((current) => current.filter((entry) => entry.key !== key));
+    this.segmentNotice.set('Trecho adicionado. Revise o texto completo.');
+  }
+
+  discardPendingSegment(key: string): void {
+    this.pendingSegments.update((current) => current.filter((entry) => entry.key !== key));
+  }
+
+  clearConversationDraft(): void {
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
+    this.draftSentence.set('');
+    this.pendingSegments.set([]);
+    this.collectedSegments.set(0);
+    this.manualDraft = false;
+    this.draftReplacementId = null;
+    this.origin.set('manual');
+    this.segmentNotice.set('Rascunho limpo. A câmera não foi desligada.');
+  }
+
+  clearConversation(): void {
+    this.clearConversationDraft();
+    this.confirmedMessages.set([]);
+    this.conversationTurn.set(1);
+    this.confirmationStatus.set('Conversa apagada deste dispositivo.');
+  }
+
+  private handleLiveTranslation(update: UnifiedTranslationResult): void {
+    this.demoRequest++;
+    this.provisionalGloss.set(update.provisionalGloss);
+    this.directionalVector.set(update.directionalVector ?? 'NONE');
+    this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
+    this.previewOrigin.set('câmera');
+    if (!update.isFinal) {
+      this.recognitionState.set('PARTIAL_RESULT');
+      this.stageStatus.set('Resultado parcial');
+      this.refinedSentence.set('Refinando frase...');
+      this.subtitleEmitted.emit(`Via 1 (glosa): ${update.provisionalGloss}`);
+      return;
+    }
+    // The server may send the same final result more than once. A provisional
+    // update is never added to the draft, and repeated real signs can have a new key.
+    const key = `${update.sessionId}:${update.sequenceId ?? `${update.timestampMs}:${update.provisionalGloss}`}`;
+    if (this.seenFinals.has(key)) return;
+    this.seenFinals.add(key);
+    this.invalidateSentenceReview();
+    if (this.seenFinals.size > 256) this.seenFinals.delete(this.seenFinals.values().next().value!);
+    const text = update.refinedSentence?.trim();
+    if (
+      !text ||
+      update.isLowConfidence ||
+      !Number.isFinite(update.confidence) ||
+      update.confidence < 0.65
+    ) {
+      this.recognitionState.set('PARTIAL_RESULT');
+      this.stageStatus.set('Trecho não incluído');
+      this.lowConfidenceWarning.set(true);
+      this.refinedSentence.set('Não foi possível reconhecer com segurança. Repita ou digite.');
+      this.segmentNotice.set('Trecho incerto não adicionado à mensagem.');
+      return;
+    }
+    this.recognitionState.set('RECOGNIZED');
+    this.stageStatus.set('Pronta para revisão');
+    this.engine.set('SIGNALR_PIPELINE');
+    this.refinedSentence.set(text);
+    if (this.conversationMode()) {
+      if (this.manualDraft || this.draftReplacementId !== null || !this.appendSegment(text)) {
+        if (this.pendingSegments().length >= 10) {
+          this.segmentNotice.set(
+            'Fila de revisão cheia. Repita o novo trecho após revisar os anteriores.',
+          );
+          return;
+        }
+        this.pendingSegments.update((current) => [...current, { key, text }]);
+        this.segmentNotice.set('Novo trecho aguardando revisão, sem alterar sua edição.');
+      } else {
+        this.origin.set('câmera');
+        // A final result may already contain several glosas. Never guess missing
+        // concept IDs: only independently identified single tokens can be regrouped.
+        const single =
+          update.tokenCount === 1 ||
+          (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
+        const token =
+          single && /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) && update.provisionalGloss.trim()
+            ? {
+                conceptId: update.conceptId,
+                gloss: update.provisionalGloss,
+                directionalVector: update.directionalVector ?? 'NONE',
+                facialExpressionHint: null,
+              }
+            : null;
+        this.reviewTokens.update((current) => [...current, token]);
+        this.segmentNotice.set('Trecho adicionado ao rascunho. Continue sinalizando.');
+      }
+      // Only confirmed messages are announced as the actual conversational text.
+      return;
+    }
+    this.offerDraft(text, 'câmera');
+    this.subtitleEmitted.emit(
+      `Via 1 (${update.targetLanguage === 'en-US' ? 'en-US' : 'pt-BR'}): ${text}`,
+    );
+  }
   readonly presentation = signal<string | null>(null);
   readonly largerPresentation = signal(false);
   readonly copyingStatus = signal('');
@@ -186,6 +396,8 @@ export class Via1PanelComponent {
   }
 
   useQuickMessage(text: string): void {
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
     this.manualDraft = true;
     this.origin.set('manual');
     this.draftSentence.set(text);
@@ -279,38 +491,18 @@ export class Via1PanelComponent {
     });
 
     effect(() => {
+      if (this.startInConversation()) untracked(() => this.conversationMode.set(true));
+    });
+    effect(() => {
       const update = this.liveUpdate();
-      if (!update) {
-        return;
-      }
-
-      this.demoRequest++;
-      this.provisionalGloss.set(update.provisionalGloss);
-      this.directionalVector.set(update.directionalVector ?? 'NONE');
-      this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
-
-      if (!update.isFinal) {
-        this.previewOrigin.set('câmera');
-        this.recognitionState.set('PARTIAL_RESULT');
-        this.stageStatus.set('Resultado parcial');
-        this.refinedSentence.set('Refinando frase...');
-        this.subtitleEmitted.emit(`Via 1 (glosa): ${update.provisionalGloss}`);
-        return;
-      }
-
-      if (update.refinedSentence) {
-        this.recognitionState.set(update.isLowConfidence ? 'PARTIAL_RESULT' : 'RECOGNIZED');
-        this.stageStatus.set(update.isLowConfidence ? 'Resultado parcial' : 'Pronta para revisão');
-        this.offerDraft(update.refinedSentence, 'câmera');
-        this.engine.set('SIGNALR_PIPELINE');
-        const lang: Via1TargetSpokenLanguage =
-          update.targetLanguage === 'en-US' ? 'en-US' : 'pt-BR';
-        this.subtitleEmitted.emit(`Via 1 (${lang}): ${update.refinedSentence}`);
-      }
+      if (update) untracked(() => this.handleLiveTranslation(update));
     });
   }
 
   onSourceLocaleChange(event: Event): void {
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
+    if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
     const select = event.target as HTMLSelectElement;
     const next: Via1SourceSignLocale = select.value === 'ASL-US' ? 'ASL-US' : 'LIBRAS-BR';
     this.demoRequest++;
@@ -319,6 +511,9 @@ export class Via1PanelComponent {
   }
 
   onTargetLanguageChange(event: Event): void {
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
+    if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
     const select = event.target as HTMLSelectElement;
     const next: Via1TargetSpokenLanguage = select.value === 'en-US' ? 'en-US' : 'pt-BR';
     this.demoRequest++;
@@ -327,6 +522,8 @@ export class Via1PanelComponent {
   }
 
   onDraftInput(event: Event): void {
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
     const input = event.target as HTMLTextAreaElement;
     this.manualDraft = true;
     this.origin.set('manual');
@@ -336,13 +533,18 @@ export class Via1PanelComponent {
 
   confirmDraft(speakAfterConfirm: boolean): void {
     const text = this.draftSentence().trim();
-    if (!text) {
+    if (!text || this.pendingSegments().length) {
       return;
     }
 
     const lang = this.targetLanguage();
+    this.invalidateSentenceReview();
+    this.reviewTokens.set([]);
     this.draftSentence.set('');
     this.manualDraft = false;
+    this.collectedSegments.set(0);
+    this.pendingSegments.set([]);
+    this.segmentNotice.set('');
     this.subtitleEmitted.emit(text);
     const spoken = speakAfterConfirm ? this.speechSynthesis.speakNow(text, lang) : false;
     this.confirmationStatus.set(
@@ -363,10 +565,7 @@ export class Via1PanelComponent {
       }
       const turn = this.conversationMode() ? this.conversationTurn() : undefined;
       if (turn) this.conversationTurn.set(turn === 1 ? 2 : 1);
-      return [
-        { id: ++this.messageSeq, text, language: lang, spoken, turn },
-        ...current.slice(0, 4),
-      ];
+      return [{ id: ++this.messageSeq, text, language: lang, spoken, turn }, ...current];
     });
   }
 

@@ -45,6 +45,7 @@
         id="via1-draft-input"
         #conversationDraft
         rows="2"
+        maxlength="1200"
         class="sb-input sb-message-draft"
         data-testid="via1-draft-input"
         placeholder="Digite ou corrija o texto aqui"
@@ -103,12 +104,68 @@
       type="button"
       class="sb-outline-btn"
       [attr.aria-pressed]="conversationMode()"
-      (click)="conversationMode.set(!conversationMode())"
+      (click)="toggleConversation()"
     >
       Conversar neste dispositivo
     </button>
     @if (conversationMode()) {
       <p role="status">Vez da pessoa {{ conversationTurn() }}. As mensagens ficam nesta sessão.</p>
+      <p>
+        Modo experimental: reúne trechos reconhecidos, não traduz Libras livremente. Revise a
+        mensagem inteira.
+      </p>
+      <p class="sb-action-status" role="status" data-testid="via1-sequence-status">
+        {{ collectedSegments() }} trecho(s) no rascunho. {{ segmentNotice() }}
+      </p>
+      @if (canReviewWhole()) {
+        <button
+          class="sb-outline-btn"
+          type="button"
+          data-testid="via1-review-whole"
+          [disabled]="reviewBusy()"
+          (click)="reviewWholeSentence()"
+        >
+          {{ reviewBusy() ? 'Refinando…' : 'Revisar frase inteira' }}
+        </button>
+      }
+      @if (sentenceSuggestion(); as suggested) {
+        <div class="sb-confirmed-box" aria-label="Sugestão de frase inteira">
+          <span class="sb-label">Sugestão experimental</span>
+          <p data-testid="via1-whole-suggestion">{{ suggested }}</p>
+          <button class="sb-outline-btn" type="button" (click)="useWholeSentenceSuggestion()">
+            Usar sugestão no rascunho
+          </button>
+        </div>
+      }
+      @if (pendingSegments().length) {
+        <ul class="sb-confirmed-list" aria-label="Trechos aguardando revisão">
+          @for (segment of pendingSegments(); track segment.key) {
+            <li class="sb-confirmed-item">
+              <span>{{ segment.text }}</span>
+              <button type="button" class="sb-outline-btn" (click)="addPendingSegment(segment.key)">
+                Adicionar trecho
+              </button>
+              <button
+                type="button"
+                class="sb-outline-btn"
+                (click)="discardPendingSegment(segment.key)"
+              >
+                Descartar trecho
+              </button>
+            </li>
+          }
+        </ul>
+      }
+      <div class="sb-message-actions">
+        <button class="sb-outline-btn" type="button" (click)="clearConversationDraft()">
+          Limpar rascunho
+        </button>
+        @if (confirmedMessages().length > 0) {
+          <button class="sb-outline-btn" type="button" (click)="clearConversation()">
+            Apagar conversa local
+          </button>
+        }
+      </div>
       <a
         class="sb-outline-btn"
         href="#via1-draft-input"
@@ -160,6 +217,18 @@
               >
                 Mostrar em tela cheia
               </button>
+              @if (
+                conversationMode() && msg.language === 'pt-BR' && sourceLocale() === 'LIBRAS-BR'
+              ) {
+                <button
+                  class="sb-outline-btn"
+                  type="button"
+                  data-testid="via1-sign-reply"
+                  (click)="signReplyRequested.emit(msg.text)"
+                >
+                  Sinalizar no avatar
+                </button>
+              }
               <button class="sb-outline-btn" type="button" (click)="copyMessage(msg.text)">
                 Copiar mensagem
               </button>

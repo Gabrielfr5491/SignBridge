@@ -514,3 +514,51 @@ describe('TranslatorPageComponent', () => {
     expect(el.querySelector('.sb-caption-text')?.textContent).not.toContain('Failed to fetch');
   });
 });
+
+describe('conversation avatar reply', () => {
+  beforeEach(() =>
+    jest.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined),
+  );
+  afterEach(() => jest.restoreAllMocks());
+  it('uses the real text-to-sign endpoint, rejects incomplete replies and retains the original text', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        coverageStatus: 'PARTIAL',
+        targetSignLocale: 'LIBRAS-BR',
+        untranslatedSpans: ['onde'],
+        items: [
+          {
+            conceptId: 'NOUN_BATHROOM',
+            gloss: 'BANHEIRO',
+            clipUrl: '/api/clips/concepts/noun_bathroom.glb',
+            letterClipUrls: [],
+            isFingerspelling: false,
+          },
+        ],
+      }),
+    });
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setTranslatorMode('sign-to-text');
+    await page.prepareConversationReply('Onde fica o banheiro?');
+    fixture.detectChanges();
+    expect(page.conversationReplyStatus()).toBe('unavailable');
+    expect(page.conversationReplyText()).toBe('Onde fica o banheiro?');
+    expect(
+      fixture.nativeElement.querySelector('[data-testid="conversation-reply-text"]').textContent,
+    ).toContain('Onde fica o banheiro?');
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/translate/text-to-sign');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).text).toBe('Onde fica o banheiro?');
+    expect(fixture.nativeElement.querySelector('sb-avatar-viewer').hidden).toBe(true);
+    page.closeConversationReply();
+    fixture.detectChanges();
+    expect(page.translatorMode()).toBe('sign-to-text');
+    expect(page.conversationReplyText()).toBeNull();
+  });
+});

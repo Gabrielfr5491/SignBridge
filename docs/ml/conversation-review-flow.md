@@ -1,0 +1,14 @@
+# Fluxo experimental de conversa contínua no Tradutor
+
+Entrada: `/translator?mode=sign-to-text&conversation=1` ou `Conversar neste dispositivo`. Não há novo modelo publicado: a câmera continua usando o reconhecimento existente (sinais/segmentos limitados). Este modo não é tradução livre de Libras natural.
+
+- Estados provisórios não entram no rascunho. Cada resultado final de câmera com confiança suficiente é adicionado ao mesmo rascunho uma vez, usando sessão e identificador de sequência. Repetições genuínas recebidas como novas sequências são preservadas. Resultado incerto é explicitamente recusado, sem apagar os trechos anteriores. A edição manual nunca é sobrescrita; novos trechos ficam aguardando adição ou descarte. Confirmação exige resolver a fila de revisão.
+- Se todos os trechos forem sinais unitários com identidade de conceito fornecida pelo servidor, `Revisar frase inteira` encaminha a sequência de glosas ao endpoint existente `/api/translate/gloss-to-sentence`. A frase sugerida não substitui o rascunho; a pessoa precisa optar por usar e confirmar. Se qualquer segmento já for composto ou o rascunho for editado, o sistema não tenta inferir os IDs ausentes. Respostas atrasadas e mudanças de idioma invalidam a sugestão.
+- O histórico é local à sessão, inclui os dois papéis, permite corrigir, apresentar, copiar ou apagar. Uma resposta em português confirmada pode ser solicitada no avatar sem trocar de aba. A API `/api/translate/text-to-sign` precisa declarar cobertura completa, sem trechos não traduzidos, ambiguidade ou itens ausentes. Caso contrário, o texto é mantido e não se inicia uma sequência parcial. Cobertura técnica não é validação linguística: o avatar permanece explicitamente experimental.
+- Durante a resposta, a câmera e o rastreamento local permanecem ativos, mas o envio de pontos ao reconhecedor e a interpretação de novas sugestões ficam pausados. Ao retornar, uma nova sessão de reconhecimento isola resultados tardios. O usuário pode voltar, repetir ou continuar digitando. Nenhuma resposta é enviada automaticamente.
+
+## Verificação
+
+A API publicada respondeu `Eu quero água.` para `VERB_WANT + NOUN_WATER` com motor `RULE_BASED_FALLBACK` e declarou `COVERED` para `Eu te ajudo.` (clipe `VERB_HELP`, estado `PENDENTE_VALIDACAO`). São verificações de cobertura e síntese, não de entendimento da câmera ou execução linguística do avatar.
+
+Os testes Angular e Playwright exercitam resultados SignalR e frames simulados, rascunhos, confirmação, rejeição de uma resposta parcial, preparação de uma resposta completa e retomada da câmera em sessão isolada. O teste físico com sinalizadores fluentes, reconhecimento natural de frases, avaliação da compreensão e desempenho do avatar físico continuam pendentes. Nenhum dado de treino, checkpoint, credencial ou backend foi alterado.
