@@ -89,3 +89,5 @@ No teste, acertou 15/32 sequências de dois sinais, 6/32 de três e 8/32 de
 quatro. Nas 41 com repetição consecutiva, acertou 14. A diferença entre
 validação e teste indica baixa generalização. A avaliação não mede conversas
 naturais. O aplicativo e os modelos ONNX permanecem inalterados.
+
+O [piloto com revisão de glosas](piloto-revisao.md) compara duas versões em gravações adicionais e inclui um tradutor textual para uso local.

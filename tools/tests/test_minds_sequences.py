@@ -7,7 +7,7 @@ import torch
 
 from extract_phrase_frames import phrase_frame
 from infer_continuous_libras import infer
-from train_minds_sequences import SIGNERS, compose, train_pilot, CLASSES
+from train_minds_sequences import CLASSES, SIGNERS, compose, train_pilot
 
 
 def test_features_match_browser_layout():
@@ -61,3 +61,44 @@ def test_duplicate_recording_rejected(tmp_path):
             np.save(file, np.zeros((10, 186)))
     with pytest.raises(ValueError, match="Duplicate landmark sequence"):
         train_pilot(tmp_path, tmp_path, epochs=1)
+
+
+def test_varied_tempo_keeps_source_unchanged_and_one_visible_hand():
+    x = torch.ones(20, 186)
+    rng = random.Random(73)
+    varied = [compose({1: [x]}, [1], rng, augment=True, varied_tempo=True)
+              for _ in range(30)]
+    assert max(len(frames) for frames, _, _ in varied) > 24
+    assert any((frames[:, [12, 73]] == 0).any() for frames, _, _ in varied)
+    for frames, weak, _ in varied:
+        assert 10 <= len(frames) == len(weak) <= 55
+        assert (frames[:, [12, 73]].sum(1) >= 1).all()
+    assert x.eq(1).all()
+
+
+def test_comparison_needs_both_new_takes(tmp_path):
+    from evaluate_minds_sequences import compare
+
+    for person in SIGNERS["test"]:
+        for label in CLASSES:
+            np.save(tmp_path / f"{label}Sinalizador{person}-4.npy", np.ones((12, 186)))
+    with pytest.raises(ValueError, match="Both recordings"):
+        compare(tmp_path, None, None)
+
+
+def test_only_reviewed_glosses_are_translated():
+    from review_signbridge import review
+
+    inputs = iter(["", "EU TER MEDO [PONTO]"])
+    seen = []
+    output = []
+
+    def translate(text):
+        seen.append(text)
+        return {"direction": "gloss-to-pt", "candidate": "Eu tenho medo."}
+
+    review([{"turn": 1, "glosses": ["NUM_FIVE"]}, {"turn": 2, "glosses": ["NOUN_FEAR"]}],
+           translate, ask=lambda _: next(inputs), show=output.append)
+    assert seen == ["EU TER MEDO [PONTO]"]
+    assert "CINCO" in output[0] and "MEDO" in output[1]
+    assert output[2].endswith("Eu tenho medo.")

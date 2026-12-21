@@ -1,0 +1,78 @@
+{
+  "varied_tempo": true,
+  "production_ready": false,
+  "artificial_sequences": true,
+  "source": "MINDS-Libras, Guimar\u00e3es et al. (2020), doi:10.5281/zenodo.4322984, CC BY 4.0",
+  "epoch": 5,
+  "epochs": 25,
+  "glosses": [
+    "NOUN_BATHROOM",
+    "NUM_FIVE",
+    "NOUN_FEAR",
+    "NOUN_VACCINE"
+  ],
+  "clips": {
+    "train": 60,
+    "validation": 12,
+    "test": 24
+  },
+  "signers": {
+    "train": 5,
+    "validation": 1,
+    "test": 2
+  },
+  "validation": {
+    "sequences": 48,
+    "exact": 40,
+    "glosses": 144,
+    "edits": 8,
+    "exact_sequence_rate": 0.8333333333333334,
+    "gloss_error_rate": 0.05555555555555555,
+    "empty_outputs": 0,
+    "by_length": {
+      "2": {
+        "total": 16,
+        "exact": 14
+      },
+      "3": {
+        "total": 16,
+        "exact": 14
+      },
+      "4": {
+        "total": 16,
+        "exact": 12
+      }
+    },
+    "adjacent_repeats": {
+      "total": 20,
+      "exact": 12
+    }
+  },
+  "test": {
+    "sequences": 96,
+    "exact": 38,
+    "glosses": 288,
+    "edits": 97,
+    "exact_sequence_rate": 0.3958333333333333,
+    "gloss_error_rate": 0.3368055555555556,
+    "empty_outputs": 0,
+    "by_length": {
+      "2": {
+        "total": 32,
+        "exact": 16
+      },
+      "3": {
+        "total": 32,
+        "exact": 11
+      },
+      "4": {
+        "total": 32,
+        "exact": 11
+      }
+    },
+    "adjacent_repeats": {
+      "total": 41,
+      "exact": 19
+    }
+  }
+}

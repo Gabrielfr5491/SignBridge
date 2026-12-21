@@ -5,26 +5,33 @@ annotated Libras utterance. Never mix these rows into a natural test set.
 """
 import argparse
 import hashlib
+import itertools
 import json
-from pathlib import Path
 import random
+from pathlib import Path
 
 import numpy as np
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
-from train_continuous_libras import FEATURES, ContinuousCTC, collate, decode, edit_distance
+from train_continuous_libras import (
+    FEATURES,
+    ContinuousCTC,
+    collate,
+    decode,
+    edit_distance,
+)
 
 CLASSES = ("08Banheiro", "10Cinco", "16Medo", "19Vacina")
 VOCAB = ["<blank>", "NOUN_BATHROOM", "NUM_FIVE", "NOUN_FEAR", "NOUN_VACCINE"]
 SIGNERS = {"train": ("01", "02", "05", "06", "08"), "validation": ("10",), "test": ("11", "12")}
 
 
-def load_clips(directory, signer):
+def load_clips(directory, signer, repetitions=(1, 2, 3)):
     clips = {}
     for idx, label in enumerate(CLASSES, 1):
         rows = []
-        for rep in range(1, 4):
+        for rep in repetitions:
             file = directory / f"{label}Sinalizador{signer}-{rep}.npy"
             if file.exists():
                 x = np.load(file, allow_pickle=False)
@@ -37,13 +44,20 @@ def load_clips(directory, signer):
     return clips
 
 
-def compose(clips, labels, rng, augment=False):
+def compose(clips, labels, rng, augment=False, varied_tempo=False):
     chunks, alignment = [], []
     for idx in labels:
         x = rng.choice(clips[idx])
         if augment:
-            n = rng.randint(10, 24)
+            n = rng.randint(10, 55 if varied_tempo else 24)
             x = x[torch.linspace(0, len(x) - 1, n).round().long()]
+            # Simulate intermittent loss of a hand during training only.
+            if varied_tempo and rng.random() < 0.3:
+                start = rng.randrange(n - 3)
+                hand = rng.choice((12, 73))
+                other = 73 if hand == 12 else 12
+                block = x[start:start + 4]
+                block[block[:, other] == 1, hand:hand + 61] = 0
         # Weak auxiliary labels only. Encourage blank at the ends of each clip.
         margin = max(1, len(x) // 5)
         alignment.extend([0] * margin + [idx] * (len(x) - 2 * margin) + [0] * margin)
@@ -51,12 +65,12 @@ def compose(clips, labels, rng, augment=False):
     return torch.cat(chunks), torch.tensor(alignment), labels
 
 
-def examples(clips, rng, count, augment=False):
+def examples(clips, rng, count, augment=False, varied_tempo=False):
     rows = []
     for person in clips:
         for i in range(count):
             labels = [rng.choice(list(person)) for _ in range(2 + i % 3)]
-            rows.append(compose(person, labels, rng, augment))
+            rows.append(compose(person, labels, rng, augment, varied_tempo))
     return rows
 
 
@@ -79,7 +93,7 @@ def score(model, people, seed):
             empty += not guess
             by_size[len(ids)]["total"] += 1
             by_size[len(ids)]["exact"] += correct
-            if any(i == j for i, j in zip(ids, ids[1:])):
+            if any(i == j for i, j in itertools.pairwise(ids)):
                 repeated += 1
                 repeat_exact += correct
     return {"sequences": len(rows), "exact": exact, "glosses": total, "edits": errors,
@@ -88,7 +102,7 @@ def score(model, people, seed):
             "adjacent_repeats": {"total": repeated, "exact": repeat_exact}}
 
 
-def train_pilot(directory, out, epochs=25):
+def train_pilot(directory, out, epochs=25, varied_tempo=False):
     torch.manual_seed(42)
     torch.set_num_threads(2)
     rng = random.Random(42)
@@ -112,7 +126,7 @@ def train_pilot(directory, out, epochs=25):
         raise ValueError("Positive epoch count required")
     for epoch in range(1, epochs + 1):
         model.train()
-        rows = examples(data["train"], rng, 24, augment=True)
+        rows = examples(data["train"], rng, 24, augment=True, varied_tempo=varied_tempo)
         rng.shuffle(rows)
         for i in range(0, len(rows), 16):
             clips, weak, labels = zip(*rows[i:i + 16])
@@ -139,7 +153,7 @@ def train_pilot(directory, out, epochs=25):
                          "research_only": True, "artificial_sequences": True}
     model.load_state_dict(candidate["state_dict"])
     report = {
-        "production_ready": False, "artificial_sequences": True,
+        "varied_tempo": varied_tempo, "production_ready": False, "artificial_sequences": True,
         "source": "MINDS-Libras, Guimarães et al. (2020), doi:10.5281/zenodo.4322984, CC BY 4.0",
         "epoch": candidate["epoch"], "epochs": epochs, "glosses": VOCAB[1:],
         "clips": {s: sum(len(v) for p in group for v in p.values()) for s, group in data.items()},
@@ -157,5 +171,7 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=25)
+    parser.add_argument("--varied-tempo", action="store_true",
+                        help="Train with 10–55 frames per sign and brief hand tracking gaps")
     args = parser.parse_args()
-    train_pilot(args.directory, args.out, args.epochs)
+    train_pilot(args.directory, args.out, args.epochs, args.varied_tempo)
