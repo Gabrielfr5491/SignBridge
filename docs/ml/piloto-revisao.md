@@ -107,3 +107,5 @@ Não atribua uma diferença em relação a experimentos anteriores apenas ao
 novo corpus, pois a composição do teste e o número de épocas mudaram.
 A sugestão precisa de revisão humana. O teste parte de glosas escritas,
 sem erros do reconhecedor visual. Não há medida de tradução de ponta a ponta.
+
+A [continuação do piloto](continuacao.md) inclui a avaliação de sinais desconhecidos e a nova comparação textual.

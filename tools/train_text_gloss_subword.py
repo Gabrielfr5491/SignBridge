@@ -36,7 +36,12 @@ def main():
     p.add_argument("--csv", type=Path, required=True)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--bilingual", type=Path)
+    p.add_argument(
+        "--warm-start", type=Path, help="Prior model directory from this same split"
+    )
     a = p.parse_args()
+    if a.warm_start and a.warm_start.resolve() == a.out.resolve():
+        p.error("Use a separate output directory for continued training")
     if a.epochs < 1:
         p.error("Positive epoch count required")
     dataset = "10.17632/ryj88ckjww.2" + (
@@ -95,7 +100,27 @@ def main():
     net = SentenceTranslator(len(tok), len(tok))
     # Both sides use the same token units, share their input embedding lookup.
     net.target = net.source
-    optim = torch.optim.AdamW(net.parameters(), lr=0.001)
+    offset = 0
+    prior = None
+    if a.warm_start:
+        prior = torch.load(
+            a.warm_start / "candidate.pt", map_location="cpu", weights_only=True
+        )
+        old = sp.SentencePieceProcessor(
+            model_file=str(a.warm_start / "tokenizer.model")
+        )
+        direction = "gloss-to-pt" if a.reverse else "pt-to-gloss"
+        if prior["dataset"] != dataset or prior["direction"] != direction:
+            raise ValueError("Incompatible checkpoint dataset or direction")
+        if len(old) != len(tok) or any(
+            old.id_to_piece(i) != tok.id_to_piece(i) for i in range(len(tok))
+        ):
+            raise ValueError("Token mappings changed")
+        net.load_state_dict(prior["state_dict"])
+        offset = prior["epoch"]
+        rng.seed(42 + offset)
+        torch.manual_seed(42 + offset)
+    optim = torch.optim.AdamW(net.parameters(), lr=0.0005 if prior else 0.001)
     lossfn = torch.nn.CrossEntropyLoss(ignore_index=PAD)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "tokenizer.model").write_bytes(mp.getvalue())
@@ -172,8 +197,17 @@ def main():
         }
 
     best = 1e9
+    if prior:
+        val = score("validation", 250)
+        best = val["token_error_rate"]
+        torch.save(prior, a.out / "candidate.pt")
+        (a.out / "validation.json").write_text(
+            json.dumps({"audit": audit, "validation": val, "epoch": offset}, indent=2)
+        )
+        print("prior validation", val, flush=True)
     start = time.time()
-    for epoch in range(a.epochs):
+    stale = 0
+    for epoch in range(offset, offset + a.epochs):
         net.train()
         for i, g in enumerate(batches()):
             s, t = to_batch(g)
@@ -200,6 +234,7 @@ def main():
         val = score("validation", 250)
         print("validation", epoch + 1, val, flush=True)
         if val["token_error_rate"] < best:
+            stale = 0
             best = val["token_error_rate"]
             torch.save(
                 {
@@ -218,6 +253,13 @@ def main():
                     {"audit": audit, "validation": val, "epoch": epoch + 1}, indent=2
                 )
             )
+        elif prior:
+            stale += 1
+            if stale >= 2:
+                break
+        if prior:
+            for group in optim.param_groups:
+                group["lr"] *= 0.8
     state = torch.load(a.out / "candidate.pt", weights_only=True)
     net.load_state_dict(state["state_dict"])
     # final held-out test: use a distinct deterministic half from the word baseline.
@@ -226,6 +268,8 @@ def main():
     )[500:]
     test = score("test", 500)
     metrics = {
+        "start_epoch": offset,
+        "last_epoch": epoch + 1,
         "direction": state["direction"],
         "audit": audit,
         "test": test,
@@ -235,6 +279,11 @@ def main():
         "dataset": dataset,
         "source_license": "CC BY-SA 4.0",
     }
+    if prior and len(groups["test"]) >= 1000:
+        groups["test"] = groups["test"][500:]
+        metrics["additional_test"] = score("test", 500)
+        net.load_state_dict(prior["state_dict"])
+        metrics["prior_additional_test"] = score("test", 500)
     (a.out / "metrics.json").write_text(json.dumps(metrics, indent=2))
     print(json.dumps(metrics), flush=True)
 

@@ -15,9 +15,14 @@ def infer(checkpoint, turns):
     vocab = state["glosses"]
     if state["features"] != FEATURES or not vocab or vocab[0] != "<blank>":
         raise ValueError("Incompatible continuous checkpoint")
-    model = ContinuousCTC(len(vocab))
-    model.load_state_dict(state["state_dict"])
-    model.eval()
+    forest = state.get("architecture") == "temporal_forest_v1"
+    if forest:
+        from minds_temporal import Ensemble
+        predict = Ensemble(state)
+    else:
+        model = ContinuousCTC(len(vocab))
+        model.load_state_dict(state["state_dict"])
+        model.eval()
     output = []
     for index, file in enumerate(turns, 1):
         frames = np.load(file, allow_pickle=False)
@@ -26,8 +31,12 @@ def infer(checkpoint, turns):
         x = torch.tensor(frames, dtype=torch.float32)
         if not torch.isfinite(x).all():
             raise ValueError("Non-finite landmarks")
-        logp = model(x.unsqueeze(0), torch.tensor([len(x)]))
-        output.append({"turn": index, "glosses": decode(logp[0].argmax(-1).tolist(), vocab)})
+        if forest:
+            glosses = predict(frames)
+        else:
+            logp = model(x.unsqueeze(0), torch.tensor([len(x)]))
+            glosses = decode(logp[0].argmax(-1).tolist(), vocab)
+        output.append({"turn": index, "glosses": glosses})
     return {"research_only": True, "artificial_sequences": state.get("artificial_sequences", False),
             "turns": output}
 

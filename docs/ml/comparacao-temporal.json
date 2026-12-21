@@ -1,0 +1,94 @@
+{
+  "production_ready": false,
+  "artificial_sequences": true,
+  "original_sequences": {
+    "reference": {
+      "samples": 96,
+      "exact": 29,
+      "empty": 0,
+      "edits": 163,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.5659722222222222
+    },
+    "temporal": {
+      "samples": 96,
+      "exact": 40,
+      "empty": 1,
+      "edits": 88,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3055555555555556
+    }
+  },
+  "extra_sequences": {
+    "reference": {
+      "samples": 96,
+      "exact": 26,
+      "empty": 0,
+      "edits": 109,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3784722222222222
+    },
+    "temporal": {
+      "samples": 96,
+      "exact": 33,
+      "empty": 5,
+      "edits": 87,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3020833333333333
+    }
+  },
+  "extra_singles": {
+    "reference": {
+      "samples": 16,
+      "exact": 11,
+      "empty": 0,
+      "edits": 5,
+      "reference_signs": 16,
+      "gloss_error_rate": 0.3125
+    },
+    "temporal": {
+      "samples": 16,
+      "exact": 12,
+      "empty": 2,
+      "edits": 4,
+      "reference_signs": 16,
+      "gloss_error_rate": 0.25
+    }
+  },
+  "known_controls": {
+    "reference": {
+      "samples": 4,
+      "exact": 0,
+      "empty": 0,
+      "edits": 5,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "temporal": {
+      "samples": 4,
+      "exact": 0,
+      "empty": 0,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    }
+  },
+  "unseen_controls": {
+    "reference": {
+      "samples": 8,
+      "exact": 0,
+      "empty": 0,
+      "edits": 18,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "temporal": {
+      "samples": 8,
+      "exact": 4,
+      "empty": 4,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    }
+  }
+}
