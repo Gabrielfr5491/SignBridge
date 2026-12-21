@@ -8,6 +8,7 @@ import {
 import { TextToSignResponse } from './text-to-sign.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
 import { TranslatorPageComponent } from './translator-page.component';
+import { StudioPersonalModel } from '../training/studio-personal-model';
 
 describe('TranslatorPageComponent', () => {
   beforeEach(() => {
@@ -264,6 +265,100 @@ describe('TranslatorPageComponent', () => {
     expect(signHubMock.sendHolisticFrame).toHaveBeenCalledTimes(1);
     expect(fixture.componentInstance.framesReceivedByAvatar()).toBe(1);
     expect(fixture.componentInstance.hasLeftHand()).toBe(true);
+  });
+
+  it('uses the validated studio model locally for two turns without sending any camera points', async () => {
+    const hub = {
+      connectionStatus: jest.fn(() => 'disconnected'),
+      latestTranslation: jest.fn(() => null),
+      latestCameraStatus: jest.fn(() => null),
+      clearRecognitionStatus: jest.fn(),
+      connect: jest.fn(async () => undefined),
+      disconnect: jest.fn(async () => undefined),
+      sendHolisticFrame: jest.fn(),
+      ping: jest.fn(async () => 12),
+    };
+    const personal = {
+      ready: () => true,
+      recognize: jest.fn().mockReturnValueOnce('Olá.').mockReturnValueOnce('Quero água.'),
+    };
+    let capture!: HolisticCaptureStartOptions;
+    jest.spyOn(HolisticCaptureSession.prototype, 'start').mockImplementation(async function (
+      this: HolisticCaptureSession,
+      options,
+    ) {
+      capture = options;
+      this.isStreaming.set(true);
+      return true;
+    });
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [
+        { provide: SignHubService, useValue: hub },
+        { provide: StudioPersonalModel, useValue: personal },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setTranslatorMode('sign-to-text');
+    page.selectPersonalMode(true);
+    fixture.detectChanges();
+    await page.startPipeline();
+    fixture.detectChanges();
+    expect(hub.connect).not.toHaveBeenCalled();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="translator-personal-active"]')?.textContent).toContain(
+      'Treino pessoal ativo',
+    );
+    let time = 0;
+    const feed = (rest: boolean, i = 0) => {
+      time += 100;
+      const pose = Array<number>(99).fill(0);
+      pose[33] = -0.2;
+      pose[36] = 0.2;
+      pose[70] = 0.6;
+      pose[73] = 0.6;
+      pose[46] = rest ? 0.7 : 0.1;
+      pose[49] = rest ? 0.7 : 0.1;
+      pose[48] = 0.2 + i * 0.02;
+      const hand = Array<number>(63).fill(0);
+      for (let j = 0; j < 21; j++) hand[j * 3 + 1] = j * 0.005;
+      capture.onFrame(
+        {
+          sessionId: capture.sessionId,
+          timestampMs: time,
+          sourceLanguage: 'LIBRAS-BR',
+          isMirrored: true,
+          poseWorldLandmarks: pose,
+          leftHandWorldLandmarks: [],
+          rightHandWorldLandmarks: hand,
+          faceBlendshapes: Array<number>(52).fill(0),
+        },
+        time,
+      );
+      fixture.detectChanges();
+    };
+    const turn = () => {
+      for (let i = 0; i < 7; i++) feed(true);
+      for (let i = 0; i < 10; i++) feed(false, i);
+      for (let i = 0; i < 11; i++) feed(true);
+    };
+    turn();
+    expect(el.querySelector<HTMLTextAreaElement>('[data-testid="via1-draft-input"]')?.value).toBe(
+      'Olá.',
+    );
+    expect(el.textContent).toContain('Sugestão do treino pessoal');
+    turn();
+    expect(el.querySelector<HTMLTextAreaElement>('[data-testid="via1-draft-input"]')?.value).toBe(
+      'Olá. Quero água.',
+    );
+    expect(personal.recognize).toHaveBeenCalledTimes(2);
+    expect(hub.sendHolisticFrame).not.toHaveBeenCalled();
+    expect(el.querySelector('[data-testid="via1-confirmed-list"]')?.textContent).toContain(
+      'Nenhuma mensagem confirmada',
+    );
+    page.stopPipeline();
   });
 
   it('clears framing feedback on either hand, including late hub events and a camera restart', async () => {

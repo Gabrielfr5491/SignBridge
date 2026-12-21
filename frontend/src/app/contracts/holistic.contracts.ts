@@ -39,6 +39,7 @@ export interface UnifiedTranslationResult {
   sequenceId?: number;
   tokenCount?: number;
   isLowConfidence?: boolean;
+  recognitionSource?: 'personal-local';
 }
 
 export type WorkerOutboundMessage =

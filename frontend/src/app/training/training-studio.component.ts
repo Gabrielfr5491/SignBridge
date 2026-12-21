@@ -32,6 +32,7 @@ import {
   TutorEvaluateResponse,
 } from './training.contracts';
 import { TrainingStudioService } from './training-studio.service';
+import { StudioPersonalModel } from './studio-personal-model';
 import { TutorHandOverlayComponent } from './tutor-hand-overlay.component';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from './tutor-lessons.catalog';
 import { evaluateTutorPoseLocally, getLocalReferenceHandMediaPipe } from './tutor-local-evaluator';
@@ -87,6 +88,96 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly activeTab = signal<'record' | 'tutor'>('tutor');
+  readonly personalModel = inject(StudioPersonalModel);
+  readonly personalPhraseMode = signal(false);
+  readonly personalPhrase = signal('');
+  readonly personalMessage = signal('');
+  readonly pendingPersonalLabel = signal('');
+  readonly pendingUsedLocally = signal(false);
+  readonly savePersonalConsent = signal(false);
+
+  openPersonalTranslator(event: Event): void {
+    if (!this.personalModel.ready() || !this.router) return;
+    event.preventDefault();
+    void this.router.navigate(['/translator'], {
+      queryParams: { mode: 'sign-to-text', personal: '1' },
+    });
+  }
+
+  setPersonalPhraseMode(value: boolean): void {
+    if (this.isRecording() || this.pendingSample() || this.isUploading()) return;
+    this.personalPhraseMode.set(value);
+    if (value) this.selectedLocale.set('LIBRAS-BR');
+  }
+
+  trainWithCapture(): void {
+    const sample = this.pendingSample();
+    if (!sample || this.pendingUsedLocally() || sample.locale !== 'LIBRAS-BR') return;
+    const result = this.personalModel.capture(this.pendingPersonalLabel(), sample.frames);
+    this.personalMessage.set(result.message);
+    // A held-out test must be a newly recorded capture, even after failure.
+    this.pendingUsedLocally.set(true);
+  }
+
+  exportLocalTrainingSample(): void {
+    const sample = this.pendingSample();
+    if (
+      !sample ||
+      this.personalPhraseMode() ||
+      !this.consentAccepted() ||
+      sample.frames.some((frame) => frame.poseWorldLandmarks.length !== 99)
+    ) {
+      this.personalMessage.set(
+        'Amostra incompleta. Grave com o tronco e as mãos no quadro para exportar.',
+      );
+      return;
+    }
+    // Dataset miner accepts this existing consented landmarks-only schema.
+    // The export stays with the participant and is never sent by this action.
+    const payload = { ...sample, signerId: sample.participantId, landmarksOnly: true };
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(payload)], { type: 'application/json' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'signbridge-amostra-' + crypto.randomUUID() + '.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    this.personalMessage.set(
+      'Amostra exportada. Guarde o arquivo em local privado para o treinamento geral.',
+    );
+  }
+
+  beginPersonalValidation(): void {
+    if (this.personalModel.beginValidation())
+      this.personalMessage.set(
+        'Grave uma nova captura de cada item. Estes testes não entram no treino.',
+      );
+  }
+
+  savePersonalTraining(): void {
+    if (!this.savePersonalConsent()) return;
+    this.personalMessage.set(
+      this.personalModel.saveLocally()
+        ? 'Treino salvo neste navegador. Você pode apagá-lo aqui.'
+        : 'Não foi possível salvar; o treino continua apenas nesta sessão.',
+    );
+    this.savePersonalConsent.set(false);
+  }
+
+  clearPersonalTraining(): void {
+    this.personalModel.clear();
+    this.savePersonalConsent.set(false);
+    this.personalMessage.set('Treino pessoal apagado deste dispositivo.');
+  }
+
+  reopenPersonalTraining(): void {
+    this.personalModel.reopen();
+    this.personalMessage.set(
+      'Conferência reiniciada. Grave novamente os testes após ajustar o treino.',
+    );
+  }
+
   readonly fromPhrase = signal<string | null>(null);
   readonly participantId = signal('');
   readonly consentChecked = signal(false);
@@ -708,6 +799,16 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       this.pendingSample()
     )
       return;
+    const phraseMode = this.personalPhraseMode();
+    const phrase = this.personalPhrase().trim();
+    if (phraseMode && (!phrase || phrase.length > 80)) {
+      this.studioError.set('Informe a frase em português antes de capturar.');
+      return;
+    }
+    const conceptLabel = this.concepts().find(
+      (item) => item.conceptId === this.selectedConceptId(),
+    )?.librasGloss;
+    const personalLabel = phraseMode ? phrase : (conceptLabel ?? '');
     const generation = ++this.recordingGeneration;
     const metadata = {
       participantId: this.participantId().trim(),
@@ -734,7 +835,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       }
       this.isCapturingRecordingFrames = true;
       this.countdownLabel.set('Capturando pontos da câmera neste navegador…');
-      await this.sleep(this.timingOptions.recordingDurationMs);
+      await this.sleep(this.timingOptions.recordingDurationMs * (phraseMode ? 2 : 1));
       if (!valid()) return;
       const frames = this.capturedStudioFrames.splice(0);
       if (frames.length < 2) {
@@ -744,6 +845,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         return;
       }
       this.pendingSample.set({ ...metadata, frames });
+      this.pendingPersonalLabel.set(personalLabel);
+      this.pendingUsedLocally.set(false);
       this.countdownLabel.set('Captura pronta para revisão. Nada foi enviado.');
     } finally {
       if (generation === this.recordingGeneration) {
@@ -757,6 +860,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   discardSample(): void {
     if (this.pendingSample()) {
       this.pendingSample.set(null);
+      this.pendingPersonalLabel.set('');
+      this.pendingUsedLocally.set(false);
       this.countdownLabel.set('Captura descartada. Nada foi enviado.');
     }
   }
@@ -765,6 +870,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     const sample = this.pendingSample();
     if (
       !sample ||
+      this.personalPhraseMode() ||
       !this.consentAccepted() ||
       this.activeTab() !== 'record' ||
       sample.participantId !== this.participantId().trim() ||
