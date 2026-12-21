@@ -15,8 +15,11 @@ def infer(checkpoint, turns):
     vocab = state["glosses"]
     if state["features"] != FEATURES or not vocab or vocab[0] != "<blank>":
         raise ValueError("Incompatible continuous checkpoint")
-    forest = state.get("architecture") == "temporal_forest_v1"
-    if forest:
+    predict = None
+    if state.get("architecture") == "minds_conv_v1":
+        from minds_conv import Decoder
+        predict = Decoder(state)
+    elif state.get("architecture") == "temporal_forest_v1":
         from minds_temporal import Ensemble
         predict = Ensemble(state)
     else:
@@ -31,7 +34,7 @@ def infer(checkpoint, turns):
         x = torch.tensor(frames, dtype=torch.float32)
         if not torch.isfinite(x).all():
             raise ValueError("Non-finite landmarks")
-        if forest:
+        if predict is not None:
             glosses = predict(frames)
         else:
             logp = model(x.unsqueeze(0), torch.tensor([len(x)]))

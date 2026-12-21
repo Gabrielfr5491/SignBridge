@@ -1,0 +1,38 @@
+{
+  "thresholds": {
+    "radius": 0.65,
+    "ratio": 0.85
+  },
+  "production_ready": false,
+  "isolated_signs_only": true,
+  "examples_per_class": 1,
+  "personalized_signers": 2,
+  "general": {
+    "correct": 24,
+    "abstentions": 3,
+    "total": 32,
+    "control_total": 20,
+    "control_abstentions": 10,
+    "correct_by_sign": {
+      "BANHEIRO": 8,
+      "CINCO": 8,
+      "MEDO": 0,
+      "VACINA": 8
+    },
+    "fear_as_vaccine": 5
+  },
+  "personal": {
+    "correct": 25,
+    "abstentions": 7,
+    "total": 32,
+    "control_total": 20,
+    "control_abstentions": 20,
+    "correct_by_sign": {
+      "BANHEIRO": 7,
+      "CINCO": 8,
+      "MEDO": 6,
+      "VACINA": 4
+    },
+    "fear_as_vaccine": 0
+  }
+}

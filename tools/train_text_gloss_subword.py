@@ -39,7 +39,14 @@ def main():
     p.add_argument(
         "--warm-start", type=Path, help="Prior model directory from this same split"
     )
+    p.add_argument(
+        "--refine",
+        action="store_true",
+        help="Use lower LR, higher dropout and a new 500-sentence test block",
+    )
     a = p.parse_args()
+    if a.refine and not a.warm_start:
+        p.error("Refinement requires a prior checkpoint")
     if a.warm_start and a.warm_start.resolve() == a.out.resolve():
         p.error("Use a separate output directory for continued training")
     if a.epochs < 1:
@@ -120,7 +127,14 @@ def main():
         offset = prior["epoch"]
         rng.seed(42 + offset)
         torch.manual_seed(42 + offset)
-    optim = torch.optim.AdamW(net.parameters(), lr=0.0005 if prior else 0.001)
+    if a.refine:
+        if len(groups["test"]) < 2000:
+            raise ValueError("Refinement needs a full additional test block")
+        for layer in net.modules():
+            if isinstance(layer, torch.nn.Dropout):
+                layer.p = 0.18
+    learning_rate = 0.00025 if a.refine else (0.0005 if prior else 0.001)
+    optim = torch.optim.AdamW(net.parameters(), lr=learning_rate)
     lossfn = torch.nn.CrossEntropyLoss(ignore_index=PAD)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "tokenizer.model").write_bytes(mp.getvalue())
@@ -269,6 +283,8 @@ def main():
     test = score("test", 500)
     metrics = {
         "start_epoch": offset,
+        "initial_lr": learning_rate,
+        "refine": a.refine,
         "last_epoch": epoch + 1,
         "direction": state["direction"],
         "audit": audit,
@@ -280,7 +296,9 @@ def main():
         "source_license": "CC BY-SA 4.0",
     }
     if prior and len(groups["test"]) >= 1000:
-        groups["test"] = groups["test"][500:]
+        extra_offset = 1000 if a.refine else 500
+        metrics["additional_test_start"] = 500 + extra_offset
+        groups["test"] = groups["test"][extra_offset:]
         metrics["additional_test"] = score("test", 500)
         net.load_state_dict(prior["state_dict"])
         metrics["prior_additional_test"] = score("test", 500)

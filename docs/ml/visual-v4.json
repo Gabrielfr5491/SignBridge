@@ -1,0 +1,243 @@
+{
+  "production_ready": false,
+  "artificial_sequences": true,
+  "original_sequences": {
+    "v3": {
+      "samples": 96,
+      "exact": 40,
+      "empty": 1,
+      "edits": 88,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3055555555555556
+    },
+    "conv": {
+      "samples": 96,
+      "exact": 46,
+      "empty": 0,
+      "edits": 64,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.2222222222222222
+    },
+    "refit": {
+      "samples": 96,
+      "exact": 40,
+      "empty": 1,
+      "edits": 88,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3055555555555556
+    }
+  },
+  "extra_sequences": {
+    "v3": {
+      "samples": 96,
+      "exact": 33,
+      "empty": 5,
+      "edits": 87,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3020833333333333
+    },
+    "conv": {
+      "samples": 96,
+      "exact": 33,
+      "empty": 0,
+      "edits": 87,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3020833333333333
+    },
+    "refit": {
+      "samples": 96,
+      "exact": 33,
+      "empty": 5,
+      "edits": 87,
+      "reference_signs": 288,
+      "gloss_error_rate": 0.3020833333333333
+    }
+  },
+  "extra_singles": {
+    "v3": {
+      "samples": 16,
+      "exact": 12,
+      "empty": 2,
+      "edits": 4,
+      "reference_signs": 16,
+      "gloss_error_rate": 0.25
+    },
+    "conv": {
+      "samples": 16,
+      "exact": 12,
+      "empty": 0,
+      "edits": 4,
+      "reference_signs": 16,
+      "gloss_error_rate": 0.25
+    },
+    "refit": {
+      "samples": 16,
+      "exact": 12,
+      "empty": 2,
+      "edits": 4,
+      "reference_signs": 16,
+      "gloss_error_rate": 0.25
+    }
+  },
+  "known_controls": {
+    "v3": {
+      "samples": 4,
+      "exact": 0,
+      "empty": 0,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "conv": {
+      "samples": 4,
+      "exact": 0,
+      "empty": 0,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "refit": {
+      "samples": 4,
+      "exact": 0,
+      "empty": 0,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    }
+  },
+  "unseen_controls": {
+    "v3": {
+      "samples": 8,
+      "exact": 4,
+      "empty": 4,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "conv": {
+      "samples": 8,
+      "exact": 0,
+      "empty": 0,
+      "edits": 8,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "refit": {
+      "samples": 8,
+      "exact": 6,
+      "empty": 6,
+      "edits": 2,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    }
+  },
+  "fresh_controls": {
+    "v3": {
+      "samples": 8,
+      "exact": 4,
+      "empty": 4,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "conv": {
+      "samples": 8,
+      "exact": 0,
+      "empty": 0,
+      "edits": 9,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    },
+    "refit": {
+      "samples": 8,
+      "exact": 4,
+      "empty": 4,
+      "edits": 4,
+      "reference_signs": 0,
+      "gloss_error_rate": null
+    }
+  },
+  "all_isolated_by_class": {
+    "v3": {
+      "NOUN_BATHROOM": {
+        "correct": 9,
+        "empty": 0,
+        "other": 1,
+        "errors": {
+          "NOUN_BATHROOM+NOUN_BATHROOM+NOUN_BATHROOM": 1
+        }
+      },
+      "NUM_FIVE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      },
+      "NOUN_FEAR": {
+        "correct": 0,
+        "empty": 5,
+        "other": 5,
+        "errors": {
+          "NOUN_VACCINE": 5
+        }
+      },
+      "NOUN_VACCINE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      }
+    },
+    "conv": {
+      "NOUN_BATHROOM": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      },
+      "NUM_FIVE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      },
+      "NOUN_FEAR": {
+        "correct": 0,
+        "empty": 0,
+        "other": 10,
+        "errors": {
+          "NOUN_VACCINE": 10
+        }
+      },
+      "NOUN_VACCINE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      }
+    },
+    "refit": {
+      "NOUN_BATHROOM": {
+        "correct": 9,
+        "empty": 0,
+        "other": 1,
+        "errors": {
+          "NOUN_BATHROOM+NOUN_BATHROOM+NOUN_BATHROOM": 1
+        }
+      },
+      "NUM_FIVE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      },
+      "NOUN_FEAR": {
+        "correct": 0,
+        "empty": 5,
+        "other": 5,
+        "errors": {
+          "NOUN_VACCINE": 5
+        }
+      },
+      "NOUN_VACCINE": {
+        "correct": 10,
+        "empty": 0,
+        "other": 0
+      }
+    }
+  }
+}

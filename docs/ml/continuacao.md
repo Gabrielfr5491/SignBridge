@@ -94,3 +94,5 @@ extraído, siga o [guia do piloto](piloto-revisao.md) com o arquivo visual
 ```sh
 python tools/review_signbridge.py --visual visual/ensemble.pt --texto texto turno1.npy turno2.npy
 ```
+
+A [quarta rodada](treino-v4.md) compara treinos com 70 e 120 clipes e inclui calibração pessoal para sinais isolados.

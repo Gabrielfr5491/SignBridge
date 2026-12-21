@@ -1,0 +1,48 @@
+{
+  "start_epoch": 8,
+  "initial_lr": 0.00025,
+  "refine": true,
+  "last_epoch": 14,
+  "direction": "gloss-to-pt",
+  "audit": {
+    "additional_unique_pairs": 2787,
+    "empty_or_long_rows": 2147,
+    "ambiguous_source_groups": 7141,
+    "split_sizes": {
+      "train": 87795,
+      "validation": 11191,
+      "test": 11089
+    },
+    "short_sentence_split_sizes": {
+      "train": 56346,
+      "validation": 7193,
+      "test": 7150
+    },
+    "train_after_piece_limit": 56346
+  },
+  "test": {
+    "sentence_count": 500,
+    "token_error_rate": 0.5956224350205198,
+    "exact_sentence_rate": 0.058
+  },
+  "validation": {
+    "sentence_count": 250,
+    "token_error_rate": 0.6081229418221734,
+    "exact_sentence_rate": 0.06
+  },
+  "epoch": 13,
+  "production_ready": false,
+  "dataset": "10.17632/ryj88ckjww.2 + 10.17632/v7gyc4fvrc.1",
+  "source_license": "CC BY-SA 4.0",
+  "additional_test_start": 1500,
+  "additional_test": {
+    "sentence_count": 500,
+    "token_error_rate": 0.6167971914663786,
+    "exact_sentence_rate": 0.04
+  },
+  "prior_additional_test": {
+    "sentence_count": 500,
+    "token_error_rate": 0.6146367809883878,
+    "exact_sentence_rate": 0.046
+  }
+}
