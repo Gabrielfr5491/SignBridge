@@ -9,6 +9,34 @@ namespace SignBridge.Tests.Nlp;
 
 public sealed class TextToGlossServiceTests
 {
+    [Theory]
+    [InlineData("Olá, onde fica o banheiro?", "onde", "pt-BR", SignLocale.LibrasBr)]
+    [InlineData("Quando você trabalha?", "Quando", "pt-BR", SignLocale.LibrasBr)]
+    [InlineData("Where is my home?", "Where", "en-US", SignLocale.AslUs)]
+    public async Task SynthesizeAsync_UnsupportedQuestionWord_ShouldNotReportCompleteCoverage(
+        string text, string missing, string source, string locale)
+    {
+        var service = new DeterministicTextToGlossService(chatClient: null);
+        TextToGlossResult result = await service.SynthesizeAsync(new TextToGlossRequest(text, source, locale));
+
+        result.CoverageStatus.Should().Be(PhraseCoverageStatuses.Partial);
+        result.UntranslatedSpans.Should().Contain(missing);
+        result.Items.Should().Contain(item => item.TokenKind == TokenCoverageKinds.UncoveredText
+            && item.PreservedSurfaceText == missing);
+    }
+
+    [Fact]
+    public async Task SynthesizeAsync_UnsupportedQuestionWord_ShouldNotBeErasedByLlm()
+    {
+        using var stub = new RecordingStubChatClient(_ => Task.FromResult(
+            new ChatResponse(new ChatMessage(ChatRole.Assistant, "{}"))));
+        var service = new DeterministicTextToGlossService(stub);
+        TextToGlossResult result = await service.SynthesizeAsync(
+            new TextToGlossRequest("Olá, onde fica o banheiro?", "pt-BR", SignLocale.LibrasBr));
+        result.CoverageStatus.Should().Be(PhraseCoverageStatuses.Partial);
+        stub.CallCount.Should().Be(0);
+    }
+
     [Fact]
     public async Task SynthesizeAsync_PortugueseQueroAgua_ShouldProduceWantAndWaterConcepts()
     {
@@ -272,3 +300,4 @@ public sealed class TextToGlossServiceTests
         }
     }
 }
+

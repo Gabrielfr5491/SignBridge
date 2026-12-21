@@ -38,3 +38,22 @@ it('restaura as trajetórias sem vídeos e rejeita uma cópia incompleta', () =>
   copy.clips[0].pop();
   expect(() => PersonalModel.restore(copy)).toThrow();
 });
+
+it('accepts finger movement with stationary wrists but not hand detector dropouts', () => {
+  const model = new PersonalModel(['A', 'B']);
+  const sample = (moving: boolean) =>
+    Array.from({ length: 16 }, (_, i) => {
+      const row = Array(186).fill(0);
+      row[12] = 1;
+      if (moving) row[20] = (0.2 * i) / 15;
+      return row;
+    });
+  const lost = sample(false).map((row, i) => {
+    if (i > 7) row[12] = 0;
+    return row;
+  });
+  expect(model.read(lost).error).toBeTruthy();
+  expect(model.step).toBe(0);
+  expect(model.read(sample(true)).error).toBeUndefined();
+  expect(model.step).toBe(1);
+});

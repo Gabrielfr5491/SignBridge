@@ -81,7 +81,9 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             request,
             fallbackReason: "Ollama chat client not configured.");
 
-        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal))
+        // The LLM schema covers catalog concepts only. It cannot repair an
+        // explicitly uncovered span, and must not erase that coverage warning.
+        if (!string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Covered, StringComparison.Ordinal))
         {
             _phraseCache.Set(cacheKey, ruleBaseline);
             return ruleBaseline;
@@ -308,3 +310,4 @@ public static class OllamaChatClientFactory
         return string.IsNullOrWhiteSpace(configured) ? DefaultModelId : configured;
     }
 }
+
