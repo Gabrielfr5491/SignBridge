@@ -53,8 +53,11 @@ test('menu compacto e etapas do Tutor levam ao conteúdo escolhido no celular', 
   await page.getByTestId('nav-training-link').click();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   await page.getByTestId('tutor-lesson-GREETING_HELLO').click();
-  await expect(page.locator('.sb-lesson-video')).toBeInViewport({ ratio: 0.95 });
-  await expect(page.locator('.sb-lesson-video')).toHaveAttribute('poster', /sinal-ola\.jpg/);
+  await expect(page.getByTestId('tutor-reference-diagram')).toBeInViewport({ ratio: 0.95 });
+  await expect(page.getByTestId('tutor-reference-diagram').locator('svg')).toHaveAttribute(
+    'aria-label',
+    'Postura estática de referência para OLÁ',
+  );
   await expect(page.getByRole('button', { name: /Observar/ })).toHaveAttribute(
     'aria-current',
     'step',

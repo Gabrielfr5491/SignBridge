@@ -7,8 +7,7 @@
   .sb-sample-item,
   .sb-tutor-header,
   .sb-tutor-showcase-bar,
-  .sb-tutor-showcase-actions,
-  .sb-tutor-video-controls
+  .sb-tutor-showcase-actions
 ) {
   display: flex;
   flex-wrap: wrap;
@@ -203,14 +202,28 @@
   align-items: start;
 }
 
-.sb-lesson-video {
-  display: block;
-  width: 100%;
-  max-height: min(60vh, 26rem);
-  aspect-ratio: 8 / 5;
-  object-fit: contain;
+.sb-reference-figure {
+  margin: 0;
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--sb-border-subtle);
   border-radius: var(--sb-radius-sm);
-  background-color: var(--sb-bg-stage);
+  background: var(--sb-bg-elevated);
+  figcaption {
+    font-weight: 750;
+    margin-bottom: 0.25rem;
+  }
+  sb-tutor-reference-diagram {
+    max-width: 15rem;
+    margin-inline: auto;
+  }
+  p {
+    line-height: 1.55;
+    margin-bottom: 0;
+  }
+}
+.sb-reference-thumbnail {
+  width: 80px;
+  margin-inline: auto;
 }
 
 .sb-tutor-showcase-bar {
@@ -249,11 +262,6 @@
   button {
     margin: 4px 8px 4px 0;
   }
-}
-
-.sb-tutor-video-controls {
-  gap: 0.375rem;
-  margin-block-start: 0.5rem;
 }
 
 .sb-study-paths,
@@ -329,15 +337,11 @@
   }
 }
 
-.sb-study-phrase video {
-  display: block;
-  width: 100%;
-  max-height: 240px;
-  margin-bottom: 8px;
+.sb-study-phrase {
+  padding: 0.8rem 1rem;
+  background: var(--sb-bg-elevated);
   border-radius: var(--sb-radius-sm);
-  background: var(--sb-bg-stage);
 }
-
 .sb-phase-index {
   display: block;
   margin: 0 0 0.25rem;
@@ -377,7 +381,6 @@
     margin-block: 0.75rem;
   }
 
-  sb-feature-guide,
   sb-tutor-hand-overlay {
     display: block;
   }
@@ -437,8 +440,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-lesson-video {
-    max-height: 18rem;
+  .sb-reference-thumbnail {
+    width: 58px;
   }
 }
 
@@ -484,11 +487,6 @@
     font-size: 0.74rem;
     gap: 6px;
   }
-  img {
-    width: 100%;
-    height: auto;
-    border-radius: 8px;
-  }
 }
 progress {
   accent-color: var(--green);
@@ -504,7 +502,7 @@ progress {
   .lesson-thumbs {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
   }
-  .lesson-thumbs img {
+  .lesson-thumbs .sb-reference-thumbnail {
     max-width: 128px;
     justify-self: center;
   }

@@ -15,7 +15,11 @@ test('Tutor abre a aula indicada, busca sem acentos e oferece simulação sem en
   });
   await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR');
   await expect(page.getByRole('heading', { name: 'Libras · Brasil: ÁGUA' })).toBeVisible();
-  await expect(page.locator('.sb-lesson-video')).toHaveAttribute('src', /sinal-agua\.webm$/);
+  await expect(page.getByTestId('tutor-reference-diagram').locator('svg')).toHaveAttribute(
+    'aria-label',
+    'Postura estática de referência para ÁGUA',
+  );
+  await expect(page.locator('#panel-studio-tutor video[src]')).toHaveCount(0);
   await expect(page.getByTestId('tutor-scope-before-attempt')).toContainText('postura estática');
   await confirmUnavailableVariant(page);
   await page.getByTestId('tutor-locale-select').selectOption('LIBRAS-BR');
@@ -39,7 +43,7 @@ async function confirmUnavailableVariant(page: import('@playwright/test').Page):
   await page.getByTestId('tutor-locale-select').selectOption('ASL-US');
   await expect(page.getByRole('heading', { name: 'ASL · Estados Unidos: WATER' })).toBeVisible();
   await expect(page.getByTestId('tutor-unavailable')).toBeVisible();
-  await expect(page.locator('.sb-lesson-video')).toHaveCount(0);
+  await expect(page.getByTestId('tutor-reference-diagram')).toHaveCount(0);
 }
 
 test('contribuição fica separada, sem captura fictícia e com exclusão confirmada', async ({
@@ -81,22 +85,27 @@ test('contribuição fica separada, sem captura fictícia e com exclusão confir
   expect(deleteCount).toBe(1);
 });
 
-test('Tutor lets learners pause and revisit the example in small steps', async ({ page }) => {
+test('Tutor mostra referência estática, mantém prática interativa e não carrega vídeos pré-gravados', async ({
+  page,
+}) => {
+  const videos: string[] = [];
+  page.on('request', (request) => {
+    if (/\.(webm|mp4)(?:\?|$)/.test(request.url())) videos.push(request.url());
+  });
   await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR&webgl=0');
-  const video = page.locator('.sb-lesson-video');
-  const forward = page.getByRole('button', { name: 'Avançar 0,1 s' });
-  await expect(forward).toBeDisabled();
-  await video.evaluate((node: HTMLVideoElement) => node.load());
-  await expect(forward).toBeEnabled();
-  await page.getByRole('button', { name: 'Meio', exact: true }).click();
-  const middle = await video.evaluate((node: HTMLVideoElement) => node.currentTime);
-  expect(middle).toBeGreaterThan(0);
-  await forward.click();
-  await expect
-    .poll(() => video.evaluate((node: HTMLVideoElement) => node.currentTime))
-    .toBeGreaterThan(middle);
-  await page.getByRole('button', { name: 'Repetir em ciclo' }).click();
-  await expect.poll(() => video.evaluate((node: HTMLVideoElement) => node.loop)).toBe(true);
+  const diagram = page.getByTestId('tutor-reference-diagram');
+  await expect(diagram.locator('circle')).toHaveCount(21);
+  await expect(page.getByTestId('tutor-movement-guide')).toContainText('Como começa');
+  await expect(page.getByTestId('tutor-movement-guide')).toContainText('Como se move');
+  await page.getByRole('button', { name: 'Praticar postura' }).click();
+  await expect(page.getByTestId('tutor-canvas')).toBeVisible();
+  await page.getByTestId('tutor-show-correction-btn').click();
+  await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
+  await page.getByTestId('tutor-path-pedir-agua').click();
+  await expect(page.locator('.sb-study-phrase')).toContainText('Quero água, por favor');
+  await expect(page.locator('#panel-studio-tutor video[src]')).toHaveCount(0);
+  await expect(page.getByTestId('feature-guide-tutor')).toHaveCount(0);
+  expect(videos).toEqual([]);
 });
 
 test('Tutor mantém as etapas legíveis a 320 px e permite iniciar a prática pelo teclado', async ({
@@ -107,7 +116,7 @@ test('Tutor mantém as etapas legíveis a 320 px e permite iniciar a prática pe
   await page.goto(frontendUrl + '/training?tab=tutor&concept=NOUN_WATER&locale=LIBRAS-BR');
 
   await expect(page.locator('.sb-tutor-phase h2')).toHaveText([
-    'Observe a demonstração',
+    'Observe a referência',
     'Experimente a postura',
     'Acompanhe seu progresso',
   ]);

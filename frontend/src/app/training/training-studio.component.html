@@ -2,7 +2,7 @@
   <sb-workspace-heading
     title="Tutor de sinais"
     icon="campus"
-    description="Escolha um sinal, observe a demonstração e pratique a postura da mão. Contribuir é opcional."
+    description="Escolha um sinal, consulte a referência e pratique a postura da mão. Contribuir é opcional."
   >
     <div class="sb-underline-tabs" role="tablist" aria-label="Modos do estúdio">
       <button
@@ -554,7 +554,11 @@
               [attr.data-testid]="'tutor-lesson-' + lesson.conceptId"
               (click)="resumeSavedLesson(lesson.conceptId)"
             >
-              <img alt="" [src]="lesson.posterUrl" width="96" height="60" />
+              <sb-tutor-reference-diagram
+                class="sb-reference-thumbnail"
+                [landmarks]="lessonReferences().get(lesson.conceptId) ?? []"
+                [decorative]="true"
+              />
               {{ lesson.title }}
             </button>
           }
@@ -635,7 +639,7 @@
         class="sb-tutor-phase observe"
         aria-labelledby="tutor-observe-title"
       >
-        <h2 id="tutor-observe-title" class="sb-phase-title">Observe a demonstração</h2>
+        <h2 id="tutor-observe-title" class="sb-phase-title">Observe a referência</h2>
         <h3 class="sb-selected-lesson">
           {{ localeLabel(tutorLocale()) }}: {{ selectedLessonTitle() }}
         </h3>
@@ -645,100 +649,18 @@
 
         @if (activeLesson(); as lesson) {
           <div class="sb-lesson-guide" data-testid="tutor-movement-guide">
-            <div class="sb-lesson-video-box">
-              @if (videoFailed()) {
-                <p class="sb-privacy-notice" role="status">
-                  O vídeo não carregou. Use o guia em texto como apoio.
-                </p>
-              } @else {
-                <video
-                  #tutorVideo
-                  [poster]="lesson.posterUrl"
-                  controls
-                  playsinline
-                  preload="none"
-                  [loop]="tutorVideoLoop()"
-                  (loadedmetadata)="updateTutorSeekability(tutorVideo)"
-                  (progress)="updateTutorSeekability(tutorVideo)"
-                  (loadeddata)="updateTutorSeekability(tutorVideo)"
-                  (emptied)="tutorMediaReady.set(false)"
-                  (error)="videoFailed.set(true); tutorMediaReady.set(false)"
-                  class="sb-lesson-video"
-                  [src]="lesson.videoUrl"
-                  [attr.aria-label]="'Demonstração do piloto: ' + lesson.title"
-                >
-                  <track
-                    kind="captions"
-                    srclang="pt-BR"
-                    label="Português"
-                    [src]="lesson.vttUrl"
-                    default
-                  />
-                </video>
-                <div
-                  class="sb-tutor-video-controls"
-                  role="group"
-                  aria-label="Rever detalhes do movimento"
-                >
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [disabled]="!tutorMediaReady()"
-                    (click)="jumpTutorVideo(tutorVideo, 'start')"
-                  >
-                    Início
-                  </button>
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [disabled]="!tutorMediaReady()"
-                    (click)="jumpTutorVideo(tutorVideo, 'middle')"
-                  >
-                    Meio
-                  </button>
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [disabled]="!tutorMediaReady()"
-                    (click)="jumpTutorVideo(tutorVideo, 'end')"
-                  >
-                    Fim
-                  </button>
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [disabled]="!tutorMediaReady()"
-                    (click)="stepTutorVideo(tutorVideo, -0.1)"
-                  >
-                    Voltar 0,1 s
-                  </button>
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [disabled]="!tutorMediaReady()"
-                    (click)="stepTutorVideo(tutorVideo, 0.1)"
-                  >
-                    Avançar 0,1 s
-                  </button>
-                  <button
-                    class="sb-outline-btn"
-                    type="button"
-                    [attr.aria-pressed]="tutorVideoLoop()"
-                    (click)="tutorVideoLoop.set(!tutorVideoLoop())"
-                  >
-                    Repetir em ciclo
-                  </button>
-                </div>
-              }
+            <figure class="sb-reference-figure">
+              <figcaption>Postura de referência</figcaption>
+              <sb-tutor-reference-diagram
+                [landmarks]="referenceLandmarks()"
+                [label]="'Postura estática de referência para ' + lesson.title"
+                data-testid="tutor-reference-diagram"
+              />
               <p class="sb-privacy-notice">
-                Demonstração em vídeo do piloto, com legendas.
-                {{
-                  isLeftHanded()
-                    ? 'O desenho comparativo está espelhado; o vídeo mantém a perspectiva original.'
-                    : ''
-                }}
+                {{ isLeftHanded() ? 'Mão esquerda (espelhada).' : 'Mão direita (padrão).' }}
+                O desenho auxilia na postura; não representa o sinal completo.
               </p>
-            </div>
+            </figure>
             <div class="sb-lesson-steps">
               <div class="sb-lesson-step">
                 <span class="sb-step-kicker">1. Como começa</span>
@@ -778,8 +700,8 @@
           </button>
         } @else {
           <p class="sb-empty-hint" data-testid="tutor-unavailable">
-            Vídeo e comparação indisponíveis para esta combinação. Escolha um sinal do piloto em
-            Libras (Brasil) para testar a postura.
+            Referência e comparação indisponíveis para esta combinação. Escolha um sinal do piloto
+            em Libras (Brasil) para testar a postura.
           </p>
         }
       </section>
@@ -843,8 +765,6 @@
           [simulatedAttempt]="isSimulatedAttempt()"
           [cameraHand]="cameraHand()"
         />
-
-        <sb-feature-guide guide="tutor" />
 
         <details class="sb-drawer sb-test-mode-drawer" data-testid="tutor-test-mode">
           <summary class="sb-drawer-summary" data-testid="tutor-test-mode-summary">
@@ -1009,7 +929,7 @@
             Percursos curtos em Libras do Brasil
           </h2>
           <p class="sb-privacy-notice">
-            Observe uma frase ilustrada do piloto e pratique até três posturas, uma de cada vez.
+            Escolha uma frase do cotidiano e pratique até três posturas, uma de cada vez.
           </p>
         </div>
       </div>
@@ -1054,38 +974,15 @@
               }
             </ol>
           </div>
-          @if (activeStudyDemo(); as demo) {
+          @if (path.examplePhrase; as phrase) {
             <div class="sb-study-phrase">
               <p class="sb-step-kicker">Frase do percurso</p>
               <p>
-                <strong>{{ demo.phrase }}</strong>
+                <strong>{{ phrase }}</strong>
               </p>
-              @if (studyVideoFailed()) {
-                <p class="sb-privacy-notice">
-                  O clipe não carregou. Você ainda pode praticar a postura e voltar à ilustração
-                  depois.
-                </p>
-              } @else {
-                <video
-                  controls
-                  playsinline
-                  preload="none"
-                  [poster]="demo.posterUrl"
-                  [attr.aria-label]="'Frase ilustrada do piloto: ' + demo.phrase"
-                  [src]="demo.videoUrl"
-                  (error)="studyVideoFailed.set(true)"
-                >
-                  <track
-                    kind="captions"
-                    srclang="pt-BR"
-                    label="Português"
-                    [src]="demo.vttUrl"
-                    default
-                  />
-                </video>
-              }
               <p class="sb-privacy-notice">
-                Clipe ilustrado do piloto. Revisão linguística independente não confirmada.
+                Frase de contexto em português para orientar seu estudo. Não é uma tradução validada
+                em Libras.
               </p>
             </div>
           }

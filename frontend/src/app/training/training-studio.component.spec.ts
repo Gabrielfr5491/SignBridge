@@ -253,12 +253,13 @@ describe('TrainingStudioComponent', () => {
       root.querySelector<HTMLButtonElement>('[data-testid="tutor-path-pedir-agua"]')!.click();
       first.detectChanges();
       expect(component.activeStudyStep()?.conceptId).toBe('VERB_WANT');
-      expect(root.querySelector('.sb-study-phrase video')?.getAttribute('src')).toContain(
-        'quero-agua-por-favor.webm',
+      expect(root.querySelector('.sb-study-phrase video')).toBeNull();
+      expect(root.querySelector('.sb-study-phrase')?.textContent).toContain(
+        'Quero água, por favor',
       );
-      expect(root.querySelector('.sb-study-phrase track')?.getAttribute('src')).toContain(
-        'quero-agua-por-favor.vtt',
-      );
+      expect(
+        root.querySelector('[data-testid="tutor-reference-diagram"] svg circle'),
+      ).not.toBeNull();
       expect(root.textContent).toContain('Revisão linguística independente não confirmada');
       await component.evaluateMatchedPose();
       expect(component.activeStudyProgress()?.practiced).toEqual([]);

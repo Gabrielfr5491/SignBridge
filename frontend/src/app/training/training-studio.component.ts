@@ -17,7 +17,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
-import { FeatureGuideComponent } from '../guides/feature-guide.component';
+import { TutorReferenceDiagramComponent } from './tutor-reference-diagram.component';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
@@ -40,7 +40,6 @@ import {
   findTutorStudyPath,
   restoreStudyPaths,
   StudyPathProgress,
-  studyPathDemo,
   TUTOR_STUDY_PATHS,
 } from './tutor-study-paths';
 
@@ -67,7 +66,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
     LessonNavComponent,
     WorkspaceHeadingComponent,
     NgTemplateOutlet,
-    FeatureGuideComponent,
+    TutorReferenceDiagramComponent,
     AvatarViewerComponent,
     TutorHandOverlayComponent,
   ],
@@ -229,7 +228,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   });
   readonly referenceProvenance = computed(() =>
     this.activeLesson()
-      ? 'Material introdutório em Libras (Brasil). Revisão linguística independente não confirmada.'
+      ? 'Guia introdutório de postura em Libras (Brasil). Revisão linguística independente não confirmada.'
       : this.localeLabel(this.tutorLocale()) +
         ': não há material revisado para este sinal. Nenhuma demonstração de outra língua ou variante é usada como substituta.',
   );
@@ -240,12 +239,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly activeStudyPathId = signal<string | null>(null);
   readonly resumeStudyPathId = signal<string | null>(null);
   readonly studyPathsProgress = signal<readonly StudyPathProgress[]>([]);
-  readonly studyVideoFailed = signal(false);
   readonly activeStudyPath = computed(() => findTutorStudyPath(this.activeStudyPathId()));
-  readonly activeStudyDemo = computed(() => {
-    const path = this.activeStudyPath();
-    return path ? studyPathDemo(path) : null;
-  });
   readonly activeStudyProgress = computed(
     () =>
       this.studyPathsProgress().find(({ pathId }) => pathId === this.activeStudyPathId()) ?? null,
@@ -271,28 +265,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly pendingSample = signal<TrainingSampleUploadRequest | null>(null);
   readonly deleteCandidate = signal<string | null>(null);
   readonly isDeleting = signal(false);
-  readonly videoFailed = signal(false);
-  readonly tutorMediaReady = signal(false);
-  readonly tutorVideoLoop = signal(false);
-
-  updateTutorSeekability(video: HTMLVideoElement): void {
-    this.tutorMediaReady.set(
-      Number.isFinite(video.duration) && video.seekable.length > 0 && video.seekable.end(0) > 0,
-    );
-  }
-
-  jumpTutorVideo(video: HTMLVideoElement, point: 'start' | 'middle' | 'end'): void {
-    if (!this.tutorMediaReady() || !Number.isFinite(video.duration)) return;
-    video.pause();
-    const end = Math.max(0, video.duration - 0.05);
-    video.currentTime = point === 'start' ? 0 : point === 'middle' ? end / 2 : end;
-  }
-
-  stepTutorVideo(video: HTMLVideoElement, deltaSeconds: number): void {
-    if (!this.tutorMediaReady() || !Number.isFinite(video.duration)) return;
-    video.pause();
-    video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + deltaSeconds));
-  }
   readonly selectedConceptInSearch = computed(() =>
     this.filteredConcepts().some((item) => item.conceptId === this.selectedConceptId()),
   );
@@ -315,6 +287,15 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly deleteStatus = signal<string | null>(null);
 
   readonly isLeftHanded = signal(false);
+  readonly lessonReferences = computed(
+    () =>
+      new Map(
+        this.reviewedLessons.map((lesson) => [
+          lesson.conceptId,
+          getLocalReferenceHandMediaPipe(lesson.conceptId, this.isLeftHanded(), 'LIBRAS-BR'),
+        ]),
+      ),
+  );
   readonly referenceLandmarks = signal<readonly number[]>(
     getLocalReferenceHandMediaPipe('VERB_HELP', false, 'LIBRAS-BR'),
   );
@@ -438,9 +419,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         { injector: this.injector },
       );
     }
-    this.videoFailed.set(false);
-    this.tutorMediaReady.set(false);
-    this.tutorVideoLoop.set(false);
     this.resetAttempt();
     this.applyLocalTutorReference();
   }
@@ -545,7 +523,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.tutorSearch.set('');
     this.activeStudyPathId.set(id);
     this.resumeStudyPathId.set(id);
-    this.studyVideoFailed.set(false);
     const state = this.activeStudyProgress() ?? {
       pathId: id,
       stepId: path.steps[0].conceptId,
@@ -780,9 +757,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.stopCamera();
     this.tutorLocale.set((event.target as HTMLSelectElement).value);
     this.activeStudyPathId.set(null);
-    this.videoFailed.set(false);
-    this.tutorMediaReady.set(false);
-    this.tutorVideoLoop.set(false);
     this.tutorSearch.set('');
     this.resetAttempt();
     this.applyLocalTutorReference();
