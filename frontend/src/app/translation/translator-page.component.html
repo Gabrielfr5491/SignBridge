@@ -189,12 +189,33 @@
       </div>
 
       @if (!isStreaming() && !isStartingCamera() && via1SourceLocale() !== 'ASL-US') {
-        <p>
-          Esta câmera reconhece sinais isolados.
-          <a href="/training/frases" target="_blank" rel="noopener">
-            Treinar frases em Libras (abre outra aba)
-          </a>
+        <div class="sb-camera-options">
+          @if (personalAvailable()) {
+            <label class="sb-checkbox">
+              <input
+                type="checkbox"
+                [checked]="personalMode()"
+                (change)="selectPersonalMode($any($event.target).checked)"
+                data-testid="translator-personal-mode"
+              />
+              Usar meu treino pessoal
+            </label>
+          }
+          <a
+            class="sb-outline-btn"
+            href="/training?tab=record"
+            (click)="openPersonalTraining($event)"
+            >Treinar meu reconhecedor</a
+          >
+        </div>
+      }
+      @if (personalMode()) {
+        <p role="status" data-testid="translator-personal-active">
+          Treino pessoal ativo: somente os sinais e frases que você ensinou. Os pontos da câmera não
+          são enviados ao servidor.
         </p>
+      } @else if (!isStreaming() && !isStartingCamera()) {
+        <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
       }
       <div class="sb-capture-toolbar">
         <button

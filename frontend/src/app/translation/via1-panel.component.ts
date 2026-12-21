@@ -172,6 +172,7 @@ export class Via1PanelComponent {
 
   readonly origin = signal<'manual' | 'simulação' | 'câmera'>('manual');
   readonly previewOrigin = signal<'simulação' | 'câmera' | null>(null);
+  readonly personalPreview = signal(false);
   readonly confirmationStatus = signal('');
   readonly canConfirm = computed(
     () => !!this.draftSentence().trim() && this.pendingSegments().length === 0,
@@ -382,6 +383,7 @@ export class Via1PanelComponent {
     this.refinedSentence.set('Aguardando outro sinal.');
     this.directionalVector.set('NONE');
     this.previewOrigin.set(null);
+    this.personalPreview.set(false);
     this.lowConfidenceWarning.set(false);
   }
 
@@ -411,6 +413,8 @@ export class Via1PanelComponent {
     this.directionalVector.set(update.directionalVector ?? 'NONE');
     this.lowConfidenceWarning.set(Boolean(update.isLowConfidence));
     this.previewOrigin.set('câmera');
+    const personal = update.recognitionSource === 'personal-local';
+    this.personalPreview.set(personal);
     if (!update.isFinal) {
       this.recognitionState.set('PARTIAL_RESULT');
       this.stageStatus.set('Resultado parcial');
@@ -433,8 +437,7 @@ export class Via1PanelComponent {
     if (
       !text ||
       update.isLowConfidence ||
-      !Number.isFinite(update.confidence) ||
-      update.confidence < 0.65 ||
+      (!personal && (!Number.isFinite(update.confidence) || update.confidence < 0.65)) ||
       (this.conversationMode() && this.uncertainWindows.has(windowKey))
     ) {
       if (this.conversationMode()) this.uncertainWindows.add(windowKey);
@@ -447,14 +450,17 @@ export class Via1PanelComponent {
     }
     this.recognitionState.set('RECOGNIZED');
     this.stageStatus.set('Pronta para revisão');
-    this.engine.set('SIGNALR_PIPELINE');
+    this.engine.set(personal ? 'PERSONAL_LOCAL' : 'SIGNALR_PIPELINE');
     this.refinedSentence.set(text);
     if (this.conversationMode()) {
       const single =
         update.tokenCount === 1 ||
         (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
       const token =
-        single && /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) && update.provisionalGloss.trim()
+        !personal &&
+        single &&
+        /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) &&
+        update.provisionalGloss.trim()
           ? {
               conceptId: update.conceptId,
               gloss: update.provisionalGloss,

@@ -13,7 +13,9 @@ test('demonstração local com revisão independente da unidade, inclusive com p
     return route.fulfill({ json: { enabled: false } });
   });
   await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Testar sozinho', exact: true })).toBeInViewport();
+  await expect(page.getByTestId('landing-team-entry')).toBeInViewport();
+  await expect(page.getByTestId('landing-visitor-entry')).toBeInViewport();
+  await expect(page.getByRole('link', { name: 'Testar sozinho', exact: true })).toBeVisible();
   await page.getByRole('link', { name: /Testar sozinho/ }).click();
   await page.getByRole('button', { name: /Recepção/ }).click();
   await expect(page.getByText(/No balcão 3/)).toHaveCount(0);

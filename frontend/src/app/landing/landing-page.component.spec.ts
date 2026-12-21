@@ -22,6 +22,10 @@ describe('LandingPageComponent', () => {
     const byId = <T extends HTMLElement>(id: string) =>
       el.querySelector<T>(`[data-testid="${id}"]`)!;
     expect(el.querySelector('main#main-content')).not.toBeNull();
+    expect(byId('landing-team-entry').getAttribute('href')).toBe('/conta');
+    expect(byId('landing-visitor-entry').getAttribute('href')).toBe('/convite');
+    expect(el.querySelector('.hero a[href="/demonstracao"]')).toBeNull();
+    expect(el.querySelector('.sb-home a[href="/demonstracao"]')).not.toBeNull();
     expect(byId('landing-offline-badge').textContent).toContain('O Tradutor está sem conexão');
     expect(byId<HTMLDetailsElement>('landing-demo-journey').open).toBe(false);
     expect(byId('landing-demo-video')).toBeNull();

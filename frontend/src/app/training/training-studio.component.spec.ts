@@ -130,6 +130,47 @@ describe('TrainingStudioComponent', () => {
       expect(JSON.parse(String(sendRequests()[0][1]?.body))).toEqual(captured);
       expect(component.pendingSample()).toBeNull();
 
+      // A full phrase uses the same capture review, but cannot be uploaded
+      // with an isolated-sign label. Train a private exemplar instead.
+      component.setPersonalPhraseMode(true);
+      component.personalPhrase.set('Quero água.');
+      component.pendingPersonalLabel.set('Quero água.');
+      component.pendingSample.set({
+        ...captured!,
+        frames: Array.from({ length: 24 }, (_, i) => {
+          const pose = Array<number>(99).fill(0);
+          pose[33] = -0.2;
+          pose[36] = 0.2;
+          pose[70] = 0.6;
+          pose[73] = 0.6;
+          pose[46] = 0.1;
+          pose[49] = 0.1;
+          pose[48] = 0.2 + i * 0.012;
+          const hand = Array<number>(63).fill(0);
+          for (let j = 0; j < 21; j++) hand[j * 3 + 1] = j * 0.005;
+          return {
+            timestampMs: i * 33,
+            poseWorldLandmarks: pose,
+            leftHandWorldLandmarks: [],
+            rightHandWorldLandmarks: hand,
+            faceBlendshapes: Array<number>(52).fill(0),
+          };
+        }),
+      });
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="training-send-sample"]')).toBeNull();
+      await component.sendSample();
+      expect(sendRequests()).toHaveLength(1);
+      root.querySelector<HTMLButtonElement>('[data-testid="training-use-personal"]')!.click();
+      fixture.detectChanges();
+      expect(component.personalModel.labels()[0]).toEqual({
+        label: 'Quero água.',
+        examples: 1,
+        validated: false,
+      });
+      expect(sendRequests()).toHaveLength(1);
+      component.discardSample();
+
       component.setTab('tutor');
       await component.evaluateMatchedPose();
       fixture.detectChanges();

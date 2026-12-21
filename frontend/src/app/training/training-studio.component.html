@@ -214,7 +214,41 @@
       <hr class="sb-divider" />
 
       <div class="sb-capture-block" aria-label="Configuração de gravação">
-        <h3 class="sb-card-title">Preparar amostra (3 segundos)</h3>
+        <h3 class="sb-card-title">Capturar sinal ou frase</h3>
+        <p class="sb-privacy-notice">
+          Use amostras para melhorar seu reconhecimento pessoal. A contribuição ao servidor continua
+          opcional e separada.
+        </p>
+        <label class="sb-checkbox">
+          <input
+            type="checkbox"
+            [checked]="personalPhraseMode()"
+            [disabled]="isRecording() || !!pendingSample() || isUploading()"
+            (change)="setPersonalPhraseMode($any($event.target).checked)"
+          />
+          Capturar frase completa para treino pessoal (6 s)
+        </label>
+        @if (personalPhraseMode()) {
+          <div class="sb-field">
+            <label class="sb-label" for="studio-personal-phrase"
+              >Significado da frase em português</label
+            >
+            <input
+              id="studio-personal-phrase"
+              class="sb-input"
+              type="text"
+              maxlength="80"
+              [value]="personalPhrase()"
+              [disabled]="isRecording() || !!pendingSample()"
+              (input)="personalPhrase.set($any($event.target).value)"
+              placeholder="Ex.: Onde fica a recepção?"
+            />
+          </div>
+          <p class="sb-privacy-notice">
+            Esta captura será usada apenas no treino pessoal em Libras. Não pode ser enviada como um
+            sinal isolado.
+          </p>
+        }
 
         <div class="sb-studio-controls">
           <div class="sb-field">
@@ -224,7 +258,9 @@
               class="sb-select"
               data-testid="training-concept-select"
               [value]="selectedConceptId()"
-              [disabled]="isRecording() || isUploading() || !!pendingSample()"
+              [disabled]="
+                personalPhraseMode() || isRecording() || isUploading() || !!pendingSample()
+              "
               (change)="onConceptChange($event)"
             >
               @for (concept of concepts(); track concept.conceptId) {
@@ -242,7 +278,9 @@
               class="sb-select"
               data-testid="training-locale-select"
               [value]="selectedLocale()"
-              [disabled]="isRecording() || isUploading() || !!pendingSample()"
+              [disabled]="
+                personalPhraseMode() || isRecording() || isUploading() || !!pendingSample()
+              "
               (change)="onLocaleChange($event)"
             >
               @for (loc of locales(); track loc) {
@@ -270,7 +308,13 @@
           [attr.aria-describedby]="!consentAccepted() ? 'training-lock-reason' : null"
           (click)="startRecording()"
         >
-          {{ isRecording() ? 'Capturando…' : 'Capturar amostra (3 s)' }}
+          {{
+            isRecording()
+              ? 'Capturando…'
+              : personalPhraseMode()
+                ? 'Capturar frase (6 s)'
+                : 'Capturar amostra (3 s)'
+          }}
         </button>
 
         @if (!consentAccepted()) {
@@ -293,19 +337,43 @@
           >
             <p>
               <strong>Captura ainda neste navegador.</strong> {{ amostra.frames.length }} quadros ·
-              {{ amostra.conceptId }} · {{ localeLabel(amostra.locale) }} · código
-              {{ amostra.participantId }}.
+              {{ pendingPersonalLabel() || amostra.conceptId }} · {{ localeLabel(amostra.locale) }}.
             </p>
-            <p class="sb-privacy-notice">O avatar é gerado somente depois do envio.</p>
-            <button
-              type="button"
-              class="sb-btn sb-btn-primary"
-              data-testid="training-send-sample"
-              [disabled]="!consentAccepted() || isUploading()"
-              (click)="sendSample()"
-            >
-              {{ isUploading() ? 'Enviando…' : 'Enviar amostra' }}
-            </button>
+            @if (amostra.locale === 'LIBRAS-BR') {
+              <button
+                type="button"
+                class="sb-btn sb-btn-primary"
+                data-testid="training-use-personal"
+                [disabled]="pendingUsedLocally() || isUploading()"
+                (click)="trainWithCapture()"
+              >
+                {{
+                  personalModel.validating() ? 'Testar esta captura' : 'Treinar com esta captura'
+                }}
+              </button>
+            }
+            @if (!personalPhraseMode()) {
+              <p class="sb-privacy-notice">
+                O avatar é gerado somente após o envio opcional ao servidor.
+              </p>
+              <button
+                type="button"
+                class="sb-btn"
+                data-testid="training-send-sample"
+                [disabled]="!consentAccepted() || isUploading()"
+                (click)="sendSample()"
+              >
+                {{ isUploading() ? 'Enviando…' : 'Enviar amostra' }}
+              </button>
+              <button
+                class="sb-outline-btn"
+                type="button"
+                [disabled]="isUploading()"
+                (click)="exportLocalTrainingSample()"
+              >
+                Exportar para treinamento geral (JSON)
+              </button>
+            }
             <button
               type="button"
               class="sb-outline-btn"
@@ -317,6 +385,93 @@
           </div>
         }
       </div>
+      <hr class="sb-divider" />
+      <section aria-label="Treino personalizado" class="sb-capture-block">
+        <h3 class="sb-card-title">Meu modelo de reconhecimento</h3>
+        <p>
+          Grave três exemplos diferentes de cada um de dois a seis sinais ou frases. Depois, confira
+          cada item com uma nova captura que não entra no treino. Use sinais em movimento e apenas
+          frases cujo significado você conhece.
+        </p>
+        @if (personalModel.labels().length) {
+          <ul class="sb-samples-list" data-testid="personal-training-progress">
+            @for (item of personalModel.labels(); track item.label) {
+              <li>
+                <strong>{{ item.label }}</strong> · {{ item.examples }}/3 exemplos ·
+                {{ item.validated ? 'Conferido' : 'A conferir' }}
+                @if (!personalModel.validating()) {
+                  <button
+                    type="button"
+                    class="sb-outline-btn"
+                    [attr.aria-label]="'Remover exemplos de ' + item.label"
+                    (click)="personalModel.removeLabel(item.label)"
+                  >
+                    Refazer exemplos
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+        <p role="status" data-testid="personal-training-status">{{ personalMessage() }}</p>
+        @if (personalModel.canValidate() && !personalModel.validating()) {
+          <button
+            class="sb-btn sb-btn-primary"
+            type="button"
+            data-testid="personal-begin-validation"
+            (click)="beginPersonalValidation()"
+          >
+            Iniciar conferência
+          </button>
+        }
+        @if (personalModel.ready()) {
+          <p>
+            Pronto para reconhecer os itens treinados. Este modelo compara seus movimentos; não
+            traduz conversas livres nem altera o modelo global.
+          </p>
+          <a
+            class="sb-btn sb-btn-primary"
+            href="/translator?mode=sign-to-text&amp;personal=1"
+            (click)="openPersonalTranslator($event)"
+            >Usar meu treino no Tradutor</a
+          >
+          @if (!personalModel.saved()) {
+            <label class="sb-checkbox">
+              <input
+                type="checkbox"
+                [checked]="savePersonalConsent()"
+                (change)="savePersonalConsent.set($any($event.target).checked)"
+              />
+              Autorizo salvar as frases e pontos normalizados de mãos, corpo e rosto neste
+              navegador. Não use em dispositivos compartilhados.
+            </label>
+            <button
+              class="sb-outline-btn"
+              type="button"
+              [disabled]="!savePersonalConsent()"
+              (click)="savePersonalTraining()"
+            >
+              Salvar neste navegador
+            </button>
+          } @else {
+            <p>Treino salvo neste navegador, não na conta nem no servidor.</p>
+          }
+        }
+        @if (personalModel.validating()) {
+          <button class="sb-outline-btn" type="button" (click)="reopenPersonalTraining()">
+            Reabrir treino
+          </button>
+        }
+        @if (personalModel.labels().length) {
+          <button class="sb-outline-btn" type="button" (click)="clearPersonalTraining()">
+            Apagar treino pessoal
+          </button>
+        }
+        <p class="sb-privacy-notice">
+          Sem salvar, os exemplos ficam na memória enquanto você navega no site. Nenhuma imagem,
+          vídeo ou áudio é guardado pelo modelo.
+        </p>
+      </section>
     </div>
 
     <div class="sb-card sb-record-preview-card">

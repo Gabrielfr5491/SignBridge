@@ -11,11 +11,19 @@ test('home separa convite, simulação e equipe, com entrada segura pelo celular
   await page.goto(base);
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'Tenho um convite' })).toBeInViewport();
+  await expect(main.getByRole('link', { name: 'Área da equipe' })).toBeInViewport();
   await expect(main.getByRole('link', { name: 'Área da equipe' })).toHaveAttribute(
     'href',
     '/conta',
   );
   await expect(main.locator('video')).toHaveCount(0);
+  await expect(main.locator('.hero').getByRole('link', { name: 'Testar sozinho' })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: 'Testar sozinho' })).toBeVisible();
+  expect(
+    (await main.getByRole('link', { name: 'Testar sozinho' }).boundingBox())?.y,
+  ).toBeGreaterThan(
+    (await main.getByRole('link', { name: 'Tenho um convite' }).boundingBox())?.y ?? 0,
+  );
   await main.getByRole('link', { name: 'Testar sozinho' }).click();
   await expect(page.getByRole('heading', { name: 'Teste o atendimento sozinho' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Área do atendente' })).toHaveCount(

@@ -74,7 +74,10 @@
           }
           <a
             class="sb-nav-tab"
-            [class.sb-nav-active]="activeRoute() === 'invite' || activeRoute() === 'live'"
+            [class.sb-nav-active]="
+              activeRoute() === 'invite' || activeRoute() === 'live' || activeRoute() === 'queue'
+            "
+            [attr.aria-current]="activeRoute() === 'invite' ? 'page' : null"
             [href]="navigationHref('/convite')"
             (click)="navigationClick($event, '/convite')"
             >Atendimento</a
@@ -100,15 +103,22 @@
             <span>Sala</span>
             <span class="sb-beta-tag">Beta</span>
           </a>
-          <a class="sb-nav-tab account-mobile" routerLink="/conta" (click)="menuOpen.set(false)">{{
-            cloud.session() ? 'Minha conta' : 'Entrar'
-          }}</a>
+          <a
+            class="sb-nav-tab account-mobile"
+            routerLink="/conta"
+            [attr.aria-current]="activeRoute() === 'account' ? 'page' : null"
+            (click)="menuOpen.set(false)"
+            >{{ cloud.session() ? 'Minha conta' : 'Entrar' }}</a
+          >
         </div>
       </nav>
       <div class="account-actions">
-        <sb-accessibility /><a class="signin" routerLink="/conta">{{
-          cloud.session() ? 'Minha conta' : 'Entrar'
-        }}</a>
+        <sb-accessibility /><a
+          class="signin"
+          routerLink="/conta"
+          [attr.aria-current]="activeRoute() === 'account' ? 'page' : null"
+          >{{ cloud.session() ? 'Minha conta' : 'Entrar' }}</a
+        >
       </div>
     </div>
   </header>

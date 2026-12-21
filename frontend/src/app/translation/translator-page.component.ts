@@ -22,7 +22,14 @@ import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { isRenderApi, readApiJson } from '../config/api-readiness';
 import { ShellStatusService } from '../config/shell-status.service';
-import { HandImageLandmarks, HolisticFramePayload } from '../contracts/holistic.contracts';
+import {
+  HandImageLandmarks,
+  HolisticFramePayload,
+  UnifiedTranslationResult,
+} from '../contracts/holistic.contracts';
+import { StudioPersonalModel } from '../training/studio-personal-model';
+import { TurnDetector, atRest } from '../atendimento/turn-detector';
+import { phraseFrame } from '../atendimento/personal-model';
 import { computePercentile } from '../telemetry/telemetry.utils';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
 import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
@@ -120,6 +127,116 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly captureSession = this.captureService.createSession();
 
+  readonly personalTraining = inject(StudioPersonalModel);
+  readonly personalMode = signal(false);
+  readonly personalAvailable = computed(
+    () =>
+      this.personalTraining.ready() &&
+      this.via1SourceLocale() === 'LIBRAS-BR' &&
+      this.via1TargetLanguage() === 'pt-BR',
+  );
+  private readonly personalTurns = new TurnDetector();
+  private readonly personalUpdate = signal<UnifiedTranslationResult | null>(null);
+  private personalSequence = 0;
+
+  openPersonalTraining(event: Event): void {
+    if (!this.router) return;
+    event.preventDefault();
+    void this.router.navigate(['/training'], { queryParams: { tab: 'record' } });
+  }
+
+  selectPersonalMode(enabled: boolean): void {
+    if (this.isStreaming() || this.isStartingCamera() || (enabled && !this.personalAvailable()))
+      return;
+    this.personalMode.set(enabled);
+    this.personalTurns.reset();
+    this.personalUpdate.set(null);
+    this.localCameraStatus.set(null);
+    if (enabled) this.startInConversation.set(true);
+  }
+
+  private processPersonalFrame(payload: HolisticFramePayload, time: number): void {
+    if (!this.personalAvailable()) {
+      this.stopPipeline();
+      this.personalMode.set(false);
+      this.cameraNotice.set('Seu treino pessoal não está mais disponível.');
+      return;
+    }
+    if (payload.poseWorldLandmarks.length !== 99) {
+      this.personalTurns.gap(time);
+      return;
+    }
+    const resting = atRest(payload);
+    const row = resting ? null : phraseFrame(payload);
+    if (!resting && !row) {
+      if (this.personalTurns.gap(time))
+        this.cameraNotice.set('Perdi as mãos durante a frase. Repita.');
+      return;
+    }
+    const before = this.personalTurns.stage;
+    const clip = this.personalTurns.push(row, time);
+    if (this.personalTurns.stage !== before && !clip) {
+      const stage = this.personalTurns.stage;
+      const message =
+        stage === 'ready'
+          ? 'Pode sinalizar um item treinado.'
+          : stage === 'signing'
+            ? 'Lendo sua frase. Baixe as mãos ao terminar.'
+            : 'Baixe as mãos para começar.';
+      this.cameraNotice.set(message);
+      this.localCameraStatus.set({
+        sessionId: this.sessionId,
+        state: stage === 'signing' ? 'DETECTING_SIGN' : 'AWAITING_SIGN',
+        message,
+        confidence: 0,
+      });
+    }
+    if (!clip) return;
+    if (clip === 'retry') {
+      this.cameraNotice.set('Captura interrompida. Baixe as mãos e repita.');
+      this.localCameraStatus.set({
+        sessionId: this.sessionId,
+        state: 'UNRECOGNIZED_SIGN',
+        message: 'Repita a frase',
+        confidence: 0,
+      });
+      return;
+    }
+    const phrase = this.personalTraining.recognize(clip);
+    if (!phrase) {
+      this.cameraNotice.set(
+        'Não reconheci um item do seu treino. Baixe as mãos e tente novamente.',
+      );
+      this.localCameraStatus.set({
+        sessionId: this.sessionId,
+        state: 'UNRECOGNIZED_SIGN',
+        message: 'Sinal desconhecido ou ambíguo',
+        confidence: 0,
+      });
+      return;
+    }
+    this.localCameraStatus.set(null);
+    this.personalUpdate.set({
+      sessionId: this.sessionId,
+      sequenceId: ++this.personalSequence,
+      tokenCount: 1,
+      timestampMs: payload.timestampMs,
+      conceptId: 'PERSONAL_PHRASE',
+      provisionalGloss: phrase,
+      refinedSentence: phrase,
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: null,
+      confidence: 0,
+      isFinal: true,
+      isLowConfidence: false,
+      recognitionSource: 'personal-local',
+    });
+    this.cameraNotice.set(
+      'Sugestão do treino pessoal. Revise a mensagem; baixe as mãos antes da próxima frase.',
+    );
+  }
+
   readonly translatorMode = signal<TranslatorMode>('text-to-sign');
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
   readonly startInConversation = signal(false);
@@ -131,7 +248,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly resumedSession = signal<string | null>(null);
   readonly latestVia1Update = computed(() => {
     if (!this.isStreaming() || this.conversationReplyText() !== null) return null;
-    const update = this.signHub.latestTranslation();
+    const update = this.personalMode() ? this.personalUpdate() : this.signHub.latestTranslation();
     const session = this.resumedSession();
     return update && (!session || update.sessionId === session) ? update : null;
   });
@@ -139,13 +256,15 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly localCameraStatus = signal<CameraRecognitionStatusUpdate | null>(null);
   readonly effectiveCameraStatus = computed(() => {
     if (!this.isStreaming()) return null;
-    const status = this.localCameraStatus() ?? this.hubCameraStatus();
+    const status =
+      this.localCameraStatus() ?? (this.personalMode() ? null : this.hubCameraStatus());
     return status && (!status.sessionId || status.sessionId === this.resumedSession())
       ? status
       : null;
   });
   readonly connectionStatus = this.signHub.connectionStatus;
   readonly cameraConnectionLabel = computed(() => {
+    if (this.personalMode()) return 'Reconhecimento local';
     switch (this.connectionStatus()) {
       case 'connected':
         return 'Serviço: Conectado';
@@ -301,6 +420,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (params?.get('mode') === 'sign-to-text') {
       this.translatorMode.set('sign-to-text');
       this.startInConversation.set(params.get('conversation') === '1');
+      if (params.get('personal') === '1' && this.personalAvailable()) this.selectPersonalMode(true);
     }
     if (params?.get('autostart') === '1') {
       this.translatorMode.set('sign-to-text');
@@ -907,16 +1027,30 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.resumedSession.set(this.sessionId);
     this.localCameraStatus.set(null);
     this.signHub.clearRecognitionStatus();
-    this.cameraNotice.set('Câmera ativa. Faça o próximo sinal.');
+    this.personalTurns.reset();
+    this.personalUpdate.set(null);
+    this.cameraNotice.set(
+      this.personalMode()
+        ? 'Baixe as mãos antes do próximo item.'
+        : 'Câmera ativa. Faça o próximo sinal.',
+    );
   }
 
   onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {
     this.closeConversationReply();
+    if (this.personalMode() && locale !== 'LIBRAS-BR') {
+      this.stopPipeline();
+      this.personalMode.set(false);
+    }
     this.via1SourceLocale.set(locale);
     this.resetRecognitionTurn();
   }
 
   onVia1TargetLanguageChanged(language: Via1TargetSpokenLanguage): void {
+    if (this.personalMode() && language !== 'pt-BR') {
+      this.stopPipeline();
+      this.personalMode.set(false);
+    }
     this.via1TargetLanguage.set(language);
     this.resetRecognitionTurn();
   }
@@ -954,7 +1088,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (this.cameraModelAvailable() === false) {
+    if (this.personalMode() && !this.personalAvailable()) return;
+    if (!this.personalMode() && this.cameraModelAvailable() === false) {
       this.cameraNotice.set(
         'Não há um modelo carregado para esta língua. Você ainda pode digitar ou experimentar uma simulação.',
       );
@@ -967,25 +1102,33 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     const version = ++this.cameraVersion;
     const isCurrent = () => version === this.cameraVersion;
     this.isStartingCamera.set(true);
-    this.cameraNotice.set('Conectando ao serviço de reconhecimento...');
+    this.cameraNotice.set(
+      this.personalMode()
+        ? 'Preparando reconhecimento local...'
+        : 'Conectando ao serviço de reconhecimento...',
+    );
+    this.personalTurns.reset();
+    this.personalUpdate.set(null);
 
     const apiBaseUrl = this.resolveApiBaseUrl();
     try {
-      if (this.needsApiStart(apiBaseUrl)) {
-        const readiness = new AbortController();
-        this.cameraReadiness = readiness;
-        this.cameraNotice.set(
-          'Iniciando o serviço de reconhecimento… A primeira conexão pode demorar.',
-        );
-        const ready = await this.waitForApi(apiBaseUrl, readiness.signal);
+      if (!this.personalMode()) {
+        if (this.needsApiStart(apiBaseUrl)) {
+          const readiness = new AbortController();
+          this.cameraReadiness = readiness;
+          this.cameraNotice.set(
+            'Iniciando o serviço de reconhecimento… A primeira conexão pode demorar.',
+          );
+          const ready = await this.waitForApi(apiBaseUrl, readiness.signal);
+          if (!isCurrent()) return;
+          this.cameraReadiness = null;
+          if (!ready) throw new Error('O serviço de reconhecimento não respondeu');
+          this.cameraNotice.set('Conectando ao serviço de reconhecimento...');
+        }
+        await this.signHub.connect(apiBaseUrl);
         if (!isCurrent()) return;
-        this.cameraReadiness = null;
-        if (!ready) throw new Error('O serviço de reconhecimento não respondeu');
-        this.cameraNotice.set('Conectando ao serviço de reconhecimento...');
+        this.shellStatus.confirmApiReady(apiBaseUrl);
       }
-      await this.signHub.connect(apiBaseUrl);
-      if (!isCurrent()) return;
-      this.shellStatus.confirmApiReady(apiBaseUrl);
       this.cameraNotice.set('Aguardando permissão da câmera...');
     } catch {
       if (!isCurrent()) return;
@@ -1011,7 +1154,12 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (!isCurrent()) return;
     this.isStartingCamera.set(false);
     if (started) {
-      this.cameraNotice.set('Câmera ativa. Enquadre tronco, mãos e rosto para sinalizar.');
+      this.cameraNotice.set(
+        this.personalMode()
+          ? 'Baixe as mãos para começar. Seus pontos ficam no navegador.'
+          : 'Câmera ativa. Enquadre tronco, mãos e rosto para sinalizar.',
+      );
+      if (this.personalMode()) return;
       // Warm up hub ping after MediaPipe graph initialization before sampling steady-state RTT
       await this.signHub.ping().catch(() => 0);
       if (isCurrent()) await this.measureRttOnce();
@@ -1034,6 +1182,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.captureSession.stop(true);
+    this.personalTurns.reset();
+    this.personalUpdate.set(null);
     clearHandOverlay(this.handOverlay()?.nativeElement);
     this.consecutiveNoHandFrames = 0;
     this.localCameraStatus.set(null);
@@ -1089,6 +1239,10 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     // Stream fire-and-forget at 30 FPS without blocking MediaPipe or echoing payloads back.
     if (this.conversationReplyText() === null) {
+      if (this.personalMode()) {
+        this.processPersonalFrame(payload, capturedAtMs);
+        return; // Never stream personal biometric landmarks to the server.
+      }
       this.signHub.sendHolisticFrame(
         { ...payload, sessionId: this.sessionId },
         this.via1TargetLanguage(),
