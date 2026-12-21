@@ -64,7 +64,9 @@ public sealed class DeterministicGlossToSentenceService : IGlossToSentenceServic
             return cached with { CacheHit = true };
         }
 
-        GlossToSentenceResult computed = _chatClient is not null
+        GlossToSentenceResult computed = GlossGrammaticalReview.NeedsControlledPath(request)
+            ? RuleBasedGlossToSentenceSynthesizer.Synthesize(request, fallbackReason: "Controlled grammatical cue review.")
+            : _chatClient is not null
             ? await SynthesizeWithLlmOrFallbackAsync(request, sourceLocale, targetLanguage, cancellationToken)
                 .ConfigureAwait(false)
             : RuleBasedGlossToSentenceSynthesizer.Synthesize(request, fallbackReason: "Ollama chat client not configured.");
@@ -191,7 +193,10 @@ public sealed class DeterministicGlossToSentenceService : IGlossToSentenceServic
               .Append(':')
               .Append((token.DirectionalVector ?? DirectionalVerbCodes.None).Trim().ToUpperInvariant())
               .Append(':')
-              .Append((token.FacialExpressionHint ?? string.Empty).Trim().ToUpperInvariant());
+              .Append((token.FacialExpressionHint ?? string.Empty).Trim().ToUpperInvariant())
+              .Append(':').Append(token.FacialExpressionConfirmed ? '1' : '0')
+              .Append(':').Append((token.Gloss ?? string.Empty).Length).Append(':')
+              .Append(token.Gloss ?? string.Empty);
         }
 
         return sb.ToString();

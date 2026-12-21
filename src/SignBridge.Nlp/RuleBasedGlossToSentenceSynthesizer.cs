@@ -187,12 +187,22 @@ public static class RuleBasedGlossToSentenceSynthesizer
             throw new ArgumentException("At least one gloss token is required.", nameof(request));
         }
 
+        var prepared = GlossGrammaticalReview.Prepare(request);
+        if (prepared.ReviewReason is not null)
+        {
+            return GlossGrammaticalReview.Review(request, prepared.ReviewReason);
+        }
+        request = prepared.Request;
+
         SignLocale sourceLocale = SignLocale.Parse(request.SourceSignLocale);
         string targetLanguage = NormalizeTargetLanguage(request.TargetLanguage);
         bool isEnglish = string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
 
         List<string> clauses = new(request.Tokens.Count);
-        bool isQuestion = false;
+        // Scan the full sequence so markers on tokens consumed by a bigram
+        // or explicit negation are not accidentally dropped.
+        bool isQuestion = request.Tokens.Any(t =>
+            (t.FacialExpressionHint ?? "").Contains("QUESTION", StringComparison.OrdinalIgnoreCase));
         bool isUrgent = false;
 
         int i = 0;

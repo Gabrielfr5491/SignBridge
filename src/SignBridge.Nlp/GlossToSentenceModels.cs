@@ -11,6 +11,7 @@ public static class GlossToSentenceEngine
 {
     public const string OllamaLlm = "OLLAMA_LLM";
     public const string RuleBasedFallback = "RULE_BASED_FALLBACK";
+    public const string ReviewRequired = "REVIEW_REQUIRED";
 }
 
 /// <summary>
@@ -20,7 +21,9 @@ public sealed record GlossTokenInput(
     string ConceptId,
     string Gloss,
     string DirectionalVector = DirectionalVerbCodes.None,
-    string? FacialExpressionHint = null);
+    string? FacialExpressionHint = null,
+    // Camera heuristics never set this. Only explicitly reviewed linguistic input may use it.
+    bool FacialExpressionConfirmed = false);
 
 /// <summary>
 /// Input request for translating one or more sign gloss tokens into natural Portuguese or English speech/text.
@@ -40,7 +43,9 @@ public sealed record GlossToSentenceResult(
     string Engine,
     bool UsedFallback,
     bool CacheHit,
-    string? FallbackReason = null);
+    string? FallbackReason = null,
+    bool RequiresReview = false,
+    string? ReviewReason = null);
 
 /// <summary>
 /// Strict JSON Schema contract enforced on LLM sentence refinement outputs via <c>ChatResponseFormat.ForJsonSchema</c>.

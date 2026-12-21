@@ -64,7 +64,7 @@ public sealed class GlossToSentenceServiceTests
         GlossToSentenceResult ptQuestion = await service.SynthesizeAsync(new GlossToSentenceRequest(
             Tokens:
             [
-                new GlossTokenInput("VERB_HELP", "AJUDAR", DirectionalVerbCodes.FirstToSecond, "QUESTION_RAISED_BROWS"),
+                new GlossTokenInput("VERB_HELP", "AJUDAR", DirectionalVerbCodes.FirstToSecond, "QUESTION_RAISED_BROWS", FacialExpressionConfirmed: true),
             ],
             SourceSignLocale: SignLocale.LibrasBr,
             TargetLanguage: "pt-BR"));

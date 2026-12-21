@@ -129,9 +129,14 @@ public sealed class Via1SessionCoordinator
         SignClassificationResult classification;
         GlossTokenInput[] tokensSnapshot;
         long sequenceId;
+        bool isLowConfidence;
 
         lock (state.SyncLock)
         {
+            if (!state.TrySwitchSession(frame.SessionId))
+            {
+                return false;
+            }
             bool hasAnyHand = frame.LeftHandWorldLandmarks.Count >= 63 || frame.RightHandWorldLandmarks.Count >= 63;
             if (!hasAnyHand)
             {
@@ -185,6 +190,7 @@ public sealed class Via1SessionCoordinator
             if (expiredWindow || localeOrLangChanged || state.SentenceTokens.Count >= _options.MaxTokensPerSentence)
             {
                 state.SentenceTokens.Clear();
+                state.WindowHasLowConfidence = false;
             }
 
             string provisionalTokenGloss = RuleBasedTextToGlossSynthesizer.ResolveTargetGloss(
@@ -203,7 +209,9 @@ public sealed class Via1SessionCoordinator
             sequenceId = ++state.NextSequenceId;
             tokensSnapshot = [.. state.SentenceTokens];
 
-            bool isLowConf = classification.Confidence < _options.LowConfidenceWarningThreshold;
+            state.WindowHasLowConfidence |= classification.Confidence < _options.LowConfidenceWarningThreshold;
+            isLowConfidence = state.WindowHasLowConfidence;
+            bool isLowConf = isLowConfidence;
             string nextState = isLowConf ? "PARTIAL_RESULT" : "RECOGNIZED";
             if (!string.Equals(state.LastReportedState, nextState, StringComparison.Ordinal))
             {
@@ -226,7 +234,6 @@ public sealed class Via1SessionCoordinator
 
         string combinedProvisionalGloss = string.Join(' ', tokensSnapshot.Select(static t => t.Gloss));
         string directionalCode = segment.DirectionalVerb.WireCode;
-        bool isLowConfidence = classification.Confidence < _options.LowConfidenceWarningThreshold;
 
         var provisional = new UnifiedTranslationResult
         {
@@ -328,7 +335,7 @@ public sealed class Via1SessionCoordinator
     {
         public readonly OneEuroFilter3D LeftWristFilter = new(wristFilterOptions);
         public readonly OneEuroFilter3D RightWristFilter = new(wristFilterOptions);
-        public readonly KineticActionSpotter Spotter = new();
+        public KineticActionSpotter Spotter = new();
         public readonly float[] SequenceBuffer = new float[SignFeatureLayout.TotalFeatureCount];
         public readonly List<GlossTokenInput> SentenceTokens = new(Via1SessionOptions.DefaultMaxTokensPerSentence);
         public readonly object SyncLock = new();
@@ -341,5 +348,46 @@ public sealed class Via1SessionCoordinator
         public long NextSequenceId;
         public int ConsecutiveNoHandFrames;
         public string LastReportedState = "IDLE";
+        public bool WindowHasLowConfidence;
+        private string? _activeSessionId;
+        private readonly Queue<string> _retiredSessions = new();
+
+        // Keep the per-connection sequence number monotonic for the refinement
+        // worker while resetting interpreter state at an explicit new turn.
+        public bool TrySwitchSession(string sessionId)
+        {
+            if (string.Equals(_activeSessionId, sessionId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (_retiredSessions.Contains(sessionId))
+            {
+                return false;
+            }
+            if (_activeSessionId is not null)
+            {
+                _retiredSessions.Enqueue(_activeSessionId);
+                if (_retiredSessions.Count > 16)
+                {
+                    _retiredSessions.Dequeue();
+                }
+            }
+            _activeSessionId = sessionId;
+            LeftWristFilter.Reset();
+            RightWristFilter.Reset();
+            Spotter = new KineticActionSpotter();
+            Array.Clear(SequenceBuffer);
+            SentenceTokens.Clear();
+            WindowHasLowConfidence = false;
+            HasLastTimestamp = false;
+            LastTimestampMs = 0;
+            LastSegmentEndTimestampMs = 0;
+            LastSourceLocale = SignLocale.LibrasBr;
+            LastTargetLanguage = "pt-BR";
+            ConsecutiveNoHandFrames = 0;
+            LastReportedState = "IDLE";
+            return true;
+        }
     }
 }
+

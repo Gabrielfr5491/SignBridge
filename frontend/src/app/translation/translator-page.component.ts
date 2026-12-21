@@ -889,8 +889,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.replyRequest = null;
     this.avatarViewer()?.stopSequence();
     // Keep the camera and MediaPipe running but isolate the next recognition turn.
-    this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
-    this.resumedSession.set(this.sessionId);
+    this.resetRecognitionTurn();
     this.conversationReplyText.set(null);
     this.conversationReplyStatus.set('idle');
     this.conversationReplyNotice.set('');
@@ -898,13 +897,22 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.replyReturnFocus = null;
   }
 
+  resetRecognitionTurn(): void {
+    if (!this.isStreaming()) return;
+    this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
+    this.resumedSession.set(this.sessionId);
+    this.localCameraStatus.set(null);
+  }
+
   onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {
     this.closeConversationReply();
     this.via1SourceLocale.set(locale);
+    this.resetRecognitionTurn();
   }
 
   onVia1TargetLanguageChanged(language: Via1TargetSpokenLanguage): void {
     this.via1TargetLanguage.set(language);
+    this.resetRecognitionTurn();
   }
 
   onVia1PresetTriggered(tokens: readonly GlossToSentenceToken[]): void {
@@ -949,7 +957,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
     if (this.conversationReplyText() !== null) this.closeConversationReply();
     this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
-    this.resumedSession.set(null);
+    this.resumedSession.set(this.sessionId);
     const version = ++this.cameraVersion;
     const isCurrent = () => version === this.cameraVersion;
     this.isStartingCamera.set(true);

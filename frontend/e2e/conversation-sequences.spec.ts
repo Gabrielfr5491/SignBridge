@@ -85,6 +85,7 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
     confidence = 0.95,
     isFinal = true,
     session = firstSession,
+    tokenCount = 1,
   ) => {
     await expect.poll(() => !!socket).toBe(true);
     const message = protocol.writeMessage({
@@ -95,6 +96,7 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
           sessionId: session,
           timestampMs: id * 100,
           sequenceId: id,
+          tokenCount,
           conceptId: 'VERB_HELP',
           provisionalGloss: 'AJUDAR',
           refinedSentence: text,
@@ -115,18 +117,22 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
   await expect(draft).toHaveValue('');
   await push(1, 'Eu preciso de ajuda.');
   await expect(draft).toHaveValue('Eu preciso de ajuda.');
-  await push(2, 'Eu quero água.');
-  await expect(draft).toHaveValue('Eu preciso de ajuda. Eu quero água.');
-  await push(2, 'Eu quero água.');
+  await push(2, 'Eu preciso de ajuda para beber água.', 0.95, true, firstSession, 2);
+  await expect(draft).toHaveValue('Eu preciso de ajuda para beber água.');
+  await push(2, 'Eu preciso de ajuda para beber água.', 0.95, true, firstSession, 2);
   await push(3, 'Frase desconhecida.', 0.25);
   await expect(page.getByTestId('via1-refined-sentence')).toContainText(
     'Não foi possível reconhecer',
   );
-  await expect(draft).toHaveValue('Eu preciso de ajuda. Eu quero água.');
+  await expect(draft).toHaveValue('Eu preciso de ajuda para beber água.');
   await page.getByTestId('via1-confirm-btn').click();
   await expect(page.getByTestId('via1-confirmed-list')).toContainText(
-    'Eu preciso de ajuda. Eu quero água.',
+    'Eu preciso de ajuda para beber água.',
   );
+  await expect.poll(() => sentSession).not.toBe(firstSession);
+  const secondSession = sentSession;
+  await push(9, 'Mensagem anterior atrasada.', 0.95, true, firstSession, 3);
+  await expect(draft).toHaveValue('');
   await draft.fill('Eu te ajudo.');
   await page.getByTestId('via1-confirm-btn').click();
   const responseMessage = page
@@ -150,7 +156,7 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
   await expect(page.getByTestId('conversation-reply-text')).toBeHidden();
   await expect(page.getByTestId('via1-confirmed-list').locator('li')).toHaveCount(2);
   await expect(page.getByTestId('stop-btn')).toBeVisible();
-  await expect.poll(() => sentSession).not.toBe(firstSession);
+  await expect.poll(() => sentSession).not.toBe(secondSession);
   await push(4, 'Resposta atrasada.', 0.95, true, firstSession);
   await expect(draft).toHaveValue('');
   await push(1, 'Novo turno.', 0.95, true, sentSession);
