@@ -69,6 +69,11 @@ export const pilotRoutes: Routes = [
     loadComponent: () => import('./live').then((m) => m.LiveComponent),
   },
   {
+    path: 'demonstracao/ensaio',
+    title: 'Ensaio individual | SignBridge',
+    loadComponent: () => import('./solo-conversation').then((m) => m.SoloConversationComponent),
+  },
+  {
     path: 'demonstracao',
     title: 'Demonstração | SignBridge',
     loadComponent: () => import('./demo').then((m) => m.DemoComponent),

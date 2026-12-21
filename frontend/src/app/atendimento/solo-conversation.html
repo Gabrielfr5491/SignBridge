@@ -1,0 +1,126 @@
+<main id="main-content" class="sb-workspace" tabindex="-1">
+  <sb-workspace-heading
+    title="Ensaie uma conversa em Libras"
+    icon="chat"
+    description="Use a câmera como visitante e escreva a resposta como atendente, na mesma tela."
+  />
+  <p class="scope">
+    Ensaio experimental com frases aprendidas por esta câmera, não tradução de Libras livre. Use
+    dados fictícios. Não depende de um intérprete, outra pessoa ou conexão de vídeo.
+  </p>
+  <div class="layout">
+    <section class="panel" aria-labelledby="visitor-title">
+      <h2 id="visitor-title">1. Visitante · Libras → Português</h2>
+      <p>
+        Ensine duas frases, confira o treino e depois sinalize em qualquer ordem. O leitor compara
+        movimentos reais, não o significado linguístico.
+      </p>
+      <sb-phrase-reader
+        slot="ensaio"
+        [solo]="true"
+        [bank]="phrases"
+        [paired]="true"
+        [occupied]="false"
+        [blocked]="!!draft() || !!question() || completed().length >= 20"
+        (selected)="propose($event)"
+      />
+      @if (draft()) {
+        <div class="review" role="status">
+          <strong>Confira a sugestão:</strong>
+          <p>{{ draft() }}</p>
+        </div>
+        <button class="primary" (click)="confirm()">Confirmar pergunta</button>
+        <button (click)="draft.set('')">Descartar e sinalizar novamente</button>
+      }
+    </section>
+    <section class="panel" aria-labelledby="staff-title">
+      <h2 id="staff-title">2. Atendente · Português → Libras</h2>
+      @if (question()) {
+        <p class="review">Visitante: {{ question() }}</p>
+        <label for="solo-reply">Resposta do atendente</label>
+        <textarea
+          #answer
+          id="solo-reply"
+          rows="2"
+          maxlength="160"
+          [disabled]="busy()"
+          [value]="reply()"
+          (input)="editReply(answer.value)"
+        ></textarea>
+        <button class="primary" (click)="translate()" [disabled]="!reply().trim() || busy()">
+          Sinalizar resposta
+        </button>
+        @if (busy()) {
+          <button (click)="cancelRequest()">Cancelar</button>
+        } @else {
+          <button (click)="showExample()" [disabled]="!reply().trim()">
+            Ver vídeo de exemplo (se disponível)
+          </button>
+        }
+        <p role="status">{{ notice() }}</p>
+        @if (queue().length) {
+          <sb-avatar-viewer
+            focusFraming="hands-face"
+            (playedCountChanged)="played.set($event)"
+            (stopRequested)="clearOutput()"
+          />
+          <p>
+            Clipes reproduzidos: {{ played() }} de {{ queue().length }}. Avatar experimental, sem
+            revisão linguística.
+          </p>
+        }
+        @if (video(); as example) {
+          <video
+            controls
+            playsinline
+            preload="metadata"
+            [poster]="example.posterUrl"
+            (ended)="videoEnded.set(true)"
+            (error)="notice.set('O vídeo não carregou. Tente a tradução novamente.')"
+          >
+            <source [src]="example.videoUrl" type="video/webm" />
+            <track
+              kind="captions"
+              srclang="pt-BR"
+              label="Português"
+              [src]="example.vttUrl"
+              default
+            />
+          </video>
+        }
+        <button
+          (click)="finishTurn()"
+          class="primary"
+          [disabled]="!output() || (video() ? !videoEnded() : played() < queue().length)"
+        >
+          Registrar turno e continuar
+        </button>
+      } @else {
+        <p>A pergunta reconhecida e confirmada pela câmera aparecerá aqui.</p>
+      }
+    </section>
+  </div>
+  <section class="panel history" aria-labelledby="history-title">
+    <h2 id="history-title">Histórico do ensaio · {{ completed().length }} turnos</h2>
+    <p>
+      Objetivo: duas perguntas reconhecidas pela câmera e duas respostas sinalizadas. O resultado
+      não comprova compreensão em Libras.
+    </p>
+    <div role="log" aria-label="Turnos registrados" tabindex="0">
+      @for (turn of completed(); track $index) {
+        <p><strong>Visitante · reconhecido e confirmado:</strong> {{ turn.question }}</p>
+        <p>
+          <strong
+            >Atendente ·
+            {{ turn.rendering === 'avatar' ? 'avatar experimental' : 'vídeo de exemplo' }}:</strong
+          >
+          {{ turn.answer }}
+        </p>
+      } @empty {
+        <p>Nenhum turno registrado.</p>
+      }
+    </div>
+    <button (click)="reset()">Limpar ensaio e treino</button>
+    <a routerLink="/demonstracao">Voltar à simulação em texto</a>
+  </section>
+</main>

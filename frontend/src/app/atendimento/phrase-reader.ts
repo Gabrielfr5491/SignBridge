@@ -28,6 +28,7 @@ import { PersonalModel, phraseFrame } from './personal-model';
 export class PhraseReaderComponent implements OnChanges, OnDestroy {
   readonly cloud = inject(Cloud);
   readonly slot = input.required<string>();
+  readonly solo = input(false);
   readonly syncing = signal(false);
   readonly status = signal('');
   async transfer(save: boolean, consent?: HTMLInputElement) {
@@ -87,6 +88,7 @@ export class PhraseReaderComponent implements OnChanges, OnDestroy {
   private token = 0;
   private timer?: number;
   ngOnChanges(changes: SimpleChanges) {
+    if (changes['solo'] && this.solo()) this.open.set(true);
     if (changes['bank']) {
       this.reset();
       this.labels.set(this.bank().slice(0, 2));
