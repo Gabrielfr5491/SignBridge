@@ -189,30 +189,28 @@
           <img class="auth-photo" src="/recepcao.jpg" alt="" width="1200" height="800" />
           <div class="auth-benefits-body">
             <h2>Organize o atendimento da sua empresa</h2>
-            <p>Uma área para quem atende e para quem gerencia as unidades.</p>
+            <p>Gestão da equipe, unidades e atendimentos.</p>
             <ul class="benefit-list">
               <li>
                 <sb-icon name="desk" /><span
-                  ><strong>Unidades e equipe</strong> Crie pontos de atendimento e gerencie os
+                  ><strong>Unidades e equipe</strong> Gerencie pontos de atendimento e
                   acessos.</span
                 >
               </li>
               <li>
                 <sb-icon name="chat" /><span
-                  ><strong>Fila e convites</strong> Receba visitantes, acompanhe a fila e abra
-                  conversas.</span
+                  ><strong>Fila e convites</strong> Acompanhe a fila e abra conversas.</span
                 >
               </li>
               <li>
                 <sb-icon name="review" /><span
-                  ><strong>Relatórios</strong> Acompanhe o número e o tempo médio dos
-                  atendimentos.</span
+                  ><strong>Relatórios</strong> Consulte volume e tempo médio de atendimento.</span
                 >
               </li>
             </ul>
             <p class="auth-scope">
-              Já trabalha em uma equipe? Seu gestor precisa adicionar seu e-mail confirmado. Criar
-              uma conta não concede acesso a uma organização.
+              Criar uma conta não concede acesso a uma equipe. O gestor deve adicionar seu e-mail
+              confirmado.
             </p>
           </div>
         } @else {
@@ -291,7 +289,7 @@
         <div class="columns account-purpose-content">
           <section [hidden]="accountPurpose() !== 'team'">
             <h2>Empresas e equipes</h2>
-            <p>Escolha a organização para acompanhar sua fila, unidades e equipe.</p>
+            <p>Selecione uma organização para abrir seu painel de atendimento.</p>
             @for (c of h.companies; track c.id) {
               <button (click)="choose(c)">
                 {{ c.title }} · {{ c.manager ? 'Gestão' : 'Atendimento' }}
@@ -386,9 +384,18 @@
             Tempo médio · 30 dias<strong>{{ b.report.minutes }} min</strong>
           </div>
         </div>
-        <button class="primary" (click)="togglePresence()">
-          {{ available() ? 'Ficar indisponível' : 'Ficar disponível' }}
-        </button>
+        <div class="operation-toolbar">
+          <div>
+            <strong>Disponibilidade</strong>
+            <p class="presence-label" [class.is-available]="available()">
+              <span aria-hidden="true"></span
+              >{{ available() ? 'Disponível para atender' : 'Indisponível para atender' }}
+            </p>
+          </div>
+          <button class="primary" (click)="togglePresence()">
+            {{ available() ? 'Ficar indisponível' : 'Ficar disponível' }}
+          </button>
+        </div>
         <div class="columns">
           <section>
             <h2>Fila da equipe</h2>
@@ -417,9 +424,9 @@
                 }
               </article>
             } @empty {
-              <p>Ninguém aguardando. A fila é atualizada a cada dez segundos.</p>
+              <p>Fila vazia. Atualizada a cada 10 segundos.</p>
             }
-            <p>Ao terminar a conversa, encerre a sala e finalize o atendimento aqui.</p>
+            <p>Encerre a sala antes de finalizar o atendimento na fila.</p>
             <h2>Relatório · 30 dias</h2>
             <p>{{ b.report.total }} atendimentos concluídos</p>
             @for (day of b.days; track day.day) {

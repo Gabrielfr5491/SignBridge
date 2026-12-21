@@ -189,6 +189,8 @@ test('the home demonstrates reviewing text without camera or API', async ({ page
   });
   await page.goto(`${frontendUrl}/?api=${encodeURIComponent(offlineApiUrl)}`);
   const example = page.getByTestId('landing-message-example');
+  await expect(example.getByRole('textbox', { name: 'Sugestão em português' })).toBeHidden();
+  await page.getByTestId('landing-review-disclosure').locator('summary').click();
   const suggestion = example.getByRole('textbox', { name: 'Sugestão em português' });
   await expect(suggestion).toHaveValue('Quero água, por favor.');
   await suggestion.fill('Não quero água agora.');

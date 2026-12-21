@@ -18,7 +18,11 @@
   />
   <div class="conversation">
     @if (!session) {
-      <a class="back" routerLink="/demonstracao">Voltar à demonstração</a>
+      @if (unit.simulation) {
+        <a class="back" routerLink="/demonstracao">Voltar à demonstração</a>
+      } @else {
+        <a class="back" [routerLink]="staff ? '/conta' : '/convite'">Voltar</a>
+      }
     }
     @if (unit.simulation) {
       <p>

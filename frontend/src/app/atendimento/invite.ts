@@ -61,17 +61,14 @@ export function invitePath(raw: string, origin: string): string | null {
         <p id="invite-error" role="status">{{ error() }}</p>
       </form>
       <section aria-labelledby="other-ways">
-        <h2 id="other-ways">Outras formas de entrar</h2>
+        <h2 id="other-ways">Recursos de avaliação</h2>
         <div class="entry-option">
           <a class="unit-link sb-btn" routerLink="/atendimento/recepcao"> Testar com um código </a>
-          <p>
-            Abre uma recepção fictícia em texto. Para entrar em uma unidade, use o link ou QR Code
-            do local.
-          </p>
+          <p>Simulação em texto. Para atendimento da unidade, use o link ou QR Code do local.</p>
         </div>
         <div class="entry-option">
           <a class="test-link" routerLink="/demonstracao/ao-vivo">Criar convite de teste</a>
-          <p>Experimente a chamada de vídeo com alguém. Não conecta você a uma unidade.</p>
+          <p>Chamada entre participantes convidados. Não conecta a uma unidade.</p>
         </div>
       </section>
     </main>
