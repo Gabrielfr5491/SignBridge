@@ -14,7 +14,10 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
+import {
+  expandPlaybackItemsToQueue,
+  normalizeAsciiUpperLetters,
+} from '../avatar/animation-queue.controller';
 import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { isRenderApi, readApiJson } from '../config/api-readiness';
@@ -119,9 +122,19 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   readonly translatorMode = signal<TranslatorMode>('text-to-sign');
   readonly apiBaseUrl = signal(this.resolveApiBaseUrl());
-  readonly latestVia1Update = computed(() =>
-    this.isStreaming() ? this.signHub.latestTranslation() : null,
-  );
+  readonly startInConversation = signal(false);
+  readonly conversationReplyText = signal<string | null>(null);
+  readonly conversationReplyStatus = signal<'idle' | 'preparing' | 'ready' | 'unavailable'>('idle');
+  readonly conversationReplyNotice = signal('');
+  private replyRequest: AbortController | null = null;
+  private replyReturnFocus: HTMLElement | null = null;
+  private readonly resumedSession = signal<string | null>(null);
+  readonly latestVia1Update = computed(() => {
+    if (!this.isStreaming() || this.conversationReplyText() !== null) return null;
+    const update = this.signHub.latestTranslation();
+    const session = this.resumedSession();
+    return update && (!session || update.sessionId === session) ? update : null;
+  });
   readonly hubCameraStatus = this.signHub.latestCameraStatus;
   readonly localCameraStatus = signal<CameraRecognitionStatusUpdate | null>(null);
   readonly effectiveCameraStatus = computed(() =>
@@ -269,7 +282,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly e2eSamples: number[] = [];
   private totalWorkerResults = 0;
   private consecutiveNoHandFrames = 0;
-  private readonly sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
+  private sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
 
   constructor() {
     effect(() => {
@@ -283,6 +296,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
     if (params?.get('mode') === 'sign-to-text') {
       this.translatorMode.set('sign-to-text');
+      this.startInConversation.set(params.get('conversation') === '1');
     }
     if (params?.get('autostart') === '1') {
       this.translatorMode.set('sign-to-text');
@@ -304,6 +318,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.closeConversationReply();
     this.cancelTextRequest();
     this.speechRecognition.stop();
     this.stopPipeline();
@@ -311,6 +326,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
 
   setTranslatorMode(mode: TranslatorMode): void {
     if (this.translatorMode() === mode) return;
+    this.closeConversationReply();
     this.cancelTextRequest();
     this.speechRecognition.stop();
     this.avatarViewer()?.stopSequence();
@@ -768,11 +784,122 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   onVia1Subtitle(text: string): void {
+    if (this.conversationReplyText() !== null) return;
     const cleaned = text.replace(/^Via\s+\d+\s*\([^)]+\):\s*/i, '').trim();
     this.subtitleText.set(cleaned || text);
   }
 
+  async prepareConversationReply(text: string): Promise<void> {
+    const trimmed = text.trim();
+    if (!trimmed || this.translatorMode() !== 'sign-to-text') return;
+    if (this.conversationReplyText() === null)
+      this.replyReturnFocus = document.activeElement as HTMLElement | null;
+    this.replyRequest?.abort();
+    const request = new AbortController();
+    this.replyRequest = request;
+    this.conversationReplyText.set(trimmed);
+    this.conversationReplyStatus.set('preparing');
+    this.conversationReplyNotice.set('Preparando a resposta em Libras…');
+    this.avatarViewer()?.stopSequence();
+    afterNextRender(
+      () => {
+        if (this.replyRequest === request) this.stage()?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
+    const base = this.resolveApiBaseUrl();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      if (this.needsApiStart(base)) {
+        this.conversationReplyNotice.set('Iniciando o serviço. A primeira conexão pode demorar…');
+        const ready = await this.waitForApi(base, request.signal);
+        if (this.replyRequest !== request) return;
+        if (!ready) throw new Error('Serviço indisponível');
+        this.conversationReplyNotice.set('Preparando a resposta em Libras…');
+      }
+      timeout = setTimeout(() => request.abort(), 12000);
+      const response = await this.textToSign.translate(
+        base,
+        {
+          text: trimmed,
+          sourceLanguage: 'pt-BR',
+          targetSignLocale: 'LIBRAS-BR',
+        },
+        request.signal,
+      );
+      if (this.replyRequest !== request) return;
+      // No default COVERED, no partial playback, and no silently dropped tokens.
+      const complete =
+        response.coverageStatus === 'COVERED' &&
+        response.targetSignLocale === 'LIBRAS-BR' &&
+        !response.untranslatedSpans?.length &&
+        !response.ambiguityPrompt &&
+        response.items.length > 0 &&
+        response.items.every(
+          (item) =>
+            !['UNCOVERED_TEXT', 'PRESERVED_NUMBER_TIME'].includes(item.tokenKind ?? '') &&
+            (item.isFingerspelling
+              ? item.letterClipUrls.length ===
+                  normalizeAsciiUpperLetters(item.fingerspellingWord ?? item.gloss).length &&
+                item.letterClipUrls.length > 0 &&
+                item.letterClipUrls.every(Boolean)
+              : !!item.clipUrl),
+        );
+      const queue = complete
+        ? expandPlaybackItemsToQueue(
+            response.items,
+            base,
+            response.crossFadeSeconds,
+            response.targetSignLocale,
+          )
+        : [];
+      if (!complete || queue.length < response.items.length) {
+        this.conversationReplyStatus.set('unavailable');
+        this.conversationReplyNotice.set(
+          'Não há cobertura completa para esta resposta. O texto original foi mantido; nenhum trecho incompleto foi sinalizado.',
+        );
+        return;
+      }
+      this.conversationReplyStatus.set('ready');
+      this.conversationReplyNotice.set(
+        'Sequência experimental do avatar; os movimentos ainda precisam de validação em Libras.',
+      );
+      afterNextRender(
+        () => {
+          if (this.replyRequest !== request) return;
+          this.avatarViewer()?.refreshLayout();
+          this.avatarViewer()?.playSequence(queue);
+        },
+        { injector: this.injector },
+      );
+    } catch {
+      if (this.replyRequest !== request) return;
+      this.conversationReplyStatus.set('unavailable');
+      this.conversationReplyNotice.set(
+        'Não foi possível preparar a resposta. O texto original foi mantido.',
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  closeConversationReply(): void {
+    if (this.conversationReplyText() === null) return;
+    this.replyRequest?.abort();
+    this.replyRequest = null;
+    this.avatarViewer()?.stopSequence();
+    // Keep the camera and MediaPipe running but isolate the next recognition turn.
+    this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
+    this.resumedSession.set(this.sessionId);
+    this.conversationReplyText.set(null);
+    this.conversationReplyStatus.set('idle');
+    this.conversationReplyNotice.set('');
+    this.replyReturnFocus?.focus();
+    this.replyReturnFocus = null;
+  }
+
   onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {
+    this.closeConversationReply();
     this.via1SourceLocale.set(locale);
   }
 
@@ -781,7 +908,11 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   }
 
   onVia1PresetTriggered(tokens: readonly GlossToSentenceToken[]): void {
-    if (this.translatorMode() !== 'sign-to-text' || tokens.length === 0) {
+    if (
+      this.translatorMode() !== 'sign-to-text' ||
+      tokens.length === 0 ||
+      this.conversationReplyText() !== null
+    ) {
       return;
     }
 
@@ -816,6 +947,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
       return;
     }
 
+    if (this.conversationReplyText() !== null) this.closeConversationReply();
+    this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
+    this.resumedSession.set(null);
     const version = ++this.cameraVersion;
     const isCurrent = () => version === this.cameraVersion;
     this.isStartingCamera.set(true);
@@ -930,7 +1064,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     const viewer = this.avatarViewer();
-    if (viewer) {
+    if (viewer && this.conversationReplyText() === null) {
       viewer.applyLocalHolisticFrame(payload);
       this.framesReceivedByAvatar.set(viewer.framesReceived());
     }
@@ -940,7 +1074,12 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     // Stream fire-and-forget at 30 FPS without blocking MediaPipe or echoing payloads back.
-    this.signHub.sendHolisticFrame(payload, this.via1TargetLanguage());
+    if (this.conversationReplyText() === null) {
+      this.signHub.sendHolisticFrame(
+        { ...payload, sessionId: this.sessionId },
+        this.via1TargetLanguage(),
+      );
+    }
   }
 
   private startPeriodicPing(): void {
