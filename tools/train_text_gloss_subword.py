@@ -1,0 +1,81 @@
+"""Research-only text translation, not video or animation.
+Corpus: Lima et al., VLibrasBD v2, DOI 10.17632/ryj88ckjww.2, CC BY-SA 4.0.
+The tokenizer and every checkpoint are trained exclusively on the training split.
+"""
+import argparse, json, time, random, io
+from pathlib import Path
+from collections import defaultdict
+import sentencepiece as sp
+import torch
+from train_text_gloss import *
+
+def main():
+ p=argparse.ArgumentParser(); p.add_argument('--reverse',action='store_true'); p.add_argument('--epochs',type=int,default=5); p.add_argument('--csv',type=Path,required=True); p.add_argument('--out',type=Path,required=True); a=p.parse_args()
+ torch.manual_seed(42); torch.set_num_threads(4); torch.set_num_interop_threads(1)
+ groups,audit=load_pairs(a.csv,a.reverse)
+ groups={k:[(s,t) for s,t in r if max(len(tokenize(s)),len(tokenize(t)))<=16] for k,r in groups.items()}
+ # A joint vocabulary avoids unknown words caused by rare inflections.
+ # Preserve casing and punctuation in both languages.
+ train=groups['train']; rng=random.Random(42)
+ mp=io.BytesIO(); sp.SentencePieceTrainer.train(sentence_iterator=(v for pair in train for v in pair),model_writer=mp,vocab_size=4096,model_type='bpe',character_coverage=1.0,pad_id=0,bos_id=1,eos_id=2,unk_id=3,num_threads=4,hard_vocab_limit=False,minloglevel=2)
+ tok=sp.SentencePieceProcessor(model_proto=mp.getvalue())
+ def enc(s): return torch.tensor([BOS,*tok.encode(s),EOS],dtype=torch.long)
+ def to_batch(g):
+  return pad_sequence([z[0] for z in g],batch_first=True,padding_value=PAD),pad_sequence([z[1] for z in g],batch_first=True,padding_value=PAD)
+ rows=[(enc(s),enc(t)) for s,t in train]
+ rows=[(s,t) for s,t in rows if max(len(s),len(t))<=MAX_TOKENS+2]
+ buckets=defaultdict(list)
+ for s,t in rows: buckets[(max(len(s),len(t))+3)//4].append((s,t))
+ net=SentenceTranslator(len(tok),len(tok))
+ # Both sides use the same token units, share their input embedding lookup.
+ net.target=net.source
+ optim=torch.optim.AdamW(net.parameters(),lr=.001); lossfn=torch.nn.CrossEntropyLoss(ignore_index=PAD)
+ a.out.mkdir(parents=True,exist_ok=True); (a.out/'tokenizer.model').write_bytes(mp.getvalue())
+ audit['short_sentence_split_sizes']={k:len(v) for k,v in groups.items()};audit['train_after_piece_limit']=len(rows);print(json.dumps(audit),flush=True)
+ def batches():
+  b=[]
+  for group in buckets.values():
+   rng.shuffle(group); b.extend(group[i:i+96] for i in range(0,len(group),96))
+  rng.shuffle(b);return b
+ @torch.no_grad()
+ def score(split,limit):
+  net.eval(); n=errors=words=exact=0
+  # Fixed split sample by hash; not used to train.
+  data=sorted(groups[split],key=lambda pair:hashlib.sha256(pair[0].encode()).digest())[:limit]
+  for j in range(0,len(data),32):
+   chunk=data[j:j+32]; s=pad_sequence([enc(x)[:MAX_TOKENS+2] for x,_ in chunk],batch_first=True,padding_value=PAD)
+   # Encode once then autoregressive decode using the same encoder memory.
+   pos=net.position(torch.arange(s.shape[1])); padding=s.eq(PAD)
+   memory=net.transformer.encoder(net.source(s)+pos,src_key_padding_mask=padding)
+   seq=torch.full((len(chunk),1),BOS,dtype=torch.long); ended=torch.zeros(len(chunk),dtype=torch.bool)
+   for _ in range(MAX_TOKENS+1):
+    pos=net.position(torch.arange(seq.shape[1])); mask=torch.ones((seq.shape[1],seq.shape[1]),dtype=torch.bool).triu(1)
+    hidden=net.transformer.decoder(net.target(seq)+pos,memory,tgt_mask=mask,tgt_key_padding_mask=seq.eq(PAD),memory_key_padding_mask=padding)
+    logits=net.output(hidden[:,-1]);logits[:,PAD]=logits[:,BOS]=float('-inf')
+    next_id=logits.argmax(-1);next_id[ended]=PAD;seq=torch.cat([seq,next_id[:,None]],dim=1);ended|=next_id.eq(EOS)
+    if ended.all():break
+   for (_,ref), ids in zip(chunk,seq.tolist()):
+    pieces=[]
+    for idx in ids[1:]:
+     if idx==EOS:break
+     if idx!=PAD:pieces.append(idx)
+    hyp=tokenize(tok.decode(pieces)); reference=tokenize(ref)
+    n+=1;errors+=edit_distance(reference,hyp);words+=len(reference);exact+=reference==hyp
+  return {'sentence_count':n,'token_error_rate':errors/max(words,1),'exact_sentence_rate':exact/max(n,1)}
+ best=1e9;start=time.time()
+ for epoch in range(a.epochs):
+  net.train()
+  for i,g in enumerate(batches()):
+   s,t=to_batch(g); logits=net(s,t[:,:-1]);loss=lossfn(logits.reshape(-1,len(tok)),t[:,1:].reshape(-1))
+   optim.zero_grad();loss.backward();torch.nn.utils.clip_grad_norm_(net.parameters(),1);optim.step()
+   if i%100==0:print('epoch',epoch+1,'batch',i,'loss',round(loss.item(),3),'seconds',round(time.time()-start,1),flush=True)
+  val=score('validation',250);print('validation',epoch+1,val,flush=True)
+  if val['token_error_rate']<best:
+   best=val['token_error_rate'];torch.save({'state_dict':net.state_dict(),'research_only':True,'epoch':epoch+1,'source_license':'CC BY-SA 4.0','dataset':'10.17632/ryj88ckjww.2','direction':'gloss-to-pt' if a.reverse else 'pt-to-gloss','vocab_size':len(tok)},a.out/'candidate.pt')
+   (a.out/'validation.json').write_text(json.dumps({'audit':audit,'validation':val,'epoch':epoch+1},indent=2))
+ state=torch.load(a.out/'candidate.pt',weights_only=True);net.load_state_dict(state['state_dict'])
+ # final held-out test: use a distinct deterministic half from the word baseline.
+ groups['test']=sorted(groups['test'],key=lambda pair:hashlib.sha256(pair[0].encode()).digest())[500:]
+ test=score('test',500); metrics={'audit':audit,'test':test,'validation':json.loads((a.out/'validation.json').read_text())['validation'],'epoch':state['epoch'],'production_ready':False,'dataset':'10.17632/ryj88ckjww.2','source_license':'CC BY-SA 4.0'}
+ (a.out/'metrics.json').write_text(json.dumps(metrics,indent=2));print(json.dumps(metrics),flush=True)
+if __name__=='__main__':main()
