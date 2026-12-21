@@ -21,7 +21,7 @@
   justify-content: center;
 }
 .sb-nav-links {
-  gap: 0 clamp(18px, 2.4vw, 38px);
+  gap: 0 clamp(12px, 1.7vw, 28px);
 }
 .sb-nav-tab {
   gap: 6px;
@@ -103,7 +103,7 @@
 .menu-button {
   display: none;
 }
-@media (max-width: 920px) {
+@media (max-width: 1020px) {
   .sb-bar:has(.sb-nav) {
     padding-block: 9px;
     row-gap: 4px;
@@ -178,13 +178,13 @@
 .signin {
   font-weight: 750;
   text-decoration: none;
-  color: var(--sb-action-ink);
-  background: var(--sb-action);
+  color: var(--sb-accent-ink);
+  background: var(--sb-accent);
   padding: 12px 18px;
   border-radius: 14px;
 }
 .signin:hover {
-  background: var(--sb-action-hover);
+  background: var(--sb-accent-hover);
 }
 .account-mobile {
   display: none;

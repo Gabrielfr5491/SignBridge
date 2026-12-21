@@ -17,14 +17,16 @@ test('home separa convite, simulação e equipe, com entrada segura pelo celular
     '/conta',
   );
   await expect(main.locator('video')).toHaveCount(0);
-  await expect(main.locator('.hero').getByRole('link', { name: 'Testar sozinho' })).toHaveCount(0);
-  await expect(main.getByRole('link', { name: 'Testar sozinho' })).toBeVisible();
+  await expect(
+    main.locator('.hero').getByRole('link', { name: 'Simular atendimento' }),
+  ).toHaveCount(0);
+  await expect(main.getByRole('link', { name: 'Simular atendimento' })).toBeVisible();
   expect(
-    (await main.getByRole('link', { name: 'Testar sozinho' }).boundingBox())?.y,
+    (await main.getByRole('link', { name: 'Simular atendimento' }).boundingBox())?.y,
   ).toBeGreaterThan(
     (await main.getByRole('link', { name: 'Tenho um convite' }).boundingBox())?.y ?? 0,
   );
-  await main.getByRole('link', { name: 'Testar sozinho' }).click();
+  await main.getByRole('link', { name: 'Simular atendimento' }).click();
   await expect(page.getByRole('heading', { name: 'Teste o atendimento sozinho' })).toBeVisible();
   await expect(page.getByRole('main').getByRole('link', { name: 'Área do atendente' })).toHaveCount(
     0,

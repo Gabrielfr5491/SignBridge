@@ -141,7 +141,7 @@ test('home responsiva, controles com teclado, contraste e acesso ao piloto', asy
     const image = (await page.locator('.frame').boundingBox())!;
     const heading = (await page.locator('h1').boundingBox())!;
     expect(width > 830 ? image.x < heading.x : image.y > heading.y).toBeTruthy();
-    await expect(page.getByText('Testar sozinho')).toBeVisible();
+    await expect(page.getByText('Simular atendimento')).toBeVisible();
   }
   await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

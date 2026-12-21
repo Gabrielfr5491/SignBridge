@@ -15,8 +15,8 @@ test('demonstração local com revisão independente da unidade, inclusive com p
   await page.goto('/');
   await expect(page.getByTestId('landing-team-entry')).toBeInViewport();
   await expect(page.getByTestId('landing-visitor-entry')).toBeInViewport();
-  await expect(page.getByRole('link', { name: 'Testar sozinho', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: /Testar sozinho/ }).click();
+  await expect(page.getByRole('link', { name: 'Simular atendimento', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: /Simular atendimento/ }).click();
   await page.getByRole('button', { name: /Recepção/ }).click();
   await expect(page.getByText(/No balcão 3/)).toHaveCount(0);
   await page.getByRole('button', { name: 'Trocar pergunta' }).click();

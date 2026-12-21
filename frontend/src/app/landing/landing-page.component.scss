@@ -47,24 +47,24 @@
   text-underline-offset: 5px;
 }
 .btn {
-  background: var(--sb-action);
-  color: var(--sb-action-ink);
-  transition: background-color 0.15s;
+  background: var(--sb-accent);
+  color: var(--sb-accent-ink);
 }
 .btn:hover {
   filter: none;
-  background: var(--sb-action-hover);
+  background: var(--sb-accent-hover);
 }
 .hero {
-  background: var(--blue);
-  color: white;
+  background: var(--page);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line);
 }
 .opening {
   display: grid;
   grid-template-columns: 1.18fr 1fr;
   gap: 6%;
   align-items: center;
-  padding: clamp(36px, 4vw, 56px) 0;
+  padding: clamp(40px, 5vw, 68px) 0;
 }
 .frame {
   grid-area: 1 / 1;
@@ -76,7 +76,7 @@
   height: auto;
   aspect-ratio: 1.72;
   object-fit: cover;
-  border-radius: 30px;
+  border-radius: var(--sb-radius-sm);
 }
 .hero-actions {
   display: flex;
@@ -88,27 +88,27 @@
   margin: 0.7rem 0 0;
   font-size: 0.86rem;
   line-height: 1.4;
-  color: #e2eeff;
+  color: var(--sb-text-secondary);
 }
 .hero .visitor {
-  background: transparent;
-  border: 1px solid #c9daf8;
-  color: white;
+  background: var(--paper);
+  border: 1px solid var(--sb-border-strong);
+  color: var(--ink);
 }
 .hero .visitor:hover {
-  background: #ffffff18;
+  background: var(--soft);
 }
 .visitor-note {
   font-size: 0.92rem;
   font-weight: 650;
   margin: 12px 0 0;
-  color: #f2f7ff;
+  color: var(--sb-text-secondary);
 }
 .scope {
   font-size: 0.92rem;
   line-height: 1.55;
   margin: 16px 0 0;
-  color: #e2eeff;
+  color: var(--ink);
   max-width: 40ch;
 }
 .copy {
@@ -120,7 +120,7 @@ h1 {
   letter-spacing: -0.035em;
   line-height: 1.08;
   text-wrap: balance;
-  font-weight: 800;
+  font-weight: 750;
   margin: 0;
 }
 h1 + p {
@@ -130,8 +130,8 @@ h1 + p {
   margin: 22px 0 26px;
 }
 h2 {
-  font-size: clamp(1.85rem, 2.8vw, 2.44rem);
-  font-weight: 800;
+  font-size: clamp(1.7rem, 2.55vw, 2.2rem);
+  font-weight: 750;
   margin: 0 0 28px;
 }
 .places,
@@ -147,17 +147,14 @@ h2 {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 12px;
-  border-radius: var(--sb-radius-md);
-  padding: clamp(18px, 2vw, 28px);
-  background: var(--sb-bg-stage);
+  gap: 10px 12px;
+  border-top: 2px solid var(--line);
+  padding: clamp(16px, 2vw, 24px) 0;
+  background: var(--paper);
   text-decoration: none;
 }
-.scenario:nth-child(2) {
-  background: var(--sb-peach);
-}
-.scenario:nth-child(3) {
-  background: var(--sb-yellow);
+.scenario > sb-icon {
+  color: var(--green);
 }
 .scenario :is(p, span) {
   grid-column: 1/-1;
@@ -181,9 +178,9 @@ h2 {
   border: 2px solid currentColor;
 }
 h3 {
-  font-size: clamp(1.25rem, 1.65vw, 1.5rem);
+  font-size: clamp(1.15rem, 1.5vw, 1.35rem);
   margin: 0 0 10px;
-  font-weight: 800;
+  font-weight: 700;
 }
 .scenario p,
 li p {
@@ -211,9 +208,9 @@ li::before {
   background: var(--blue);
   color: white;
   font-weight: 800;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
   margin-bottom: 18px;
 }
 .note {
@@ -223,8 +220,8 @@ li::before {
   margin: 0;
   padding: 20px 24px;
   border-radius: 16px;
-  background: var(--mint);
-  color: var(--green);
+  background: var(--soft);
+  color: var(--ink);
 }
 .landing-footer {
   background: var(--page);
@@ -314,7 +311,6 @@ li::before {
 }
 .sb-example {
   border-block: 1px solid var(--home-line);
-  margin-top: 1.2rem;
 }
 
 .sb-example summary {
@@ -399,7 +395,7 @@ li::before {
 .sb-message-example {
   border: 1px solid var(--home-line);
   border-radius: var(--sb-radius-md);
-  background: var(--home-example-surface, var(--soft));
+  background: var(--paper);
   padding: clamp(1rem, 2.6vw, 1.6rem);
 }
 
@@ -417,8 +413,20 @@ li::before {
   color: var(--home-muted);
 }
 
-.sb-message-example form {
-  margin-top: 1.3rem;
+.sb-message-review {
+  margin-top: 1.15rem;
+  border-top: 1px solid var(--home-line);
+}
+.sb-message-review summary {
+  min-height: 48px;
+  padding-block: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.review-note {
+  margin: 0 0 0.7rem;
+  font-size: 0.88rem;
+  color: var(--home-muted);
 }
 
 .sb-message-example input {
@@ -464,11 +472,6 @@ li::before {
   margin: 0;
 }
 
-.sb-message-example input:focus-visible {
-  outline: 2px solid var(--home-focus, var(--sb-focus-ring));
-  outline-offset: 3px;
-}
-
 /* A production-facing hierarchy: operational actions first, practice below. */
 .section-intro {
   max-width: 62ch;
@@ -511,10 +514,6 @@ li::before {
 .product-link > div {
   display: grid;
   gap: 0.2rem;
-}
-.product-link strong {
-  font-size: 1.05rem;
-  line-height: 1.4;
 }
 .product-link span {
   color: var(--home-muted);

@@ -77,7 +77,7 @@ section,
   font-size: clamp(1.35rem, 3vw, 2rem);
 }
 .metrics div:first-child {
-  background: var(--mint);
+  background: var(--paper);
 }
 button,
 input,
@@ -115,12 +115,12 @@ button:disabled {
   opacity: 0.65;
 }
 .primary {
-  background: var(--sb-action);
-  color: var(--sb-action-ink);
+  background: var(--sb-accent);
+  color: var(--sb-accent-ink);
   text-decoration: none;
 }
 .primary:hover {
-  background: var(--sb-action-hover);
+  background: var(--sb-accent-hover);
 }
 label,
 article strong {
@@ -302,7 +302,7 @@ summary {
   border: 1px solid var(--line);
   border-radius: var(--sb-radius-md);
   overflow: hidden;
-  background: var(--soft);
+  background: var(--paper);
 }
 .auth-photo {
   display: block;
@@ -424,4 +424,43 @@ summary {
 }
 .guest-shortcut span {
   color: var(--sb-text-secondary);
+}
+
+.operation-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.7rem 1.2rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-sm);
+  background: var(--paper);
+}
+.presence-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0;
+  color: var(--sb-text-secondary);
+}
+.presence-label span {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: var(--sb-text-secondary);
+}
+.presence-label.is-available {
+  color: var(--green);
+}
+.presence-label.is-available span {
+  background: var(--green);
+}
+.operation-toolbar button {
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .operation-toolbar button {
+    width: 100%;
+  }
 }

@@ -2,10 +2,10 @@
   <section class="hero">
     <div class="wrap opening">
       <div class="copy">
-        <h1>Comunicação em Libras no seu atendimento</h1>
+        <h1>Atendimento acessível para a sua organização</h1>
         <p>
-          Organize unidades, equipes e filas de atendimento. Receba visitantes por QR Code ou
-          convite e converse por vídeo e texto.
+          Gerencie unidades e filas em um só lugar. Receba visitantes por QR Code ou convite e
+          converse diretamente por vídeo e texto.
         </p>
         <div class="hero-actions">
           <a routerLink="/conta" class="btn start" data-testid="landing-team-entry">
@@ -17,8 +17,7 @@
         </div>
         <p class="visitor-note">Visitantes não precisam criar conta.</p>
         <p class="scope">
-          A chamada é direta com a equipe. A tradução automática é experimental; não há intérprete
-          integrado.
+          Apoio à comunicação em Libras. Tradução automática experimental, sem intérprete integrado.
         </p>
       </div>
       <figure class="frame">
@@ -29,56 +28,48 @@
           fetchpriority="high"
           alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
         />
-        <figcaption>Recepção de uma unidade · imagem ilustrativa</figcaption>
+        <figcaption>Atendimento presencial · imagem ilustrativa</figcaption>
       </figure>
     </div>
   </section>
 
   <section class="wrap places" id="onde-usar">
-    <h2>Para diferentes pontos de atendimento</h2>
-    <p class="section-intro">
-      Veja exemplos de situações em que uma conversa por texto ou vídeo pode ajudar.
-    </p>
+    <h2>Atendimento em diferentes ambientes</h2>
+    <p class="section-intro">Recepções, comércio e instituições de ensino.</p>
     <div class="grid">
       @for (item of scenarios; track item.id) {
         <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
           <sb-icon [name]="item.icon" />
           <h3>{{ item.place }}</h3>
           <p>{{ item.question }}</p>
-          <span>Ver exemplo em texto <sb-icon name="arrow" /></span>
+          <span>Simular em texto <sb-icon name="arrow" /></span>
         </a>
       }
     </div>
   </section>
 
   <section class="wrap steps" id="como-funciona">
-    <h2>Da organização ao atendimento</h2>
+    <h2>Organize o fluxo de atendimento</h2>
     <p class="section-intro">A equipe configura o acesso; o visitante entra sem cadastro.</p>
     <ol class="grid">
       <li>
         <h3>Configure sua unidade</h3>
-        <p>
-          Na área da equipe, cadastre a organização, as unidades e as pessoas responsáveis pelo
-          atendimento.
-        </p>
+        <p>Cadastre a organização, suas unidades e responsáveis.</p>
       </li>
       <li>
         <h3>Compartilhe o acesso</h3>
-        <p>
-          Disponibilize o QR Code da unidade para entrar na fila ou envie um convite de conversa.
-        </p>
+        <p>Compartilhe o QR Code da fila ou um convite de conversa.</p>
       </li>
       <li>
         <h3>Converse diretamente</h3>
         <p>
-          A equipe chama o visitante. Quem souber Libras pode sinalizar por vídeo; o texto também
-          está disponível.
+          A equipe chama o visitante e conversa por texto ou vídeo em Libras, quando souber
+          sinalizar.
         </p>
       </li>
     </ol>
     <p class="note">
-      <sb-icon name="chat" /> A câmera começa desligada. Na conversa por vídeo, as duas pessoas
-      escolhem quando ligá-la.
+      <sb-icon name="chat" /> Cada pessoa decide quando ligar a câmera, inicialmente desligada.
     </p>
     <a class="section-link" routerLink="/conta">Configurar uma unidade <sb-icon name="arrow" /></a>
   </section>
@@ -86,11 +77,8 @@
   <section class="wrap sb-home">
     <div class="sb-product-row">
       <div class="product-intro">
-        <h2>Ferramentas de comunicação e aprendizado</h2>
-        <p>
-          Além do atendimento por convite, conheça recursos de apoio à comunicação e prática de
-          Libras.
-        </p>
+        <h2>Recursos de apoio</h2>
+        <p>Use o Tradutor e o Tutor de forma independente, sem criar uma conta.</p>
         <a
           class="product-link"
           routerLink="/translator"
@@ -99,9 +87,7 @@
         >
           <div>
             <strong>Tradutor experimental</strong>
-            <span
-              >Reconhecimento de sinais e respostas por avatar, com revisão de cada mensagem.</span
-            >
+            <span>Reconhecimento de sinais e avatar. Revise cada mensagem.</span>
           </div>
           <sb-icon name="arrow" />
         </a>
@@ -113,7 +99,7 @@
         >
           <div>
             <strong>Tutor de Libras</strong>
-            <span>Prática guiada e recursos de estudo de sinais.</span>
+            <span>Prática guiada de sinais.</span>
           </div>
           <sb-icon name="arrow" />
         </a>
@@ -141,28 +127,32 @@
         data-testid="landing-message-example"
       >
         <header class="sb-message-heading">
-          <h2 id="home-example-title">Pratique antes de atender</h2>
-          <p>Simulação sem câmera. Nenhuma mensagem é enviada.</p>
+          <h2 id="home-example-title">Ambiente de avaliação</h2>
+          <p>Conheça os recursos com exemplos fictícios, sem abrir uma chamada.</p>
         </header>
-        <form (submit)="confirmExample($event)">
-          <label for="home-suggestion">Sugestão em português</label>
-          <input
-            id="home-suggestion"
-            type="text"
-            maxlength="100"
-            [value]="exampleDraft()"
-            (input)="editExample(exampleText.value)"
-            #exampleText
-          />
-          <button class="sb-message-confirm" type="submit" [disabled]="!exampleDraft().trim()">
-            Confirmar texto
-          </button>
-          <p class="sb-message-output" role="status">
-            @if (exampleConfirmed(); as message) {
-              <strong>Mensagem confirmada:</strong> {{ message }}
-            }
-          </p>
-        </form>
+        <details class="sb-message-review" data-testid="landing-review-disclosure">
+          <summary>Simular revisão de mensagem</summary>
+          <p class="review-note">Simulação sem câmera. Nenhuma mensagem é enviada.</p>
+          <form (submit)="confirmExample($event)">
+            <label for="home-suggestion">Sugestão em português</label>
+            <input
+              id="home-suggestion"
+              type="text"
+              maxlength="100"
+              [value]="exampleDraft()"
+              (input)="editExample(exampleText.value)"
+              #exampleText
+            />
+            <button class="sb-message-confirm" type="submit" [disabled]="!exampleDraft().trim()">
+              Confirmar texto
+            </button>
+            <p class="sb-message-output" role="status">
+              @if (exampleConfirmed(); as message) {
+                <strong>Mensagem confirmada:</strong> {{ message }}
+              }
+            </p>
+          </form>
+        </details>
         <details
           #examplePanel
           (toggle)="onExampleToggle(examplePanel.open)"
@@ -183,7 +173,7 @@
               <circle cx="10" cy="10" r="8" />
               <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
             </svg>
-            <span>Ver exemplo ilustrativo em Libras</span>
+            <span>Ver exemplo em Libras</span>
             <svg
               class="sb-example-chevron"
               aria-hidden="true"
@@ -279,7 +269,7 @@
           </div>
         </details>
         <a class="section-link" routerLink="/demonstracao"
-          >Testar sozinho <sb-icon name="arrow"
+          >Simular atendimento <sb-icon name="arrow"
         /></a>
       </section>
     </div>
@@ -294,7 +284,7 @@
       <a routerLink="/" aria-current="page" data-testid="nav-landing-link">Início</a>
       <a routerLink="/translator">Tradutor</a>
       <a routerLink="/training" [queryParams]="{ tab: 'tutor' }">Tutor</a>
-      <a routerLink="/room">Sala Beta</a>
+      <a routerLink="/room">Sala de conversa (Beta)</a>
       <a routerLink="/convite">Abrir convite <sb-icon name="arrow" /></a>
     </nav>
   </div>
