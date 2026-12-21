@@ -94,3 +94,5 @@ Os testes sintéticos só exercitam formato, fluxo e separação de dados.
    substitui os pesos de produção. Não usar em atendimento clínico real.
 
 Veja também o [piloto de sequências montadas e o protocolo de diálogos](minds-sequences.md).
+
+Consulte o [índice de conversas em Libras e os termos dos acervos](conversas-libras.md).
