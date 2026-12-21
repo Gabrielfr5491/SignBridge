@@ -63,3 +63,32 @@ do Captar-Libras exigem acesso autorizado e a licença publicada restringe
 o uso comercial. Precisamos de sequências anotadas com consentimento e
 licença compatíveis com o produto; os dados textuais acima não resolvem a
 extração de sinais da câmera nem a animação dos sinais sem clipe.
+
+## Segunda rodada: subpalavras e mais dados
+
+O tokenizador BPE conjunto (4.096 unidades, aprendido apenas no conjunto de
+treino de cada direção) preserva a caixa, representação de pontuação e
+marcadores; usa todas as entradas não ambíguas de até 16 tokens em cada
+direção. O Transformer compartilha os embeddings de entrada e alvo, treina
+quatro épocas e escolhe o menor erro de validação. O teste desta rodada usa
+outro bloco determinístico de 500 frases reservadas, sem sobreposição
+com o teste inicial. A validação usa as mesmas 250 frases por direção,
+permitindo comparar a tendência, mas as amostras de teste são distintas.
+
+| Direção | Treino | Erro de tokens na validação (palavra → subpalavra) | Época escolhida | Erro de tokens no teste | Frases exatamente iguais |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Português → glosa | 70.109 | 54,25% → 40,67% | 4 | 39,71% | 99/500 |
+| Glosa → português | 55.896 | 80,52% → 68,96% | 3 | 67,99% | 11/500 |
+
+A redução no erro de validação é promissora, mas ambos os modelos continuam
+longe do nível necessário para atendimento. A correspondência exata não é
+uma medida de equivalência linguística: não substitui avaliação por
+sinalizadores fluentes e não demonstra reconhecimento de câmera. O modelo
+pode inventar termos ou omitir significado; não publicar os pesos na aplicação.
+
+Para inspecionar localmente um checkpoint experimental:
+
+    uv run --with sentencepiece==0.2.3 python infer_text_gloss_subword.py --model-dir data/private/subword-forward "Onde fica o banheiro?"
+
+A ferramenta carrega apenas pesos e gera um candidato textual explicitamente
+não validado. Ela é de pesquisa, não uma API de tradução ou atendimento.

@@ -1,0 +1,52 @@
+"""Private experiment utility: text/gloss only, not a qualified Libras translation."""
+import argparse
+import json
+from pathlib import Path
+import sentencepiece as sp
+import torch
+from train_text_gloss import BOS, EOS, PAD, MAX_TOKENS, SentenceTranslator
+
+def run(model_dir: Path, text: str):
+    model_path = model_dir / "candidate.pt"
+    tokenizer = sp.SentencePieceProcessor(model_file=str(model_dir / "tokenizer.model"))
+    checkpoint = torch.load(model_path, map_location="cpu", weights_only=True)
+    if not checkpoint.get("research_only") or checkpoint["vocab_size"] != len(tokenizer):
+        raise ValueError("Expected a matching research checkpoint and tokenizer")
+    if checkpoint["direction"] not in ("gloss-to-pt", "pt-to-gloss"):
+        raise ValueError("Unknown translation direction")
+    ids = tokenizer.encode(text.strip())
+    if not ids or len(ids) > MAX_TOKENS:
+        raise ValueError("Empty input or text outside the experimental length limit")
+    model = SentenceTranslator(len(tokenizer), len(tokenizer))
+    model.target = model.source
+    model.load_state_dict(checkpoint["state_dict"])
+    model.eval()
+    with torch.no_grad():
+        source = torch.tensor([[BOS, *ids, EOS]])
+        seq = torch.tensor([[BOS]])
+        result = []
+        for _ in range(MAX_TOKENS + 1):
+            logits = model(source, seq)[0, -1]
+            logits[PAD] = logits[BOS] = float("-inf")
+            index = int(logits.argmax())
+            if index == EOS:
+                if tokenizer.unk_id() in result or not result:
+                    raise ValueError("Unrecognized tokens or empty candidate")
+                return {
+                    "research_only": True,
+                    "direction": checkpoint["direction"],
+                    "candidate": tokenizer.decode(result),
+                    "status": "unvalidated_text_candidate",
+                    "warning": "Não é tradução validada, reconhecimento de câmera ou animação.",
+                }
+            result.append(index)
+            seq = torch.cat([seq, torch.tensor([[index]])], dim=1)
+    raise ValueError("Model did not finish the candidate; no translation returned")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-dir", type=Path, required=True)
+    parser.add_argument("text")
+    args = parser.parse_args()
+    torch.set_num_threads(2)
+    print(json.dumps(run(args.model_dir, args.text), ensure_ascii=False))
