@@ -92,3 +92,5 @@ Os testes sintéticos só exercitam formato, fluxo e separação de dados.
    predefinidas; testar variação regional. Somente então exportar/integrar o
    candidato atrás de opção experimental e manter reversão. Nada deste PR
    substitui os pesos de produção. Não usar em atendimento clínico real.
+
+Veja também o [piloto de sequências montadas e o protocolo de diálogos](minds-sequences.md).

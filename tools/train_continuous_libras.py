@@ -26,6 +26,9 @@ def read_manifest(path: Path):
     rows = json.loads(path.read_text(encoding="utf-8"))
     root = path.parent.resolve()
     people = {}
+    conversations = {}
+    turns = set()
+    has_dialogue = any("conversation_id" in row or "turn_index" in row for row in rows)
     ids = set()
     files = set()
     groups = {split: [] for split in SPLITS}
@@ -38,6 +41,18 @@ def read_manifest(path: Path):
         if person in people and people[person] != split:
             raise ValueError("Signer leakage between splits")
         people[person] = split
+        if has_dialogue:
+            conversation = row.get("conversation_id")
+            turn = row.get("turn_index")
+            if not isinstance(conversation, str) or not conversation.strip():
+                raise ValueError("Missing conversation ID")
+            if type(turn) is not int or turn < 0:
+                raise ValueError("Expected a nonnegative turn index")
+            if conversations.setdefault(conversation, split) != split:
+                raise ValueError("Conversation leakage between splits")
+            if (conversation, turn) in turns:
+                raise ValueError("Duplicate conversation turn")
+            turns.add((conversation, turn))
         if recording in ids:
             raise ValueError("Duplicate recording ID")
         ids.add(recording)
