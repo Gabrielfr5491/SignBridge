@@ -21,8 +21,8 @@ public static class SignFeatureLayout
 
     private const int MinimumPoseFloatCount = 23 * 3;
     private const int HandFloatCount = HandLandmarkCount * 3;
-    private const int LeftHandFeatureOffset = PoseUpperLandmarkCount * 3; // 36
-    private const int RightHandFeatureOffset = LeftHandFeatureOffset + HandFloatCount; // 99
+    internal const int LeftHandFeatureOffset = PoseUpperLandmarkCount * 3; // 36
+    internal const int RightHandFeatureOffset = LeftHandFeatureOffset + HandFloatCount; // 99
 
     internal const int LeftWristFeatureOffset = (15 - PoseUpperStartIndex) * 3; // 12
     internal const int RightWristFeatureOffset = (16 - PoseUpperStartIndex) * 3; // 15

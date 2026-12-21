@@ -137,9 +137,13 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   });
   readonly hubCameraStatus = this.signHub.latestCameraStatus;
   readonly localCameraStatus = signal<CameraRecognitionStatusUpdate | null>(null);
-  readonly effectiveCameraStatus = computed(() =>
-    this.isStreaming() ? (this.localCameraStatus() ?? this.hubCameraStatus()) : null,
-  );
+  readonly effectiveCameraStatus = computed(() => {
+    if (!this.isStreaming()) return null;
+    const status = this.localCameraStatus() ?? this.hubCameraStatus();
+    return status && (!status.sessionId || status.sessionId === this.resumedSession())
+      ? status
+      : null;
+  });
   readonly connectionStatus = this.signHub.connectionStatus;
   readonly cameraConnectionLabel = computed(() => {
     switch (this.connectionStatus()) {
@@ -902,6 +906,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.sessionId = `session-${Math.random().toString(36).slice(2, 10)}`;
     this.resumedSession.set(this.sessionId);
     this.localCameraStatus.set(null);
+    this.signHub.clearRecognitionStatus();
+    this.cameraNotice.set('Câmera ativa. Faça o próximo sinal.');
   }
 
   onVia1SourceLocaleChanged(locale: Via1SourceSignLocale): void {

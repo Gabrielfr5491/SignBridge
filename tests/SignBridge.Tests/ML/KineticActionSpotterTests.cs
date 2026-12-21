@@ -50,6 +50,77 @@ public sealed class KineticActionSpotterTests
     }
 
     [Fact]
+    public void HandTrackingTranslationAndSingleHandLossWithStillPose_ShouldNotEmit()
+    {
+        var spotter = new KineticActionSpotter();
+        float[] sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        for (int f = 0; f < 60; f++)
+        {
+            var frame = BuildSyntheticFrame("still", f * 33L, new(0.2f, 0.12f, -0.15f));
+            var hand = (float[])frame.RightHandWorldLandmarks;
+            for (int i = 0; i < 21; i++)
+            {
+                hand[i * 3] += f % 2 == 0 ? 0.03f : -0.03f;
+            }
+            if (f is >= 20 and <= 23)
+            {
+                frame = frame with { RightHandWorldLandmarks = [] };
+            }
+            spotter.TryProcessFrame(frame, sequence, out _).Should().BeFalse();
+        }
+    }
+
+    [Fact]
+    public void TwoFingerGesturesWithStillWrists_ShouldEmitTwoDistinctWindows()
+    {
+        var spotter = new KineticActionSpotter();
+        float[] sequence = new float[SignFeatureLayout.TotalFeatureCount];
+        List<KineticSegmentMetadata> segments = [];
+        long timestamp = 0;
+        void Feed(float movement)
+        {
+            timestamp += 33;
+            var frame = BuildSyntheticFrame("finger-turn", timestamp, new(0.2f, 0.12f, -0.15f));
+            var hand = (float[])frame.RightHandWorldLandmarks;
+            // Independent articulation; the wrist and upper-body pose remain fixed.
+            for (int i = 1; i < 21; i++)
+            {
+                hand[i * 3 + 2] += movement * (i % 4 + 1) / 4f;
+            }
+            if (spotter.TryProcessFrame(frame, sequence, out var candidate))
+            {
+                segments.Add(candidate);
+            }
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            Feed(0f);
+        }
+        for (int gesture = 0; gesture < 2; gesture++)
+        {
+            float sign = gesture == 0 ? 1f : -1f;
+            for (int i = 0; i < 8; i++)
+            {
+                Feed(sign * 0.011f * i);
+            }
+            for (int i = 0; i < 10; i++)
+            {
+                Feed(sign * 0.077f);
+            }
+            if (gesture == 0)
+            {
+                // Second sign starts from the previous pose, not a camera restart.
+                for (int i = 0; i < 10; i++)
+                {
+                    Feed(0.077f);
+                }
+            }
+        }
+        segments.Should().HaveCount(2);
+        segments[1].StartTimestampMs.Should().BeGreaterThan(segments[0].EndTimestampMs);
+    }
+
+    [Fact]
     public void TryProcessFrame_RestThenMotionThenRest_ShouldEmitWindowWithDirectionalVerb()
     {
         var spotter = new KineticActionSpotter(new KineticSpotterOptions(

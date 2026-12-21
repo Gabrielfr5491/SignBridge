@@ -75,6 +75,36 @@
       </button>
     </div>
 
+    @if (isRealCapture()) {
+      <div class="sb-message-actions">
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="via1-next-sign"
+          (click)="beginNextSign()"
+        >
+          Reconhecer outro sinal
+        </button>
+        @if (
+          !conversationMode() &&
+          previewOrigin() === 'câmera' &&
+          recognitionState() === 'RECOGNIZED' &&
+          !lowConfidenceWarning() &&
+          draftSentence() !== refinedSentence()
+        ) {
+          <button type="button" class="sb-outline-btn" (click)="useCurrentCameraSuggestion()">
+            Usar esta sugestão
+          </button>
+        }
+      </div>
+      <p class="sb-action-status" role="status" data-testid="via1-next-status">
+        @if (recognitionState() === 'DETECTING_SIGN') {
+          Detectando novo sinal. Continue sinalizando.
+        } @else if (recognitionState() === 'IDLE') {
+          Pronto para outro sinal. A câmera permanece ligada.
+        }
+      </p>
+    }
     <p class="sb-action-status" role="status" aria-live="polite">{{ confirmationStatus() }}</p>
     @if (directionalVector() === '1S_TO_2S' || directionalVector() === '2S_TO_1S') {
       <p>
