@@ -5,31 +5,30 @@ const query = '?webgl=0&api=http%3A%2F%2F127.0.0.1%3A59999';
 
 test('guias com IA reproduzem sem API, com legenda e transcrição', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const kind of ['demo', 'tutor']) {
-    await page.goto(
-      frontendUrl + (kind === 'demo' ? '/translator' + query : '/training' + query + '&tab=tutor'),
-    );
-    const guide = page.getByTestId('feature-guide-' + kind);
-    await expect(guide.locator('video')).toHaveCount(0);
-    await guide.locator('summary').click();
-    const video = guide.locator('video');
-    await expect(video).toBeVisible();
-    await expect(video).not.toHaveAttribute('autoplay');
-    await expect(video.locator('track')).toHaveAttribute('srclang', 'pt-BR');
-    await expect(guide.getByText('Texto do vídeo:')).toBeVisible();
-    await video.evaluate(async (el: HTMLVideoElement) => {
-      el.muted = true;
-      await el.play();
-    });
-    await expect
-      .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
-      .toBeGreaterThan(0.2);
-    await expect
-      .poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0]?.cues?.length))
-      .toBe(2);
-    await guide.locator('summary').click();
-    await expect(video).toHaveCount(0);
-  }
+  await page.goto(frontendUrl + '/translator' + query);
+  const guide = page.getByTestId('feature-guide-demo');
+  await expect(guide.locator('video')).toHaveCount(0);
+  await guide.locator('summary').click();
+  const video = guide.locator('video');
+  await expect(video).toBeVisible();
+  await expect(video).not.toHaveAttribute('autoplay');
+  await expect(video.locator('track')).toHaveAttribute('srclang', 'pt-BR');
+  await expect(guide.getByText('Texto do vídeo:')).toBeVisible();
+  await video.evaluate(async (el: HTMLVideoElement) => {
+    el.muted = true;
+    await el.play();
+  });
+  await expect
+    .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+    .toBeGreaterThan(0.2);
+  await expect
+    .poll(() => video.evaluate((el: HTMLVideoElement) => el.textTracks[0]?.cues?.length))
+    .toBe(2);
+  await guide.locator('summary').click();
+  await expect(video).toHaveCount(0);
+  await page.goto(frontendUrl + '/training' + query + '&tab=tutor');
+  await expect(page.getByTestId('feature-guide-tutor')).toHaveCount(0);
+  await expect(page.getByTestId('tutor-reference-diagram')).toBeVisible();
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1))
     .toBe(true);

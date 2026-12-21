@@ -1,5 +1,3 @@
-import { findLocalLibrasDemo } from '../translation/libras-demo-catalog';
-
 interface TutorStudyStep {
   conceptId: string;
   objective: string;
@@ -22,7 +20,7 @@ export const TUTOR_STUDY_PATHS: readonly TutorStudyPath[] = [
       { conceptId: 'GREETING_HELLO', objective: 'Observar a configuração inicial da mão em OLÁ.' },
     ],
     review:
-      'Reveja a passagem de OLÁ para a pergunta. A prática não cobre os demais sinais nem a expressão da pergunta.',
+      'A prática explora a postura de OLÁ. Consulte referências validadas para os demais sinais e a expressão da pergunta.',
   },
   {
     id: 'pedir-agua',
@@ -33,7 +31,7 @@ export const TUTOR_STUDY_PATHS: readonly TutorStudyPath[] = [
       { conceptId: 'NOUN_WATER', objective: 'Comparar a posição estática dos dedos em ÁGUA.' },
     ],
     review:
-      'Reveja a transição entre QUERER e ÁGUA e observe a cortesia no clipe. O Tutor não avalia esses movimentos nem POR FAVOR.',
+      'Reveja as posturas de QUERER e ÁGUA. O Tutor não avalia a transição, a cortesia ou o sinal POR FAVOR.',
   },
   {
     id: 'oferecer-ajuda',
@@ -52,10 +50,6 @@ export const TUTOR_STUDY_PATHS: readonly TutorStudyPath[] = [
 
 export function findTutorStudyPath(id: string | null): TutorStudyPath | null {
   return TUTOR_STUDY_PATHS.find((path) => path.id === id) ?? null;
-}
-
-export function studyPathDemo(path: TutorStudyPath) {
-  return findLocalLibrasDemo(path.examplePhrase, 'LIBRAS-BR');
 }
 
 export interface StudyPathProgress {
