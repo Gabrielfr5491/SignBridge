@@ -26,11 +26,22 @@ public sealed class Via1TurnIsolationTests : IClassFixture<WebApplicationFactory
                 timestamp += 33;
                 if (coordinator.TryProcessFrame("same-connection",
                     BuildSyntheticFrame(session, timestamp, wrist), "pt-BR", out var result))
+                {
                     last = result;
+                }
             }
-            for (int i=0; i<8; i++) Feed(new Vector3(0.2f, 0.3f, 0));
-            for (int i=0; i<16; i++) Feed(new Vector3(0.2f, 0, -0.05f*i));
-            for (int i=0; i<8; i++) Feed(new Vector3(0.2f, 0, -0.75f));
+            for (int i = 0; i < 8; i++)
+            {
+                Feed(new Vector3(0.2f, 0.3f, 0));
+            }
+            for (int i = 0; i < 16; i++)
+            {
+                Feed(new Vector3(0.2f, 0, -0.05f * i));
+            }
+            for (int i = 0; i < 8; i++)
+            {
+                Feed(new Vector3(0.2f, 0, -0.75f));
+            }
             return last;
         }
         var before = RunTurn("turn-one");
@@ -42,8 +53,8 @@ public sealed class Via1TurnIsolationTests : IClassFixture<WebApplicationFactory
         after.RefinementRequest.Tokens.Should().HaveCount(1);
         after.SequenceId.Should().BeGreaterThan(before.SequenceId);
         coordinator.TryProcessFrame("same-connection",
-            BuildSyntheticFrame("turn-one", timestamp + 33, new Vector3(.2f,.3f,0)),
-            "pt-BR",out var stale,out var status).Should().BeFalse();
+            BuildSyntheticFrame("turn-one", timestamp + 33, new Vector3(0.2f, 0.3f, 0)),
+            "pt-BR", out var stale, out var status).Should().BeFalse();
         stale.Should().BeNull();
         status.Should().BeNull();
     }

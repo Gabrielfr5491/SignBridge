@@ -133,7 +133,10 @@ public sealed class Via1SessionCoordinator
 
         lock (state.SyncLock)
         {
-            if (!state.TrySwitchSession(frame.SessionId)) return false;
+            if (!state.TrySwitchSession(frame.SessionId))
+            {
+                return false;
+            }
             bool hasAnyHand = frame.LeftHandWorldLandmarks.Count >= 63 || frame.RightHandWorldLandmarks.Count >= 63;
             if (!hasAnyHand)
             {
@@ -353,12 +356,21 @@ public sealed class Via1SessionCoordinator
         // worker while resetting interpreter state at an explicit new turn.
         public bool TrySwitchSession(string sessionId)
         {
-            if (string.Equals(_activeSessionId, sessionId, StringComparison.Ordinal)) return true;
-            if (_retiredSessions.Contains(sessionId)) return false;
+            if (string.Equals(_activeSessionId, sessionId, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (_retiredSessions.Contains(sessionId))
+            {
+                return false;
+            }
             if (_activeSessionId is not null)
             {
                 _retiredSessions.Enqueue(_activeSessionId);
-                if (_retiredSessions.Count > 16) _retiredSessions.Dequeue();
+                if (_retiredSessions.Count > 16)
+                {
+                    _retiredSessions.Dequeue();
+                }
             }
             _activeSessionId = sessionId;
             LeftWristFilter.Reset();

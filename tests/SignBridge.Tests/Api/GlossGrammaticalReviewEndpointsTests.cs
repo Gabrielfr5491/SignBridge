@@ -22,7 +22,7 @@ public sealed class GlossGrammaticalReviewEndpointsTests(WebApplicationFactory<P
                 tokens = new[]
                 {
                     new { conceptId = "VERB_WANT", gloss = "QUERER", directionalVector = "NONE",
-                          facialExpressionHint = "NEGATION_HEAD_SHAKE", facialExpressionConfirmed = confirmed },
+                          facialExpressionHint = (string?)"NEGATION_HEAD_SHAKE", facialExpressionConfirmed = confirmed },
                     new { conceptId = "NOUN_WATER", gloss = "ÁGUA", directionalVector = "NONE",
                           facialExpressionHint = (string?)null, facialExpressionConfirmed = false },
                 },
@@ -35,6 +35,8 @@ public sealed class GlossGrammaticalReviewEndpointsTests(WebApplicationFactory<P
         doc.RootElement.GetProperty("requiresReview").GetBoolean().Should().Be(requiresReview);
         doc.RootElement.GetProperty("sentence").GetString().Should().Be(expected);
         if (requiresReview)
+        {
             doc.RootElement.GetProperty("reviewReason").GetString().Should().Be("UNCONFIRMED_NEGATION_CUE");
+        }
     }
 }

@@ -29,7 +29,9 @@ internal static class GlossGrammaticalReview
         // missing interrogative word (where, who, when, etc.). No WH realization
         // is validated in the current concept inventory, so never invent one.
         if (tokens.Any(t => Hint(t) == "WH_QUESTION"))
+        {
             return (request, "WH_QUESTION_NEEDS_LEXICAL_REVIEW");
+        }
 
         // A negative question may be valid; this bounded synthesizer cannot
         // determine its scope. Likewise, simultaneous yes/no may be multiple
@@ -37,14 +39,18 @@ internal static class GlossGrammaticalReview
         if ((hasQuestionHint && (hasNegationHint || noCount > 0)) ||
             ((hasNegationHint || noCount > 0) && tokens.Any(t => Concept(t) == "RESPONSE_YES")) ||
             noCount > 1)
+        {
             return (request, "COMBINED_GRAMMATICAL_CUES_REVIEW");
+        }
 
         if (hasQuestionHint)
         {
             if (tokens.Any(t => Question(t) &&
                 (!t.FacialExpressionConfirmed ||
                  Hint(t) is not ("QUESTION_RAISED_BROWS" or "YES_NO_QUESTION"))))
+            {
                 return (request, "UNCONFIRMED_QUESTION_CUE");
+            }
         }
 
         if (noCount == 1)
@@ -52,15 +58,21 @@ internal static class GlossGrammaticalReview
             // A standalone explicit NO can be translated as NO. A prefix
             // NO with a supported single clause has clear bounded scope.
             if (tokens.Count == 1)
+            {
                 return (request, null);
+            }
             int noIndex = Array.FindIndex(tokens.ToArray(), t => Concept(t) == "RESPONSE_NO");
             var clause = tokens.Where(t => Concept(t) != "RESPONSE_NO").ToArray();
             if (noIndex == 0 && CanNegateSingleClause(clause))
+            {
                 return (request, null);
+            }
             // A trailing NO is only interpreted as clause negation if the
             // observed clause carries explicitly confirmed matching evidence.
             if (noIndex == tokens.Count - 1 && ConfirmedPredicateNegation(clause) && CanNegateSingleClause(clause))
+            {
                 return (WithPrefixNo(request, clause), null);
+            }
             return (request, "NEGATION_SCOPE_NEEDS_REVIEW");
         }
 
@@ -70,9 +82,13 @@ internal static class GlossGrammaticalReview
             // reviewer-confirmed negation on the predicate of a bounded
             // single clause is required if there is no lexical NÃO/NO.
             if (!ConfirmedPredicateNegation(tokens))
+            {
                 return (request, "UNCONFIRMED_NEGATION_CUE");
+            }
             if (!CanNegateSingleClause(tokens))
+            {
                 return (request, "NEGATION_SCOPE_NEEDS_REVIEW");
+            }
             return (WithPrefixNo(request, tokens), null);
         }
 
@@ -90,10 +106,14 @@ internal static class GlossGrammaticalReview
         if (clause.Count is < 1 or > 2 || clause.Any(t =>
             !string.Equals((t.DirectionalVector ?? DirectionalVerbCodes.None).Trim(),
                 DirectionalVerbCodes.None, StringComparison.OrdinalIgnoreCase)))
+        {
             return false;
+        }
         string predicate = Concept(clause[0]);
         if (clause.Count == 1)
+        {
             return predicate is "VERB_WANT" or "NOUN_WILL" or "VERB_NEED" or "VERB_UNDERSTAND" or "VERB_KNOW";
+        }
         string obj = Concept(clause[1]);
         return (predicate == "VERB_WANT" && obj is ("NOUN_WATER" or "NOUN_APPLE" or "NOUN_HOME")) ||
                (predicate == "VERB_NEED" && obj is ("NOUN_WATER" or "VERB_HELP"));
