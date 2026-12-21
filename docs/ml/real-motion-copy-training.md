@@ -155,3 +155,11 @@ tradução automática em atendimento. Nenhum desses pesos foi integrado
 ao produto. Todos os dados e pesos ficam fora do GitHub. A tradução de
 câmera em frases inteiras ainda exige corpus de sequências temporais
 com anotação linguística e condições de uso compatíveis.
+
+Consulta local do candidato textual, com aviso explícito de que não foi
+validado para atendimento:
+
+    uv run --with sentencepiece==0.2.3 python infer_text_gloss_copy.py --model-dir data/private/copy-forward "Onde fica o banheiro?"
+
+Esse exemplo público da base foi usado apenas como teste funcional da
+carregadora de pesos, não para aumentar a métrica de frases inéditas.
