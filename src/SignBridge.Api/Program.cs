@@ -394,7 +394,7 @@ app.MapPost("/api/translate/gloss-to-sentence", async (
             ? DirectionalVerbCodes.None
             : dto.DirectionalVector.Trim().ToUpperInvariant();
 
-        tokens.Add(new GlossTokenInput(conceptId, gloss, directional, dto.FacialExpressionHint));
+        tokens.Add(new GlossTokenInput(conceptId, gloss, directional, dto.FacialExpressionHint, dto.FacialExpressionConfirmed));
     }
 
     string targetLang = string.IsNullOrWhiteSpace(request.TargetLanguage)
@@ -412,7 +412,9 @@ app.MapPost("/api/translate/gloss-to-sentence", async (
         Engine: result.Engine,
         UsedFallback: result.UsedFallback,
         CacheHit: result.CacheHit,
-        FallbackReason: result.FallbackReason));
+        FallbackReason: result.FallbackReason,
+        RequiresReview: result.RequiresReview,
+        ReviewReason: result.ReviewReason));
 }).RequireRateLimiting("nlp-translate");
 
 app.MapGet("/api/clips/concepts/{conceptId}", (

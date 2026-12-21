@@ -300,3 +300,109 @@ it('refines a multi-sign draft only on request, and does not overwrite the origi
   expect(panel.draftSentence()).toBe('Eu quero água.');
   expect(panel.confirmedMessages()).toHaveLength(0);
 });
+
+it('uses cumulative server windows rather than repeating growing sentences and preserves manual edits', async () => {
+  await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+  const fixture = TestBed.createComponent(Via1PanelComponent);
+  fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+  fixture.componentRef.setInput('startInConversation', true);
+  fixture.detectChanges();
+  const panel = fixture.componentInstance;
+  const push = (
+    sequenceId: number,
+    tokenCount: number,
+    refinedSentence: string,
+    confidence = 0.96,
+  ) => {
+    fixture.componentRef.setInput('liveUpdate', {
+      sessionId: 'session-real',
+      timestampMs: sequenceId * 100,
+      sequenceId,
+      tokenCount,
+      conceptId: 'VERB_WANT',
+      provisionalGloss: 'QUERER AGUA',
+      refinedSentence,
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: null,
+      confidence,
+      isLowConfidence: confidence < 0.7,
+      isFinal: true,
+    });
+    fixture.detectChanges();
+  };
+  push(1, 1, 'Eu quero.');
+  push(2, 2, 'Eu quero água.');
+  expect(panel.draftSentence()).toBe('Eu quero água.');
+  push(3, 1, 'Obrigado.');
+  expect(panel.draftSentence()).toBe('Eu quero água. Obrigado.');
+  push(5, 3, 'Obrigado pela ajuda.');
+  push(4, 2, 'Obrigado pela.');
+  expect(panel.draftSentence()).toBe('Eu quero água. Obrigado pela ajuda.');
+  panel.useQuickMessage('Quero água, obrigado.');
+  push(6, 4, 'Obrigado pela sua ajuda.');
+  push(7, 5, 'Obrigado pela sua ajuda hoje.');
+  expect(panel.pendingSegments()).toHaveLength(1);
+  expect(panel.pendingSegments()[0].replacesDraft).toBe(true);
+  expect(panel.draftSentence()).toBe('Quero água, obrigado.');
+  expect(panel.canConfirm()).toBe(false);
+  panel.discardPendingSegment(panel.pendingSegments()[0].key);
+  push(8, 1, 'Não sei.', 0.55);
+  push(9, 2, 'Não sei o caminho.');
+  expect(panel.pendingSegments()).toHaveLength(0);
+  expect(panel.draftSentence()).toBe('Quero água, obrigado.');
+  const turn = jest.fn();
+  panel.recognitionTurnEnded.subscribe(turn);
+  panel.confirmDraft(false);
+  expect(turn).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the draft when grammar review marks a response as uncertain', async () => {
+  const fetchMock = jest.fn(
+    async () =>
+      ({
+        ok: true,
+        json: async () => ({
+          sentence: 'Eu quero água.',
+          sourceSignLocale: 'LIBRAS-BR',
+          targetLanguage: 'pt-BR',
+          engine: 'REVIEW_REQUIRED',
+          requiresReview: true,
+          reviewReason: 'UNCONFIRMED_NEGATION_CUE',
+        }),
+      }) as Response,
+  );
+  await TestBed.configureTestingModule({
+    imports: [Via1PanelComponent],
+    providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(Via1PanelComponent);
+  fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+  fixture.componentRef.setInput('startInConversation', true);
+  fixture.detectChanges();
+  const panel = fixture.componentInstance;
+  for (const [sequenceId, conceptId, provisionalGloss, refinedSentence] of [
+    [1, 'VERB_WANT', 'QUERER', 'Quero.'],
+    [2, 'NOUN_WATER', 'AGUA', 'Água.'],
+  ] as const) {
+    fixture.componentRef.setInput('liveUpdate', {
+      sessionId: 'review',
+      sequenceId,
+      tokenCount: 1,
+      timestampMs: sequenceId * 100,
+      conceptId,
+      provisionalGloss,
+      refinedSentence,
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: null,
+      confidence: 0.96,
+      isFinal: true,
+    });
+    fixture.detectChanges();
+  }
+  await panel.reviewWholeSentence();
+  expect(panel.sentenceSuggestion()).toBeNull();
+  expect(panel.draftSentence()).toBe('Quero. Água.');
+  expect(panel.confirmedMessages()).toHaveLength(0);
+});

@@ -23,4 +23,6 @@ export interface GlossToSentenceResponse {
   usedFallback: boolean;
   cacheHit: boolean;
   fallbackReason: string | null;
+  requiresReview?: boolean;
+  reviewReason?: string | null;
 }

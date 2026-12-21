@@ -7,7 +7,8 @@ public sealed record GlossToSentenceTokenDto(
     string ConceptId,
     string? Gloss,
     string? DirectionalVector,
-    string? FacialExpressionHint);
+    string? FacialExpressionHint,
+    bool FacialExpressionConfirmed = false);
 
 /// <summary>
 /// HTTP request contract for synchronous or asynchronous gloss-to-sentence synthesis.
@@ -27,5 +28,7 @@ public sealed record GlossToSentenceHttpResponse(
     string Engine,
     bool UsedFallback,
     bool CacheHit,
-    string? FallbackReason);
+    string? FallbackReason,
+    bool RequiresReview = false,
+    string? ReviewReason = null);
 

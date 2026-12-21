@@ -147,6 +147,7 @@ export class Via1PanelComponent {
   readonly targetLanguageChanged = output<Via1TargetSpokenLanguage>();
   readonly presetTriggered = output<readonly GlossToSentenceToken[]>();
   readonly signReplyRequested = output<string>();
+  readonly recognitionTurnEnded = output<void>();
 
   readonly sourceLocale = signal<Via1SourceSignLocale>('LIBRAS-BR');
   readonly targetLanguage = signal<Via1TargetSpokenLanguage>('pt-BR');
@@ -172,7 +173,9 @@ export class Via1PanelComponent {
   );
   readonly conversationMode = signal(false);
   readonly conversationTurn = signal<1 | 2>(1);
-  readonly pendingSegments = signal<readonly { key: string; text: string }[]>([]);
+  readonly pendingSegments = signal<
+    readonly { key: string; text: string; replacesDraft?: boolean }[]
+  >([]);
   readonly collectedSegments = signal(0);
   readonly segmentNotice = signal('');
   private readonly reviewTokens = signal<readonly (GlossToSentenceToken | null)[]>([]);
@@ -210,6 +213,7 @@ export class Via1PanelComponent {
       });
       if (version !== this.reviewGeneration) return;
       if (
+        result.requiresReview === true ||
         !result.sentence?.trim() ||
         result.sentence.trim().length > 1200 ||
         result.targetLanguage !== this.targetLanguage() ||
@@ -239,6 +243,49 @@ export class Via1PanelComponent {
     );
   }
   private readonly seenFinals = new Set<string>();
+  private readonly latestFinalSequence = new Map<string, number>();
+  private readonly draftWindows = new Map<
+    string,
+    { text: string; token: GlossToSentenceToken | null }
+  >();
+  private readonly uncertainWindows = new Set<string>();
+
+  private resetDraftWindows(): void {
+    this.draftWindows.clear();
+    this.uncertainWindows.clear();
+    this.latestFinalSequence.clear();
+  }
+
+  // The real backend emits a cumulative sentence snapshot, not an independent
+  // fragment. Sequence IDs count signs, and tokenCount restarts for each window.
+  private windowKey(update: UnifiedTranslationResult, finalKey: string): string {
+    if (
+      Number.isSafeInteger(update.sequenceId) &&
+      Number.isSafeInteger(update.tokenCount) &&
+      update.tokenCount! >= 1 &&
+      update.sequenceId! >= update.tokenCount!
+    )
+      return `${update.sessionId}:window:${update.sequenceId! - update.tokenCount! + 1}`;
+    return finalKey;
+  }
+
+  private setAutomaticWindow(
+    windowKey: string,
+    text: string,
+    token: GlossToSentenceToken | null,
+  ): boolean {
+    const windows = new Map(this.draftWindows);
+    windows.set(windowKey, { text, token });
+    const draft = [...windows.values()].map((window) => window.text).join(' ');
+    if (draft.length > 1200) return false;
+    this.invalidateSentenceReview();
+    this.draftWindows.set(windowKey, { text, token });
+    this.draftSentence.set(draft);
+    this.reviewTokens.set([...windows.values()].map((window) => window.token));
+    this.collectedSegments.set(windows.size);
+    this.confirmationStatus.set('');
+    return true;
+  }
 
   toggleConversation(): void {
     if (this.pendingSegments().length) {
@@ -247,6 +294,8 @@ export class Via1PanelComponent {
     }
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
+    this.resetDraftWindows();
+    this.recognitionTurnEnded.emit();
     this.conversationMode.update((current) => !current);
     if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
     this.pendingSegments.set([]);
@@ -271,12 +320,18 @@ export class Via1PanelComponent {
 
   addPendingSegment(key: string): void {
     const item = this.pendingSegments().find((entry) => entry.key === key);
-    if (!item || !this.appendSegment(item.text)) return;
+    if (!item) return;
+    if (item.replacesDraft) {
+      this.useQuickMessage(item.text);
+    } else if (!this.appendSegment(item.text)) return;
+    // Remember accepted windows even in manual mode. Later cumulative updates
+    // of that same window must never be appended a second time.
+    this.draftWindows.set(key, { text: item.text, token: null });
     this.reviewTokens.set([]);
     this.manualDraft = true;
     this.origin.set('manual');
     this.pendingSegments.update((current) => current.filter((entry) => entry.key !== key));
-    this.segmentNotice.set('Trecho adicionado. Revise o texto completo.');
+    this.segmentNotice.set('Rascunho atualizado. Revise o texto completo.');
   }
 
   discardPendingSegment(key: string): void {
@@ -287,6 +342,8 @@ export class Via1PanelComponent {
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');
+    this.resetDraftWindows();
+    this.recognitionTurnEnded.emit();
     this.pendingSegments.set([]);
     this.collectedSegments.set(0);
     this.manualDraft = false;
@@ -319,7 +376,15 @@ export class Via1PanelComponent {
     // update is never added to the draft, and repeated real signs can have a new key.
     const key = `${update.sessionId}:${update.sequenceId ?? `${update.timestampMs}:${update.provisionalGloss}`}`;
     if (this.seenFinals.has(key)) return;
+    if (Number.isSafeInteger(update.sequenceId)) {
+      const latest = this.latestFinalSequence.get(update.sessionId);
+      if (latest !== undefined && update.sequenceId! <= latest) return;
+      this.latestFinalSequence.set(update.sessionId, update.sequenceId!);
+      if (this.latestFinalSequence.size > 16)
+        this.latestFinalSequence.delete(this.latestFinalSequence.keys().next().value!);
+    }
     this.seenFinals.add(key);
+    const windowKey = this.windowKey(update, key);
     this.invalidateSentenceReview();
     if (this.seenFinals.size > 256) this.seenFinals.delete(this.seenFinals.values().next().value!);
     const text = update.refinedSentence?.trim();
@@ -327,8 +392,10 @@ export class Via1PanelComponent {
       !text ||
       update.isLowConfidence ||
       !Number.isFinite(update.confidence) ||
-      update.confidence < 0.65
+      update.confidence < 0.65 ||
+      (this.conversationMode() && this.uncertainWindows.has(windowKey))
     ) {
+      if (this.conversationMode()) this.uncertainWindows.add(windowKey);
       this.recognitionState.set('PARTIAL_RESULT');
       this.stageStatus.set('Trecho não incluído');
       this.lowConfidenceWarning.set(true);
@@ -341,33 +408,45 @@ export class Via1PanelComponent {
     this.engine.set('SIGNALR_PIPELINE');
     this.refinedSentence.set(text);
     if (this.conversationMode()) {
-      if (this.manualDraft || this.draftReplacementId !== null || !this.appendSegment(text)) {
-        if (this.pendingSegments().length >= 10) {
+      const single =
+        update.tokenCount === 1 ||
+        (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
+      const token =
+        single && /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) && update.provisionalGloss.trim()
+          ? {
+              conceptId: update.conceptId,
+              gloss: update.provisionalGloss,
+              directionalVector: update.directionalVector ?? 'NONE',
+              facialExpressionHint: null,
+            }
+          : null;
+      const existed = this.draftWindows.has(windowKey);
+      if (
+        this.manualDraft ||
+        this.draftReplacementId !== null ||
+        !this.setAutomaticWindow(windowKey, text, token)
+      ) {
+        const pending = this.pendingSegments();
+        if (pending.length >= 10 && !pending.some((entry) => entry.key === windowKey)) {
           this.segmentNotice.set(
             'Fila de revisão cheia. Repita o novo trecho após revisar os anteriores.',
           );
           return;
         }
-        this.pendingSegments.update((current) => [...current, { key, text }]);
+        const entry = { key: windowKey, text, replacesDraft: existed };
+        this.pendingSegments.set(
+          pending.some((item) => item.key === windowKey)
+            ? pending.map((item) => (item.key === windowKey ? entry : item))
+            : [...pending, entry],
+        );
         this.segmentNotice.set('Novo trecho aguardando revisão, sem alterar sua edição.');
       } else {
         this.origin.set('câmera');
-        // A final result may already contain several glosas. Never guess missing
-        // concept IDs: only independently identified single tokens can be regrouped.
-        const single =
-          update.tokenCount === 1 ||
-          (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
-        const token =
-          single && /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) && update.provisionalGloss.trim()
-            ? {
-                conceptId: update.conceptId,
-                gloss: update.provisionalGloss,
-                directionalVector: update.directionalVector ?? 'NONE',
-                facialExpressionHint: null,
-              }
-            : null;
-        this.reviewTokens.update((current) => [...current, token]);
-        this.segmentNotice.set('Trecho adicionado ao rascunho. Continue sinalizando.');
+        this.segmentNotice.set(
+          existed
+            ? 'Frase atualizada com os sinais reconhecidos. Continue sinalizando.'
+            : 'Trecho adicionado ao rascunho. Continue sinalizando.',
+        );
       }
       // Only confirmed messages are announced as the actual conversational text.
       return;
@@ -541,6 +620,8 @@ export class Via1PanelComponent {
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');
+    this.resetDraftWindows();
+    this.recognitionTurnEnded.emit();
     this.manualDraft = false;
     this.collectedSegments.set(0);
     this.pendingSegments.set([]);
@@ -623,6 +704,13 @@ export class Via1PanelComponent {
       });
 
       if (request !== this.demoRequest) return;
+      if (response.requiresReview || !response.sentence?.trim()) {
+        this.refinedSentence.set('A frase precisa de revisão. Nenhum significado foi presumido.');
+        this.stageStatus.set('Simulação: revisão necessária');
+        this.recognitionState.set('PARTIAL_RESULT');
+        this.lowConfidenceWarning.set(true);
+        return;
+      }
       this.offerDraft(response.sentence, 'simulação');
       this.engine.set(response.cacheHit ? `${response.engine} (cache)` : response.engine);
       this.recognitionState.set('RECOGNIZED');

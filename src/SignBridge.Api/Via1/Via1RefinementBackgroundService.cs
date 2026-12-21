@@ -129,7 +129,8 @@ public sealed class Via1RefinementBackgroundService : BackgroundService
 
             UnifiedTranslationResult finalUpdate = workItem.Provisional with
             {
-                RefinedSentence = refined.Sentence,
+                RefinedSentence = refined.RequiresReview ? null : refined.Sentence,
+                IsLowConfidence = workItem.Provisional.IsLowConfidence || refined.RequiresReview,
                 IsFinal = true,
             };
 
