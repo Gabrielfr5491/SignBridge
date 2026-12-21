@@ -12,6 +12,7 @@
       <h2>{{ v.company }} · {{ v.unit }}</h2>
       @if (v.room) {
         <a class="primary" [href]="roomLink(v.room, v.topic, false)">Entrar na conversa</a>
+        <p>Confira a unidade e o convite. O SignBridge não verifica quem está na sala.</p>
       } @else if (receipt()) {
         <p role="status">
           Você está na fila. Mantenha esta página aberta. Quando a equipe chamar, o botão de entrada
@@ -19,7 +20,7 @@
         </p>
         <button [disabled]="busy()" (click)="queue(true)">Sair da fila</button>
       } @else {
-        <p>Peça atendimento em Libras sem cadastro. Não informe dados pessoais ou clínicos.</p>
+        <p>Você pode entrar sem conta. Não informe dados pessoais ou clínicos.</p>
         <button class="primary" [disabled]="busy()" (click)="queue()">Entrar na fila</button>
       }
     } @else if (!busy()) {
@@ -78,42 +79,99 @@
       </form>
     </div>
   } @else if (!cloud.session()) {
-    <div class="entry">
-      <div>
+    <div class="auth-page">
+      <form class="auth-form" (submit)="$event.preventDefault(); login(email.value, password)">
         <h1>{{ register() ? 'Crie sua conta' : 'Entre no SignBridge' }}</h1>
-        <p>
-          Gerencie unidades e filas de atendimento com a sua equipe. Entre com o e-mail cadastrado
-          pela organização ou crie sua conta. Com uma conta pessoal, você também pode guardar seu
-          progresso no Tutor.
+        <p class="auth-lead">
+          {{
+            register()
+              ? 'Escolha como pretende usar a conta.'
+              : accountPurpose() === 'team'
+                ? 'Acesse as unidades e a fila da sua organização.'
+                : 'Retome suas frases favoritas, estudo e preferências.'
+          }}
         </p>
-        <a routerLink="/convite">Tenho um convite</a>
-      </div>
-      <form (submit)="$event.preventDefault(); login(email.value, password)">
-        <h2>{{ register() ? 'Cadastro' : 'Acesso pessoal e empresarial' }}</h2>
-        <label
-          >E-mail<input #email type="email" autocomplete="email" required maxlength="254"
-        /></label>
-        <label
-          >Senha<input
+        <p class="guest-shortcut">
+          Vai ser atendido? <a routerLink="/convite">Tenho um convite</a> <span>· sem conta</span>
+        </p>
+        <fieldset class="purpose-group">
+          <legend>Como você vai usar o SignBridge?</legend>
+          <label class="purpose-option" [class.selected]="accountPurpose() === 'team'">
+            <input
+              type="radio"
+              name="account-purpose"
+              value="team"
+              [checked]="accountPurpose() === 'team'"
+              [disabled]="busy()"
+              (change)="selectPurpose('team')"
+            />
+            <span
+              ><strong>Empresa ou equipe</strong
+              ><small>Gerenciar unidades e atender visitantes</small></span
+            >
+          </label>
+          <label class="purpose-option" [class.selected]="accountPurpose() === 'personal'">
+            <input
+              type="radio"
+              name="account-purpose"
+              value="personal"
+              [checked]="accountPurpose() === 'personal'"
+              [disabled]="busy()"
+              (change)="selectPurpose('personal')"
+            />
+            <span
+              ><strong>Uso pessoal</strong><small>Salvar aprendizado e preferências</small></span
+            >
+          </label>
+        </fieldset>
+
+        <label for="account-email">E-mail</label>
+        <input
+          id="account-email"
+          #email
+          type="email"
+          autocomplete="email"
+          required
+          maxlength="254"
+        />
+        <label for="account-password">Senha</label>
+        <div class="password-field">
+          <input
+            id="account-password"
             #password
-            type="password"
+            [type]="passwordVisible() ? 'text' : 'password'"
             [attr.autocomplete]="register() ? 'new-password' : 'current-password'"
             [minLength]="register() ? 10 : 1"
+            [attr.aria-describedby]="register() ? 'account-password-hint' : null"
             required
-        /></label>
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            [attr.aria-pressed]="passwordVisible()"
+            aria-controls="account-password"
+            (click)="passwordVisible.set(!passwordVisible())"
+          >
+            {{ passwordVisible() ? 'Ocultar' : 'Mostrar' }}
+          </button>
+        </div>
         @if (register()) {
-          <small>Use pelo menos 10 caracteres.</small>
+          <p class="field-hint" id="account-password-hint">
+            Use pelo menos 10 caracteres. Confirme o e-mail antes de entrar.
+          </p>
         }
-        <button class="primary" [disabled]="busy()">
-          {{ busy() ? 'Aguarde…' : register() ? 'Cadastrar' : 'Entrar' }}
+        @if (note()) {
+          <p class="auth-note" role="status" aria-live="polite">{{ note() }}</p>
+        }
+        <button class="primary auth-submit" [disabled]="busy()">
+          {{ busy() ? 'Aguarde…' : register() ? 'Criar minha conta' : 'Entrar' }}
         </button>
-        <button
-          type="button"
-          [disabled]="busy()"
-          (click)="register.set(!register()); password.value = ''; note.set('')"
-        >
-          {{ register() ? 'Já tenho conta' : 'Criar conta' }}
-        </button>
+        <p class="account-switch">
+          {{ register() ? 'Já tem cadastro?' : 'Ainda não tem uma conta?' }}
+          <button type="button" [disabled]="busy()" (click)="toggleRegister(password)">
+            {{ register() ? 'Já tenho conta' : 'Criar conta' }}
+          </button>
+        </p>
         <div class="account-help">
           @if (!register()) {
             <button type="button" [disabled]="busy()" (click)="showAccountHelp('recover')">
@@ -125,6 +183,76 @@
           </button>
         </div>
       </form>
+
+      <aside class="auth-benefits" aria-label="Benefícios da conta">
+        @if (accountPurpose() === 'team') {
+          <img class="auth-photo" src="/recepcao.jpg" alt="" width="1200" height="800" />
+          <div class="auth-benefits-body">
+            <h2>Organize o atendimento da sua empresa</h2>
+            <p>Uma área para quem atende e para quem gerencia as unidades.</p>
+            <ul class="benefit-list">
+              <li>
+                <sb-icon name="desk" /><span
+                  ><strong>Unidades e equipe</strong> Crie pontos de atendimento e gerencie os
+                  acessos.</span
+                >
+              </li>
+              <li>
+                <sb-icon name="chat" /><span
+                  ><strong>Fila e convites</strong> Receba visitantes, acompanhe a fila e abra
+                  conversas.</span
+                >
+              </li>
+              <li>
+                <sb-icon name="review" /><span
+                  ><strong>Relatórios</strong> Acompanhe o número e o tempo médio dos
+                  atendimentos.</span
+                >
+              </li>
+            </ul>
+            <p class="auth-scope">
+              Já trabalha em uma equipe? Seu gestor precisa adicionar seu e-mail confirmado. Criar
+              uma conta não concede acesso a uma organização.
+            </p>
+          </div>
+        } @else {
+          <div class="auth-benefits-body personal-benefits">
+            <h2>Seu aprendizado em Libras, organizado</h2>
+            <p>
+              O tradutor e a prática ficam disponíveis mesmo sem login. A conta é opcional para
+              guardar seu progresso.
+            </p>
+            <ul class="benefit-list">
+              <li>
+                <sb-icon name="campus" /><span
+                  ><strong>Progresso no Tutor</strong> Salve uma cópia do seu estudo.</span
+                >
+              </li>
+              <li>
+                <sb-icon name="review" /><span
+                  ><strong>Frases favoritas</strong> Reúna expressões de apoio para consultar
+                  depois.</span
+                >
+              </li>
+              <li>
+                <sb-icon name="frame" /><span
+                  ><strong>Preferências</strong> Salve e restaure ajustes de acessibilidade.</span
+                >
+              </li>
+            </ul>
+            <p class="auth-scope">
+              As capturas do treino pessoal do Tradutor ficam neste dispositivo. A conta não é
+              necessária para treiná-lo.
+            </p>
+          </div>
+        }
+
+        <div class="visitor-access">
+          <h3>Vai ser atendido?</h3>
+          <p>Você não precisa criar conta. Use o convite ou QR Code da unidade.</p>
+          <a routerLink="/translator">Usar o Tradutor sem conta</a>
+        </div>
+      </aside>
     </div>
   } @else {
     <header>
@@ -142,8 +270,26 @@
     </header>
     @if (home(); as h) {
       @if (!org()) {
-        <div class="columns">
-          <section>
+        <div class="account-workspace-choice" role="group" aria-label="Área da conta">
+          <button
+            type="button"
+            [class.active]="accountPurpose() === 'team'"
+            [attr.aria-pressed]="accountPurpose() === 'team'"
+            (click)="selectPurpose('team')"
+          >
+            Empresa e equipe
+          </button>
+          <button
+            type="button"
+            [class.active]="accountPurpose() === 'personal'"
+            [attr.aria-pressed]="accountPurpose() === 'personal'"
+            (click)="selectPurpose('personal')"
+          >
+            Meu aprendizado
+          </button>
+        </div>
+        <div class="columns account-purpose-content">
+          <section [hidden]="accountPurpose() !== 'team'">
             <h2>Empresas e equipes</h2>
             <p>Escolha a organização para acompanhar sua fila, unidades e equipe.</p>
             @for (c of h.companies; track c.id) {
@@ -176,10 +322,14 @@
               }
             }
           </section>
-          <section>
+          <section [hidden]="accountPurpose() !== 'personal'">
             <h2>Meu aprendizado</h2>
+            <p>
+              Salve sua lista de frases favoritas, preferências de acessibilidade e progresso de
+              estudo. Você decide quando salvar ou restaurar uma cópia.
+            </p>
             <a routerLink="/training">Abrir tutor</a> ·
-            <a routerLink="/training/frases">Treinar frases</a>
+            <a routerLink="/training" [queryParams]="{ tab: 'record' }">Treinar meu reconhecedor</a>
             <h3>Frases favoritas</h3>
             <form (submit)="$event.preventDefault(); addFavorite(favorite)">
               <label>Frase de apoio<input #favorite required maxlength="100" /></label
@@ -287,6 +437,15 @@
           </section>
           <section>
             <h2>Unidades</h2>
+            @if (!b.units.length) {
+              <p>
+                {{
+                  org()?.manager
+                    ? 'Cadastre a primeira unidade abaixo para gerar seu QR Code de atendimento.'
+                    : 'Nenhuma unidade cadastrada. Peça ao gestor para configurar um ponto de atendimento.'
+                }}
+              </p>
+            }
             @for (u of b.units; track u.id) {
               <article>
                 <strong>{{ u.title }} · {{ title(u.topic) }}</strong>
@@ -343,5 +502,7 @@
       }
     }
   }
-  <p class="notice" role="status">{{ note() }}</p>
+  @if (unit || !cloud.configured || cloud.session() || accountHelp() || resetting()) {
+    <p class="notice" role="status">{{ note() }}</p>
+  }
 </main>
