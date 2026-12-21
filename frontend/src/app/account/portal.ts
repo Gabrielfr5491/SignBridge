@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, inject, signal } from '@
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Cloud } from './cloud';
 import { topics } from '../atendimento/live-topics';
+import { IconComponent } from '../atendimento/shared';
 
 interface Company {
   id: string;
@@ -41,7 +42,7 @@ const tutor = 'signbridge-tutor-progress-v1',
 @Component({
   standalone: true,
   selector: 'sb-portal',
-  imports: [RouterLink],
+  imports: [RouterLink, IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './portal.html',
   styleUrl: './portal.scss',
@@ -54,6 +55,25 @@ export class PortalComponent implements OnDestroy {
   readonly receipt = signal(this.route.fragment ?? '');
   readonly visitor = signal<Visit | null>(null);
   readonly register = signal(false);
+  // This is the person's destination preference, not an authorization role.
+  // Organization permissions still come exclusively from the authenticated API.
+  readonly accountPurpose = signal<'team' | 'personal'>(
+    this.route.queryParamMap.get('purpose') === 'personal' ? 'personal' : 'team',
+  );
+  readonly passwordVisible = signal(false);
+
+  selectPurpose(purpose: 'team' | 'personal'): void {
+    if (this.busy()) return;
+    this.accountPurpose.set(purpose);
+  }
+
+  toggleRegister(password: HTMLInputElement): void {
+    this.register.update((value) => !value);
+    this.passwordVisible.set(false);
+    password.value = '';
+    this.note.set('');
+  }
+
   readonly accountHelp = signal<'recover' | 'resend' | null>(null);
   readonly resetting = signal(false);
   private recoveryToken: string | null = null;
@@ -119,6 +139,7 @@ export class PortalComponent implements OnDestroy {
     await this.run(async () => {
       const pass = password.value;
       password.value = '';
+      this.passwordVisible.set(false);
       if (await this.cloud.login(email, pass, this.register())) await this.refresh();
       else {
         this.register.set(false);
@@ -166,6 +187,7 @@ export class PortalComponent implements OnDestroy {
   showAccountHelp(mode: 'recover' | 'resend' | null) {
     this.accountHelp.set(mode);
     this.register.set(false);
+    this.passwordVisible.set(false);
     this.note.set('');
   }
 

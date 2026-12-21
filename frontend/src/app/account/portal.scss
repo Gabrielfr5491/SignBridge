@@ -171,3 +171,257 @@ summary {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
+
+.auth-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
+  grid-template-areas: 'benefits form';
+  gap: clamp(18px, 4vw, 50px);
+  align-items: start;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+.auth-form {
+  grid-area: form;
+  margin: 0;
+  border: 1px solid var(--line);
+  padding: clamp(22px, 4vw, 38px);
+  border-radius: var(--sb-radius-md);
+  background: var(--paper);
+}
+.auth-form h1 {
+  font-size: 2rem;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.025em;
+}
+.auth-lead,
+.field-hint {
+  color: var(--sb-text-secondary);
+  line-height: 1.5;
+  margin: 0 0 1.25rem;
+}
+.purpose-group {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0 0 1.25rem;
+  padding: 0;
+}
+.purpose-group legend {
+  font-size: 0.9rem;
+  font-weight: 750;
+  margin-bottom: 0.55rem;
+}
+.purpose-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--sb-border-strong);
+  border-radius: 12px;
+  cursor: pointer;
+  min-height: 64px;
+  margin: 0.4rem 0 0;
+}
+.purpose-option.selected {
+  border: 1px solid var(--green);
+  background: var(--mint);
+}
+.purpose-option input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  min-height: 0;
+  padding: 0;
+  margin: 0.2rem 0 0;
+  accent-color: var(--green);
+}
+.purpose-option strong,
+.purpose-option small {
+  display: block;
+}
+.purpose-option small {
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--sb-text-secondary);
+  margin-top: 0.12rem;
+}
+.auth-form > input,
+.password-field {
+  width: 100%;
+}
+.password-field {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.password-field input {
+  min-width: 0;
+  flex: 1;
+  margin-right: 0;
+}
+.password-toggle {
+  flex: none;
+  min-height: 46px;
+  margin-right: 0;
+  padding-inline: 0.65rem;
+  background: var(--soft);
+  font-size: 0.86rem;
+}
+.field-hint {
+  margin: 0.25rem 0 0.65rem;
+  font-size: 0.84rem;
+}
+.auth-submit {
+  width: 100%;
+  margin: 1rem 0 0.25rem;
+}
+.account-switch {
+  text-align: center;
+  margin: 1rem 0 0.4rem;
+}
+.account-switch button {
+  background: transparent;
+  border: 0;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  padding: 0.25rem;
+  margin: 0;
+}
+.auth-note {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 0.8rem;
+  background: var(--soft);
+  line-height: 1.5;
+}
+.auth-benefits {
+  grid-area: benefits;
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
+  overflow: hidden;
+  background: var(--soft);
+}
+.auth-photo {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 180px;
+  object-fit: cover;
+  object-position: center 42%;
+}
+.auth-benefits-body {
+  padding: clamp(20px, 3vw, 30px);
+}
+.auth-benefits-body h2 {
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+  line-height: 1.16;
+  margin: 0 0 0.65rem;
+}
+.auth-benefits-body p {
+  color: var(--sb-text-secondary);
+  margin: 0.5rem 0;
+  line-height: 1.6;
+}
+.benefit-list {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0;
+}
+.benefit-list li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0.9rem 0;
+  line-height: 1.45;
+}
+.benefit-list strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+.benefit-list sb-icon {
+  color: var(--green);
+  flex-shrink: 0;
+}
+.auth-benefits-body .auth-scope {
+  border-top: 1px solid var(--line);
+  padding-top: 0.9rem;
+  font-size: 0.86rem;
+}
+.visitor-access {
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  padding: 1.15rem clamp(20px, 3vw, 30px);
+}
+.visitor-access h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+.visitor-access p {
+  margin: 0 0 0.4rem;
+  line-height: 1.5;
+}
+.visitor-access a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin-right: 1rem;
+}
+.account-workspace-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  margin-top: 1.5rem;
+}
+.account-workspace-choice button {
+  border-radius: 12px 12px 0 0;
+  margin: 0;
+}
+.account-workspace-choice button.active {
+  background: var(--mint);
+  border-color: var(--green);
+}
+.account-purpose-content {
+  display: block;
+  max-width: 880px;
+}
+.account-purpose-content section[hidden] {
+  display: none !important;
+}
+@media (max-width: 760px) {
+  .auth-page {
+    grid-template-columns: 1fr;
+    grid-template-areas: 'form' 'benefits';
+    gap: 16px;
+  }
+  .auth-photo {
+    height: 120px;
+  }
+  .auth-form {
+    padding: 20px;
+  }
+  .auth-form h1 {
+    font-size: 1.7rem;
+  }
+}
+.guest-shortcut {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  background: var(--soft);
+  padding: 0.5rem 0.8rem;
+  border-radius: 12px;
+  margin: 0 0 1rem;
+}
+.guest-shortcut a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.guest-shortcut span {
+  color: var(--sb-text-secondary);
+}
