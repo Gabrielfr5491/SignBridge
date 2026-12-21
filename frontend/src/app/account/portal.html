@@ -2,9 +2,10 @@
   @if (!cloud.configured) {
     <h1>{{ unit ? 'Fila de atendimento' : 'Minha conta' }}</h1>
     <p>
-      O acesso às contas e filas ainda não está configurado. A sala por convite continua disponível.
+      O acesso às contas e filas não está configurado neste ambiente. Você ainda pode experimentar
+      uma chamada por convite.
     </p>
-    <a routerLink="/demonstracao/ao-vivo">Atendimento sem cadastro</a>
+    <a routerLink="/demonstracao/ao-vivo">Testar chamada por convite</a>
   } @else if (unit) {
     <h1>Fila de atendimento</h1>
     @if (visitor(); as v) {
@@ -79,13 +80,13 @@
   } @else if (!cloud.session()) {
     <div class="entry">
       <div>
-        <span class="eyebrow">SignBridge · Minha conta</span>
         <h1>{{ register() ? 'Crie sua conta' : 'Entre no SignBridge' }}</h1>
         <p>
-          Guarde seu progresso no tutor e retome seus treinos em outro aparelho. Se você atende uma
-          empresa, use o e-mail cadastrado pela equipe.
+          Gerencie unidades e filas de atendimento com a sua equipe. Entre com o e-mail cadastrado
+          pela organização ou crie sua conta. Com uma conta pessoal, você também pode guardar seu
+          progresso no Tutor.
         </p>
-        <a routerLink="/convite">Continuar sem cadastro →</a>
+        <a routerLink="/convite">Tenho um convite</a>
       </div>
       <form (submit)="$event.preventDefault(); login(email.value, password)">
         <h2>{{ register() ? 'Cadastro' : 'Acesso pessoal e empresarial' }}</h2>
@@ -143,9 +144,42 @@
       @if (!org()) {
         <div class="columns">
           <section>
+            <h2>Empresas e equipes</h2>
+            <p>Escolha a organização para acompanhar sua fila, unidades e equipe.</p>
+            @for (c of h.companies; track c.id) {
+              <button (click)="choose(c)">
+                {{ c.title }} · {{ c.manager ? 'Gestão' : 'Atendimento' }}
+              </button>
+            } @empty {
+              <p>
+                Para trabalhar em uma equipe existente, peça ao gestor que adicione seu e-mail
+                confirmado.
+              </p>
+            }
+            <details>
+              <summary>Cadastrar minha empresa</summary>
+              <form (submit)="$event.preventDefault(); action('create', { title: company.value })">
+                <label
+                  >Nome da empresa<input #company required minlength="2" maxlength="80" /></label
+                ><button class="primary" [disabled]="busy()">Criar empresa</button>
+              </form>
+            </details>
+            @if (h.admin) {
+              <h2>Administração da plataforma</h2>
+              @for (c of companies(); track c.id) {
+                <p>
+                  {{ c.title }}
+                  <button (click)="action('company_status', { org: c.id, enabled: !c.enabled })">
+                    {{ c.enabled ? 'Suspender' : 'Reativar' }}
+                  </button>
+                </p>
+              }
+            }
+          </section>
+          <section>
             <h2>Meu aprendizado</h2>
             <a routerLink="/training">Abrir tutor</a> ·
-            <a routerLink="/demonstracao/ao-vivo">Treinar frases</a>
+            <a routerLink="/training/frases">Treinar frases</a>
             <h3>Frases favoritas</h3>
             <form (submit)="$event.preventDefault(); addFavorite(favorite)">
               <label>Frase de apoio<input #favorite required maxlength="100" /></label
@@ -182,38 +216,6 @@
                     Excluir cópia da conta
                   </button>
                 </details>
-              }
-            }
-          </section>
-          <section>
-            <h2>Empresas e equipes</h2>
-            @for (c of h.companies; track c.id) {
-              <button (click)="choose(c)">
-                {{ c.title }} · {{ c.manager ? 'Gestão' : 'Atendimento' }}
-              </button>
-            } @empty {
-              <p>
-                Para trabalhar em uma equipe existente, peça ao gestor que adicione seu e-mail
-                confirmado.
-              </p>
-            }
-            <details>
-              <summary>Cadastrar minha empresa</summary>
-              <form (submit)="$event.preventDefault(); action('create', { title: company.value })">
-                <label
-                  >Nome da empresa<input #company required minlength="2" maxlength="80" /></label
-                ><button class="primary" [disabled]="busy()">Criar empresa</button>
-              </form>
-            </details>
-            @if (h.admin) {
-              <h2>Administração da plataforma</h2>
-              @for (c of companies(); track c.id) {
-                <p>
-                  {{ c.title }}
-                  <button (click)="action('company_status', { org: c.id, enabled: !c.enabled })">
-                    {{ c.enabled ? 'Suspender' : 'Reativar' }}
-                  </button>
-                </p>
               }
             }
           </section>

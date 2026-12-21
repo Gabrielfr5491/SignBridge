@@ -50,11 +50,22 @@ section,
 .metrics div {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 24px;
+  border-radius: var(--sb-radius-md);
   padding: clamp(18px, 3vw, 34px);
 }
 .entry form {
-  border-top: 6px solid var(--lime);
+  margin-top: 0;
+}
+.entry p {
+  max-width: 54ch;
+  line-height: 1.6;
+  color: var(--sb-text-secondary);
+}
+.columns section > p {
+  line-height: 1.55;
+}
+.columns section > h2 {
+  margin: 0 0 0.5rem;
 }
 .metrics {
   grid-template-columns: repeat(4, minmax(0, 1fr));
