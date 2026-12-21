@@ -412,6 +412,9 @@ public static class RuleBasedTextToGlossSynthesizer
             UntranslatedSpans: untranslatedSpans);
     }
 
+    internal static bool HasUncoveredQuestionWord(TextToGlossResult result) =>
+        result.UntranslatedSpans?.Any(span => WhQuestionTokens.Contains(NormalizeToAsciiLettersUpper(span))) == true;
+
     internal static string CollapseWhitespace(string input)
     {
         StringBuilder sb = new(input.Length);

@@ -81,9 +81,11 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             request,
             fallbackReason: "Ollama chat client not configured.");
 
-        // The LLM schema covers catalog concepts only. It cannot repair an
-        // explicitly uncovered span, and must not erase that coverage warning.
-        if (!string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Covered, StringComparison.Ordinal))
+        // Preserve a missing interrogative because the closed concept schema
+        // cannot recover its meaning. Other unknown words may still be mapped
+        // by the existing LLM path.
+        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal)
+            || RuleBasedTextToGlossSynthesizer.HasUncoveredQuestionWord(ruleBaseline))
         {
             _phraseCache.Set(cacheKey, ruleBaseline);
             return ruleBaseline;
