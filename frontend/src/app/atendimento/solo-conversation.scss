@@ -68,7 +68,7 @@ video {
 }
 sb-avatar-viewer {
   display: block;
-  height: clamp(260px, 40vh, 420px);
+  min-width: 0;
 }
 .history {
   margin-top: 1rem;
