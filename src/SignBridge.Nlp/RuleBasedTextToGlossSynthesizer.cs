@@ -35,7 +35,7 @@ public static class RuleBasedTextToGlossSynthesizer
     public const string UncoveredTextConceptId = "UNCOVERED_TEXT";
 
     private static readonly FrozenSet<string> WhQuestionTokens =
-        new[] { "ONDE", "QUEM", "QUAL", "COMO", "QUANDO", "WHERE", "WHO", "WHAT", "WHEN", "HOW" }
+        new[] { "ONDE", "QUEM", "QUAL", "COMO", "QUANDO", "WHERE", "WHO", "WHAT", "WHEN", "HOW", "WHY" }
             .ToFrozenSet(StringComparer.Ordinal);
 
     private static readonly FrozenSet<string> KnownProperNames =
@@ -314,6 +314,25 @@ public static class RuleBasedTextToGlossSynthesizer
                 continue;
             }
 
+            // A question expression carries meaning that the facial question cue alone
+            // cannot recover (where vs. when vs. who). If no concept or idiom matched
+            // it, keep it explicitly untranslated instead of marking the output covered.
+            if (WhQuestionTokens.Contains(token))
+            {
+                items.Add(new GlossSequenceItem(
+                    ConceptId: UncoveredTextConceptId,
+                    Gloss: currentRich.OriginalSurface,
+                    IsFingerspelling: false,
+                    FingerspellingWord: null,
+                    DirectionalVector: DirectionalVerbCodes.None,
+                    FacialExpressionHint: "NEUTRAL",
+                    TokenKind: TokenCoverageKinds.UncoveredText,
+                    PreservedSurfaceText: currentRich.OriginalSurface));
+                untranslatedSpans.Add(currentRich.OriginalSurface);
+                i++;
+                continue;
+            }
+
             // 4. Skip grammatical stopwords / clitics (do not fingerspell articles or prepositions)
             if (StopWords.Contains(token) || FirstPersonObjectTokens.Contains(token) || SecondPersonObjectTokens.Contains(token))
             {
@@ -392,6 +411,9 @@ public static class RuleBasedTextToGlossSynthesizer
             CoverageStatus: coverageStatus,
             UntranslatedSpans: untranslatedSpans);
     }
+
+    internal static bool HasUncoveredQuestionWord(TextToGlossResult result) =>
+        result.UntranslatedSpans?.Any(span => WhQuestionTokens.Contains(NormalizeToAsciiLettersUpper(span))) == true;
 
     internal static string CollapseWhitespace(string input)
     {
@@ -1210,3 +1232,4 @@ public static class RuleBasedTextToGlossSynthesizer
         return map.ToFrozenDictionary(StringComparer.Ordinal);
     }
 }
+

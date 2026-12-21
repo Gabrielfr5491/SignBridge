@@ -81,7 +81,11 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             request,
             fallbackReason: "Ollama chat client not configured.");
 
-        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal))
+        // Preserve a missing interrogative because the closed concept schema
+        // cannot recover its meaning. Other unknown words may still be mapped
+        // by the existing LLM path.
+        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal)
+            || RuleBasedTextToGlossSynthesizer.HasUncoveredQuestionWord(ruleBaseline))
         {
             _phraseCache.Set(cacheKey, ruleBaseline);
             return ruleBaseline;
@@ -308,3 +312,4 @@ public static class OllamaChatClientFactory
         return string.IsNullOrWhiteSpace(configured) ? DefaultModelId : configured;
     }
 }
+

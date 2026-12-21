@@ -143,21 +143,25 @@ export class PhraseReaderComponent implements OnChanges, OnDestroy {
             return;
           }
           if (frame.poseWorldLandmarks.length !== 99) {
-            this.turns.reset();
+            this.turns.gap(time);
             this.message.set('Enquadre o tronco e os braços.');
             return;
           }
           const resting = atRest(frame);
           const row = resting ? null : phraseFrame(frame);
           if (!resting && !row) {
-            this.turns.reset();
-            this.message.set('Não consegui localizar as mãos. Repita a frase.');
+            const interrupted = this.turns.gap(time);
+            this.message.set(
+              interrupted
+                ? 'Perdi as mãos durante a frase. Repita.'
+                : 'Mantenha as mãos no quadro.',
+            );
             return;
           }
           const stage = this.turns.stage;
           const clip = this.turns.push(row, time);
           if (!clip) {
-            if (stage !== this.turns.stage)
+            if (stage !== this.turns.stage || this.message().startsWith('Mantenha as mãos'))
               this.message.set(
                 this.turns.stage === 'ready'
                   ? 'Pode sinalizar agora.'

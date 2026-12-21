@@ -11,7 +11,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
-import { features, suggest as match, Examples } from '../translation/phrase-model';
+import {
+  features,
+  hasMeaningfulMovement,
+  suggest as match,
+  Examples,
+} from '../translation/phrase-model';
 import { atRest, TurnDetector } from './turn-detector';
 import type { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { feature, Model, suggest, vector } from './recognition';
@@ -158,7 +163,13 @@ export class CameraComponent implements OnDestroy {
     }
     const local = this.prompts().length > 0;
     const before = this.turns.stage;
-    const row = atRest(frame) ? null : local ? features(frame) : feature(frame);
+    const resting = atRest(frame);
+    const row = resting ? null : local ? features(frame) : feature(frame);
+    if (!resting && !row) {
+      if (this.turns.gap(time)) this.refuse();
+      else this.notice.set('Mantenha as mãos no quadro.');
+      return;
+    }
     const turn = this.turns.push(row, time);
     if (!turn) {
       if (this.turns.stage !== before || !this.notice()) {
@@ -178,9 +189,7 @@ export class CameraComponent implements OnDestroy {
       return;
     }
     if (local) {
-      const moving = turn.some((r) =>
-        r.slice(0, 12).some((v, i) => Math.abs(v - turn[0][i]) > 0.12),
-      );
+      const moving = hasMeaningfulMovement(turn);
       if (!moving) {
         this.refuse();
         return;

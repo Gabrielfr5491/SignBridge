@@ -3,6 +3,7 @@ import {
   features,
   suggest,
   parsePhrases,
+  hasMeaningfulMovement,
   type Clip,
   type Examples,
 } from '../translation/phrase-model';
@@ -82,10 +83,7 @@ export class PersonalModel {
       : this.labels[this.checking ? this.step - this.labels.length * 3 : Math.floor(this.step / 3)];
   }
   read(clip: Clip) {
-    if (
-      clip.length < 8 ||
-      !clip.some((row) => row.slice(0, 12).some((v, i) => Math.abs(v - clip[0][i]) > 0.12))
-    )
+    if (!hasMeaningfulMovement(clip))
       return { error: 'Movimento insuficiente. Repita a frase inteira.' };
     const label = this.target;
     if (!label) {

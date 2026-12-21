@@ -24,6 +24,26 @@ export function features(frame: HolisticFramePayload): number[] | null {
   return visible && vector.every(Number.isFinite) ? vector : null;
 }
 
+// A sentence can contain finger articulation even when the arms barely move.
+export function hasMeaningfulMovement(clip: Clip): boolean {
+  if (clip.length < 8) return false;
+  const first = clip[0];
+  if (clip.some((row) => row.slice(0, 12).some((v, i) => Math.abs(v - first[i]) > 0.12)))
+    return true;
+  // Compare only observations where the same hand was detected; detector dropouts
+  // cannot themselves be counted as movement.
+  for (const start of [12, 73]) {
+    const observed = clip.filter((row) => row[start] === 1 && row.length >= start + 61);
+    if (observed.length < 4) continue;
+    const reference = observed[0];
+    const changed = observed.filter((row) =>
+      row.slice(start + 1, start + 61).some((v, i) => Math.abs(v - reference[start + 1 + i]) > 0.1),
+    );
+    if (changed.length >= 2) return true;
+  }
+  return false;
+}
+
 // Bound comparison cost and keep temporal order across different signing speeds.
 function sample(clip: Clip): Clip {
   return Array.from({ length: 32 }, (_, i) => clip[Math.round((i * (clip.length - 1)) / 31)]);
