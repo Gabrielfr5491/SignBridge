@@ -19,6 +19,7 @@ export interface CameraRecognitionStatusUpdate {
   state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED' | string;
   message: string;
   confidence: number;
+  sessionId?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -146,6 +147,11 @@ export class SignHubService {
       payload,
       targetLanguage,
     );
+  }
+
+  clearRecognitionStatus(): void {
+    this.latestCameraStatusSignal.set(null);
+    this.latestTranslationSignal.set(null);
   }
 
   async disconnect(): Promise<void> {

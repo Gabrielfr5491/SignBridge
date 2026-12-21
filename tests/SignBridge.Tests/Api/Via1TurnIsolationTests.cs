@@ -59,6 +59,48 @@ public sealed class Via1TurnIsolationTests : IClassFixture<WebApplicationFactory
         status.Should().BeNull();
     }
 
+    [Fact]
+    public void SameCameraSession_ReportsNewDetectionForEachGesture()
+    {
+        var registry = _factory.Services.GetRequiredService<Via1ClassifierRegistry>();
+        var coordinator = new Via1SessionCoordinator(registry);
+        List<Via1CameraRecognitionStatus> statuses = [];
+        long timestamp = 0;
+        void Feed(float z)
+        {
+            timestamp += 33;
+            coordinator.TryProcessFrame("continuous-connection",
+                BuildSyntheticFrame("continuous", timestamp, new Vector3(0.2f, 0.1f, z)),
+                "pt-BR", out _, out var status);
+            if (status is not null)
+            {
+                statuses.Add(status);
+            }
+        }
+        for (int i = 0; i < 10; i++)
+        {
+            Feed(0f);
+        }
+        for (int i = 1; i <= 16; i++)
+        {
+            Feed(-0.05f * i);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            Feed(-0.8f);
+        }
+        for (int i = 1; i <= 16; i++)
+        {
+            Feed(-0.8f + 0.05f * i);
+        }
+        for (int i = 0; i < 12; i++)
+        {
+            Feed(0f);
+        }
+        statuses.Count(status => status.State == "DETECTING_SIGN").Should().Be(2);
+        statuses.Should().OnlyContain(status => status.SessionId == "continuous");
+    }
+
     private static HolisticFramePayload BuildSyntheticFrame(
         string sessionId,
         long timestampMs,

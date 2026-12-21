@@ -133,6 +133,20 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
   const secondSession = sentSession;
   await push(9, 'Mensagem anterior atrasada.', 0.95, true, firstSession, 3);
   await expect(draft).toHaveValue('');
+  await push(10, 'Olá.', 0.95, true, secondSession);
+  await expect(draft).toHaveValue('Olá.');
+  await page.getByTestId('via1-next-sign').click();
+  await expect(page.getByTestId('stop-btn')).toBeVisible();
+  await expect(draft).toHaveValue('Olá.');
+  await expect(page.getByTestId('via1-next-status')).toContainText('Pronto para outro sinal');
+  await expect.poll(() => sentSession).not.toBe(secondSession);
+  const rearmedSession = sentSession;
+  await push(11, 'Resultado antigo.', 0.95, true, secondSession);
+  await expect(draft).toHaveValue('Olá.');
+  await push(12, 'Água.', 0.95, true, rearmedSession);
+  await expect(draft).toHaveValue('Olá. Água.');
+  await page.getByRole('button', { name: 'Limpar rascunho', exact: true }).click();
+  await expect(draft).toHaveValue('');
   await draft.fill('Eu te ajudo.');
   await page.getByTestId('via1-confirm-btn').click();
   const responseMessage = page

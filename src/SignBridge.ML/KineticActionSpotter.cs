@@ -30,6 +30,8 @@ public sealed class KineticActionSpotter
     private long _previousTimestampMs;
     private Vector3 _previousLeftWrist;
     private Vector3 _previousRightWrist;
+    private bool _previousLeftHandVisible;
+    private bool _previousRightHandVisible;
 
     private bool _isActive;
     private long _activeStartTimestampMs;
@@ -76,6 +78,9 @@ public sealed class KineticActionSpotter
         Vector3 leftWrist = SignFeatureLayout.ReadPoint(_currentFrame, SignFeatureLayout.LeftWristFeatureOffset);
         Vector3 rightWrist = SignFeatureLayout.ReadPoint(_currentFrame, SignFeatureLayout.RightWristFeatureOffset);
 
+        bool leftVisible = HasHandFeatures(_currentFrame, SignFeatureLayout.LeftHandFeatureOffset);
+        bool rightVisible = HasHandFeatures(_currentFrame, SignFeatureLayout.RightHandFeatureOffset);
+
         float speed = 0f;
         if (_hasPreviousFrame)
         {
@@ -83,6 +88,17 @@ public sealed class KineticActionSpotter
             float leftSpeed = Vector3.Distance(leftWrist, _previousLeftWrist) / dt;
             float rightSpeed = Vector3.Distance(rightWrist, _previousRightWrist) / dt;
             speed = MathF.Max(leftSpeed, rightSpeed);
+            // World hand landmarks are relative to the hand, not the body.
+            // Compare finger articulation relative to its wrist. Comparing
+            // only wrist displacement misses transitions made with still arms.
+            if (leftVisible && _previousLeftHandVisible)
+            {
+                speed = MathF.Max(speed, FingerArticulationSpeed(SignFeatureLayout.LeftHandFeatureOffset, dt));
+            }
+            if (rightVisible && _previousRightHandVisible)
+            {
+                speed = MathF.Max(speed, FingerArticulationSpeed(SignFeatureLayout.RightHandFeatureOffset, dt));
+            }
         }
 
         bool emitted = false;
@@ -129,6 +145,8 @@ public sealed class KineticActionSpotter
         _previousLeftWrist = leftWrist;
         _previousRightWrist = rightWrist;
         _previousTimestampMs = frame.TimestampMs;
+        _previousLeftHandVisible = leftVisible;
+        _previousRightHandVisible = rightVisible;
         _hasPreviousFrame = true;
 
         return emitted;
@@ -137,6 +155,8 @@ public sealed class KineticActionSpotter
     public void Reset()
     {
         _hasPreviousFrame = false;
+        _previousLeftHandVisible = false;
+        _previousRightHandVisible = false;
         _awaitingBaseline = true;
         _isActive = false;
         _activeFrameCount = 0;
@@ -240,6 +260,33 @@ public sealed class KineticActionSpotter
         _activeFrameCount = 0;
         _quietFrameCount = 0;
         _peakBlendshapes.AsSpan().Clear();
+    }
+
+    private static bool HasHandFeatures(ReadOnlySpan<float> frame, int offset)
+    {
+        // Missing and invalid observations are encoded as an all-zero hand.
+        for (int i = 0; i < SignFeatureLayout.HandLandmarkCount * 3; i++)
+        {
+            if (frame[offset + i] != 0f)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float FingerArticulationSpeed(int offset, float dt)
+    {
+        Vector3 beforeWrist = SignFeatureLayout.ReadPoint(_previousFrame, offset);
+        Vector3 currentWrist = SignFeatureLayout.ReadPoint(_currentFrame, offset);
+        float sumSquared = 0f;
+        for (int i = 1; i < SignFeatureLayout.HandLandmarkCount; i++)
+        {
+            Vector3 before = SignFeatureLayout.ReadPoint(_previousFrame, offset + i * 3) - beforeWrist;
+            Vector3 current = SignFeatureLayout.ReadPoint(_currentFrame, offset + i * 3) - currentWrist;
+            sumSquared += Vector3.DistanceSquared(before, current);
+        }
+        return MathF.Sqrt(sumSquared / (SignFeatureLayout.HandLandmarkCount - 1)) / dt;
     }
 
     private float ComputeDeltaSeconds(long previousMs, long currentMs)

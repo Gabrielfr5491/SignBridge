@@ -159,7 +159,7 @@ describe('Via1PanelComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
-      'Aguardando sinal',
+      'Mãos fora do quadro',
     );
 
     fixture.componentRef.setInput('cameraStatus', {
@@ -169,7 +169,7 @@ describe('Via1PanelComponent', () => {
     });
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="via1-recognition-state"]')?.textContent?.trim()).toBe(
-      'Aguardando sinal',
+      'Não reconheci este sinal',
     );
 
     const draftInput = el.querySelector('[data-testid="via1-draft-input"]') as HTMLInputElement;
@@ -404,5 +404,53 @@ it('keeps the draft when grammar review marks a response as uncertain', async ()
   await panel.reviewWholeSentence();
   expect(panel.sentenceSuggestion()).toBeNull();
   expect(panel.draftSentence()).toBe('Quero. Água.');
+  expect(panel.confirmedMessages()).toHaveLength(0);
+});
+
+it('rearms camera recognition without losing a current conversation draft', async () => {
+  await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+  const fixture = TestBed.createComponent(Via1PanelComponent);
+  fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+  fixture.componentRef.setInput('startInConversation', true);
+  fixture.componentRef.setInput('isRealCapture', true);
+  fixture.detectChanges();
+  const panel = fixture.componentInstance;
+  const reset = jest.fn();
+  panel.recognitionTurnEnded.subscribe(reset);
+  const push = (sessionId: string, sequenceId: number, refinedSentence: string) => {
+    fixture.componentRef.setInput('liveUpdate', {
+      sessionId,
+      sequenceId,
+      tokenCount: 1,
+      timestampMs: sequenceId * 100,
+      conceptId: 'VERB_HELP',
+      provisionalGloss: 'AJUDAR',
+      refinedSentence,
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: null,
+      confidence: 0.96,
+      isFinal: true,
+    });
+    fixture.detectChanges();
+  };
+  push('first', 1, 'Olá.');
+  (
+    fixture.nativeElement.querySelector('[data-testid="via1-next-sign"]') as HTMLButtonElement
+  ).click();
+  fixture.detectChanges();
+  expect(reset).toHaveBeenCalledTimes(1);
+  expect(panel.draftSentence()).toBe('Olá.');
+  expect(panel.previewOrigin()).toBeNull();
+  expect(panel.recognitionState()).toBe('IDLE');
+  fixture.componentRef.setInput('cameraStatus', {
+    state: 'DETECTING_SIGN',
+    message: 'Detectando novo sinal',
+    confidence: 0,
+  });
+  fixture.detectChanges();
+  expect(panel.recognitionState()).toBe('DETECTING_SIGN');
+  push('second', 2, 'Água.');
+  expect(panel.draftSentence()).toBe('Olá. Água.');
   expect(panel.confirmedMessages()).toHaveLength(0);
 });

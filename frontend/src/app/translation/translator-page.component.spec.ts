@@ -226,6 +226,7 @@ describe('TranslatorPageComponent', () => {
       connectionStatus: jest.fn(() => 'connected'),
       latestTranslation: jest.fn(() => null),
       latestCameraStatus: jest.fn(() => null),
+      clearRecognitionStatus: jest.fn(),
       connect: jest.fn(async () => undefined),
       disconnect: jest.fn(async () => undefined),
       echoFrame: jest.fn(),

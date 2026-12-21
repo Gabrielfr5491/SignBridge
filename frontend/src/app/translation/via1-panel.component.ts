@@ -158,7 +158,12 @@ export class Via1PanelComponent {
   readonly engine = signal('Aguardando reconhecimento');
   readonly stageStatus = signal('Aguardando entrada');
   readonly recognitionState = signal<
-    'IDLE' | 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED'
+    | 'IDLE'
+    | 'DETECTING_SIGN'
+    | 'HANDS_OUT_OF_FRAME'
+    | 'UNRECOGNIZED_SIGN'
+    | 'PARTIAL_RESULT'
+    | 'RECOGNIZED'
   >('IDLE');
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -343,6 +348,7 @@ export class Via1PanelComponent {
     this.reviewTokens.set([]);
     this.draftSentence.set('');
     this.resetDraftWindows();
+    if (this.isRealCapture()) this.clearRecognitionPreview();
     this.recognitionTurnEnded.emit();
     this.pendingSegments.set([]);
     this.collectedSegments.set(0);
@@ -359,7 +365,47 @@ export class Via1PanelComponent {
     this.confirmationStatus.set('Conversa apagada deste dispositivo.');
   }
 
+  // Explicit re-arm when the signer wants a fresh recognition window. Do not
+  // erase reviewed or unconfirmed text, pending segments, or conversation history.
+  beginNextSign(): void {
+    if (!this.isRealCapture()) return;
+    this.invalidateSentenceReview();
+    this.clearRecognitionPreview();
+    this.recognitionTurnEnded.emit();
+    this.segmentNotice.set('Pronto para outro sinal. O rascunho foi mantido.');
+  }
+
+  private clearRecognitionPreview(): void {
+    this.recognitionState.set('IDLE');
+    this.stageStatus.set('Aguardando outro sinal');
+    this.provisionalGloss.set('Aguardando sinal');
+    this.refinedSentence.set('Aguardando outro sinal.');
+    this.directionalVector.set('NONE');
+    this.previewOrigin.set(null);
+    this.lowConfidenceWarning.set(false);
+  }
+
+  useCurrentCameraSuggestion(): void {
+    if (
+      this.conversationMode() ||
+      this.previewOrigin() !== 'câmera' ||
+      this.recognitionState() !== 'RECOGNIZED' ||
+      this.lowConfidenceWarning()
+    )
+      return;
+    this.manualDraft = false;
+    this.origin.set('câmera');
+    this.draftSentence.set(this.refinedSentence());
+    this.confirmationStatus.set('');
+  }
+
   private handleLiveTranslation(update: UnifiedTranslationResult): void {
+    const key = `${update.sessionId}:${update.sequenceId ?? `${update.timestampMs}:${update.provisionalGloss}`}`;
+    if (this.seenFinals.has(key)) return;
+    if (Number.isSafeInteger(update.sequenceId)) {
+      const latest = this.latestFinalSequence.get(update.sessionId);
+      if (latest !== undefined && update.sequenceId! <= latest) return;
+    }
     this.demoRequest++;
     this.provisionalGloss.set(update.provisionalGloss);
     this.directionalVector.set(update.directionalVector ?? 'NONE');
@@ -374,11 +420,7 @@ export class Via1PanelComponent {
     }
     // The server may send the same final result more than once. A provisional
     // update is never added to the draft, and repeated real signs can have a new key.
-    const key = `${update.sessionId}:${update.sequenceId ?? `${update.timestampMs}:${update.provisionalGloss}`}`;
-    if (this.seenFinals.has(key)) return;
     if (Number.isSafeInteger(update.sequenceId)) {
-      const latest = this.latestFinalSequence.get(update.sessionId);
-      if (latest !== undefined && update.sequenceId! <= latest) return;
       this.latestFinalSequence.set(update.sessionId, update.sequenceId!);
       if (this.latestFinalSequence.size > 16)
         this.latestFinalSequence.delete(this.latestFinalSequence.keys().next().value!);
@@ -525,6 +567,8 @@ export class Via1PanelComponent {
 
   readonly recognitionStateLabel = computed(() => {
     switch (this.recognitionState()) {
+      case 'DETECTING_SIGN':
+        return 'Detectando novo sinal';
       case 'HANDS_OUT_OF_FRAME':
         return 'Mãos fora do quadro';
       case 'UNRECOGNIZED_SIGN':
@@ -560,13 +604,24 @@ export class Via1PanelComponent {
         return;
       }
 
-      if (camStatus.state === 'PARTIAL_RESULT') {
+      if (camStatus.state === 'DETECTING_SIGN' || camStatus.state === 'AWAITING_SIGN') {
+        this.clearRecognitionPreview();
+        if (camStatus.state === 'DETECTING_SIGN') {
+          this.recognitionState.set('DETECTING_SIGN');
+          this.stageStatus.set('Detectando novo sinal');
+        }
+      } else if (
+        camStatus.state === 'HANDS_OUT_OF_FRAME' ||
+        camStatus.state === 'UNRECOGNIZED_SIGN'
+      ) {
+        this.clearRecognitionPreview();
+        this.recognitionState.set(camStatus.state);
+        this.stageStatus.set(camStatus.message);
+      } else if (camStatus.state === 'PARTIAL_RESULT') {
         this.recognitionState.set('PARTIAL_RESULT');
         this.lowConfidenceWarning.set(true);
-      } else if (camStatus.state === 'RECOGNIZED') {
-        this.recognitionState.set('RECOGNIZED');
-        this.lowConfidenceWarning.set(false);
       }
+      // A backend recognition event alone is not a reviewed final sentence.
     });
 
     effect(() => {
@@ -621,6 +676,7 @@ export class Via1PanelComponent {
     this.reviewTokens.set([]);
     this.draftSentence.set('');
     this.resetDraftWindows();
+    if (this.isRealCapture()) this.clearRecognitionPreview();
     this.recognitionTurnEnded.emit();
     this.manualDraft = false;
     this.collectedSegments.set(0);

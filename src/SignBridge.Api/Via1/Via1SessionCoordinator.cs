@@ -63,6 +63,9 @@ public sealed record Via1CameraRecognitionStatus
 
     [Key("confidence")]
     public float Confidence { get; init; }
+
+    [Key("sessionId")]
+    public string? SessionId { get; init; }
 }
 
 /// <summary>
@@ -146,6 +149,7 @@ public sealed class Via1SessionCoordinator
                     state.LastReportedState = "HANDS_OUT_OF_FRAME";
                     statusChange = new Via1CameraRecognitionStatus
                     {
+                        SessionId = frame.SessionId,
                         State = "HANDS_OUT_OF_FRAME",
                         Message = "Mãos fora do quadro",
                         Confidence = 0f,
@@ -158,8 +162,28 @@ public sealed class Via1SessionCoordinator
             }
 
             HolisticFramePayload filteredFrame = ApplyOneEuroToWrists(state, frame);
+            bool wasActive = state.Spotter.IsActive;
             if (!state.Spotter.TryProcessFrame(filteredFrame, state.SequenceBuffer, out segment))
             {
+                // Show progress on each gesture instead of leaving the previous
+                // recognized state visible forever. Never classify a status transition.
+                string? next = hasAnyHand && !wasActive && state.Spotter.IsActive
+                    ? "DETECTING_SIGN"
+                    : hasAnyHand && (wasActive && !state.Spotter.IsActive
+                                     || state.LastReportedState == "HANDS_OUT_OF_FRAME")
+                        ? "AWAITING_SIGN"
+                        : null;
+                if (next is not null && !string.Equals(state.LastReportedState, next, StringComparison.Ordinal))
+                {
+                    state.LastReportedState = next;
+                    statusChange = new Via1CameraRecognitionStatus
+                    {
+                        SessionId = frame.SessionId,
+                        State = next,
+                        Message = next == "DETECTING_SIGN" ? "Detectando novo sinal" : "Aguardando sinal",
+                        Confidence = 0f,
+                    };
+                }
                 return false;
             }
 
@@ -172,6 +196,7 @@ public sealed class Via1SessionCoordinator
                 state.LastReportedState = "UNRECOGNIZED_SIGN";
                 statusChange = new Via1CameraRecognitionStatus
                 {
+                    SessionId = frame.SessionId,
                     State = "UNRECOGNIZED_SIGN",
                     Message = "Não reconheci este sinal",
                     Confidence = float.IsFinite(classification.Confidence) ? classification.Confidence : 0f,
@@ -219,12 +244,14 @@ public sealed class Via1SessionCoordinator
                 statusChange = isLowConf
                     ? new Via1CameraRecognitionStatus
                     {
+                        SessionId = frame.SessionId,
                         State = "PARTIAL_RESULT",
                         Message = "Resultado parcial",
                         Confidence = classification.Confidence,
                     }
                     : new Via1CameraRecognitionStatus
                     {
+                        SessionId = frame.SessionId,
                         State = "RECOGNIZED",
                         Message = "Sinal reconhecido",
                         Confidence = classification.Confidence,
