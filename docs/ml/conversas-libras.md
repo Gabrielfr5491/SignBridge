@@ -17,6 +17,43 @@ com a [equipe](https://corpuslibras.ufsc.br/contato) se a finalidade, a
 extração de movimentos, o uso comercial e a distribuição dos pesos estão
 cobertos. Nenhuma dessas permissões foi presumida.
 
+## Frases com vídeos e anotações
+
+O [Captar-Libras](https://verlab.github.io/captar-libras/) descreve 375 frases
+da área médica sinalizadas por 78 pessoas. É um candidato para reconhecer
+frases contínuas. Não há evidência de diálogos espontâneos entre pessoas
+nessa descrição.
+
+No [inventário de arquivos](https://huggingface.co/datasets/cauamp/captarlibras/tree/b36647939e4bbda673b15704f2fc0f445720a7c4)
+há 24.629 arquivos EAF e 24.203 MP4. Ao retirar os diretórios e os sufixos
+`_CONV--ZED-RGB.eaf` e `_RAW.mp4`, encontramos 22.358 pares com nomes
+correspondentes. São 18.093 em treino, 2.089 em desenvolvimento e 2.176
+em teste, conforme as pastas dos vídeos. A comparação é apenas de nomes.
+O conteúdo, o sincronismo e a separação dos participantes não foram verificados.
+
+O [formulário dos autores](https://huggingface.co/datasets/cauamp/captarlibras)
+exige dados do projeto, responsável e instituição. A aprovação é manual.
+A licença CC BY-NC-ND 4.0 restringe o uso comercial e a distribuição de
+adaptações. Não publicar os arquivos nem presumir autorização para o produto.
+
+## Anotações linguísticas e texto
+
+- [Estudo de negação em Libras](https://doi.org/10.5281/zenodo.23420446).
+  O [registro DataCite](https://api.datacite.org/dois/10.5281/zenodo.23420446)
+  declara CC BY 4.0 e descreve arquivos ELAN com 475 frases negativas de
+  dez pessoas em 3 h 13 min de material anotado. A fonte é a seção Surdos
+  de Referência, distinta do inventário de conversas abaixo. O Zenodo
+  devolveu HTTP 403 nesta rede. Não confirmamos o conteúdo dos arquivos
+  nem permissão sobre os vídeos originais.
+- [Silva et al., libras_bilingual_dataset v1](https://doi.org/10.17632/v7gyc4fvrc.1),
+  CC BY-SA 4.0. O CSV verificado contém 68.029 linhas de dados. Depois de
+  normalizar Unicode em NFC, aplicar casefold e uniformizar espaços nas duas
+  colunas, restam 68.022 pares distintos. Destes, 65.235 também aparecem no
+  [VLibrasBD v2](real-training.md). Os 2.787 pares restantes exigem revisão
+  antes de uma nova divisão por entrada. São exemplos escritos sem vídeo.
+  SHA-256 do CSV verificado contra o catálogo Mendeley
+  `2da579cbcfb4a7c5b3e170b32475ef618977071ae7b810cb05816059934a35e6`.
+
 ## Outras fontes verificadas
 
 - [Skelibras](https://github.com/luqsthunder/Skelibras/tree/a574f156faee97b4ae77f64b0c34f9d35c58b29d)
