@@ -17,12 +17,13 @@ import { phraseBank } from './phrase-bank';
 import { PhraseReaderComponent } from './phrase-reader';
 import { Cloud } from '../account/cloud';
 import { topics } from './live-topics';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 
 @Component({
   selector: 'sb-live',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, PhraseReaderComponent],
+  imports: [RouterLink, PhraseReaderComponent, WorkspaceHeadingComponent],
   providers: [BilingualRoomService],
   templateUrl: './live.html',
   styleUrl: './live.scss',

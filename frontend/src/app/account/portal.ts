@@ -3,6 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Cloud } from './cloud';
 import { topics } from '../atendimento/live-topics';
 import { IconComponent } from '../atendimento/shared';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 
 interface Company {
   id: string;
@@ -42,7 +43,7 @@ const tutor = 'signbridge-tutor-progress-v1',
 @Component({
   standalone: true,
   selector: 'sb-portal',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, WorkspaceHeadingComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './portal.html',
   styleUrl: './portal.scss',
