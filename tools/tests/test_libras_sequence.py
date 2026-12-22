@@ -1,0 +1,106 @@
+import numpy as np
+import pytest
+import torch
+
+from dataset_miner import FEATURES_PER_FRAME
+from libras_sequence import (
+    HAND_FLOATS, HAND_OFFSETS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose,
+    greedy_decode, resample_to_fps, score, transition,
+)
+
+
+def clip(gloss="A", signer="s1", value=0.5, length=12):
+    return Clip(np.full((length, FEATURES_PER_FRAME), value, np.float32), (gloss,), signer)
+
+
+def test_resampling_follows_time_not_frame_count():
+    frames = np.arange(31, dtype=np.float32)[:, None].repeat(FEATURES_PER_FRAME, 1)
+    out = resample_to_fps(frames, np.arange(31) * 1000 / 30)
+    assert len(out) == 16
+    assert out[-1, 0] == 30
+    with pytest.raises(ValueError):
+        resample_to_fps(frames, np.zeros(31))
+
+
+def test_transition_never_invents_a_half_visible_hand():
+    before, after = clip(value=1).frames[0], clip(value=2).frames[0].copy()
+    hand = slice(HAND_OFFSETS[0], HAND_OFFSETS[0] + HAND_FLOATS)
+    after[hand] = 0
+    path = transition(before, after, 6)
+    assert set(np.unique(path[:, hand])) == {0.0, 1.0}
+    assert np.all(np.diff(path[:, 0]) > 0)
+
+
+def test_compose_keeps_order_repetition_and_single_signer():
+    sentence = compose([clip("A"), clip("B"), clip("B")], np.random.default_rng(1))
+    assert sentence.glosses == ("A", "B", "B")
+    assert len(sentence.frames) > 36
+    with pytest.raises(ValueError):
+        compose([clip("A"), clip("B", signer="s2")], np.random.default_rng(1))
+
+
+def test_augmentation_does_not_make_a_missing_hand_visible():
+    frames = clip().frames.copy()
+    hand = slice(HAND_OFFSETS[1], HAND_OFFSETS[1] + HAND_FLOATS)
+    frames[:, hand] = 0
+    assert not augment(frames, np.random.default_rng(3))[:, hand].any()
+
+
+def test_padding_does_not_change_a_short_sentence():
+    torch.manual_seed(0)
+    model = SequenceRecognizer(5).eval()
+    x = torch.randn(1, 20, FEATURES_PER_FRAME)
+    padded = torch.cat([x, torch.randn(1, 15, FEATURES_PER_FRAME)], 1)
+    with torch.no_grad():
+        alone, batched = model(x), model(padded, torch.tensor([20]))[:, :20]
+    assert torch.allclose(alone, batched, atol=1e-5)
+
+
+def test_decoding_separates_repeated_glosses_only_across_blank():
+    ids = [1, 1, 0, 1, 2, 2, 0]
+    log_probs = np.log(np.eye(3)[ids] * 0.9 + 0.03)
+    assert [g for g, _ in greedy_decode(log_probs, ["-", "A", "B"])] == ["A", "A", "B"]
+    assert greedy_decode(log_probs, ["-", "A", "B"], minimum=0.99) == []
+
+
+def test_score_counts_empty_output_as_error():
+    result = score([["A", "B"], ["A"]], [["A", "B"], []])
+    assert result["exact_sentence_rate"] == 0.5
+    assert result["gloss_error_rate"] == pytest.approx(1 / 3)
+    assert result["empty_hypotheses"] == 1
+
+
+def test_signer_leakage_is_rejected():
+    assert_disjoint_signers(train=[clip(signer="a")], test=[clip(signer="b")])
+    with pytest.raises(ValueError, match="leakage"):
+        assert_disjoint_signers(train=[clip(signer="a")], test=[clip(signer="a")])
+
+
+def test_model_learns_order_of_two_toy_movements():
+    """Mechanical check of loss, model and decoder together; says nothing about real Libras."""
+    rng = np.random.default_rng(0)
+    torch.manual_seed(0)
+    base = {}
+    for i, gloss in enumerate("AB"):
+        frames = np.zeros((10, FEATURES_PER_FRAME), np.float32)
+        frames[:, 12 + i] = np.sin(np.linspace(0, 3, 10)) * 2
+        base[gloss] = Clip(frames, (gloss,), "s")
+    sentences = [compose([base[g] for g in rng.choice(["A", "B"], 2)], rng) for _ in range(48)]
+    vocabulary = ["-", "A", "B"]
+    model = SequenceRecognizer(3, width=48, dropout=0.0)
+    optimizer = torch.optim.AdamW(model.parameters(), 4e-3)
+    x = torch.nn.utils.rnn.pad_sequence([torch.from_numpy(s.frames) for s in sentences], batch_first=True)
+    lengths = torch.tensor([len(s.frames) for s in sentences])
+    targets = torch.tensor([[vocabulary.index(g) for g in s.glosses] for s in sentences])
+    for _ in range(60):
+        loss = torch.nn.functional.ctc_loss(
+            model(x, lengths).transpose(0, 1), targets, lengths, torch.full((48,), 2)
+        )
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+    model.eval()
+    with torch.no_grad():
+        output = model(x, lengths).numpy()
+    guesses = [[g for g, _ in greedy_decode(o[:n], vocabulary)] for o, n in zip(output, lengths)]
+    assert score([s.glosses for s in sentences], guesses)["exact_sentence_rate"] > 0.9
