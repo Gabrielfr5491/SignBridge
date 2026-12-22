@@ -60,7 +60,7 @@ def pack(export: Path, corpus: Path) -> None:
     content = json.loads(export.read_text(encoding="utf-8"))
     if content.get("format") != "signbridge-recordings" or content.get("version") != 1:
         raise ValueError("This file was not downloaded from /gravar/revisar.")
-    clips, sentences, signers = [], [], []
+    clips, sentences, signers, hands = [], [], [], []
     people: dict[str, set[str]] = defaultdict(set)
     for take in content["takes"]:
         try:
@@ -74,6 +74,7 @@ def pack(export: Path, corpus: Path) -> None:
         # A sign keeps its name in models/avatar-signs/signs.json; anything else is a Portuguese sentence.
         sentences.append(take.get("sign") or take["text"].rstrip(". "))
         signers.append(f"SITE {take['signer']}")
+        hands.append(take["hand"])
         people[sentences[-1]].add(take["signer"])
     if not clips:
         raise ValueError("No usable recording in this file.")
@@ -81,6 +82,8 @@ def pack(export: Path, corpus: Path) -> None:
     np.savez_compressed(
         corpus, frames=np.concatenate(clips), ends=np.cumsum([len(c) for c in clips]),
         sentences=np.array(sentences), signers=np.array(signers),
+        # A left-handed person signs the mirror image, which the current model does not recognize.
+        hands=np.array(hands),
     )
     print(f"{len(clips)} recordings, {len(people)} sentences, {len(set(signers))} people")
     for sentence, who in sorted(people.items(), key=lambda item: len(item[1])):

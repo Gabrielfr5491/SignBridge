@@ -25,7 +25,8 @@ def signing(count=30, interval=66):
 
 def export(path, *takes, **changes):
     rows = [
-        {"id": f"t{i}", "signer": signer, "text": text, "layout": 1, "data": base64.b64encode(data.tobytes()).decode()}
+        {"id": f"t{i}", "signer": signer, "hand": "left" if signer == "b" else "right", "text": text, "layout": 1,
+         "data": base64.b64encode(data.tobytes()).decode()}
         for i, (signer, text, data) in enumerate(takes)
     ]
     path.write_text(json.dumps({"format": "signbridge-recordings", "version": 1, "takes": rows} | changes))
@@ -65,6 +66,7 @@ def test_packs_the_corpus_that_training_reads(tmp_path):
     with np.load(tmp_path / "out.npz") as corpus:
         assert corpus["sentences"].tolist() == ["Preciso de ajuda", "Quanto custa?"]
         assert corpus["signers"].tolist() == ["SITE a", "SITE b"]
+        assert corpus["hands"].tolist() == ["right", "left"]
         assert corpus["ends"][-1] == len(corpus["frames"])
 
 

@@ -1,27 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
+import { handsDown as down, handsUp as up, payload } from './camera-frames.fixture';
 import { FRAME_BYTES, pack, TakeRecorder, TakeResult, toFrame, unpack } from './motion';
-
-/** Wrist height in metres: negative is above the hips, as in MediaPipe. */
-function payload(wrist: number, hands = true): HolisticFramePayload {
-  const pose = new Array<number>(99).fill(0);
-  pose[11 * 3] = 0.2;
-  pose[12 * 3] = -0.2;
-  pose[11 * 3 + 1] = pose[12 * 3 + 1] = -0.5;
-  pose[13 * 3 + 1] = pose[14 * 3 + 1] = -0.25;
-  pose[15 * 3 + 1] = pose[16 * 3 + 1] = wrist;
-  const hand = Array.from({ length: 63 }, (_, i) => 0.01 + i / 1000);
-  return {
-    sessionId: 't',
-    timestampMs: 0,
-    sourceLanguage: 'LIBRAS-BR',
-    isMirrored: true,
-    poseWorldLandmarks: pose,
-    leftHandWorldLandmarks: [],
-    rightHandWorldLandmarks: hands ? hand : [],
-    faceBlendshapes: new Array<number>(52).fill(0.5),
-  };
-}
 
 function run(
   parts: [milliseconds: number, frame: HolisticFramePayload][],
@@ -36,8 +16,6 @@ function run(
     }
   return null;
 }
-const down = payload(0, false);
-const up = payload(-0.4);
 
 describe('recorded motion', () => {
   it('survives packing with a tenth of a millimetre of precision and keeps lost hands empty', () => {

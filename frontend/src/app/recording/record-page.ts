@@ -134,6 +134,8 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   private sending = false;
 
   private recorder: TakeRecorder | null = null;
+  /** When the person said that the take is over. */
+  private endedAt = Infinity;
   private history: string[] = [];
   private misses = 0;
   private readonly skipped = new Set<string>();
@@ -253,6 +255,7 @@ export class RecordPageComponent implements OnInit, OnDestroy {
     if (frame?.left.length || frame?.right.length) this.handSeen.set(true);
     const result = this.recorder?.push(payload, takenAt);
     if (result) this.finishTake(result);
+    else if (this.recorder && takenAt >= this.endedAt) this.finishTake(this.recorder.finish());
   }
 
   ready() {
@@ -274,13 +277,15 @@ export class RecordPageComponent implements OnInit, OnDestroy {
         return;
       }
       this.phase.set('signing');
+      this.endedAt = Infinity;
       this.recorder = new TakeRecorder(this.isConversation() ? MAX_CONVERSATION_MS : MAX_MS);
     };
     this.timer = setTimeout(tick, 1000);
   }
 
+  /** A slow device may still have to read the last images, so the take ends when they arrive. */
   endTake() {
-    if (this.recorder) this.finishTake(this.recorder.finish());
+    this.endedAt = performance.now();
   }
 
   private finishTake(result: TakeResult) {
@@ -327,10 +332,8 @@ export class RecordPageComponent implements OnInit, OnDestroy {
     this.lastTake.set(null);
     this.setMine(phrase.mine - 1);
     this.recorded.update((value) => value - 1);
-    // The first job may already be on its way, so it can only be undone afterwards.
-    const waiting = this.jobs().findIndex(
-      (job, i) => job.arg.id === id && (i > 0 || !this.sending),
-    );
+    // The first job may already have arrived, even without an answer, so it is undone on the server.
+    const waiting = this.jobs().findIndex((job, i) => i > 0 && job.arg.id === id);
     if (waiting >= 0) this.jobs.update((jobs) => jobs.filter((_, i) => i !== waiting));
     else this.enqueue({ op: 'undo', arg: { id } });
     this.note.set('Última gravação apagada.');
