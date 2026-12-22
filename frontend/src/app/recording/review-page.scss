@@ -4,6 +4,9 @@
 h2 {
   margin: 18px 0;
 }
+main > .sb-btn {
+  justify-self: start;
+}
 .note:empty {
   display: none;
 }

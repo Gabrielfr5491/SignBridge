@@ -137,19 +137,29 @@ export class MotionFigureComponent implements OnDestroy {
     context.fill();
     context.stroke();
     const value = (name: string) => frame.face[ARKIT_INDEX_BY_NAME.get(name) ?? -1] ?? 0;
-    const brow = radius * (0.28 + value('browInnerUp') * 0.3 - value('browDownLeft') * 0.2);
-    for (const eye of [body(2), body(5)]) {
-      line([eye, eye], 'white', 5);
+    const brow = radius * (0.26 + value('browInnerUp') * 0.3 - value('browDownLeft') * 0.16);
+    // The nose tells where the head points to; the rest of the face is a fixed drawing.
+    const turn = Math.max(-0.35, Math.min(0.35, (body(0)[0] - center[0]) / radius / 2)) * radius;
+    for (const side of [-0.38, 0.38]) {
+      const [x, y] = [center[0] + turn + side * radius, center[1] - radius * 0.1];
       line(
         [
-          [eye[0] - radius * 0.2, eye[1] - brow],
-          [eye[0] + radius * 0.2, eye[1] - brow],
+          [x, y - 0.5],
+          [x, y + 0.5],
+        ],
+        'white',
+        6,
+      );
+      line(
+        [
+          [x - radius * 0.2, y - brow],
+          [x + radius * 0.2, y - brow],
         ],
         'white',
         3,
       );
     }
-    const mouth: Point = [(body(9)[0] + body(10)[0]) / 2, (body(9)[1] + body(10)[1]) / 2];
+    const mouth: Point = [center[0] + turn, center[1] + radius * 0.45];
     const half = radius * (0.24 + value('mouthSmileLeft') * 0.16);
     const curve = radius * (value('mouthSmileLeft') - value('mouthFrownLeft')) * 0.3;
     const open = radius * value('jawOpen') * 0.8;
