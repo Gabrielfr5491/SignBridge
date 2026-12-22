@@ -11,24 +11,25 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
-    // 1. A entrada não mostra controles de demonstração até o visitante pedir.
+    // 1. A entrada mostra o avatar parado; o vídeo só toca quando a pessoa escolhe uma frase.
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('api-health-pill')).toContainText('Serviço: Offline', {
       timeout: 15_000,
     });
-    await expect(page.getByTestId('landing-play-video-btn')).toBeHidden();
-    await page.getByTestId('landing-example-summary').click();
-    await expect(page.getByTestId('landing-play-video-btn')).toBeVisible();
+    const landingVideo = page.getByTestId('landing-demo-video');
+    await expect(landingVideo).toHaveJSProperty('paused', true);
+    await expect(landingVideo).toHaveAttribute('src', /bom-dia-posso-ajudar\.webm$/);
 
     // Etapa 1: reproduzir frase em vídeo incluído
-    await page.getByTestId('landing-play-video-btn').click();
-    const landingVideo = page.getByTestId('landing-demo-video');
-    await expect(landingVideo).toBeVisible();
-    await expect(landingVideo).toHaveAttribute('src', /ola-onde-fica-o-banheiro\.webm$/);
+    await page.getByRole('button', { name: 'Seu documento está pronto' }).click();
+    await expect(landingVideo).toHaveAttribute('src', /seu-documento-esta-pronto\.webm$/);
+    await expect
+      .poll(() => landingVideo.evaluate((el: HTMLVideoElement) => el.currentTime))
+      .toBeGreaterThan(0.1);
 
-    // Etapa 2 & 3: selecionar sinal e ver correção simulada localmente
-    await page.getByTestId('landing-select-sign-btn').click();
-    await expect(page).toHaveURL(/\/training\?[^#]*concept=GREETING_HELLO/);
+    // Etapa 2 & 3: abrir o Tutor e ver correção simulada localmente
+    await page.getByTestId('landing-tutor-link').click();
+    await expect(page).toHaveURL(/\/training\?[^#]*tab=tutor/);
     await page.getByTestId('tutor-show-correction-btn').click();
     await expect(page.getByTestId('tutor-overall-band')).toHaveText('Red');
     await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
@@ -107,23 +108,18 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
 
   test('a demo roda em 390 px e permite recuperar um erro de vídeo', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const clipPath = '**/assets/videos/sinais/ola-onde-fica-o-banheiro.webm';
+    const clipPath = '**/assets/videos/sinais/preciso-do-seu-documento.webm';
     await page.route(clipPath, (route) => route.abort());
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
     await expect(page.getByTestId('landing-demo-journey')).toBeVisible();
-    await page.getByTestId('landing-example-summary').focus();
-    await page.keyboard.press('Enter');
-    const phrase = page.getByTestId('landing-phrase-select');
-    await phrase.selectOption('Quero água, por favor');
-    await expect(page.getByTestId('landing-select-sign-btn')).toContainText('ÁGUA');
-    await phrase.selectOption('Olá, onde fica o banheiro?');
-    await expect(page.getByTestId('landing-select-sign-btn')).toContainText('OLÁ');
+    const phrase = page.getByRole('button', { name: 'Preciso do seu documento, por favor' });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
       .toBe(true);
-    await page.getByTestId('landing-play-video-btn').focus();
+    await phrase.focus();
     await page.keyboard.press('Enter');
+    await expect(phrase).toHaveAttribute('aria-pressed', 'true');
     const error = page.getByTestId('landing-video-error');
     await expect(error).toContainText('Não foi possível carregar o vídeo');
 
@@ -131,13 +127,14 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
     await page.getByTestId('landing-video-retry-btn').click();
     await expect(error).toBeHidden();
     const video = page.getByTestId('landing-demo-video');
-    await expect(video).toHaveAttribute('poster', /poster-ola-onde-fica-o-banheiro\.jpg$/);
+    await expect(video).toHaveAttribute('poster', /poster-preciso-do-seu-documento\.jpg$/);
+    await expect(video).toBeInViewport({ ratio: 0.9 });
     await expect
       .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
       .toBeGreaterThan(0.1);
 
-    await page.getByTestId('landing-select-sign-btn').click();
-    await expect(page).toHaveURL(/\/training\?[^#]*concept=GREETING_HELLO/);
+    await page.getByTestId('landing-tutor-link').click();
+    await expect(page).toHaveURL(/\/training\?[^#]*tab=tutor/);
     await page.getByTestId('tutor-show-correction-btn').click();
     await expect(page.getByTestId('tutor-primary-instruction')).toContainText('Indicador');
     await expect
@@ -164,8 +161,7 @@ test('the home opens camera-to-text on mobile without requesting camera access',
   await page.getByRole('button', { name: 'Menu' }).click();
   const start = page.getByTestId('landing-cta-translator');
   await expect(start).toBeVisible();
-  await expect(page.getByTestId('landing-demo-journey')).not.toHaveAttribute('open', '');
-  await expect(page.getByTestId('landing-play-video-btn')).toBeHidden();
+  await expect(page.getByTestId('landing-demo-video')).toHaveJSProperty('paused', true);
   const bounds = await start.boundingBox();
   expect(bounds).not.toBeNull();
   expect(bounds!.y + bounds!.height).toBeLessThan(844);
@@ -189,10 +185,8 @@ test('the home demonstrates reviewing text without camera or API', async ({ page
   });
   await page.goto(`${frontendUrl}/?api=${encodeURIComponent(offlineApiUrl)}`);
   const example = page.getByTestId('landing-message-example');
-  await expect(example.getByRole('textbox', { name: 'Sugestão em português' })).toBeHidden();
-  await page.getByTestId('landing-review-disclosure').locator('summary').click();
   const suggestion = example.getByRole('textbox', { name: 'Sugestão em português' });
-  await expect(suggestion).toHaveValue('Quero água, por favor.');
+  await expect(suggestion).toHaveValue('Oi, eu quero emitir a segunda via da minha fatura.');
   await suggestion.fill('Não quero água agora.');
   await example.getByRole('button', { name: 'Confirmar texto' }).click();
   await expect(example.getByRole('status')).toHaveText(

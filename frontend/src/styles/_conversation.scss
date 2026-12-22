@@ -188,7 +188,9 @@ figure .sb-talk + figcaption {
 // De quem é a vez. A cor acompanha o lado da conversa; o texto sempre diz quem é.
 .sb-turn-now {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 10px;
   margin: 0;
   padding: 10px 14px;
@@ -196,6 +198,10 @@ figure .sb-talk + figcaption {
   background: var(--sb-bg-stage);
   color: var(--ink);
   font-weight: 650;
+
+  > p {
+    margin: 0;
+  }
 
   &.is-b {
     background: var(--mint);
