@@ -26,6 +26,19 @@ public static class SignFeatureLayout
 
     internal const int LeftWristFeatureOffset = (15 - PoseUpperStartIndex) * 3; // 12
     internal const int RightWristFeatureOffset = (16 - PoseUpperStartIndex) * 3; // 15
+    private const int LeftElbowFeatureOffset = (13 - PoseUpperStartIndex) * 3; // 6
+    private const int RightElbowFeatureOffset = (14 - PoseUpperStartIndex) * 3; // 9
+
+    /// <summary>
+    /// Whether the camera sees a hand above its elbow in a normalized frame. Same rule as <c>resting</c> in
+    /// <c>tools/libras_sequence.py</c>.
+    /// </summary>
+    internal static bool IsAnyHandRaised(ReadOnlySpan<float> frame) =>
+        IsRaised(frame, LeftWristFeatureOffset, LeftElbowFeatureOffset, LeftHandFeatureOffset)
+        || IsRaised(frame, RightWristFeatureOffset, RightElbowFeatureOffset, RightHandFeatureOffset);
+
+    private static bool IsRaised(ReadOnlySpan<float> frame, int wrist, int elbow, int hand) =>
+        frame[wrist + 1] > frame[elbow + 1] && frame.Slice(hand, HandFloatCount).ContainsAnyExcept(0f);
 
     /// <summary>
     /// Converts MediaPipe world landmarks in <paramref name="frame"/> to glTF 2.0 space, applies

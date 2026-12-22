@@ -76,12 +76,17 @@ def change_tempo(frames: np.ndarray, speed: float) -> np.ndarray:
     return frames[np.linspace(0, len(frames) - 1, count).round().astype(int)]
 
 
-def active_span(frames: np.ndarray, margin: int = 1) -> np.ndarray:
-    """Drop the resting ends of an isolated clip: hands lowered below the elbows or untracked."""
+def resting(frames: np.ndarray) -> np.ndarray:
+    """Frames in which neither hand is raised: below the elbow or not visible to the camera."""
     wrists = np.stack([frames[:, o + 1] for o in WRIST_OFFSETS], axis=1)
     elbows = np.stack([frames[:, o + 1] for o in ELBOW_OFFSETS], axis=1)
     seen = np.stack([np.any(frames[:, o : o + HAND_FLOATS], axis=1) for o in HAND_OFFSETS], axis=1)
-    active = np.flatnonzero(((wrists > elbows) & seen).any(axis=1))
+    return ~((wrists > elbows) & seen).any(axis=1)
+
+
+def active_span(frames: np.ndarray, margin: int = 1) -> np.ndarray:
+    """Drop the resting ends of an isolated clip: hands lowered below the elbows or untracked."""
+    active = np.flatnonzero(~resting(frames))
     if len(active) < 4:
         return frames
     return frames[max(0, active[0] - margin) : active[-1] + 1 + margin]

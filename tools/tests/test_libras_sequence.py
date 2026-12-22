@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 import pytest
 import torch
@@ -122,6 +124,31 @@ def test_pseudo_glosses_keep_content_words_in_order():
     assert pseudo_glosses("Não, eu não quero") == ("NAO", "NAO", "QUERER")
 
 
+def test_recordings_are_labelled_with_the_names_of_the_avatar_signs():
+    from libras_vocabulary import PRIORITY, avatar_signs, label_glosses
+
+    assert label_glosses("BOM_DIA") == ("BOM_DIA",)
+    assert label_glosses("EU") == ("EU",)  # as a sign it counts, although it is dropped inside a sentence
+    assert label_glosses("PAGO") == label_glosses("PAGAR") == ("PAGAR",)  # one movement, one sign
+    assert label_glosses("Não, eu não paguei") == ("NÃO", "NÃO", "PAGAR")
+    assert label_glosses("Você pode me ajudar?") == ("VOCÊ", "PODER", "ME", "AJUDAR")
+    assert label_glosses("Não sei") == ("NÃO", "SEI")
+
+    wanted = PRIORITY.read_text(encoding="utf-8").split()
+    assert len(set(wanted)) == len(wanted)
+    assert all(avatar_signs()[name] == name for name in wanted)
+
+
+def test_every_sentence_has_a_text_under_its_current_name():
+    from export_libras_sequence import TEXTS
+    from libras_vocabulary import label_glosses
+
+    texts = json.loads(TEXTS.read_text(encoding="utf-8"))
+    assert all(portuguese and english for portuguese, english in texts.values())
+    for label in ("Não sei", "URGÊNCIA", "Religar com urgência", "Eu quero pagar com o Cartão de crédito"):
+        assert "_".join(label_glosses(label)) in texts
+
+
 def test_decoder_splits_two_sentences_without_a_pause():
     from libras_decoder import SentenceDecoder
 
@@ -151,10 +178,30 @@ def test_streaming_returns_each_sentence_once_and_in_order():
     probabilities = np.full((len(best), 4), 0.02)
     probabilities[np.arange(len(best)), best] = 0.94
     decoder = SentenceDecoder([(1, 2), (3,)], entry_penalty=1.0)
-    stream = StreamingTranslator(lambda frames: frames, decoder, window=60)
+    stream = StreamingTranslator(lambda frames: frames, decoder, window=60, pause=0)
     found = [s.sentence for row in np.log(probabilities) for s in stream.push(row)]
     assert len(stream.frames) <= 60 + stream.CONTEXT + stream.stride
     assert found + [s.sentence for s in stream.finish()] == [0, 1] * 8
+
+
+def test_lowered_hands_end_the_turn_while_a_longer_sentence_is_still_possible():
+    from libras_decoder import SentenceDecoder, StreamingTranslator
+
+    best = np.array([0] * 4 + [1] * 4 + [0] * 20)
+    table = np.full((len(best), 3), 0.02)
+    table[np.arange(len(best)), best] = 0.96
+    frames = np.zeros((len(best), 162), np.float32)
+    frames[:, 0] = np.arange(len(best))
+    frames[:, 99:162] = 0.1  # right hand in view
+    frames[:, 16] = np.where(best == 1, 0.5, -0.5)  # right wrist, above and below an elbow at zero
+
+    def first_answer(pause):
+        network = lambda seen: np.log(table[seen[:, 0].astype(int)])  # noqa: E731
+        stream = StreamingTranslator(network, SentenceDecoder([(1,), (1, 2)], entry_penalty=1.0), pause=pause)
+        return next((i for i, frame in enumerate(frames) if stream.push(frame)), None)
+
+    assert first_answer(pause=0) is None
+    assert first_answer(pause=6) == 7 + 6
 
 
 def test_rest_clips_have_no_target_and_no_movement():

@@ -31,7 +31,7 @@ ATTRIBUTION = (
 )
 DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 2.0, "minConfidence": 0.65,
             "weakestSign": WEAKEST_SIGN, "foreignSign": FOREIGN_SIGN,
-            "lookahead": 8, "stride": 8, "window": 240}
+            "lookahead": 8, "stride": 4, "window": 240, "pause": 6}
 
 
 def write_onnx(model: SequenceRecognizer, metadata: dict, path: Path) -> float:
@@ -63,6 +63,8 @@ def write_onnx(model: SequenceRecognizer, metadata: dict, path: Path) -> float:
 
 def metadata_for(vocabulary: Sequence[str], sentences: Sequence[Sequence[str]],
                  texts: dict[str, Sequence[str]], version: str, **settings) -> dict:
+    if missing := ["_".join(s) for s in sentences if "_".join(s) not in texts]:
+        raise ValueError(f"Write the Portuguese and English text of these entries in {TEXTS.name}: {missing}")
     index = {gloss: i for i, gloss in enumerate(vocabulary)}
     entries = []
     for sentence in sentences:
@@ -81,7 +83,7 @@ def translator(path: Path) -> tuple[StreamingTranslator, dict]:
                               data["weakestSign"], data["foreignSign"])
     return StreamingTranslator(
         lambda frames: session.run(None, {"frames": frames[None]})[0][0],
-        decoder, data["margin"], data["lookahead"], data["stride"], data["window"],
+        decoder, data["margin"], data["lookahead"], data["stride"], data["window"], data["pause"],
     ), data
 
 
@@ -96,6 +98,7 @@ def _toy_stream(glosses: Sequence[int], rng: np.random.Generator) -> np.ndarray:
     opening = np.concatenate([np.repeat(0.05 + 0.1 * k, 6) for k in keys])[: len(route)]
     frames = np.zeros((len(route), 162), np.float32)
     frames[:, 0], frames[:, 3] = 0.5, -0.5
+    frames[:, 10] = -0.6  # right elbow: only the resting place is below it
     frames[:, 15:18] = route
     finger = np.stack([np.linspace(0, 1, 21), np.linspace(0, 0.5, 21) ** 2, np.zeros(21)], 1)
     frames[:, 99:162] = (route[:, None] + opening[:, None, None] * finger).reshape(len(route), -1)
@@ -106,7 +109,7 @@ def write_fixture(folder: Path) -> None:
     torch.manual_seed(3)
     rng = np.random.default_rng(3)
     vocabulary = [BLANK_TOKEN, "UM", "DOIS", "TRES"]
-    known = [(1, 2), (3,), (2, 1, 3)]
+    known = [(1, 2), (3,), (3, 1, 3)]  # "3" stays open to "3 1 3" until the hands come down
     model = SequenceRecognizer(len(vocabulary), width=24, dropout=0.0)
     optimizer = torch.optim.Adam(model.parameters())
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, 0.006, total_steps=500)
@@ -126,12 +129,12 @@ def write_fixture(folder: Path) -> None:
         optimizer.step()
         schedule.step()
     print(f"toy loss {float(loss):.4f}")
-    texts = {"UM_DOIS": ("Um dois.", "One two."), "TRES": ("Três.", "Three."), "DOIS_UM_TRES": ("Dois um três.", "Two one three.")}
+    texts = {"UM_DOIS": ("Um dois.", "One two."), "TRES": ("Três.", "Three."), "TRES_UM_TRES": ("Três um três.", "Three one three.")}
     path = folder / "tiny-libras-sequence.onnx"
     data = metadata_for(vocabulary, [[vocabulary[g] for g in s] for s in known], texts, "fixture", window=60, entryPenalty=1.0)
     write_onnx(model, data, path)
 
-    order = [0, 1, 2, 0, 0, 1]
+    order = [1, 0, 2, 0, 0, 1]
     frames = np.round(_toy_stream([g for p in order for g in known[p]], rng), 3)
     # A camera does not deliver frames at an even rate.
     times = np.round(np.cumsum(rng.uniform(25, 95, len(frames)))).astype(int)
