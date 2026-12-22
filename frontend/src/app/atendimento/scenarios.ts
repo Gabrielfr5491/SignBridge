@@ -1,6 +1,14 @@
 // Fictional exchanges for the public, local-only walkthrough.
 export const scenarios = [
   {
+    id: 'energia',
+    icon: 'power',
+    place: 'Companhia de energia',
+    // Frases deste cenário que a câmera do Tradutor também reconhece (tools/uece_sentence_texts.json).
+    question: 'Oi, eu quero emitir a segunda via da minha fatura.',
+    answer: 'Certo. Já imprimi a segunda via. Pode pagar até o dia 15.',
+  },
+  {
     id: 'recepcao',
     icon: 'desk',
     place: 'Recepção',
@@ -28,6 +36,16 @@ export interface Exchange {
   answer: string;
 }
 export const followUps: Record<(typeof scenarios)[number]['id'], Exchange[]> = {
+  energia: [
+    {
+      question: 'Quero alterar a forma de pagamento para Pix.',
+      answer: 'Pronto. A próxima fatura virá com o código do Pix.',
+    },
+    {
+      question: 'Faltou energia em toda a minha rua.',
+      answer: 'A equipe já está a caminho. A previsão de volta é às 16h.',
+    },
+  ],
   recepcao: [
     { question: 'Até que horas posso retirar?', answer: 'O balcão 3 atende até as 17h de hoje.' },
     {

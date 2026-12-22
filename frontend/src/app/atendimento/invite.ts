@@ -43,45 +43,59 @@ export function invitePath(raw: string, origin: string): string | null {
         icon="desk"
         description="Abra o link recebido ou escaneie o QR Code com a câmera do celular. Não precisa criar conta."
       />
-      <form (submit)="open($event, invitation.value, invitation)">
-        <label for="invitation">Link do convite</label>
-        <input
-          id="invitation"
-          #invitation
-          type="url"
-          inputmode="url"
-          required
-          maxlength="1024"
-          autocomplete="off"
-          [attr.aria-invalid]="error() ? 'true' : null"
-          [attr.aria-describedby]="error() ? 'invite-error' : null"
-          (input)="error.set('')"
-        />
-        <button class="sb-btn sb-btn-primary" type="submit">Abrir convite</button>
-        <p id="invite-error" role="status">{{ error() }}</p>
-      </form>
-      <section aria-labelledby="other-ways">
-        <h2 id="other-ways">Recursos de avaliação</h2>
-        <div class="entry-option">
-          <a class="unit-link sb-btn" routerLink="/atendimento/recepcao"> Testar com um código </a>
-          <p>Simulação em texto. Para atendimento da unidade, use o link ou QR Code do local.</p>
-        </div>
-        <div class="entry-option">
-          <a class="test-link" routerLink="/demonstracao/ao-vivo">Criar convite de teste</a>
-          <p>Chamada entre participantes convidados. Não conecta a uma unidade.</p>
-        </div>
-      </section>
+      <div class="entry">
+        <form (submit)="open($event, invitation.value, invitation)">
+          <label for="invitation">Link do convite</label>
+          <input
+            id="invitation"
+            #invitation
+            type="url"
+            inputmode="url"
+            required
+            maxlength="1024"
+            autocomplete="off"
+            [attr.aria-invalid]="error() ? 'true' : null"
+            [attr.aria-describedby]="error() ? 'invite-error' : null"
+            (input)="error.set('')"
+          />
+          <button class="sb-btn sb-btn-primary" type="submit">Abrir convite</button>
+          <p id="invite-error" role="status">{{ error() }}</p>
+        </form>
+        <section aria-labelledby="other-ways">
+          <h2 id="other-ways">Ainda não tem um convite?</h2>
+          <div class="entry-option">
+            <a class="unit-link sb-btn" routerLink="/atendimento/recepcao">
+              Testar com um código
+            </a>
+            <p>Simulação em texto. Para atendimento da unidade, use o link ou QR Code do local.</p>
+          </div>
+          <div class="entry-option">
+            <a class="test-link" routerLink="/demonstracao/ao-vivo">Criar convite de teste</a>
+            <p>Chamada entre participantes convidados. Não conecta a uma unidade.</p>
+          </div>
+        </section>
+      </div>
     </main>
   `,
   styles: `
-    form,
-    section {
-      max-width: 38rem;
+    .entry {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      align-items: start;
+      gap: clamp(1.5rem, 5vw, 4.5rem);
+      margin-top: 1.25rem;
+    }
+    h2 {
+      margin: 0 0 1rem;
+    }
+    @media (max-width: 800px) {
+      .entry {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     form {
       display: grid;
       gap: 0.55rem;
-      margin-block: 1.5rem;
       padding: 1.25rem;
       border: 1px solid var(--line);
       border-radius: var(--sb-radius-md);

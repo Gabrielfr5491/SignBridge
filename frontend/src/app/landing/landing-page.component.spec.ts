@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { routes } from '../app.routes';
 import { ShellStatusService } from '../config/shell-status.service';
 import { LandingPageComponent } from './landing-page.component';
@@ -7,53 +7,64 @@ import { LandingPageComponent } from './landing-page.component';
 describe('LandingPageComponent', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('offers an optional offline example and a direct tutor route', async () => {
-    const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    const pause = jest.spyOn(HTMLMediaElement.prototype, 'pause').mockReturnValue(undefined);
+  const render = async () => {
     await TestBed.configureTestingModule({
       imports: [LandingPageComponent],
       providers: [provideRouter(routes)],
     }).compileComponents();
-
     TestBed.inject(ShellStatusService).apiHealth.set('offline');
     const fixture = TestBed.createComponent(LandingPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
-    const byId = <T extends HTMLElement>(id: string) =>
-      el.querySelector<T>(`[data-testid="${id}"]`)!;
-    expect(el.querySelector('main#main-content')).not.toBeNull();
+    return {
+      fixture,
+      el,
+      byId: <T extends HTMLElement>(id: string) => el.querySelector<T>(`[data-testid="${id}"]`)!,
+    };
+  };
+
+  it('presents the site as support for serving deaf people, with its limits and credits', async () => {
+    const { el, byId } = await render();
+    expect(el.querySelector('h1')?.textContent).toBe('Apoio em Libras para atender pessoas surdas');
+    expect(byId('landing-start-conversation').getAttribute('href')).toBe(
+      '/translator?mode=sign-to-text&conversation=1',
+    );
     expect(byId('landing-team-entry').getAttribute('href')).toBe('/conta');
     expect(byId('landing-visitor-entry').getAttribute('href')).toBe('/convite');
-    expect(el.querySelector('.hero a[href="/demonstracao"]')).toBeNull();
-    expect(el.querySelector('.sb-home a[href="/demonstracao"]')).not.toBeNull();
     expect(byId('landing-offline-badge').textContent).toContain('O Tradutor está sem conexão');
-    expect(byId<HTMLDetailsElement>('landing-review-disclosure').open).toBe(false);
-    expect(byId<HTMLDetailsElement>('landing-demo-journey').open).toBe(false);
-    expect(byId('landing-demo-video')).toBeNull();
-    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    const panel = byId<HTMLDetailsElement>('landing-demo-journey');
-    panel.open = true;
-    byId<HTMLButtonElement>('landing-play-video-btn').click();
-    fixture.detectChanges();
-    const video = byId<HTMLVideoElement>('landing-demo-video');
-    expect(video.getAttribute('src')).toContain('ola-onde-fica-o-banheiro.webm');
-    expect(video.querySelector('track')?.getAttribute('src')).toContain(
-      'ola-onde-fica-o-banheiro.vtt',
-    );
-    expect(play).toHaveBeenCalledTimes(1);
-    panel.open = false;
-    panel.dispatchEvent(new Event('toggle'));
-    fixture.detectChanges();
-    expect(pause).toHaveBeenCalled();
-    expect(byId('landing-demo-video')).toBeNull();
 
-    const select = byId<HTMLSelectElement>('landing-phrase-select');
-    select.value = 'Quero água, por favor';
-    select.dispatchEvent(new Event('change'));
+    const limits = el.querySelector('#limites')?.textContent;
+    expect(limits).toContain('167 frases');
+    expect(limits).toContain('Não entende conversa livre em Libras');
+    expect(limits).toContain('Não substitui o intérprete');
+    for (const source of ['LIBRAS-EQT-UECE', 'MINDS-Libras', 'VLibras', 'GPL-3.0', 'CC BY-NC']) {
+      expect(byId('landing-credits').textContent).toContain(source);
+    }
+  });
+
+  it('plays the chosen phrase only after a click and recovers from a failed video', async () => {
+    const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const load = jest.spyOn(HTMLMediaElement.prototype, 'load').mockReturnValue(undefined);
+    const { fixture, el, byId } = await render();
+    const video = byId<HTMLVideoElement>('landing-demo-video');
+    expect(play).not.toHaveBeenCalled();
+    expect(video.controls).toBe(false);
+
+    const phrase = [...el.querySelectorAll<HTMLButtonElement>('.phrase')].at(-1)!;
+    phrase.click();
+    expect(phrase.getAttribute('aria-pressed')).toBe('true');
+    expect(video.getAttribute('src')).toContain('seu-documento-esta-pronto.webm');
+    expect(video.querySelector('track')?.getAttribute('src')).toContain(
+      'seu-documento-esta-pronto.vtt',
+    );
+    expect(video.controls).toBe(true);
+    expect(play).toHaveBeenCalledTimes(1);
+
+    video.dispatchEvent(new Event('error'));
     fixture.detectChanges();
-    byId<HTMLButtonElement>('landing-select-sign-btn').click();
-    expect(navigate).toHaveBeenCalledWith(['/training'], {
-      queryParams: { tab: 'tutor', concept: 'NOUN_WATER' },
-    });
+    expect(byId('landing-video-error')).not.toBeNull();
+    byId<HTMLButtonElement>('landing-video-retry-btn').click();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(byId('landing-video-error')).toBeNull();
   });
 });

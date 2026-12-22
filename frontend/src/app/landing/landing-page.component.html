@@ -1,142 +1,162 @@
 <main id="main-content" tabindex="-1">
   <section class="hero">
-    <div class="wrap opening">
-      <div class="copy">
-        <h1>Atendimento acessível para a sua organização</h1>
-        <p>
-          Gerencie unidades e filas em um só lugar. Receba visitantes por QR Code ou convite e
-          converse diretamente por vídeo e texto.
-        </p>
-        <div class="hero-actions">
-          <a routerLink="/conta" class="btn start" data-testid="landing-team-entry">
-            Área da equipe <sb-icon name="arrow" />
-          </a>
-          <a routerLink="/convite" class="btn visitor" data-testid="landing-visitor-entry">
-            Tenho um convite
-          </a>
-        </div>
-        <p class="visitor-note">Visitantes não precisam criar conta.</p>
-        <p class="scope">
-          Apoio à comunicação em Libras. Tradução automática experimental, sem intérprete integrado.
-        </p>
+    <div class="copy">
+      <h1>Apoio em Libras para atender pessoas surdas</h1>
+      <p>
+        A pessoa sinaliza para a câmera e você lê a sugestão em português. Você escreve ou fala, e o
+        avatar responde em Libras.
+      </p>
+      <div class="hero-actions">
+        <a
+          routerLink="/translator"
+          [queryParams]="{ mode: 'sign-to-text', conversation: 1 }"
+          queryParamsHandling="merge"
+          class="btn start"
+          data-testid="landing-start-conversation"
+        >
+          Testar uma conversa <sb-icon name="arrow" />
+        </a>
+        <a routerLink="/conta" class="btn team" data-testid="landing-team-entry">Área da equipe</a>
       </div>
-      <figure class="frame">
-        <img
-          src="/recepcao.jpg"
-          width="1200"
-          height="800"
-          fetchpriority="high"
-          alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
-        />
-        <div class="sb-talk" aria-hidden="true">
-          <p class="sb-bubble">Onde retiro meu documento?</p>
-          <p class="sb-bubble sb-bubble-b">No balcão 2, à direita.</p>
-        </div>
-        <figcaption>Atendimento presencial · imagem e conversa ilustrativas</figcaption>
-      </figure>
+      <p class="visitor-note">
+        Recebeu um convite?
+        <a routerLink="/convite" data-testid="landing-visitor-entry">Entre sem criar conta</a>
+      </p>
+      <p class="scope">
+        Em fase de testes. Não substitui o intérprete de Libras.
+        <a routerLink="/" fragment="limites" queryParamsHandling="preserve"
+          >Veja o que já funciona</a
+        >
+      </p>
     </div>
+    <figure class="frame">
+      <img
+        src="/recepcao.jpg"
+        width="1200"
+        height="800"
+        fetchpriority="high"
+        alt="Duas mulheres conversam frente a frente no balcão de uma recepção, com um tablet entre elas."
+      />
+      <figcaption>Imagem ilustrativa</figcaption>
+    </figure>
   </section>
 
-  <section class="wrap places" id="onde-usar">
-    <h2>Atendimento em diferentes ambientes</h2>
-    <p class="section-intro">Recepções, comércio e instituições de ensino.</p>
-    <div class="grid">
-      @for (item of scenarios; track item.id) {
-        <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
-          <sb-icon [name]="item.icon" />
-          <h3>{{ item.place }}</h3>
-          <p class="sb-bubble">{{ item.question }}</p>
-          <span>Simular em texto <sb-icon name="arrow" /></span>
-        </a>
+  <section class="wrap counter" aria-labelledby="counter-title" data-testid="landing-demo-journey">
+    <div class="counter-side">
+      <h2 id="counter-title">Escolha uma frase e veja o avatar responder</h2>
+      <div class="phrases" role="group" aria-label="Frases de quem atende">
+        @for (phrase of servicePhrases; track phrase) {
+          <button
+            type="button"
+            class="phrase"
+            data-testid="landing-phrase"
+            [attr.aria-pressed]="selectedPhrase() === phrase"
+            (click)="playPhrase(phrase)"
+          >
+            <span>{{ phrase }}</span> <sb-icon name="play" />
+          </button>
+        }
+      </div>
+      <p class="counter-note">
+        Vídeos gravados com o avatar do SignBridge. Os sinais ainda não foram revisados por uma
+        pessoa surda.
+      </p>
+    </div>
+    <div class="tablet">
+      <video
+        #landingDemoVideo
+        playsinline
+        [controls]="started()"
+        preload="none"
+        width="800"
+        height="500"
+        data-testid="landing-demo-video"
+        [poster]="activeDemo().posterUrl"
+        [src]="activeDemo().videoUrl"
+        (error)="hasDemoVideoError.set(true)"
+        [attr.aria-label]="'Avatar sinaliza em Libras: ' + activeDemo().phrase"
+      >
+        <track
+          kind="captions"
+          srclang="pt-BR"
+          label="Sinais em português"
+          [src]="activeDemo().vttUrl"
+          default
+        />
+      </video>
+      <p class="tablet-caption" role="status">{{ activeDemo().phrase }}</p>
+      @if (hasDemoVideoError()) {
+        <div>
+          <p role="alert" data-testid="landing-video-error">
+            Não foi possível carregar o vídeo. Tente novamente ou escolha outra frase.
+          </p>
+          <button
+            type="button"
+            class="sb-outline-btn"
+            data-testid="landing-video-retry-btn"
+            (click)="playPhrase(selectedPhrase())"
+          >
+            Tentar novamente
+          </button>
+        </div>
       }
     </div>
   </section>
 
-  <section class="wrap steps" id="como-funciona">
-    <h2>Organize o fluxo de atendimento</h2>
-    <p class="section-intro">A equipe configura o acesso; o visitante entra sem cadastro.</p>
-    <ol class="grid">
-      <li>
-        <h3>Configure sua unidade</h3>
-        <p>Cadastre a organização, suas unidades e responsáveis.</p>
-      </li>
-      <li>
-        <h3>Compartilhe o acesso</h3>
-        <p>Compartilhe o QR Code da fila ou um convite de conversa.</p>
-      </li>
-      <li>
-        <h3>Converse diretamente</h3>
+  <section class="wrap places" id="onde-usar">
+    <h2>Onde o SignBridge ajuda hoje</h2>
+    <div class="places-grid">
+      <a
+        class="scenario main-scenario"
+        routerLink="/demonstracao"
+        [queryParams]="{ cenario: energy.id }"
+      >
+        <h3><sb-icon [name]="energy.icon" /> {{ energy.place }}</h3>
         <p>
-          A equipe chama o visitante e conversa por texto ou vídeo em Libras, quando souber
-          sinalizar.
+          É onde a câmera está mais preparada. Ela lê 167 frases e palavras deste atendimento, mesmo
+          em sequência, como estas:
         </p>
-      </li>
-    </ol>
-    <p class="note">
-      <sb-icon name="chat" /> Cada pessoa decide quando ligar a câmera, inicialmente desligada.
-    </p>
-    <a class="section-link" routerLink="/conta">Configurar uma unidade <sb-icon name="arrow" /></a>
-  </section>
-
-  <section class="wrap sb-home">
-    <div class="sb-product-row">
-      <div class="product-intro">
-        <h2>Recursos de apoio</h2>
-        <p>Use o Tradutor e o Tutor de forma independente, sem criar uma conta.</p>
-        <a
-          class="product-link"
-          routerLink="/translator"
-          [queryParams]="{ mode: 'sign-to-text' }"
-          queryParamsHandling="merge"
-        >
-          <div>
-            <strong>Tradutor experimental</strong>
-            <span>Reconhecimento de sinais e avatar. Revise cada mensagem.</span>
-          </div>
-          <sb-icon name="arrow" />
-        </a>
-        <a
-          class="product-link"
-          routerLink="/training"
-          [queryParams]="{ tab: 'tutor' }"
-          queryParamsHandling="merge"
-        >
-          <div>
-            <strong>Tutor de Libras</strong>
-            <span>Prática guiada de sinais.</span>
-          </div>
-          <sb-icon name="arrow" />
-        </a>
-        <p class="product-status" data-testid="api-health-pill" role="status">
-          Status do tradutor · Serviço:
-          {{
-            health() === 'ready'
-              ? 'Online'
-              : health() === 'checking'
-                ? 'Verificando...'
-                : health() === 'starting'
-                  ? 'Iniciando…'
-                  : 'Offline'
-          }}
+        <span class="samples">
+          @for (sample of energySamples; track sample) {
+            <span class="sb-bubble">{{ sample }}</span>
+          }
+        </span>
+        <span class="go">Simular em texto <sb-icon name="arrow" /></span>
+      </a>
+      <div class="other-places">
+        <p>
+          Nestes lugares, responda com o avatar, por texto ou por chamada de vídeo. A câmera ainda
+          não lê estas perguntas em Libras.
         </p>
-        @if (isApiOffline()) {
-          <p class="sb-home-status" data-testid="landing-offline-badge">
-            O Tradutor está sem conexão. Ainda dá para digitar e ver os exemplos.
-          </p>
+        @for (item of otherScenarios; track item.id) {
+          <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
+            <sb-icon [name]="item.icon" />
+            <span class="place">
+              <strong>{{ item.place }}</strong>
+              <span>{{ item.question }}</span>
+            </span>
+            <span class="go">Simular em texto <sb-icon name="arrow" /></span>
+          </a>
         }
       </div>
-      <section
-        class="sb-message-example"
-        aria-labelledby="home-example-title"
-        data-testid="landing-message-example"
-      >
-        <header class="sb-message-heading">
-          <h2 id="home-example-title">Ambiente de avaliação</h2>
-          <p>Conheça os recursos com exemplos fictícios, sem abrir uma chamada.</p>
-        </header>
-        <details class="sb-message-review" data-testid="landing-review-disclosure">
-          <summary>Simular revisão de mensagem</summary>
-          <p class="review-note">Simulação sem câmera. Nenhuma mensagem é enviada.</p>
+    </div>
+  </section>
+
+  <section class="steps" id="como-funciona">
+    <div class="wrap">
+      <h2>A conversa, dos dois lados do balcão</h2>
+      <ol data-testid="landing-message-example">
+        <li class="deaf-side">
+          <p class="who">Pessoa surda</p>
+          <h3>Sinaliza para a câmera</h3>
+          <p>
+            A câmera acompanha mãos, braços e rosto. O vídeo fica no aparelho: o serviço recebe só
+            os pontos do movimento.
+          </p>
+        </li>
+        <li class="staff-side">
+          <p class="who">Quem atende</p>
+          <h3>Confere a sugestão em português</h3>
           <form (submit)="confirmExample($event)">
             <label for="home-suggestion">Sugestão em português</label>
             <input
@@ -147,149 +167,172 @@
               (input)="editExample(exampleText.value)"
               #exampleText
             />
-            <button class="sb-message-confirm" type="submit" [disabled]="!exampleDraft().trim()">
-              Confirmar texto
-            </button>
-            <p class="sb-message-output" role="status">
+            <button type="submit" [disabled]="!exampleDraft().trim()">Confirmar texto</button>
+            <p class="confirmed" role="status">
               @if (exampleConfirmed(); as message) {
                 <strong>Mensagem confirmada:</strong> {{ message }}
               }
             </p>
           </form>
-        </details>
-        <details
-          #examplePanel
-          (toggle)="onExampleToggle(examplePanel.open)"
-          class="sb-example"
-          data-testid="landing-demo-journey"
-        >
-          <summary data-testid="landing-example-summary">
-            <svg
-              class="sb-example-play"
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.4"
-            >
-              <circle cx="10" cy="10" r="8" />
-              <path d="m8 6.5 5 3.5-5 3.5z" stroke-linejoin="round" />
-            </svg>
-            <span>Ver exemplo em Libras</span>
-            <svg
-              class="sb-example-chevron"
-              aria-hidden="true"
-              viewBox="0 0 20 20"
-              width="18"
-              height="18"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="m5 8 5 5 5-5" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </summary>
-          <div class="sb-example-body" data-testid="landing-step-video">
-            <label for="example-phrase">Frase do exemplo</label>
-            <select
-              id="example-phrase"
-              [value]="selectedPhrase()"
-              (change)="selectDemoPhrase(phraseSelect.value)"
-              #phraseSelect
-              data-testid="landing-phrase-select"
-            >
-              @for (phrase of demoPhrases; track phrase) {
-                <option [value]="phrase">{{ phrase }}</option>
-              }
-            </select>
-            <p>
-              Exemplo ilustrativo do Tradutor, não uma chamada ao vivo. A câmera não será ativada.
-            </p>
-            @if (!isVideoPlayingVisible()) {
-              <button
-                type="button"
-                class="sb-example-action"
-                data-testid="landing-play-video-btn"
-                (click)="playDemoVideo()"
-              >
-                Reproduzir exemplo
-              </button>
-            }
-            @if (isVideoPlayingVisible()) {
-              <div class="sb-landing-video-wrap">
-                <video
-                  #landingDemoVideo
-                  playsinline
-                  controls
-                  tabindex="0"
-                  preload="metadata"
-                  class="sb-landing-video"
-                  data-testid="landing-demo-video"
-                  [poster]="activeDemo().posterUrl"
-                  [src]="activeDemo().videoUrl"
-                  (error)="onDemoVideoError()"
-                  [attr.aria-label]="'Vídeo ilustrado em Libras: ' + activeDemo().phrase"
-                >
-                  <track
-                    kind="captions"
-                    srclang="pt-BR"
-                    label="Português"
-                    [src]="activeDemo().vttUrl"
-                    default
-                  />
-                </video>
-                @if (hasDemoVideoError()) {
-                  <p role="alert" data-testid="landing-video-error">
-                    Não foi possível carregar o vídeo. Tente novamente ou escolha outra frase.
-                  </p>
-                  <div>
-                    <button
-                      type="button"
-                      class="sb-outline-btn"
-                      data-testid="landing-video-retry-btn"
-                      (click)="playDemoVideo()"
-                    >
-                      Tentar novamente
-                    </button>
-                  </div>
-                }
-              </div>
-            }
-            <button
-              type="button"
-              class="sb-tutor-link"
-              data-testid="landing-select-sign-btn"
-              (click)="
-                openRoute('/training', {
-                  tab: 'tutor',
-                  concept: activeDemo().featuredTutorConceptId,
-                })
-              "
-            >
-              Praticar {{ demoLesson().title }} no Tutor
-            </button>
-          </div>
-        </details>
+          <p class="fine">Exemplo sem câmera. Corrija o texto à vontade, nada é enviado.</p>
+        </li>
+        <li class="staff-side">
+          <p class="who">Quem atende</p>
+          <h3>Responde escrevendo ou falando</h3>
+          <p>Digite, dite por voz ou use uma frase pronta de atendimento.</p>
+          <p class="sb-bubble sb-bubble-b">Seu documento está pronto</p>
+        </li>
+        <li class="deaf-side">
+          <p class="who">Pessoa surda</p>
+          <h3>Vê a resposta em Libras</h3>
+          <p>O avatar sinaliza e a frase aparece escrita. Dá para repetir ou ver mais devagar.</p>
+        </li>
+      </ol>
+      <div class="try">
         <a class="section-link" routerLink="/demonstracao"
           >Simular atendimento <sb-icon name="arrow"
         /></a>
-      </section>
+        <a class="section-link" routerLink="/demonstracao/ensaio"
+          >Ensaiar com câmera <sb-icon name="arrow"
+        /></a>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap limits" id="limites">
+    <h2>O que já funciona e o que ainda não</h2>
+    <div class="limits-grid">
+      <div>
+        <h3>Já funciona</h3>
+        <ul class="works">
+          <li>
+            <sb-icon name="check" />
+            <span
+              >A câmera lê 167 frases e palavras de atendimento de energia e mais 20 sinais.</span
+            >
+          </li>
+          <li>
+            <sb-icon name="check" />
+            <span>O avatar usa 4.355 sinais de Libras para mostrar o que você escreve.</span>
+          </li>
+          <li>
+            <sb-icon name="check" />
+            <span>A equipe recebe por QR Code ou convite e conversa por vídeo e texto.</span>
+          </li>
+        </ul>
+      </div>
+      <div>
+        <h3>Ainda não</h3>
+        <ul>
+          <li>
+            Não entende conversa livre em Libras. Uma frase fora da lista pode ser lida errado, por
+            isso confira sempre antes de responder.
+          </li>
+          <li>Os sinais do avatar seguem a ordem do português, não a gramática da Libras.</li>
+          <li>
+            Não substitui o intérprete. Em urgência, saúde ou decisões sobre direitos, chame um
+            profissional.
+          </li>
+        </ul>
+      </div>
+    </div>
+    <p class="product-status" data-testid="api-health-pill" role="status">
+      Serviço:
+      {{
+        health() === 'ready'
+          ? 'Online'
+          : health() === 'checking'
+            ? 'Verificando...'
+            : health() === 'starting'
+              ? 'Iniciando…'
+              : 'Offline'
+      }}
+    </p>
+    @if (isApiOffline()) {
+      <p class="offline-note" data-testid="landing-offline-badge">
+        O Tradutor está sem conexão. Ainda dá para digitar e ver os exemplos.
+      </p>
+    }
+  </section>
+
+  <section class="team-band" id="equipe">
+    <div class="wrap team-grid">
+      <div>
+        <h2>Prepare a sua equipe</h2>
+        <a class="product-link" routerLink="/conta">
+          <span
+            ><strong>Organize unidades e filas</strong> Mostre um QR Code na entrada e chame cada
+            pessoa pela tela.</span
+          >
+          <sb-icon name="arrow" />
+        </a>
+        <a class="product-link" routerLink="/demonstracao/ao-vivo">
+          <span
+            ><strong>Converse por vídeo</strong> Convide alguém que saiba Libras para a
+            chamada.</span
+          >
+          <sb-icon name="arrow" />
+        </a>
+        <a
+          class="product-link"
+          routerLink="/training"
+          [queryParams]="{ tab: 'tutor' }"
+          queryParamsHandling="merge"
+          data-testid="landing-tutor-link"
+        >
+          <span
+            ><strong>Aprenda os primeiros sinais</strong> Pratique no Tutor olá, obrigado, querer,
+            água e ajudar.</span
+          >
+          <sb-icon name="arrow" />
+        </a>
+      </div>
+      <div class="tips">
+        <h2>Ao atender uma pessoa surda</h2>
+        <ul>
+          <li>Para chamar, acene ou toque de leve no ombro.</li>
+          <li>Olhe para a pessoa, e não para a tela ou para o intérprete.</li>
+          <li>
+            Pergunte como ela prefere conversar: em Libras, por escrito ou por leitura labial.
+          </li>
+          <li>Não entendeu? Peça para repetir. Não finja que entendeu.</li>
+          <li>Diga “pessoa surda”. O termo “surdo-mudo” é incorreto.</li>
+        </ul>
+      </div>
     </div>
   </section>
 </main>
 <div class="landing-footer">
   <div class="wrap footer-layout">
     <p class="footer-brand">
-      <strong>SignBridge</strong><span>Comunicação acessível no atendimento.</span>
+      <strong>SignBridge</strong><span>Apoio em Libras no atendimento a pessoas surdas.</span>
     </p>
     <nav aria-label="Outros acessos">
       <a routerLink="/" aria-current="page" data-testid="nav-landing-link">Início</a>
       <a routerLink="/translator">Tradutor</a>
       <a routerLink="/training" [queryParams]="{ tab: 'tutor' }">Tutor</a>
       <a routerLink="/room">Sala de conversa (Beta)</a>
-      <a routerLink="/convite">Abrir convite <sb-icon name="arrow" /></a>
+      <a routerLink="/convite">Abrir convite</a>
     </nav>
+    <p class="credits" data-testid="landing-credits">
+      Projeto sem fins comerciais. Sinais do avatar:
+      <a
+        href="https://huggingface.co/datasets/PM-Monte/libras-livre-sinais"
+        target="_blank"
+        rel="noopener"
+        >dicionário livre do VLibras</a
+      >
+      (LAViD-UFPB),
+      <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a
+      >, adaptados. O SignBridge não é o VLibras e não tem o endosso dele. Leitura pela câmera:
+      <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
+        >LIBRAS-EQT-UECE</a
+      >
+      (Moraes et al., 2026), CC BY-NC 4.0, e
+      <a href="https://doi.org/10.5281/zenodo.2667329" target="_blank" rel="noopener"
+        >MINDS-Libras</a
+      >
+      (Almeida et al., 2019), CC BY 4.0.
+    </p>
   </div>
 </div>
