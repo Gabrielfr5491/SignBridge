@@ -60,6 +60,7 @@ public sealed class SignHub : Hub
     /// <summary>
     /// Feeds a streaming holistic frame into the per-connection <c>KineticActionSpotter</c>.
     /// Emits an immediate provisional gloss (<c>IsFinal = false</c>) and enqueues bounded async refinement (<c>IsFinal = true</c>).
+    /// Libras sentences read by the continuous model are already final and are sent once.
     /// </summary>
     public async Task<UnifiedTranslationResult?> StreamHolisticFrame(
         HolisticFramePayload frame,
@@ -99,6 +100,11 @@ public sealed class SignHub : Hub
         await Clients.Caller
             .SendAsync("TranslationUpdate", dispatch.Provisional, Context.ConnectionAborted)
             .ConfigureAwait(false);
+
+        if (dispatch.Provisional.IsFinal)
+        {
+            return dispatch.Provisional;
+        }
 
         _refinementWorker.Enqueue(new Via1RefinementWorkItem(
             ConnectionId: Context.ConnectionId,
