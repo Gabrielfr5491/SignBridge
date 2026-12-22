@@ -191,6 +191,29 @@ describe('Via1PanelComponent', () => {
 });
 
 describe('continuous local conversation', () => {
+  it('names both sides of the counter and offers service phrases to whoever is attending', async () => {
+    await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(Via1PanelComponent);
+    fixture.componentRef.setInput('startInConversation', true);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const button = (text: string) =>
+      [...el.querySelectorAll('button')].find((item) => item.textContent?.trim() === text)!;
+    expect(el.textContent).toContain('Vez da pessoa surda.');
+    expect(button('Seu documento está pronto')).toBeUndefined();
+
+    button('Passar a vez').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Vez de quem atende.');
+
+    button('Seu documento está pronto').click();
+    fixture.detectChanges();
+    button('Confirmar mensagem').click();
+    fixture.detectChanges();
+    expect(el.querySelector('.sb-turn')?.textContent).toContain('Quem atende');
+    expect(el.textContent).toContain('Vez da pessoa surda.');
+  });
+
   it('accumulates distinct final camera fragments, refuses uncertain results, and keeps manual edits', async () => {
     await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
     const fixture = TestBed.createComponent(Via1PanelComponent);

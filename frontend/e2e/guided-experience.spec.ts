@@ -34,7 +34,7 @@ test('demonstração local com revisão independente da unidade, inclusive com p
   await page.goto('/atendimento/equipe');
   await expect(page).toHaveURL(/atendimento\/indisponivel/);
   await page.getByRole('link', { name: 'Voltar à demonstração' }).click();
-  await expect(page.getByRole('heading', { name: 'Escolha uma pergunta' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Escolha uma situação' })).toBeVisible();
 });
 
 test('menu compacto e etapas do Tutor levam ao conteúdo escolhido no celular', async ({ page }) => {
