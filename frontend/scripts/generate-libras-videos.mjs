@@ -14,7 +14,7 @@ import { build } from 'esbuild';
 
 const SITE = process.env.E2E_FRONTEND_URL ?? 'http://127.0.0.1:4200';
 const API = process.env.E2E_API_URL ?? 'http://127.0.0.1:5050';
-const OUT_DIR = path.resolve(import.meta.dirname, '../public/assets/videos/libras');
+const OUT_DIR = path.resolve(import.meta.dirname, '../public/assets/videos/sinais');
 const FPS = 25;
 const WIDTH = 800;
 const HEIGHT = 500;
