@@ -37,7 +37,8 @@ public sealed class LibrasSequenceModel : IDisposable
                 _session.ModelMetadata.CustomMetadataMap[MetadataKey], JsonOptions)
                 ?? throw new InvalidDataException("The model has no sentence metadata.");
             Decoder = new LibrasSentenceDecoder(
-                [.. Settings.Sentences.Select(static s => s.Glosses)], Settings.EntryPenalty, Settings.Temperature);
+                [.. Settings.Sentences.Select(static s => s.Glosses)], Settings.EntryPenalty, Settings.Temperature,
+                Settings.WeakestSign, Settings.ForeignSign);
         }
         catch
         {
@@ -75,7 +76,9 @@ public sealed record LibrasSequenceSettings(
     double Margin,
     double Temperature,
     float MinConfidence,
-    IReadOnlyList<LibrasKnownSentence> Sentences);
+    IReadOnlyList<LibrasKnownSentence> Sentences,
+    double WeakestSign = 0,
+    double ForeignSign = 1);
 
 public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt, string En);
 

@@ -17,8 +17,14 @@ public sealed class LibrasSentenceDecoder
     private readonly int[] _last;
     private readonly double _entryPenalty;
     private readonly double _temperature;
+    private readonly double _weakestSign;
+    private readonly double _foreignSign;
+    private readonly IReadOnlyList<int[]> _sentences;
 
-    public LibrasSentenceDecoder(IReadOnlyList<int[]> sentences, double entryPenalty, double temperature)
+    /// <param name="weakestSign">A sentence needs every one of its signs seen with at least this probability.</param>
+    /// <param name="foreignSign">A sentence is refused when a sign it does not have was seen above this probability.</param>
+    public LibrasSentenceDecoder(
+        IReadOnlyList<int[]> sentences, double entryPenalty, double temperature, double weakestSign = 0, double foreignSign = 1)
     {
         ArgumentNullException.ThrowIfNull(sentences);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(temperature);
@@ -57,6 +63,9 @@ public sealed class LibrasSentenceDecoder
         _isFirst = [.. isFirst];
         _entryPenalty = entryPenalty;
         _temperature = temperature;
+        _weakestSign = weakestSign;
+        _foreignSign = foreignSign;
+        _sentences = sentences;
     }
 
     /// <summary>
@@ -189,9 +198,46 @@ public sealed class LibrasSentenceDecoder
         return found;
     }
 
-    /// <summary>Share of this sentence among all known sentences competing for the same frames (0-1).</summary>
+    /// <summary>
+    /// Every sign was seen, in order, at least once with some conviction, and no other sign with a lot. A sentence
+    /// outside the list is often read as its nearest neighbour, and this is where the two differ.
+    /// </summary>
+    private bool Agrees(ReadOnlySpan<float> segment, int classes, int sentence)
+    {
+        int[] glosses = _sentences[sentence];
+        double[] weakest = new double[glosses.Length + 1]; // best possible weakest peak after the first n signs
+        weakest[0] = 1;
+        for (int offset = 0; offset < segment.Length; offset += classes)
+        {
+            ReadOnlySpan<float> frame = segment.Slice(offset, classes);
+            for (int gloss = Blank + 1; gloss < classes; gloss++)
+            {
+                if (Math.Exp(frame[gloss]) > _foreignSign && !glosses.Contains(gloss))
+                {
+                    return false;
+                }
+            }
+
+            for (int n = glosses.Length; n > 0; n--)
+            {
+                weakest[n] = Math.Max(weakest[n], Math.Min(weakest[n - 1], Math.Exp(frame[glosses[n - 1]])));
+            }
+        }
+
+        return weakest[^1] >= _weakestSign;
+    }
+
+    /// <summary>
+    /// Share of this sentence among all known sentences competing for the same frames (0-1). Zero when the signs
+    /// themselves contradict the sentence.
+    /// </summary>
     private double Confidence(ReadOnlySpan<float> segment, int classes, int sentence)
     {
+        if (!Agrees(segment, classes, sentence))
+        {
+            return 0;
+        }
+
         double[] path = Filled(_labels.Length, double.NegativeInfinity);
         double[] next = new double[_labels.Length];
         double[] tail = Filled(_last.Length, double.NegativeInfinity);
