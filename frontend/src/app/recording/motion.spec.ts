@@ -83,7 +83,7 @@ describe('one take', () => {
     const { frames } = result as { frames: { time: number }[] };
     const duration = frames.at(-1)!.time - frames[0].time;
     expect(duration).toBeGreaterThan(2500);
-    expect(duration).toBeLessThan(3000);
+    expect(duration).toBeLessThan(3200);
     // 15 frames per second, as in the training data.
     expect(frames.length).toBeLessThan(50);
   });

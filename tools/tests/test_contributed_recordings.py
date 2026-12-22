@@ -68,6 +68,16 @@ def test_packs_the_corpus_that_training_reads(tmp_path):
         assert corpus["ends"][-1] == len(corpus["frames"])
 
 
+def test_an_avatar_sign_keeps_its_name(tmp_path):
+    source = export(tmp_path / "in.json", ("a", "Banco (dinheiro)", signing()))
+    content = json.loads(source.read_text())
+    content["takes"][0]["sign"] = "BANCO&DINHEIRO"
+    source.write_text(json.dumps(content))
+    pack(source, tmp_path / "out.npz")
+    with np.load(tmp_path / "out.npz") as corpus:
+        assert corpus["sentences"].tolist() == ["BANCO&DINHEIRO"]
+
+
 def test_refuses_another_file(tmp_path):
     with pytest.raises(ValueError):
         pack(export(tmp_path / "in.json", format="other"), tmp_path / "out.npz")
@@ -75,9 +85,9 @@ def test_refuses_another_file(tmp_path):
 
 def test_every_phrase_of_the_site_has_its_own_target():
     sql = (ROOT / "supabase/migrations/202612220001_recordings.sql").read_text(encoding="utf-8")
-    rows = [line.split("'") for line in sql.split("(position,id,subject,text) values")[1].splitlines() if "'" in line]
+    rows = [line.split("'") for line in sql.split("(position,id,subject,text,takes) values")[1].splitlines() if "'" in line]
     targets = [pseudo_glosses(row[5]) for row in rows]
     known = json.loads((ROOT / "tools/uece_sentence_texts.json").read_text(encoding="utf-8"))
-    assert len(rows) == 40
-    assert all(targets) and len(set(targets)) == 40
+    assert len(rows) == 46
+    assert all(targets) and len(set(targets)) == 46
     assert not {"_".join(target) for target in targets} & set(known)

@@ -13,7 +13,16 @@ import { Cloud } from '../account/cloud';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
-import { MotionFrame, pack, TakeProblem, TakeRecorder, TakeResult, toFrame } from './motion';
+import {
+  MAX_CONVERSATION_MS,
+  MAX_MS,
+  MotionFrame,
+  pack,
+  TakeProblem,
+  TakeRecorder,
+  TakeResult,
+  toFrame,
+} from './motion';
 import { exampleTake } from './example-take';
 import { MotionFigureComponent } from './motion-figure';
 import { SignDemoComponent } from './sign-demo';
@@ -106,6 +115,7 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   );
   readonly index = signal(0);
   readonly phrase = computed(() => this.round().at(this.index()));
+  readonly isConversation = computed(() => this.phrase()?.subject === 'Conversa');
   readonly phase = signal<Phase>('idle');
   readonly count = signal(0);
   readonly running = computed(() => !['idle', 'complete'].includes(this.phase()));
@@ -264,7 +274,7 @@ export class RecordPageComponent implements OnInit, OnDestroy {
         return;
       }
       this.phase.set('signing');
-      this.recorder = new TakeRecorder();
+      this.recorder = new TakeRecorder(this.isConversation() ? MAX_CONVERSATION_MS : MAX_MS);
     };
     this.timer = setTimeout(tick, 1000);
   }

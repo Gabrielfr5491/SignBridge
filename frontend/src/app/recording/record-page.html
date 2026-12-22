@@ -207,7 +207,9 @@
                 {{
                   current.sign
                     ? 'Faça o mesmo sinal do avatar. Se você usa outro sinal, pule.'
-                    : 'Faça do seu jeito, como no dia a dia. Não siga a ordem do português.'
+                    : isConversation()
+                      ? 'Faça tudo seguido. Só abaixe as mãos no fim da última frase.'
+                      : 'Faça do seu jeito, como no dia a dia. Não siga a ordem do português.'
                 }}
               </p>
             }

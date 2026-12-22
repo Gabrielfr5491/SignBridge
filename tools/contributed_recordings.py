@@ -71,7 +71,8 @@ def pack(export: Path, corpus: Path) -> None:
             print(f"{take['id']}: {error}")
             continue
         clips.append(clip)
-        sentences.append(take["text"].rstrip(". "))
+        # A sign keeps its name in models/avatar-signs/signs.json; anything else is a Portuguese sentence.
+        sentences.append(take.get("sign") or take["text"].rstrip(". "))
         signers.append(f"SITE {take['signer']}")
         people[sentences[-1]].add(take["signer"])
     if not clips:

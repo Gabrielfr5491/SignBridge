@@ -77,10 +77,10 @@ const { PGlite } = require('@electric-sql/pglite'),
   const all = { limit: 40 };
   let first = (await record('next', one)).phrases[0];
   assert.equal((await record('next', one)).phrases.length, 8);
-  assert.equal((await record('next', one)).remaining, 40);
+  assert.equal((await record('next', one)).remaining, 46);
   const skipping = await record('next', one, { skip: [first.id] });
   assert.ok(!skipping.phrases.some((p) => p.id === first.id));
-  assert.equal(skipping.remaining, 40);
+  assert.equal(skipping.remaining, 46);
   const saved = take(first.id);
   await record('save', one, saved);
   await record('save', one, saved); // A retry after a lost response is not a second take.
@@ -89,12 +89,12 @@ const { PGlite } = require('@electric-sql/pglite'),
   await record('undo', two, { id: saved.id });
   assert.equal((await record('next', one)).recorded, 1);
   await assert.rejects(record('save', one, take(first.id, 3)));
-  await assert.rejects(record('save', one, take(first.id, 171)));
+  await assert.rejects(record('save', one, take(first.id, 341)));
   await assert.rejects(record('save', one, take('inexistente')), status('PT400'));
   for (let i = 0; i < 4; i++) await record('save', one, take(first.id));
   await assert.rejects(record('save', one, take(first.id)), status('PT409'));
   assert.ok(!(await record('next', one, all)).phrases.some((p) => p.id === first.id));
-  const last = (await record('next', two, all)).phrases.at(-1).id;
+  const last = (await record('next', two, all)).phrases.at(-2).id;
   for (let i = 0; i < 3; i++) await record('save', one, take(last));
   assert.equal((await record('next', two)).phrases[1].id, last); // One person already recorded it.
 
@@ -119,7 +119,7 @@ const { PGlite } = require('@electric-sql/pglite'),
   ];
   await recordings('open', { signs });
   await recordings('open', { signs }); // Opening the same signs again changes nothing.
-  const opened = (await recordings('summary')).phrases.slice(40);
+  const opened = (await recordings('summary')).phrases.slice(46);
   assert.deepEqual(
     opened.map((p) => p.sign),
     ['AJUDAR', 'SAÍDA&PORTA'],

@@ -20,9 +20,11 @@ const FRAME_INTERVAL_MS = 60;
 const MIN_FPS = 8;
 const LEAD_MS = 500;
 const REST_MS = 900;
-const TAIL_MS = 300;
+const TAIL_MS = 500;
 const START_TIMEOUT_MS = 5000;
-const MAX_MS = 10000;
+/** A take ends here even with the hands up. Three sentences in a row need more time than one. */
+export const MAX_MS = 10000;
+export const MAX_CONVERSATION_MS = 20000;
 const MIN_MS = 500;
 const MIN_FRAMES = 8;
 const MIN_HAND_SHARE = 0.5;
@@ -128,6 +130,8 @@ export class TakeRecorder {
   private seen = 0;
   private withBody = 0;
 
+  constructor(private readonly longest = MAX_MS) {}
+
   /** Feeds one camera result. Returns the take when it is over. */
   push(payload: HolisticFramePayload, now: number): TakeResult | null {
     this.begin ??= now;
@@ -149,7 +153,7 @@ export class TakeRecorder {
     }
     if (this.restSince !== null && now - this.restSince >= REST_MS) return this.finish();
     // Without a clear end there is no way to know that the sentence is complete.
-    if (now - this.begin >= MAX_MS) return { problem: 'long' };
+    if (now - this.begin >= this.longest) return { problem: 'long' };
     return null;
   }
 

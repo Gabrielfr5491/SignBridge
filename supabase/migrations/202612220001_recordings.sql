@@ -27,7 +27,7 @@ create table sb_private.takes (
  phrase text not null references sb_private.phrases,
  -- Layout 1: 456 bytes per frame. See frontend/src/app/recording/motion.ts.
  layout smallint not null default 1 check(layout=1),
- data bytea not null check(octet_length(data)%456=0 and octet_length(data) between 456*8 and 456*170),
+ data bytea not null check(octet_length(data)%456=0 and octet_length(data) between 456*8 and 456*340),
  status text not null default 'pending' check(status in ('pending','approved','rejected')),
  created timestamptz not null default now()
 );
@@ -88,7 +88,7 @@ begin
      where o.rank<=least(coalesce((arg->>'limit')::int,8),40)),'[]')));
  elsif op='save' then
   if exists(select 1 from sb_private.takes where id=(arg->>'id')::uuid and signer=me) then return 'true'; end if;
-  if length(arg->>'data')>110000 then raise sqlstate 'PT413' using message='too long'; end if;
+  if length(arg->>'data')>210000 then raise sqlstate 'PT413' using message='too long'; end if;
   bytes:=decode(arg->>'data','base64');
   select takes into needed from sb_private.phrases where id=arg->>'phrase' and enabled;
   if not found then
@@ -170,46 +170,53 @@ revoke all on function public.sb_recordings(text,jsonb) from public,anon;
 grant execute on function public.sb_record(text,uuid,jsonb) to anon,authenticated;
 grant execute on function public.sb_recordings(text,jsonb) to authenticated;
 
--- Short front-desk sentences that share signs with each other and are not in the current model.
-insert into sb_private.phrases(position,id,subject,text) values
- (1,'preciso-de-ajuda','Pedir ajuda','Preciso de ajuda.'),
- (2,'nao-entendi','Conversar','Não entendi.'),
- (3,'pode-repetir','Conversar','Pode repetir?'),
- (4,'pode-escrever','Conversar','Pode escrever?'),
- (5,'preciso-de-interprete','Pedir ajuda','Preciso de um intérprete de Libras.'),
- (6,'onde-banheiro','Encontrar um lugar','Onde fica o banheiro?'),
- (7,'quanto-custa','Comprar','Quanto custa?'),
- (8,'obrigado','Cumprimentar','Obrigado.'),
- (9,'bom-dia','Cumprimentar','Bom dia.'),
- (10,'oi-tudo-bem','Cumprimentar','Oi, tudo bem?'),
- (11,'voce-sabe-libras','Conversar','Você sabe Libras?'),
- (12,'entendi','Conversar','Entendi.'),
- (13,'mais-devagar','Conversar','Mais devagar, por favor.'),
- (14,'quero-falar-atendente','Pedir ajuda','Quero falar com o atendente.'),
- (15,'onde-pego-senha','Esperar a vez','Onde pego a senha?'),
- (16,'minha-senha-chamada','Esperar a vez','Minha senha já foi chamada?'),
- (17,'vim-buscar-documento','Documentos','Vim buscar um documento.'),
- (18,'esqueci-documento','Documentos','Esqueci meu documento.'),
- (19,'quero-marcar-horario','Horários','Quero marcar um horário.'),
- (20,'preciso-mudar-horario','Horários','Preciso mudar o horário.'),
- (21,'boa-tarde','Cumprimentar','Boa tarde.'),
- (22,'tchau','Cumprimentar','Tchau.'),
- (23,'por-favor','Cumprimentar','Por favor.'),
- (24,'sou-surdo','Conversar','Sou surdo(a).'),
- (25,'vou-esperar','Esperar a vez','Vou esperar.'),
- (26,'quanto-tempo-esperar','Esperar a vez','Quanto tempo vou esperar?'),
- (27,'onde-recepcao','Encontrar um lugar','Onde fica a recepção?'),
- (28,'onde-saida','Encontrar um lugar','Onde fica a saída?'),
- (29,'onde-farmacia','Encontrar um lugar','Onde fica a farmácia?'),
- (30,'que-horas-abre','Horários','Que horas abre?'),
- (31,'que-horas-fecha','Horários','Que horas fecha?'),
- (32,'quero-fazer-cadastro','Documentos','Quero fazer meu cadastro.'),
- (33,'tenho-consulta-hoje','Horários','Tenho consulta hoje.'),
- (34,'quero-comprar','Comprar','Quero comprar.'),
- (35,'esta-caro','Comprar','Está caro.'),
- (36,'tem-outro-tamanho','Comprar','Tem outro tamanho?'),
- (37,'tem-outra-cor','Comprar','Tem outra cor?'),
- (38,'quero-trocar-produto','Comprar','Quero trocar este produto.'),
- (39,'quero-pagar-dinheiro','Comprar','Quero pagar em dinheiro.'),
- (40,'preciso-nota-fiscal','Comprar','Preciso da nota fiscal.');
+-- Short front-desk sentences that share signs with each other and are not in the current model. Every round of eight
+-- ends with three of them in a row, because real joints between sentences teach the model to read conversations.
+insert into sb_private.phrases(position,id,subject,text,takes) values
+ (1,'preciso-de-ajuda','Pedir ajuda','Preciso de ajuda.',5),
+ (2,'nao-entendi','Conversar','Não entendi.',5),
+ (3,'pode-repetir','Conversar','Pode repetir?',5),
+ (4,'pode-escrever','Conversar','Pode escrever?',5),
+ (5,'preciso-de-interprete','Pedir ajuda','Preciso de um intérprete de Libras.',5),
+ (6,'onde-banheiro','Encontrar um lugar','Onde fica o banheiro?',5),
+ (7,'quanto-custa','Comprar','Quanto custa?',5),
+ (8,'conversa-ajuda','Conversa','Preciso de ajuda. Não entendi. Pode escrever?',3),
+ (9,'obrigado','Cumprimentar','Obrigado.',5),
+ (10,'bom-dia','Cumprimentar','Bom dia.',5),
+ (11,'oi-tudo-bem','Cumprimentar','Oi, tudo bem?',5),
+ (12,'voce-sabe-libras','Conversar','Você sabe Libras?',5),
+ (13,'entendi','Conversar','Entendi.',5),
+ (14,'mais-devagar','Conversar','Mais devagar, por favor.',5),
+ (15,'quero-falar-atendente','Pedir ajuda','Quero falar com o atendente.',5),
+ (16,'conversa-atendente','Conversa','Oi, tudo bem? Você sabe Libras? Quero falar com o atendente.',3),
+ (17,'onde-pego-senha','Esperar a vez','Onde pego a senha?',5),
+ (18,'minha-senha-chamada','Esperar a vez','Minha senha já foi chamada?',5),
+ (19,'vim-buscar-documento','Documentos','Vim buscar um documento.',5),
+ (20,'esqueci-documento','Documentos','Esqueci meu documento.',5),
+ (21,'quero-marcar-horario','Horários','Quero marcar um horário.',5),
+ (22,'preciso-mudar-horario','Horários','Preciso mudar o horário.',5),
+ (23,'boa-tarde','Cumprimentar','Boa tarde.',5),
+ (24,'conversa-documento','Conversa','Boa tarde. Vim buscar um documento. Onde pego a senha?',3),
+ (25,'tchau','Cumprimentar','Tchau.',5),
+ (26,'por-favor','Cumprimentar','Por favor.',5),
+ (27,'sou-surdo','Conversar','Sou surdo(a).',5),
+ (28,'vou-esperar','Esperar a vez','Vou esperar.',5),
+ (29,'quanto-tempo-esperar','Esperar a vez','Quanto tempo vou esperar?',5),
+ (30,'onde-recepcao','Encontrar um lugar','Onde fica a recepção?',5),
+ (31,'onde-saida','Encontrar um lugar','Onde fica a saída?',5),
+ (32,'conversa-recepcao','Conversa','Sou surdo(a). Onde fica a recepção? Vou esperar.',3),
+ (33,'onde-farmacia','Encontrar um lugar','Onde fica a farmácia?',5),
+ (34,'que-horas-abre','Horários','Que horas abre?',5),
+ (35,'que-horas-fecha','Horários','Que horas fecha?',5),
+ (36,'quero-fazer-cadastro','Documentos','Quero fazer meu cadastro.',5),
+ (37,'tenho-consulta-hoje','Horários','Tenho consulta hoje.',5),
+ (38,'quero-comprar','Comprar','Quero comprar.',5),
+ (39,'esta-caro','Comprar','Está caro.',5),
+ (40,'conversa-consulta','Conversa','Tenho consulta hoje. Onde fica a farmácia? Que horas fecha?',3),
+ (41,'tem-outro-tamanho','Comprar','Tem outro tamanho?',5),
+ (42,'tem-outra-cor','Comprar','Tem outra cor?',5),
+ (43,'quero-trocar-produto','Comprar','Quero trocar este produto.',5),
+ (44,'quero-pagar-dinheiro','Comprar','Quero pagar em dinheiro.',5),
+ (45,'preciso-nota-fiscal','Comprar','Preciso da nota fiscal.',5),
+ (46,'conversa-troca','Conversa','Tem outro tamanho? Quero trocar este produto. Preciso da nota fiscal.',3);
 commit;
