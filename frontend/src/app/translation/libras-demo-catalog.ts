@@ -77,9 +77,9 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
   'ola onde fica o banheiro': {
     id: 'campus-bathroom',
     phrase: 'Olá, onde fica o banheiro?',
-    videoUrl: 'assets/videos/libras/ola-onde-fica-o-banheiro.webm',
-    vttUrl: 'assets/videos/libras/ola-onde-fica-o-banheiro.vtt',
-    posterUrl: 'assets/videos/libras/poster-ola-onde-fica-o-banheiro.jpg',
+    videoUrl: 'assets/videos/sinais/ola-onde-fica-o-banheiro.webm',
+    vttUrl: 'assets/videos/sinais/ola-onde-fica-o-banheiro.vtt',
+    posterUrl: 'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg',
     glossSummary: 'OLÁ BANHEIRO ONDE?',
     featuredTutorConceptId: 'GREETING_HELLO',
     items: [
@@ -96,9 +96,9 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
   'sou aluno e preciso de ajuda na aula': {
     id: 'campus-class-help',
     phrase: 'Sou aluno e preciso de ajuda na aula',
-    videoUrl: 'assets/videos/libras/preciso-de-ajuda-na-aula.webm',
-    vttUrl: 'assets/videos/libras/preciso-de-ajuda-na-aula.vtt',
-    posterUrl: 'assets/videos/libras/poster-preciso-de-ajuda-na-aula.jpg',
+    videoUrl: 'assets/videos/sinais/preciso-de-ajuda-na-aula.webm',
+    vttUrl: 'assets/videos/sinais/preciso-de-ajuda-na-aula.vtt',
+    posterUrl: 'assets/videos/sinais/poster-preciso-de-ajuda-na-aula.jpg',
     glossSummary: 'ALUNO PRECISAR AJUDAR',
     featuredTutorConceptId: 'VERB_HELP',
     items: [
@@ -114,9 +114,9 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
   'quero agua por favor': {
     id: 'info-want-water',
     phrase: 'Quero água, por favor',
-    videoUrl: 'assets/videos/libras/quero-agua-por-favor.webm',
-    vttUrl: 'assets/videos/libras/quero-agua-por-favor.vtt',
-    posterUrl: 'assets/videos/libras/poster-quero-agua-por-favor.jpg',
+    videoUrl: 'assets/videos/sinais/quero-agua-por-favor.webm',
+    vttUrl: 'assets/videos/sinais/quero-agua-por-favor.vtt',
+    posterUrl: 'assets/videos/sinais/poster-quero-agua-por-favor.jpg',
     glossSummary: 'QUERER ÁGUA POR_FAVOR',
     featuredTutorConceptId: 'NOUN_WATER',
     items: [
@@ -130,9 +130,9 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
   'nao quero agua': {
     id: 'info-not-want-water',
     phrase: 'Não quero água',
-    videoUrl: 'assets/videos/libras/nao-quero-agua.webm',
-    vttUrl: 'assets/videos/libras/nao-quero-agua.vtt',
-    posterUrl: 'assets/videos/libras/poster-nao-quero-agua.jpg',
+    videoUrl: 'assets/videos/sinais/nao-quero-agua.webm',
+    vttUrl: 'assets/videos/sinais/nao-quero-agua.vtt',
+    posterUrl: 'assets/videos/sinais/poster-nao-quero-agua.jpg',
     glossSummary: 'NÃO QUERER ÁGUA',
     featuredTutorConceptId: 'VERB_WANT',
     items: [
@@ -149,9 +149,9 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
   'eu te ajudo': {
     id: 'info-i-help-you',
     phrase: 'Eu te ajudo',
-    videoUrl: 'assets/videos/libras/eu-te-ajudo.webm',
-    vttUrl: 'assets/videos/libras/eu-te-ajudo.vtt',
-    posterUrl: 'assets/videos/libras/poster-eu-te-ajudo.jpg',
+    videoUrl: 'assets/videos/sinais/eu-te-ajudo.webm',
+    vttUrl: 'assets/videos/sinais/eu-te-ajudo.vtt',
+    posterUrl: 'assets/videos/sinais/poster-eu-te-ajudo.jpg',
     glossSummary: 'AJUDAR (Eu → Você)',
     featuredTutorConceptId: 'VERB_HELP',
     items: [
@@ -214,7 +214,7 @@ export function resolveReviewedLibrasVideo(
     return {
       videoUrl: serverVideoUrl,
       vttUrl: serverVttUrl ?? null,
-      posterUrl: localMatch?.posterUrl ?? 'assets/videos/libras/poster-generico.svg',
+      posterUrl: localMatch?.posterUrl ?? 'assets/videos/sinais/poster-generico.svg',
     };
   }
 

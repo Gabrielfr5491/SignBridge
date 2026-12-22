@@ -34,7 +34,7 @@ A ordem das palavras continua a do português. A Libras tem gramática própria,
 
 Os clipes ficam um ano no cache do navegador. **Ao mudar os sinais, aumente `SIGN_LIBRARY_VERSION`** em `sign-player.ts`.
 
-Sem 3D ou sem a API, o site mostra vídeos curtos gravados com este mesmo avatar. `frontend/scripts/generate-libras-videos.mjs` refaz esses vídeos quando os sinais mudam.
+Sem 3D ou sem a API, o site mostra vídeos curtos gravados com este mesmo avatar. `frontend/scripts/generate-libras-videos.mjs` refaz esses vídeos quando os sinais mudam. Eles ficam em `assets/videos/sinais`, fora da regra de cache permanente do `vercel.json`, e por isso podem ser regravados com o mesmo nome.
 
 ## Como os movimentos foram adaptados
 

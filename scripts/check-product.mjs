@@ -38,13 +38,16 @@ const checks = paths.map((path) => check('Página ' + path, async () => {
 }));
 
 checks.push(check('Mídia ilustrativa e legenda', async () => {
-  const path = '/assets/videos/libras/ola-onde-fica-o-banheiro';
+  const path = '/assets/videos/sinais/ola-onde-fica-o-banheiro';
   const [video, caption] = await Promise.all([
     get(frontend + path + '.webm', { method: 'HEAD' }),
     get(frontend + path + '.vtt'),
   ]);
   if (!video.ok || !video.headers.get('content-type')?.startsWith('video/webm')) {
     throw new Error('Vídeo ausente ou formato incorreto (HTTP ' + video.status + ').');
+  }
+  if (video.headers.get('cache-control')?.includes('immutable')) {
+    throw new Error('O navegador guardaria o vídeo antigo depois de uma regravação.');
   }
   if (!caption.ok || !(await caption.text()).startsWith('WEBVTT')) {
     throw new Error('Legenda não disponível (HTTP ' + caption.status + ').');

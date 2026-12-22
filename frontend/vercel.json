@@ -11,7 +11,7 @@
   ],
   "headers": [
     {
-      "source": "/assets/(.*)",
+      "source": "/assets/((?!videos/).*)",
       "headers": [
         {
           "key": "Cache-Control",

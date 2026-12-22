@@ -107,7 +107,7 @@ test.describe('Jornada completa com API desligada e sem WebGL', () => {
 
   test('a demo roda em 390 px e permite recuperar um erro de vídeo', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    const clipPath = '**/assets/videos/libras/ola-onde-fica-o-banheiro.webm';
+    const clipPath = '**/assets/videos/sinais/ola-onde-fica-o-banheiro.webm';
     await page.route(clipPath, (route) => route.abort());
     await page.goto(`${frontendUrl}/?webgl=0&api=${encodeURIComponent(offlineApiUrl)}`);
 
