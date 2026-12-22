@@ -1,6 +1,6 @@
 # Atendimento experimental para empresas
 
-Na página inicial, selecione **Ver demonstração** ou **Testar conversa** em um dos três cenários. A rota pública `/demonstracao` funciona mesmo com o piloto desligado. As perguntas e respostas são fictícias e predefinidas. A seleção, a revisão e a confirmação ocorrem no navegador sem chave nem envio à equipe. A câmera é opcional.
+Na página inicial, selecione **Simular atendimento** ou **Simular em texto** em um dos quatro cenários (companhia de energia, recepção, loja e farmácia, faculdade). **Testar uma conversa** abre o Tradutor no modo de conversa, em que as mensagens se alternam entre a pessoa surda e quem atende, com frases prontas para quem atende. A rota pública `/demonstracao` funciona mesmo com o piloto desligado. As perguntas e respostas são fictícias e predefinidas. A seleção, a revisão e a confirmação ocorrem no navegador sem chave nem envio à equipe. A câmera é opcional.
 
 Para usar o piloto por código da unidade em duas telas, a unidade precisa estar habilitada. Essa modalidade vem desativada. O visitante usa o código temporário fornecido pela equipe, sem cadastro. A câmera opcional permite simular uma sugestão de forma explícita. O repositório não inclui vídeos revisados ou modelo validado para este atendimento.
 
@@ -20,7 +20,7 @@ Se o vídeo não conectar, confirme a permissão nos dois aparelhos e teste o ch
 
 ## Conversa por turnos
 
-Em /demonstracao, escolha Recepção, Loja e farmácia ou Faculdade. Cada situação tem três perguntas com respostas fictícias. É possível continuar no mesmo assunto, consultar as últimas 20 trocas e descartar um rascunho sem apagar a conversa.
+Em /demonstracao, escolha Companhia de energia, Recepção, Loja e farmácia ou Faculdade. Cada situação tem três perguntas com respostas fictícias. É possível continuar no mesmo assunto, consultar as últimas 20 trocas e descartar um rascunho sem apagar a conversa.
 
 Para experimentar com a câmera, selecione **Começar pela câmera**, permita o acesso e clique em **Iniciar conversa contínua**. Aguarde “Pode sinalizar agora”. Faça a pergunta exibida e baixe as mãos por dois segundos. Repita três vezes por pergunta. Depois faça qualquer uma das três perguntas e confira a sugestão. Confirme ou descarte antes da próxima. Pausar conserva os exemplos na memória da página. Desligar, ocultar a aba ou trocar de cenário apaga as amostras. A comparação local de trajetórias só cobre as frases ensinadas. Não verifica se o gesto ensinado corresponde ao texto.
 

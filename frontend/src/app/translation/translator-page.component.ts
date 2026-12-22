@@ -46,6 +46,7 @@ import {
   findLocalLibrasDemo,
   resolveReviewedLibrasVideo,
   SITUATION_PHRASE_GROUPS,
+  SituationId,
 } from './libras-demo-catalog';
 import { SpeechRecognitionService } from './speech-recognition.service';
 import {
@@ -348,7 +349,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly framesReceivedByAvatar = signal(0);
   readonly hasLeftHand = signal(false);
   readonly isMirrored = signal(true);
-  readonly subtitleText = signal('Digite uma frase ou abra “Frases de exemplo”.');
+  readonly subtitleText = signal('Digite uma frase ou escolha uma frase pronta.');
 
   // Text-to-sign state
   readonly via2InputText = signal('');
@@ -376,7 +377,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly fallbackUncoveredKind = signal<'phrase' | 'variant'>('phrase');
   readonly webglDiagnosticStatus = signal('Inicializando...');
   readonly availableVideoExamples = AVAILABLE_VIDEO_DEMO_PHRASES;
-  readonly activeSituationId = signal<'campus' | 'info' | 'greeting'>('campus');
+  readonly activeSituationId = signal<SituationId>('welcome');
   readonly situationGroups = SITUATION_PHRASE_GROUPS;
   readonly activeQuickPhrases = computed(() => {
     const group =
@@ -464,7 +465,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
           ? `Sinais: ${this.via2Items()
               .map((item) => item.gloss)
               .join(' ')}`
-          : 'Digite uma frase ou abra “Frases de exemplo”.',
+          : 'Digite uma frase ou escolha uma frase pronta.',
       );
     } else {
       this.subtitleText.set('Inicie a câmera ou teste um exemplo para traduzir sinais.');
@@ -527,7 +528,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.subtitleText.set('Digite uma frase ou escolha um exemplo.');
   }
 
-  setSituationGroup(id: 'campus' | 'info' | 'greeting'): void {
+  setSituationGroup(id: SituationId): void {
     this.activeSituationId.set(id);
   }
 

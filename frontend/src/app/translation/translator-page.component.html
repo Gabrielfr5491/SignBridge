@@ -2,7 +2,7 @@
   <sb-workspace-heading
     title="Tradutor"
     icon="translate"
-    description="Passe de texto e voz para sinais ou de sinais para texto e voz."
+    description="Leia em português o que a pessoa surda sinaliza ou responda em Libras com o avatar."
   >
     <div class="sb-underline-tabs" role="tablist" aria-label="Direção da tradução">
       <button
@@ -472,9 +472,9 @@
 
     <div class="sb-extras-area" [hidden]="translatorMode() !== 'text-to-sign'">
       <section class="sb-card sb-extras-card" aria-label="Frases por situação e sinais">
-        <details class="sb-quick-block sb-light-disclosure">
-          <summary>Frases de exemplo</summary>
-          <div class="sb-situation-bar" role="group" aria-label="Situações de exemplo">
+        <details class="sb-quick-block sb-light-disclosure" open>
+          <summary>Frases prontas</summary>
+          <div class="sb-situation-bar" role="group" aria-label="Momento do atendimento">
             @for (group of situationGroups; track group.id) {
               <button
                 type="button"
@@ -563,7 +563,7 @@
             }
           } @else {
             <p class="sb-empty-hint" data-testid="via2-gloss-list">
-              Abra “Frases de exemplo” ou clique em "Experimentar uma frase" para ver e praticar um
+              Escolha uma frase pronta ou clique em "Experimentar uma frase" para ver e praticar um
               sinal.
             </p>
           }
