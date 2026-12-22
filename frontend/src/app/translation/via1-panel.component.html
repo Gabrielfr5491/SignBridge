@@ -24,9 +24,20 @@
   </div>
 
   @if (conversationMode()) {
-    <p role="status" class="sb-turn-now" [class.is-b]="conversationTurn() === 2">
-      Vez da pessoa {{ conversationTurn() }}. As mensagens ficam nesta sessão.
-    </p>
+    <div class="sb-turn-now" [class.is-b]="conversationTurn() === 2">
+      <p role="status">
+        {{ conversationTurn() === 1 ? 'Vez da pessoa surda.' : 'Vez de quem atende.' }}
+        As mensagens ficam nesta sessão.
+      </p>
+      <button
+        type="button"
+        class="sb-outline-btn"
+        data-testid="via1-pass-turn"
+        (click)="passTurn()"
+      >
+        Passar a vez
+      </button>
+    </div>
   }
 
   <div
@@ -40,11 +51,13 @@
         <ul class="sb-thread" data-testid="via1-confirmed-list">
           @for (msg of thread(); track msg.id) {
             <li class="sb-turn" [class.sb-turn-b]="msg.turn === 2">
-              <span class="sb-turn-mark" aria-hidden="true">{{ msg.turn ?? '✓' }}</span>
+              <span class="sb-turn-mark" aria-hidden="true">{{
+                msg.turn ? turnNames[msg.turn].charAt(0) : '✓'
+              }}</span>
               <div class="sb-turn-body">
                 <span class="sb-turn-text">{{ msg.text }}</span>
                 <span class="sb-turn-meta"
-                  >{{ msg.language }}{{ msg.turn ? ' · Pessoa ' + msg.turn : ''
+                  >{{ msg.language }}{{ msg.turn ? ' · ' + turnNames[msg.turn] : ''
                   }}{{ msg.edited ? ' · Corrigida' : ''
                   }}{{ msg.spoken ? ' · Leitura solicitada' : '' }}</span
                 >
@@ -266,18 +279,26 @@
         }
       </div>
       <details>
-        <summary>Frases úteis em português, sem câmera</summary>
-        <ul>
-          @for (message of quickMessages; track message.text) {
+        <summary>
+          {{
+            conversationTurn() === 2
+              ? 'Frases prontas para quem atende'
+              : 'Frases úteis em português, sem câmera'
+          }}
+        </summary>
+        <ul class="sb-ready-phrases">
+          @for (group of quickPhraseGroups(); track group.label) {
             <li>
-              <span>{{ message.place }}:</span>
-              <button
-                type="button"
-                class="sb-outline-btn"
-                (click)="useQuickMessage(message.text); conversationDraft.focus()"
-              >
-                {{ message.text }}
-              </button>
+              <span>{{ group.label }}:</span>
+              @for (phrase of group.phrases; track phrase) {
+                <button
+                  type="button"
+                  class="sb-outline-btn"
+                  (click)="useQuickMessage(phrase); conversationDraft.focus()"
+                >
+                  {{ phrase }}
+                </button>
+              }
             </li>
           }
         </ul>
