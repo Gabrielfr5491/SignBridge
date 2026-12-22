@@ -19,6 +19,7 @@ import {
   Via1TargetSpokenLanguage,
 } from './gloss-to-sentence.contracts';
 import { GlossToSentenceService } from './gloss-to-sentence.service';
+import { SERVICE_PHRASE_GROUPS } from './libras-demo-catalog';
 import { SpeechSynthesisService } from './speech-synthesis.service';
 
 export interface Via1PresetScenario {
@@ -509,12 +510,21 @@ export class Via1PanelComponent {
   readonly presentation = signal<string | null>(null);
   readonly largerPresentation = signal(false);
   readonly copyingStatus = signal('');
-  readonly quickMessages = [
-    { place: 'Na faculdade', text: 'Você pode me dizer onde fica a secretaria?' },
-    { place: 'No atendimento', text: 'Prefiro conversar por texto.' },
-    { place: 'No transporte', text: 'Pode escrever aqui, por favor?' },
-    { place: 'Em qualquer lugar', text: 'Pode repetir?' },
-  ] as const;
+  private readonly deafPersonPhrases = [
+    { label: 'Na faculdade', phrases: ['Você pode me dizer onde fica a secretaria?'] },
+    { label: 'No atendimento', phrases: ['Prefiro conversar por texto.'] },
+    { label: 'No transporte', phrases: ['Pode escrever aqui, por favor?'] },
+    { label: 'Em qualquer lugar', phrases: ['Pode repetir?'] },
+  ];
+  readonly quickPhraseGroups = computed(() =>
+    this.conversationTurn() === 2 ? SERVICE_PHRASE_GROUPS : this.deafPersonPhrases,
+  );
+  readonly turnNames = { 1: 'Pessoa surda', 2: 'Quem atende' } as const;
+
+  passTurn(): void {
+    this.conversationTurn.update((turn) => (turn === 1 ? 2 : 1));
+  }
+
   private readonly draftField = viewChild<ElementRef<HTMLTextAreaElement>>('conversationDraft');
   private readonly messageDialog = viewChild<ElementRef<HTMLDialogElement>>('messageDialog');
   private returnFocus: HTMLElement | null = null;

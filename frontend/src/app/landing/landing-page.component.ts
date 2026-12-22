@@ -8,16 +8,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { scenarios } from '../atendimento/scenarios';
+import { followUps, scenarios } from '../atendimento/scenarios';
 import { IconComponent } from '../atendimento/shared';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
-import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
-import {
-  AVAILABLE_VIDEO_DEMO_PHRASES,
-  FEATURED_DEMO_PHRASE,
-  findLocalLibrasDemo,
-} from '../translation/libras-demo-catalog';
+import { findLocalLibrasDemo, SERVICE_DEMO_PHRASES } from '../translation/libras-demo-catalog';
 
 @Component({
   selector: 'sb-landing-page',
@@ -28,15 +23,30 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LandingPageComponent {
-  readonly scenarios = scenarios;
-  private readonly router = inject(Router, { optional: true });
+  readonly energy = scenarios[0];
+  readonly otherScenarios = scenarios.slice(1);
+  readonly energySamples = [
+    this.energy.question,
+    ...followUps[this.energy.id].map((item) => item.question),
+  ];
+  readonly servicePhrases = SERVICE_DEMO_PHRASES;
+
   private readonly shellStatus = inject(ShellStatusService);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly demoVideoRef =
+    viewChild.required<ElementRef<HTMLVideoElement>>('landingDemoVideo');
 
-  private readonly demoVideoRef = viewChild<ElementRef<HTMLVideoElement>>('landingDemoVideo');
-
-  readonly exampleDraft = signal('Quero água, por favor.');
+  readonly exampleDraft = signal(this.energy.question as string);
   readonly exampleConfirmed = signal('');
+
+  readonly selectedPhrase = signal(SERVICE_DEMO_PHRASES[0]);
+  /** Before the first play the poster stays clean, without the browser's player bar. */
+  readonly started = signal(false);
+  readonly hasDemoVideoError = signal(false);
+  readonly activeDemo = computed(() => findLocalLibrasDemo(this.selectedPhrase())!);
+
+  readonly health = this.shellStatus.apiHealth;
+  readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
 
   editExample(value: string): void {
     this.exampleDraft.set(value);
@@ -49,106 +59,24 @@ export class LandingPageComponent {
     if (message) this.exampleConfirmed.set(message);
   }
 
-  readonly demoPhrases = AVAILABLE_VIDEO_DEMO_PHRASES;
-
-  readonly selectedPhrase = signal<string>(this.restoreDemoPhrase());
-  readonly isVideoPlayingVisible = signal(false);
-  readonly hasDemoVideoError = signal(false);
-
-  readonly activeDemo = computed(
-    () =>
-      findLocalLibrasDemo(this.selectedPhrase(), 'LIBRAS-BR') ??
-      findLocalLibrasDemo(FEATURED_DEMO_PHRASE, 'LIBRAS-BR')!,
-  );
-
-  readonly demoLesson = computed(
-    () => findTutorLesson(this.activeDemo().featuredTutorConceptId) ?? TUTOR_REVIEWED_LESSONS[0],
-  );
-  readonly health = this.shellStatus.apiHealth;
-  readonly isApiOffline = computed(() => this.shellStatus.apiHealth() === 'offline');
-
-  private restoreDemoPhrase(): string {
-    try {
-      const saved = sessionStorage.getItem('signbridge:home-example');
-      if (saved && AVAILABLE_VIDEO_DEMO_PHRASES.includes(saved)) return saved;
-    } catch {
-      /* storage is optional */
-    }
-    return FEATURED_DEMO_PHRASE;
-  }
-
-  selectDemoPhrase(phrase: string): void {
-    this.selectedPhrase.set(phrase);
-    try {
-      sessionStorage.setItem('signbridge:home-example', phrase);
-    } catch {
-      /* storage is optional */
-    }
-    if (this.isVideoPlayingVisible()) {
-      this.playDemoVideo(false);
-    }
-  }
-
-  playDemoVideo(moveFocus = true): void {
-    const wasVisible = this.isVideoPlayingVisible();
-    const shouldReload = this.hasDemoVideoError();
+  playPhrase(phrase: string): void {
+    const video = this.demoVideoRef().nativeElement;
+    const failed = this.hasDemoVideoError();
     this.hasDemoVideoError.set(false);
-    this.isVideoPlayingVisible.set(true);
-
-    // Mount the player while this click still counts as a user gesture.
+    this.selectedPhrase.set(phrase);
+    this.started.set(true);
+    // Update the source while this click still counts as a user gesture.
     this.changeDetector.detectChanges();
-    const video = this.demoVideoRef()?.nativeElement;
-    if (!video) return;
 
-    if (shouldReload) {
+    if (failed) {
       video.load();
-    } else if (wasVisible && video.currentTime > 0) {
+    } else {
       video.currentTime = 0;
     }
-    if (moveFocus) video.focus();
+    video.scrollIntoView?.({ block: 'nearest' });
     void video.play().catch(() => {
-      // A rejected autoplay attempt is not a file error; leave manual controls usable.
-      if (video.error) this.onDemoVideoError();
+      // A rejected play attempt is not a file error; the manual controls stay usable.
+      if (video.error) this.hasDemoVideoError.set(true);
     });
-  }
-
-  onExampleToggle(open: boolean): void {
-    if (!open) {
-      this.demoVideoRef()?.nativeElement.pause();
-      this.isVideoPlayingVisible.set(false);
-      this.hasDemoVideoError.set(false);
-    }
-  }
-
-  onDemoVideoError(): void {
-    this.hasDemoVideoError.set(true);
-  }
-
-  openRoute(
-    path: '/translator' | '/training' | '/room',
-    extraQuery: Record<string, string> = {},
-  ): void {
-    if (!this.router) {
-      return;
-    }
-    const queryParams = this.buildPreservedQueryParams(extraQuery);
-    void this.router.navigate([path], { queryParams });
-  }
-
-  private buildPreservedQueryParams(extraQuery: Record<string, string>): Record<string, string> {
-    const params =
-      typeof window !== 'undefined'
-        ? new URLSearchParams(window.location.search)
-        : new URLSearchParams();
-    const result: Record<string, string> = { ...extraQuery };
-    const apiParam = params.get('api');
-    if (apiParam) {
-      result['api'] = apiParam;
-    }
-    const webglParam = params.get('webgl');
-    if (webglParam) {
-      result['webgl'] = webglParam;
-    }
-    return result;
   }
 }
