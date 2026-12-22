@@ -4,6 +4,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Numerics;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -233,9 +234,13 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task BilingualRoomHub_StreamRoomFrame_ShouldRelayLiveBlendshapesTranslateSignAndEmitTriageAlert()
     {
+        // The invented gesture below means something only to the sign-by-sign classifier. Whole sentences are covered
+        // by LibrasSequenceModelTests.
+        await using WebApplicationFactory<Program> signBySign = _factory.WithWebHostBuilder(
+            static host => host.UseSetting("SIGNBRIDGE_LIBRAS_SEQUENCE", "off"));
         string roomId = $"room-stream-{Guid.NewGuid():N}";
-        await using HubConnection peerA = CreateRoomConnection();
-        await using HubConnection peerB = CreateRoomConnection();
+        await using HubConnection peerA = CreateRoomConnection(signBySign);
+        await using HubConnection peerB = CreateRoomConnection(signBySign);
 
         TaskCompletionSource<LiveBlendshapesRelayDto> receivedBlendshapes =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -318,14 +323,15 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
         triageAlert.SuggestedPrompt.Should().Contain("dor torácica esquerda");
     }
 
-    private HubConnection CreateRoomConnection()
+    private HubConnection CreateRoomConnection(WebApplicationFactory<Program>? factory = null)
     {
+        factory ??= _factory;
         return new HubConnectionBuilder()
             .WithUrl(
-                new Uri(_factory.Server.BaseAddress, "/hubs/room"),
+                new Uri(factory.Server.BaseAddress, "/hubs/room"),
                 options =>
                 {
-                    options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                    options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                 })
             .AddMessagePackProtocol()
             .Build();
