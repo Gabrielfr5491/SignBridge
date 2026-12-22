@@ -70,8 +70,11 @@ Mesmos três modelos da seção seguinte, com as pessoas 3, 4 e 5 fora do treino
 | Conversa: erro de frases, antes da recusa | 40% | 28% |
 
 O tempo conta do fim do último sinal até o servidor ter a frase, sem a rede e o navegador. O número de quadros foi
-escolhido com essas mesmas pessoas: 4, 6 e 9 quadros dão acertos parecidos. Uma pausa de 0,4 s com as mãos baixas no meio
-de uma frase, presente em 1% a 4% das gravações, pode cortá-la.
+escolhido com essas mesmas pessoas: 4, 6 e 9 quadros dão acertos parecidos.
+
+A regra tem um custo: quando a câmera perde as mãos por 0,4 s no meio do sinal, o leitor entende que a pessoa parou. Isso
+acontece em 3% das gravações do LIBRAS-EQT-UECE e em 11% das do MINDS-Libras. Contar só os braços baixados reduz os cortes à metade,
+mas em 150 conversas e 320 sinais isolados o acerto mudou pouco, para melhor e para pior, então a regra ficou como estava.
 
 ### Pessoas canhotas
 
@@ -84,7 +87,7 @@ direita em 5 quadros, ele lê o espelho dos movimentos. Os pesos são os mesmos.
 | Pessoa destra | 60% | 60% |
 | A mesma gravação espelhada | 4% | 58% |
 
-São 120 conversas simuladas. Nenhuma pessoa canhota de verdade foi medida. Sinais em que o lado muda o sentido, como
+São 120 conversas simuladas com a versão 2026.12.3. Com os pesos e o limite da 2026.12.4, 62% e 59%. Nenhuma pessoa canhota de verdade foi medida. Sinais em que o lado muda o sentido, como
 DIREITA e ESQUERDA, não estão na lista; quando entrarem, precisam de cuidado com esta regra.
 
 ### Onde o modelo é usado
@@ -96,7 +99,41 @@ português ou em inglês, sem o avatar. Quem sinaliza em ASL continua no classif
 
 O servidor gasta cerca de 1,3 s de processador por 133 s de câmera (antes, 0,9 s).
 
-### Acerto dos pesos atuais (versões 2026.12.2 e 2026.12.3): 20 sinais a mais
+### Pesos atuais (versão 2026.12.4): treino com conversas
+
+O treino anterior juntava gravações da mesma pessoa, sem descanso entre elas. Agora 40% dos exemplos são conversas: metade
+tem pausas com as mãos baixas e um quarto mistura pessoas. As proporções do corpo também variam mais. O número de épocas é o
+mesmo (22).
+
+O modelo novo ficou mais seguro de tudo, inclusive de sinais que não conhece. Por isso o limite de confiança para mostrar
+uma frase subiu de 0,65 para 0,85 (`MIN_CONFIDENCE`), o ponto em que ele confunde sinais desconhecidos tanto quanto o anterior.
+
+Mesmos três modelos com as pessoas 3, 4 e 5 fora do treino, agora em 330 conversas simuladas novas:
+
+| Medida, média dos três modelos | 2026.12.3, limite 0,65 | Novo, limite 0,65 | **2026.12.4, limite 0,85** |
+| --- | ---: | ---: | ---: |
+| Conversa: frases que o site mostra certas | 62,0% | 70,5% | **63,4%** |
+| Conversa: das mostradas, quantas estão certas | 84,2% | 87,8% | **89,4%** |
+| Sinal isolado do MINDS-Libras: o site mostra o certo | 47,9% | 66,5% | **61,7%** |
+| Sinal isolado do MINDS-Libras: o site mostra algo errado | 10,6% | 9,2% | **5,8%** |
+| Sinais que o modelo não conhece e lê como conhecidos (Synae) | 17,3% | 23,8% | **17,3%** |
+
+Antes do limite, a frase isolada certa na primeira opção foi de 81,2% para 84,5%, e o erro de frases em conversa, de 28,6%
+para 23,4%. A demora não mudou: metade das frases sai em até 0,3 s e 90% em até 0,5 s.
+
+O modelo publicado usa todas as pessoas, por isso não há medida de acerto dele próprio. Nos 129 vídeos de sinais que ele não
+conhece, mostrou alguma palavra em 17% (a versão 2026.12.3, em 20%).
+
+Cuidados ao ler a tabela:
+
+- O limite foi escolhido com essas mesmas pessoas e vídeos, então os números podem estar um pouco otimistas.
+- Nos sinais do MINDS-Libras, parte do ganho vem de mais gente no treino: os modelos novos viram 4 pessoas a mais.
+- Os 129 vídeos do Synae são quase todos de uma só pessoa.
+- **Correção:** as versões anteriores deste documento davam 7% a 14% de sinais desconhecidos lidos como conhecidos. Em 34%
+  desses vídeos a mão principal é a esquerda, e o leitor antigo quase não os lia. Com a regra para pessoas canhotas ele passou a ler,
+  e a errar também: 17%.
+
+### Versões 2026.12.2 e 2026.12.3: 20 sinais a mais
 
 Três modelos, cada um sem nenhuma gravação de uma pessoa do LIBRAS-EQT-UECE (3, 4 ou 5) e de 2 ou 3 pessoas do
 MINDS-Libras. Outras 4 pessoas do MINDS-Libras ficaram fora dos três. A temperatura da confiança passou de 3,0
@@ -139,7 +176,7 @@ trocadas, perdidas e inventadas. É uma **simulação** de conversa: ninguém si
 
 O repouso foi testado com uma pose parada, não com gestos do dia a dia, como coçar o rosto.
 
-O site só mostra a frase com confiança de 0,65 ou mais. A temperatura da confiança (3,0) foi escolhida com as
+Nessas versões o site só mostrava a frase com confiança de 0,65 ou mais. A temperatura da confiança (3,0) foi escolhida com as
 pessoas 1, 3 e 5. Nas pessoas 2 e 4, que ficaram fora dessa escolha, o site mostraria 86% e 82% das frases
 lidas, das quais 85% e 90% estão certas. A penalidade do decodificador foi ajustada antes, com 4 das 5 pessoas.
 
@@ -168,7 +205,8 @@ pessoa precisa repetir mais, e em troca aparece menos tradução errada. A revis
 obrigatória.
 
 Sinais soltos do dia a dia que o modelo não conhece (170 vídeos do Synae, quase todos de uma só pessoa) viram
-uma palavra conhecida em 4% a 12% das vezes, conforme o modelo, média de 8%. A recusa não muda esse número.
+uma palavra conhecida em 4% a 12% das vezes, conforme o modelo, média de 8%, antes da regra para pessoas canhotas (hoje 17%). A
+recusa não muda esse número.
 
 ### Quantas pessoas um sinal precisa
 
@@ -222,7 +260,7 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 \
         --signers "INFORMANTE 3+MINDS 01+MINDS 02+MINDS 05"
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 --final
-    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.3
+    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.4
 
 ## O que falta para conversa livre
 
