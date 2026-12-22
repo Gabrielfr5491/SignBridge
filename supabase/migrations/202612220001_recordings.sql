@@ -5,7 +5,10 @@ create table sb_private.phrases (
  id text primary key check(id ~ '^[a-z0-9-]{2,60}$'),
  position int not null unique,
  subject text not null,
- text text not null check(length(text) between 2 and 120),
+ text text not null check(length(text) between 1 and 120),
+ -- Name of the avatar sign in models/avatar-signs. Null for a sentence, which people sign in their own way.
+ sign text unique check(length(sign) between 1 and 80),
+ takes smallint not null default 5 check(takes between 1 and 8),
  enabled boolean not null default true
 );
 create table sb_private.signers (
@@ -50,7 +53,7 @@ declare
  me uuid;
  bytes bytea;
  receipt uuid;
- total int;
+ needed int;
 begin
  if op='join' then
   if (arg->'consent') is distinct from 'true'::jsonb or (arg->'adult') is distinct from 'true'::jsonb then
@@ -70,27 +73,32 @@ begin
 
  if op='next' then
   -- Phrases closest to seven people come first: a complete phrase is worth more than many started ones.
-  return jsonb_build_object(
-   'recorded',(select count(*) from sb_private.takes where signer=me),
-   'phrases',coalesce((select jsonb_agg(jsonb_build_object('id',q.id,'text',q.text,'subject',q.subject,'mine',q.mine) order by q.rank) from (
-     select p.id,p.text,p.subject,m.mine,
-      row_number() over(order by m.mine=0,coalesce(c.people,0)>=7,
-       case when coalesce(c.people,0)>=7 then c.people else -coalesce(c.people,0) end,p.position) as rank
-     from sb_private.phrases p left join sb_private.phrase_people c on c.phrase=p.id
-     cross join lateral (select count(*)::int as mine from sb_private.takes t
-      where t.signer=me and t.phrase=p.id and t.status<>'rejected') m
-     where p.enabled and m.mine<5) q),'[]'));
+  return (with mine as (
+    select phrase,count(*)::int as takes from sb_private.takes where signer=me and status<>'rejected' group by phrase
+   ), open as (
+    select p.id,p.text,p.subject,p.sign,p.takes,coalesce(m.takes,0) as mine,
+     row_number() over(order by coalesce(arg->'skip','[]') ? p.id,m.takes is null,coalesce(c.people,0)>=7,
+      case when coalesce(c.people,0)>=7 then c.people else -coalesce(c.people,0) end,p.position) as rank
+    from sb_private.phrases p left join mine m on m.phrase=p.id left join sb_private.phrase_people c on c.phrase=p.id
+    where p.enabled and coalesce(m.takes,0)<p.takes
+   ) select jsonb_build_object(
+    'recorded',(select coalesce(sum(takes),0) from mine),
+    'remaining',(select count(*) from open),
+    'phrases',coalesce((select jsonb_agg(to_jsonb(o)-'rank' order by o.rank) from open o
+     where o.rank<=least(coalesce((arg->>'limit')::int,8),40)),'[]')));
  elsif op='save' then
   if exists(select 1 from sb_private.takes where id=(arg->>'id')::uuid and signer=me) then return 'true'; end if;
   if length(arg->>'data')>110000 then raise sqlstate 'PT413' using message='too long'; end if;
   bytes:=decode(arg->>'data','base64');
-  if not exists(select 1 from sb_private.phrases where id=arg->>'phrase' and enabled) then
+  select takes into needed from sb_private.phrases where id=arg->>'phrase' and enabled;
+  if not found then
    raise sqlstate 'PT400' using message='unknown phrase';
   end if;
   -- The database is shared with accounts and queues, so recordings never take all of its space.
   if pg_total_relation_size('sb_private.takes')>300*1024*1024 then raise sqlstate 'PT507' using message='full'; end if;
-  select count(*) into total from sb_private.takes where signer=me and phrase=arg->>'phrase';
-  if total>=8 or (select count(*) from sb_private.takes where signer=me and phrase=arg->>'phrase' and status<>'rejected')>=5 then
+  -- Refused takes can be replaced, but not without an end.
+  if (select count(*) filter(where status<>'rejected')>=needed or count(*)>=needed+5
+      from sb_private.takes where signer=me and phrase=arg->>'phrase') then
    raise sqlstate 'PT409' using message='enough takes';
   end if;
   insert into sb_private.takes(id,signer,phrase,data) values((arg->>'id')::uuid,me,arg->>'phrase',bytes);
@@ -114,12 +122,20 @@ begin
  if op='summary' then
   return jsonb_build_object(
    'signers',(select count(distinct signer) from sb_private.takes),
-   'phrases',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'text',p.text,'subject',p.subject,
+   'phrases',coalesce((select jsonb_agg(jsonb_build_object('id',p.id,'text',p.text,'subject',p.subject,'sign',p.sign,
      'people',coalesce(c.people,0),'takes',t.takes,'pending',t.pending,'approved',t.approved) order by p.position)
     from sb_private.phrases p left join sb_private.phrase_people c on c.phrase=p.id
     cross join lateral (select count(*)::int as takes,count(*) filter(where status='pending')::int as pending,
       count(*) filter(where status='approved')::int as approved
      from sb_private.takes where phrase=p.id) t),'[]'));
+ elsif op='open' then
+  -- Opens more avatar signs, in the order of frontend/src/app/recording/sign-list.json.
+  if jsonb_array_length(arg->'signs')>200 then raise sqlstate 'PT413' using message='too many'; end if;
+  insert into sb_private.phrases(id,position,subject,text,sign,takes)
+   select 'sinal-'||substr(md5(s.value->>'sign'),1,16),
+    (select coalesce(max(position),0) from sb_private.phrases)+s.ordinality,'Sinal',s.value->>'text',s.value->>'sign',3
+   from jsonb_array_elements(arg->'signs') with ordinality s
+   where not exists(select 1 from sb_private.phrases where sign=s.value->>'sign');
  elsif op='takes' then
   return coalesce((select jsonb_agg(jsonb_build_object('id',t.id,'signer',t.signer,'use',s.use,'hand',s.hand,
     'region',s.region,'status',t.status,'created',t.created) order by s.created,s.id,t.created)
@@ -132,7 +148,7 @@ begin
   delete from sb_private.signers where id=(arg->>'signer')::uuid;
  elsif op='export' then
   return coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from (
-    select t.id,t.signer,t.phrase,p.text,s.use,s.hand,s.region,t.layout,translate(encode(t.data,'base64'),E'\n','') as data
+    select t.id,t.signer,t.phrase,p.text,p.sign,s.use,s.hand,s.region,t.layout,translate(encode(t.data,'base64'),E'\n','') as data
     from sb_private.takes t join sb_private.signers s on s.id=t.signer join sb_private.phrases p on p.id=t.phrase
     where t.status='approved' and (arg->>'after' is null or t.id>(arg->>'after')::uuid) order by t.id limit 40) e),'[]');
  else

@@ -64,6 +64,16 @@ export const routes: Routes = [
     title: 'Fila de atendimento | SignBridge',
     loadComponent: () => import('./account/portal').then((m) => m.PortalComponent),
   },
+  {
+    path: 'gravar',
+    title: 'Gravar sinais em Libras | SignBridge',
+    loadComponent: () => import('./recording/record-page').then((m) => m.RecordPageComponent),
+  },
+  {
+    path: 'gravar/revisar',
+    title: 'Conferir gravações | SignBridge',
+    loadComponent: () => import('./recording/review-page').then((m) => m.ReviewPageComponent),
+  },
   ...pilotRoutes,
   {
     path: '**',

@@ -3,3 +3,4 @@ coverage
 .angular
 node_modules
 
+src/app/recording/sign-list.json

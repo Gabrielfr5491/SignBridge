@@ -1,0 +1,132 @@
+<main id="main-content" class="sb-workspace" tabindex="-1" [attr.aria-busy]="busy()">
+  <sb-workspace-heading
+    icon="review"
+    title="Conferir gravações"
+    description="Veja cada movimento e aprove só o que corresponde ao texto. O treino usa apenas o que foi aprovado."
+  />
+  <p class="note" role="status">{{ note() }}</p>
+
+  @let current = phrase();
+  @let data = summary();
+  @if (!cloud.session()) {
+    <p>
+      Esta área é da equipe. <a routerLink="/conta">Entre na sua conta</a> e volte para esta página.
+    </p>
+  } @else if (current) {
+    <button type="button" class="sb-btn" [disabled]="busy()" (click)="close()">
+      Voltar à lista
+    </button>
+    <h2>{{ current.text }}</h2>
+    <div class="review">
+      <div>
+        @if (this.current(); as take) {
+          <sb-motion-figure [take]="frames()" [label]="'Movimento gravado para ' + current.text" />
+          <p>
+            Pessoa {{ person(take) }} ·
+            {{ take.use === 'daily' ? 'usa Libras no dia a dia' : 'está aprendendo' }} ·
+            {{ take.hand === 'right' ? 'destra' : 'canhota' }}
+            @if (take.region) {
+              · {{ take.region }}
+            }
+          </p>
+          <button
+            type="button"
+            class="sb-btn sb-btn-primary"
+            [disabled]="busy()"
+            (click)="review('approved')"
+          >
+            Aprovar
+          </button>
+          <button type="button" class="sb-btn" [disabled]="busy()" (click)="review('rejected')">
+            Recusar
+          </button>
+          @if (removing()) {
+            <p>Isso apaga todas as gravações desta pessoa, em todas as frases.</p>
+            <button
+              type="button"
+              class="sb-btn sb-btn-danger"
+              [disabled]="busy()"
+              (click)="removePerson()"
+            >
+              Sim, apagar a pessoa
+            </button>
+            <button type="button" class="sb-btn" (click)="removing.set(false)">Não apagar</button>
+          } @else {
+            <button type="button" class="sb-btn" (click)="removing.set(true)">
+              Apagar esta pessoa
+            </button>
+          }
+        }
+      </div>
+      <ul>
+        @for (take of takes(); track take.id) {
+          <li>
+            <button
+              type="button"
+              class="sb-btn"
+              [attr.aria-current]="take.id === this.current()?.id"
+              [disabled]="busy()"
+              (click)="show(take)"
+            >
+              Pessoa {{ person(take) }} · {{ take.created | date: 'dd/MM HH:mm' }}
+              <span>{{ statuses[take.status] }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    </div>
+  } @else if (data) {
+    <div class="totals">
+      <p>
+        <strong>{{ data.signers }}</strong> pessoas gravaram
+      </p>
+      <p>
+        <strong>{{ complete() }} de {{ data.phrases.length }}</strong> itens com {{ goal }} pessoas
+      </p>
+      <p>
+        <strong>{{ approved() }}</strong> gravações aprovadas
+      </p>
+      <p>
+        <strong>{{ openSigns() }}</strong> sinais do avatar na lista
+      </p>
+      <button
+        type="button"
+        class="sb-btn sb-btn-primary"
+        [disabled]="busy() || !approved()"
+        (click)="download()"
+      >
+        Baixar para o treino
+      </button>
+      <button type="button" class="sb-btn" [disabled]="busy()" (click)="addSigns()">
+        Pedir mais 100 sinais do avatar
+      </button>
+    </div>
+    <div class="table">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Frase ou sinal</th>
+            <th scope="col">Pessoas</th>
+            <th scope="col">Falta conferir</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of data.phrases; track item.id) {
+            <tr>
+              <td>
+                <button type="button" [disabled]="busy() || !item.takes" (click)="open(item)">
+                  {{ item.text }}
+                </button>
+              </td>
+              <td>
+                <meter min="0" [max]="goal" [value]="item.people" aria-hidden="true"></meter>
+                {{ item.people }} de {{ goal }}
+              </td>
+              <td>{{ item.pending }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</main>

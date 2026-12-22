@@ -74,8 +74,13 @@ const { PGlite } = require('@electric-sql/pglite'),
   await assert.rejects(record('next', uuid()), status('PT404'));
   const one = await record('join', null, { ...person, region: 'BA' });
   const two = await record('join', null, person);
+  const all = { limit: 40 };
   let first = (await record('next', one)).phrases[0];
-  assert.equal((await record('next', one)).phrases.length, 40);
+  assert.equal((await record('next', one)).phrases.length, 8);
+  assert.equal((await record('next', one)).remaining, 40);
+  const skipping = await record('next', one, { skip: [first.id] });
+  assert.ok(!skipping.phrases.some((p) => p.id === first.id));
+  assert.equal(skipping.remaining, 40);
   const saved = take(first.id);
   await record('save', one, saved);
   await record('save', one, saved); // A retry after a lost response is not a second take.
@@ -88,8 +93,8 @@ const { PGlite } = require('@electric-sql/pglite'),
   await assert.rejects(record('save', one, take('inexistente')), status('PT400'));
   for (let i = 0; i < 4; i++) await record('save', one, take(first.id));
   await assert.rejects(record('save', one, take(first.id)), status('PT409'));
-  assert.ok(!(await record('next', one)).phrases.some((p) => p.id === first.id));
-  const last = (await record('next', two)).phrases.at(-1).id;
+  assert.ok(!(await record('next', one, all)).phrases.some((p) => p.id === first.id));
+  const last = (await record('next', two, all)).phrases.at(-1).id;
   for (let i = 0; i < 3; i++) await record('save', one, take(last));
   assert.equal((await record('next', two)).phrases[1].id, last); // One person already recorded it.
 
@@ -108,8 +113,22 @@ const { PGlite } = require('@electric-sql/pglite'),
   const [exported] = await recordings('export');
   assert.equal(exported.data, saved.data);
   assert.deepEqual(await recordings('export', { after: exported.id }), []);
+  const signs = [
+    { sign: 'AJUDAR', text: 'Ajudar' },
+    { sign: 'SAÍDA&PORTA', text: 'Saída (porta)' },
+  ];
+  await recordings('open', { signs });
+  await recordings('open', { signs }); // Opening the same signs again changes nothing.
+  const opened = (await recordings('summary')).phrases.slice(40);
+  assert.deepEqual(
+    opened.map((p) => p.sign),
+    ['AJUDAR', 'SAÍDA&PORTA'],
+  );
 
   await db.exec('reset role;set role anon');
+  for (let i = 0; i < 3; i++) await record('save', two, take(opened[0].id));
+  await assert.rejects(record('save', two, take(opened[0].id)), status('PT409'));
+  await assert.rejects(recordings('open', { signs }));
   await record('leave', one);
   await assert.rejects(record('next', one), status('PT404'));
   await login(b);
