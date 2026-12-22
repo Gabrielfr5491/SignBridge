@@ -106,9 +106,6 @@ h1 + p {
   margin: 16px 0 0;
   line-height: 1.55;
 }
-.scope {
-  margin-top: 4px;
-}
 .hero p a {
   display: inline-block;
   padding-block: 4px;
@@ -132,7 +129,6 @@ h1 + p {
 }
 .counter h2 {
   margin-bottom: 20px;
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
 }
 .phrases {
   display: grid;
@@ -153,9 +149,6 @@ h1 + p {
   font-weight: 700;
   text-align: left;
   cursor: pointer;
-}
-.phrase sb-icon {
-  color: var(--green);
 }
 .phrase:hover {
   background: var(--soft);
@@ -216,10 +209,8 @@ h1 + p {
   border-radius: 28px 28px 28px 8px;
   background: var(--soft);
 }
-.main-scenario h3 {
-  font-size: clamp(1.3rem, 2vw, 1.6rem);
-  margin-bottom: 12px;
-}
+.phrase sb-icon,
+.works sb-icon,
 .scenario h3 sb-icon,
 .scenario > sb-icon {
   color: var(--green);
@@ -250,7 +241,6 @@ h1 + p {
 }
 .scenario:hover .go {
   text-decoration: underline;
-  text-underline-offset: 4px;
 }
 .other-places > p {
   margin-bottom: 14px;
@@ -266,9 +256,6 @@ h1 + p {
 .place {
   display: grid;
   gap: 2px;
-}
-.place strong {
-  font-size: 1.1rem;
 }
 .place span {
   color: var(--sb-text-secondary);
@@ -327,6 +314,7 @@ ol .sb-bubble {
 }
 form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 form label {
@@ -393,9 +381,6 @@ form button:disabled {
   display: flex;
   gap: 12px;
 }
-.works sb-icon {
-  color: var(--green);
-}
 .product-status,
 .offline-note {
   margin: 20px 0 0;
@@ -415,10 +400,6 @@ form button:disabled {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(36px, 6vw, 80px);
 }
-.team-band h2 {
-  margin-bottom: 18px;
-  font-size: clamp(1.45rem, 2.2vw, 1.85rem);
-}
 .product-link {
   display: flex;
   align-items: center;
@@ -432,6 +413,9 @@ form button:disabled {
 }
 .product-link strong {
   display: block;
+}
+.place strong,
+.product-link strong {
   font-size: 1.1rem;
 }
 .product-link:hover strong {
@@ -475,7 +459,6 @@ form button:disabled {
 .footer-brand strong {
   color: var(--ink);
   font-size: 1.25rem;
-  letter-spacing: -0.025em;
 }
 .landing-footer nav {
   display: flex;
@@ -501,19 +484,22 @@ form button:disabled {
   text-underline-offset: 0.2em;
 }
 
-:host-context(.a11y-contrast) :is(.main-scenario, .counter, .phrase, .tablet) {
-  border: 2px solid currentColor;
+:host-context(.a11y-contrast) {
+  :is(.main-scenario, .counter, .phrase, .tablet) {
+    border: 2px solid currentColor;
+  }
+  .phrase[aria-pressed='true'],
+  .phrase[aria-pressed='true'] sb-icon {
+    background: var(--ink);
+    color: var(--page);
+  }
 }
 
-@media (max-width: 830px) {
-  .hero,
-  .counter,
-  .places-grid,
-  .limits-grid,
-  .team-grid {
+/* Lado a lado, a foto perderia uma das duas pessoas nestas larguras. */
+@media (max-width: 960px) {
+  .hero {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
   }
   .copy {
     align-self: auto;
@@ -524,6 +510,19 @@ form button:disabled {
   }
   .frame {
     min-height: 0;
+    aspect-ratio: 1.75;
+  }
+}
+@media (max-width: 830px) {
+  .counter,
+  .places-grid,
+  .limits-grid,
+  .team-grid {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .frame {
     aspect-ratio: 1.5;
   }
   h1 {
