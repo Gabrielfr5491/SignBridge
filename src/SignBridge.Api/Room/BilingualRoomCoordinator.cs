@@ -23,6 +23,8 @@ public sealed record RoomFrameDispatch(
 /// Coordinates bounded-capacity (2-peer default) LIBRAS ↔ ASL bilingual rooms: per-participant 30 FPS filtering (<see cref="OneEuroFilter3D"/>),
 /// gesture spotting (<see cref="KineticActionSpotter"/>), zero-allocation ONNX inference (<see cref="Via1ClassifierRegistry"/>),
 /// zero-LLM semantic pivot translation (<see cref="CrossSignTranslationService"/>), live 52 blendshape relay, and medical triage support.
+/// People signing Libras are read by the continuous <see cref="LibrasSequenceModel"/> when it is available: whole sentences,
+/// delivered to the other person as text.
 /// </summary>
 public sealed class BilingualRoomCoordinator
 {
@@ -34,6 +36,7 @@ public sealed class BilingualRoomCoordinator
     private readonly ConcurrentDictionary<string, ParticipantSession> _participantsByConnection = new(StringComparer.Ordinal);
     private readonly Via1ClassifierRegistry _classifierRegistry;
     private readonly CrossSignTranslationService _crossSignTranslator;
+    private readonly LibrasSequenceModel? _librasSequence;
     private readonly int _maxParticipantsPerRoom;
     private readonly float _minConfidenceThreshold;
 
@@ -41,10 +44,12 @@ public sealed class BilingualRoomCoordinator
         Via1ClassifierRegistry classifierRegistry,
         CrossSignTranslationService crossSignTranslator,
         Via1SessionOptions? sessionOptions = null,
-        int? maxParticipantsPerRoom = null)
+        int? maxParticipantsPerRoom = null,
+        LibrasSequenceModel? librasSequence = null)
     {
         _classifierRegistry = classifierRegistry;
         _crossSignTranslator = crossSignTranslator;
+        _librasSequence = librasSequence;
         _maxParticipantsPerRoom = maxParticipantsPerRoom ?? ResolveMaxParticipantsFromEnv();
         _minConfidenceThreshold = (sessionOptions ?? Via1SessionOptions.Default).MinConfidenceThreshold;
     }
@@ -258,12 +263,19 @@ public sealed class BilingualRoomCoordinator
         SignLocale sourceLocale = ParseOrDefaultLocale(
             string.IsNullOrWhiteSpace(frame.SourceLanguage) ? sender.Locale.Code : frame.SourceLanguage);
 
+        LibrasSequenceModel? sentenceModel = sourceLocale.LanguageCode == SignLocale.Libras ? _librasSequence : null;
+        IReadOnlyList<RecognizedSentence> sentences = [];
+
         lock (sender.SyncLock)
         {
             HolisticFramePayload filteredFrame = ApplyOneEuroToWrists(sender, frame);
             triageAlert = EvaluateFrameTriage(safeRoomId, senderConnectionId, filteredFrame, blendshapes, sender.TriageDetector);
 
-            if (sender.Spotter.TryProcessFrame(filteredFrame, sender.SequenceBuffer, out segment))
+            if (sentenceModel is not null)
+            {
+                sentences = ReadSentences(sentenceModel, sender, frame);
+            }
+            else if (sender.Spotter.TryProcessFrame(filteredFrame, sender.SequenceBuffer, out segment))
             {
                 ISignClassifier classifier = _classifierRegistry.ResolveClassifier(sourceLocale);
                 classification = classifier.Classify(sender.SequenceBuffer);
@@ -272,7 +284,7 @@ public sealed class BilingualRoomCoordinator
             }
         }
 
-        if (!completedSegment)
+        if (!completedSegment && sentences.Count == 0)
         {
             return new RoomFrameDispatch(liveRelay, [], triageAlert);
         }
@@ -280,6 +292,15 @@ public sealed class BilingualRoomCoordinator
         ParticipantSession[] peers = room.Participants.Values
             .Where(p => !string.Equals(p.ConnectionId, senderConnectionId, StringComparison.Ordinal))
             .ToArray();
+
+        if (sentenceModel is not null)
+        {
+            return new RoomFrameDispatch(
+                liveRelay,
+                [.. sentences.SelectMany(s => peers.Select(p => new RoomPeerCommandDispatch(
+                    p.ConnectionId, SentenceCommand(s, sender, p.Locale, blendshapes))))],
+                triageAlert);
+        }
 
         IReadOnlyList<RoomPeerCommandDispatch> peerCommands = peers.Length > 0
             ? await TranslateForPeersAsync(
@@ -299,6 +320,35 @@ public sealed class BilingualRoomCoordinator
 
         return new RoomFrameDispatch(liveRelay, peerCommands, triageAlert);
     }
+
+    /// <summary>Finished sentences the model is sure of. The reader needs the camera's own coordinates, not smoothed ones.</summary>
+    private static IReadOnlyList<RecognizedSentence> ReadSentences(
+        LibrasSequenceModel model, ParticipantSession sender, HolisticFramePayload frame)
+    {
+        Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
+        if (!SignFeatureLayout.TryExtractFrameFeatures(frame, features))
+        {
+            return [];
+        }
+
+        sender.SentenceReader ??= model.CreateReader();
+        return [.. sender.SentenceReader.Push(features, frame.TimestampMs)
+            .Where(s => s.Confidence >= model.Settings.MinConfidence)];
+    }
+
+    /// <summary>A sentence goes to the other person as text: it has no single concept or clip for the avatar.</summary>
+    private static TargetAvatarCommandDto SentenceCommand(
+        RecognizedSentence sentence, ParticipantSession sender, SignLocale target, float[] blendshapes) => new()
+        {
+            CommandId = $"{sender.ConnectionId}:{sentence.EndTimestampMs}",
+            TimestampMs = sentence.EndTimestampMs,
+            TargetLanguage = target.Code,
+            ConceptId = Via1SessionCoordinator.SentenceConceptId,
+            FaceBlendshapes = blendshapes,
+            SubtitleText = target.LanguageCode == SignLocale.Libras ? sentence.Portuguese : sentence.English,
+            SenderName = sender.DisplayName,
+            OriginLabel = "Tradução automática",
+        };
 
     private async Task<IReadOnlyList<RoomPeerCommandDispatch>> TranslateForPeersAsync(
         string roomId,
@@ -546,6 +596,7 @@ public sealed class BilingualRoomCoordinator
         public readonly AnatomicalCollisionDetector TriageDetector = new();
         public readonly float[] SequenceBuffer = new float[SignFeatureLayout.TotalFeatureCount];
         public readonly object SyncLock = new();
+        public LibrasSentenceReader? SentenceReader;
         public bool HasLastTimestamp;
         public long LastTimestampMs;
     }

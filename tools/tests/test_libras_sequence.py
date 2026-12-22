@@ -178,8 +178,11 @@ def test_streaming_returns_each_sentence_once_and_in_order():
     probabilities = np.full((len(best), 4), 0.02)
     probabilities[np.arange(len(best)), best] = 0.94
     decoder = SentenceDecoder([(1, 2), (3,)], entry_penalty=1.0)
-    stream = StreamingTranslator(lambda frames: frames, decoder, window=60, pause=0)
-    found = [s.sentence for row in np.log(probabilities) for s in stream.push(row)]
+    frames = np.zeros((len(best), 162), np.float32)
+    frames[:, 0] = np.arange(len(best))
+    network = lambda seen: np.log(probabilities[seen[:, 0].astype(int)])  # noqa: E731
+    stream = StreamingTranslator(network, decoder, window=60, pause=0)
+    found = [s.sentence for frame in frames for s in stream.push(frame)]
     assert len(stream.frames) <= 60 + stream.CONTEXT + stream.stride
     assert found + [s.sentence for s in stream.finish()] == [0, 1] * 8
 
@@ -202,6 +205,27 @@ def test_lowered_hands_end_the_turn_while_a_longer_sentence_is_still_possible():
 
     assert first_answer(pause=0) is None
     assert first_answer(pause=6) == 7 + 6
+
+
+def test_a_left_handed_person_is_read_in_a_mirror():
+    from libras_decoder import SentenceDecoder, StreamingTranslator
+    from libras_sequence import mirror, raised_hands
+
+    right_handed = np.zeros((40, 162), np.float32)
+    right_handed[:, 99:162] = 0.1  # right hand in view, above its elbow and to one side
+    right_handed[10:30, 15:17] = (-0.4, 0.5)
+    right_handed[:10, 16] = right_handed[30:, 16] = -0.5
+    left_handed = mirror(right_handed)
+    assert np.array_equal(mirror(left_handed), right_handed)
+    assert np.array_equal(raised_hands(left_handed), raised_hands(right_handed)[:, ::-1])
+
+    def network(frames):  # knows the sign only when the right hand does it
+        sign = np.where(frames[:, 16] > 0, 0.96, 0.02)
+        return np.log(np.stack([0.98 - sign, sign, np.full(len(frames), 0.02)], axis=1))
+
+    for person in (right_handed, left_handed):
+        stream = StreamingTranslator(network, SentenceDecoder([(1,)], entry_penalty=1.0))
+        assert [s.sentence for frame in person for s in stream.push(frame)] == [0]
 
 
 def test_rest_clips_have_no_target_and_no_movement():

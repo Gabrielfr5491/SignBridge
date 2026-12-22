@@ -30,12 +30,27 @@ public static class SignFeatureLayout
     private const int RightElbowFeatureOffset = (14 - PoseUpperStartIndex) * 3; // 9
 
     /// <summary>
-    /// Whether the camera sees a hand above its elbow in a normalized frame. Same rule as <c>resting</c> in
+    /// Which hands the camera sees above their elbows in a normalized frame. Same rule as <c>raised_hands</c> in
     /// <c>tools/libras_sequence.py</c>.
     /// </summary>
-    internal static bool IsAnyHandRaised(ReadOnlySpan<float> frame) =>
-        IsRaised(frame, LeftWristFeatureOffset, LeftElbowFeatureOffset, LeftHandFeatureOffset)
-        || IsRaised(frame, RightWristFeatureOffset, RightElbowFeatureOffset, RightHandFeatureOffset);
+    internal static (bool Left, bool Right) RaisedHands(ReadOnlySpan<float> frame) => (
+        IsRaised(frame, LeftWristFeatureOffset, LeftElbowFeatureOffset, LeftHandFeatureOffset),
+        IsRaised(frame, RightWristFeatureOffset, RightElbowFeatureOffset, RightHandFeatureOffset));
+
+    /// <summary>Copies a normalized frame as a left-handed person would sign it: sides swapped and X reversed.</summary>
+    public static void CopyMirrored(ReadOnlySpan<float> frame, Span<float> destination)
+    {
+        for (int point = 0; point < TotalLandmarksPerFrame; point++)
+        {
+            // Pose landmarks alternate left and right; the two hands follow them.
+            int source = point < PoseUpperLandmarkCount ? point ^ 1
+                : point < PoseUpperLandmarkCount + HandLandmarkCount ? point + HandLandmarkCount
+                : point - HandLandmarkCount;
+            destination[point * 3] = -frame[source * 3];
+            destination[(point * 3) + 1] = frame[(source * 3) + 1];
+            destination[(point * 3) + 2] = frame[(source * 3) + 2];
+        }
+    }
 
     private static bool IsRaised(ReadOnlySpan<float> frame, int wrist, int elbow, int hand) =>
         frame[wrist + 1] > frame[elbow + 1] && frame.Slice(hand, HandFloatCount).ContainsAnyExcept(0f);

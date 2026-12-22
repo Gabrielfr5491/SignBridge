@@ -73,6 +73,27 @@ O tempo conta do fim do último sinal até o servidor ter a frase, sem a rede e 
 escolhido com essas mesmas pessoas: 4, 6 e 9 quadros dão acertos parecidos. Uma pausa de 0,4 s com as mãos baixas no meio
 de uma frase, presente em 1% a 4% das gravações, pode cortá-la.
 
+### Pessoas canhotas
+
+Todas as pessoas dos dois conjuntos sinalizam com a mão direita. Com a imagem espelhada, como faria uma pessoa canhota,
+o site quase não lia nada. O leitor agora conta em quantos quadros cada mão sinaliza sozinha. Quando a esquerda passa a
+direita em 5 quadros, ele lê o espelho dos movimentos. Os pesos são os mesmos.
+
+| Frases em sequência que o site mostra certas, média das pessoas 3, 4 e 5 | Sem a regra | Com a regra |
+| --- | ---: | ---: |
+| Pessoa destra | 60% | 60% |
+| A mesma gravação espelhada | 4% | 58% |
+
+São 120 conversas simuladas. Nenhuma pessoa canhota de verdade foi medida. Sinais em que o lado muda o sentido, como
+DIREITA e ESQUERDA, não estão na lista; quando entrarem, precisam de cuidado com esta regra.
+
+### Onde o modelo é usado
+
+No tradutor e na sala de conversa entre duas pessoas. Na sala, a frase chega à outra pessoa como legenda e voz, em
+português ou em inglês, sem o avatar. Quem sinaliza em ASL continua no classificador sinal por sinal.
+
+### Custo no servidor
+
 O servidor gasta cerca de 1,3 s de processador por 133 s de câmera (antes, 0,9 s).
 
 ### Acerto dos pesos atuais (versões 2026.12.2 e 2026.12.3): 20 sinais a mais

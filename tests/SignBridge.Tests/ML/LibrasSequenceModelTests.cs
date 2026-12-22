@@ -1,6 +1,8 @@
 using System.Text.Json;
+using SignBridge.Api.Room;
 using SignBridge.Api.Via1;
 using SignBridge.Core.Contracts;
+using SignBridge.Core.Pivot;
 using SignBridge.ML;
 
 namespace SignBridge.Tests.ML;
@@ -38,6 +40,22 @@ public sealed class LibrasSequenceModelTests : IDisposable
         }
 
         found.Select(static s => s.EndTimestampMs).Should().BeInAscendingOrder();
+    }
+
+    [Fact]
+    public void LeftHandedPerson_IsReadLikeARightHandedOne()
+    {
+        LibrasSentenceReader reader = _model.CreateReader();
+        List<RecognizedSentence> found = [];
+        for (int i = 0; i < _fixture.Times.Length; i++)
+        {
+            float[] mirrored = new float[SignFeatureLayout.FeaturesPerFrame];
+            SignFeatureLayout.CopyMirrored(Frame(i), mirrored);
+            found.AddRange(reader.Push(mirrored, _fixture.Times[i]));
+        }
+
+        found.AddRange(reader.Finish());
+        found.Select(static s => s.Portuguese).Should().Equal(_fixture.Expected.Select(static e => e.Text));
     }
 
     [Fact]
@@ -92,6 +110,32 @@ public sealed class LibrasSequenceModelTests : IDisposable
         results.Should().OnlyContain(r => r.IsFinal && r.TokenCount == 1 && texts.Contains(r.RefinedSentence));
         results.Should().OnlyContain(r => r.Confidence >= _model.Settings.MinConfidence);
         results.Select(static r => r.SequenceId).Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
+    }
+
+    [Theory]
+    [InlineData("ASL-US")]
+    [InlineData("LIBRAS-BR")]
+    public async Task Room_SendsWhatOnePersonSignsToTheOtherAsText(string otherLocale)
+    {
+        using var registry = new Via1ClassifierRegistry();
+        var room = new BilingualRoomCoordinator(
+            registry, new CrossSignTranslationService(new InMemorySemanticPivotRepository()), librasSequence: _model);
+        room.JoinRoom("balcao", "deaf", "Ana", "LIBRAS-BR");
+        room.JoinRoom("balcao", "clerk", "Bruno", otherLocale);
+
+        List<RoomPeerCommandDispatch> sent = [];
+        for (int i = 0; i < _fixture.Times.Length; i++)
+        {
+            RoomFrameDispatch? result = await room.ProcessHolisticFrameAsync("balcao", "deaf", Payload(i, _fixture.Times[i]));
+            sent.AddRange(result!.AvatarCommands);
+        }
+
+        IEnumerable<string> expected = _fixture.Expected
+            .Where(e => e.Confidence >= _model.Settings.MinConfidence)
+            .Select(e => _model.Settings.Sentences.Single(s => s.Pt == e.Text))
+            .Select(s => otherLocale == "ASL-US" ? s.En : s.Pt);
+        sent.Select(static d => d.Command.SubtitleText).Should().Equal(expected);
+        sent.Should().OnlyContain(d => d.TargetConnectionId == "clerk" && d.Command.SenderName == "Ana");
     }
 
     [Theory]
