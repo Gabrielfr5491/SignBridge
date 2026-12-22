@@ -612,6 +612,12 @@ export class Via1PanelComponent {
         return;
       }
 
+      // Waiting for the next sign must not hide a suggestion the person is still reading.
+      const isReading = untracked(this.recognitionState) === 'RECOGNIZED';
+      if (camStatus.state === 'AWAITING_SIGN' && isReading) {
+        return;
+      }
+
       if (camStatus.state === 'DETECTING_SIGN' || camStatus.state === 'AWAITING_SIGN') {
         this.clearRecognitionPreview();
         if (camStatus.state === 'DETECTING_SIGN') {
