@@ -15,7 +15,7 @@ from typing import Sequence
 import numpy as np
 import torch
 
-from libras_decoder import DecodedSentence, SentenceDecoder, StreamingTranslator
+from libras_decoder import FOREIGN_SIGN, WEAKEST_SIGN, DecodedSentence, SentenceDecoder, StreamingTranslator
 from libras_sequence import (
     BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
     with_rest,
@@ -168,7 +168,8 @@ def evaluate_live(model: SequenceRecognizer, held: Sequence[Clip], vocabulary: S
                   known: Sequence[tuple[str, ...]], rng: np.random.Generator, count: int = 150) -> dict:
     """What the person at the camera gets: frames go in one by one and sentences come out."""
     index = {gloss: i for i, gloss in enumerate(vocabulary)}
-    decoder = SentenceDecoder([[index[g] for g in sentence] for sentence in known])
+    decoder = SentenceDecoder([[index[g] for g in sentence] for sentence in known],
+                              weakest_sign=WEAKEST_SIGN, foreign_sign=FOREIGN_SIGN)
 
     def network(frames: np.ndarray) -> np.ndarray:
         return model(torch.from_numpy(frames)[None])[0].numpy()
@@ -200,11 +201,33 @@ def evaluate_live(model: SequenceRecognizer, held: Sequence[Clip], vocabulary: S
     }
 
 
+@torch.no_grad()
+def evaluate_outside(model: SequenceRecognizer, clips: Sequence[Clip], vocabulary: Sequence[str],
+                     known: Sequence[tuple[str, ...]], minimum: float = 0.65, checked: bool = True) -> dict[str, int]:
+    """What the site would show for sentences that are not on its list."""
+    index = {gloss: i for i, gloss in enumerate(vocabulary)}
+    limits = {"weakest_sign": WEAKEST_SIGN, "foreign_sign": FOREIGN_SIGN} if checked else {}
+    decoder = SentenceDecoder([[index[g] for g in sentence] for sentence in known], **limits)
+    counts = {"nothing": 0, "only_true_parts": 0, "something_wrong": 0}
+    for clip in clips:
+        reader = StreamingTranslator(lambda frames: model(torch.from_numpy(frames)[None])[0].numpy(), decoder)
+        found = [f for frame in clip.frames for f in reader.push(frame)] + reader.finish()
+        shown = [known[f.sentence] for f in found if f.confidence >= minimum]
+
+        def contained(sentence: tuple[str, ...]) -> bool:
+            signed = iter(clip.glosses)
+            return all(gloss in signed for gloss in sentence)
+
+        kind = "nothing" if not shown else "only_true_parts" if all(map(contained, shown)) else "something_wrong"
+        counts[kind] += 1
+    return counts
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--epochs", type=int, default=30)
+    parser.add_argument("--epochs", type=int, default=24)
     parser.add_argument("--width", type=int, default=160)
     parser.add_argument("--signers", nargs="*", help="Held-out signers to run; default is every signer.")
     parser.add_argument("--unseen-sentences", type=float, default=0.0,
@@ -249,7 +272,8 @@ def main() -> None:
             name += " unseen"
             unseen = [c for c in held if c.glosses in new]
             guesses = [[g for g, _ in greedy_decode(o, vocabulary)] for o in log_probabilities(model, unseen)]
-            report["unseen_sentences"] = {"different": len(new), **score([c.glosses for c in unseen], guesses)}
+            report["unseen_sentences"] = {"different": len(new), **score([c.glosses for c in unseen], guesses),
+                                          "shown": evaluate_outside(model, unseen, vocabulary, known)}
         (args.out / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
         save(model, vocabulary, known, name)
         print(json.dumps({**report, "live": {k: v for k, v in report["live"].items() if k != "confidence_and_correct"}}), flush=True)
