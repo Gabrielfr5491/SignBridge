@@ -276,6 +276,10 @@ public sealed class Via1SessionCoordinator
             IsFinal = false,
             SequenceId = sequenceId,
             TokenCount = tokensSnapshot.Length,
+            // Earlier refinements can be cancelled when the next sign arrives.
+            SentenceTokens = Array.ConvertAll(tokensSnapshot, static token =>
+                new RecognizedSentenceToken(token.ConceptId, token.Gloss,
+                    token.DirectionalVector, token.FacialExpressionHint)),
             IsLowConfidence = isLowConfidence,
         };
 

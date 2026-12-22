@@ -119,6 +119,9 @@ public sealed class HardeningAndFeaturesTests : IClassFixture<WebApplicationFact
         d3.Should().NotBeNull();
         d3!.Provisional.ProvisionalGloss.Should().Be("EU QUERER AGUA");
         d3.Provisional.TokenCount.Should().Be(3);
+        d3.Provisional.SentenceTokens!.Select(static t => t.ConceptId)
+            .Should().Equal("PRONOUN_I", "VERB_WANT", "NOUN_WATER");
+        d1.Provisional.SentenceTokens.Should().ContainSingle();
 
         GlossToSentenceResult sentence = RuleBasedGlossToSentenceSynthesizer.Synthesize(d3.RefinementRequest);
         sentence.Sentence.Should().Be("Eu quero água.");

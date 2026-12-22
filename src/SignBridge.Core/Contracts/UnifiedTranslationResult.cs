@@ -44,6 +44,17 @@ public sealed record UnifiedTranslationResult
     [Key("tokenCount")]
     public int TokenCount { get; init; } = 1;
 
+    [Key("sentenceTokens")]
+    public IReadOnlyList<RecognizedSentenceToken>? SentenceTokens { get; init; }
+
     [Key("isLowConfidence")]
     public bool IsLowConfidence { get; init; }
 }
+
+/// <summary>One sign in the cumulative window. Facial cues remain unconfirmed.</summary>
+[MessagePackObject]
+public sealed record RecognizedSentenceToken(
+    [property: Key("conceptId")] string ConceptId,
+    [property: Key("gloss")] string Gloss,
+    [property: Key("directionalVector")] string DirectionalVector,
+    [property: Key("facialExpressionHint")] string? FacialExpressionHint);

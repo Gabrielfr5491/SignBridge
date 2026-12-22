@@ -252,7 +252,7 @@ export class Via1PanelComponent {
   private readonly latestFinalSequence = new Map<string, number>();
   private readonly draftWindows = new Map<
     string,
-    { text: string; token: GlossToSentenceToken | null }
+    { text: string; tokens: readonly GlossToSentenceToken[] | null }
   >();
   private readonly uncertainWindows = new Set<string>();
 
@@ -275,19 +275,81 @@ export class Via1PanelComponent {
     return finalKey;
   }
 
+  private tokensForWindow(
+    update: UnifiedTranslationResult,
+  ): readonly GlossToSentenceToken[] | null {
+    if (
+      update.recognitionSource === 'personal-local' ||
+      update.sourceLanguage !== this.sourceLocale() ||
+      update.targetLanguage !== this.targetLanguage()
+    )
+      return null;
+    const tokens = update.sentenceTokens;
+    const gloss = update.provisionalGloss.trim();
+    if (tokens == null) {
+      // Legacy servers only identify the last concept of a multi-sign window.
+      if (
+        (update.tokenCount ?? 1) !== 1 ||
+        !gloss ||
+        (update.tokenCount === undefined && /\s/.test(gloss)) ||
+        !/^[A-Z][A-Z0-9_]+$/.test(update.conceptId)
+      )
+        return null;
+      return [
+        {
+          conceptId: update.conceptId,
+          gloss,
+          directionalVector: update.directionalVector ?? 'NONE',
+          facialExpressionHint: null,
+        },
+      ];
+    }
+    if (
+      !Array.isArray(tokens) ||
+      !tokens.length ||
+      tokens.length !== update.tokenCount ||
+      (tokens.length > 1 &&
+        (!Number.isSafeInteger(update.sequenceId) || update.sequenceId! < tokens.length)) ||
+      !tokens.every(
+        (t) =>
+          t &&
+          typeof t.conceptId === 'string' &&
+          /^[A-Z][A-Z0-9_]+$/.test(t.conceptId) &&
+          typeof t.gloss === 'string' &&
+          t.gloss.trim() &&
+          typeof t.directionalVector === 'string' &&
+          (t.facialExpressionHint === null || typeof t.facialExpressionHint === 'string'),
+      ) ||
+      tokens[tokens.length - 1].conceptId !== update.conceptId ||
+      tokens.map((t) => t.gloss).join(' ') !== gloss
+    )
+      return null;
+    // Never forward extra properties (in particular a confirmation flag).
+    return tokens.map(({ conceptId, gloss, directionalVector, facialExpressionHint }) => ({
+      conceptId,
+      gloss,
+      directionalVector,
+      facialExpressionHint,
+    }));
+  }
+
   private setAutomaticWindow(
     windowKey: string,
     text: string,
-    token: GlossToSentenceToken | null,
+    tokens: readonly GlossToSentenceToken[] | null,
   ): boolean {
     const windows = new Map(this.draftWindows);
-    windows.set(windowKey, { text, token });
+    windows.set(windowKey, { text, tokens });
     const draft = [...windows.values()].map((window) => window.text).join(' ');
     if (draft.length > 1200) return false;
     this.invalidateSentenceReview();
-    this.draftWindows.set(windowKey, { text, token });
+    this.draftWindows.set(windowKey, { text, tokens });
     this.draftSentence.set(draft);
-    this.reviewTokens.set([...windows.values()].map((window) => window.token));
+    this.reviewTokens.set(
+      this.uncertainWindows.size
+        ? []
+        : [...windows.values()].flatMap((window) => window.tokens ?? [null]),
+    );
     this.collectedSegments.set(windows.size);
     this.confirmationStatus.set('');
     return true;
@@ -332,7 +394,7 @@ export class Via1PanelComponent {
     } else if (!this.appendSegment(item.text)) return;
     // Remember accepted windows even in manual mode. Later cumulative updates
     // of that same window must never be appended a second time.
-    this.draftWindows.set(key, { text: item.text, token: null });
+    this.draftWindows.set(key, { text: item.text, tokens: null });
     this.reviewTokens.set([]);
     this.manualDraft = true;
     this.origin.set('manual');
@@ -440,7 +502,10 @@ export class Via1PanelComponent {
       (!personal && (!Number.isFinite(update.confidence) || update.confidence < 0.65)) ||
       (this.conversationMode() && this.uncertainWindows.has(windowKey))
     ) {
-      if (this.conversationMode()) this.uncertainWindows.add(windowKey);
+      if (this.conversationMode()) {
+        this.uncertainWindows.add(windowKey);
+        this.reviewTokens.set([]);
+      }
       this.recognitionState.set('PARTIAL_RESULT');
       this.stageStatus.set('Trecho não incluído');
       this.lowConfidenceWarning.set(true);
@@ -453,26 +518,11 @@ export class Via1PanelComponent {
     this.engine.set(personal ? 'PERSONAL_LOCAL' : 'SIGNALR_PIPELINE');
     this.refinedSentence.set(text);
     if (this.conversationMode()) {
-      const single =
-        update.tokenCount === 1 ||
-        (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
-      const token =
-        !personal &&
-        single &&
-        /^[A-Z][A-Z0-9_]+$/.test(update.conceptId) &&
-        update.provisionalGloss.trim()
-          ? {
-              conceptId: update.conceptId,
-              gloss: update.provisionalGloss,
-              directionalVector: update.directionalVector ?? 'NONE',
-              facialExpressionHint: null,
-            }
-          : null;
       const existed = this.draftWindows.has(windowKey);
       if (
         this.manualDraft ||
         this.draftReplacementId !== null ||
-        !this.setAutomaticWindow(windowKey, text, token)
+        !this.setAutomaticWindow(windowKey, text, this.tokensForWindow(update))
       ) {
         const pending = this.pendingSegments();
         if (pending.length >= 10 && !pending.some((entry) => entry.key === windowKey)) {

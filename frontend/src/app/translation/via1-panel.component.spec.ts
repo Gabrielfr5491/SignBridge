@@ -454,3 +454,83 @@ it('rearms camera recognition without losing a current conversation draft', asyn
   expect(panel.draftSentence()).toBe('Olá. Água.');
   expect(panel.confirmedMessages()).toHaveLength(0);
 });
+
+it('reviews a complete camera snapshot even when intermediate finals were cancelled', async () => {
+  const fetchMock = jest.fn(
+    async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      ({
+        ok: true,
+        json: async () => ({
+          sentence: 'Eu quero água.',
+          sourceSignLocale: 'LIBRAS-BR',
+          targetLanguage: 'pt-BR',
+        }),
+      }) as Response,
+  );
+  await TestBed.configureTestingModule({
+    imports: [Via1PanelComponent],
+    providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+  }).compileComponents();
+  const fixture = TestBed.createComponent(Via1PanelComponent);
+  fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+  fixture.componentRef.setInput('startInConversation', true);
+  fixture.detectChanges();
+  const panel = fixture.componentInstance;
+  const tokens = [
+    { conceptId: 'PRONOUN_I', gloss: 'EU', directionalVector: 'NONE', facialExpressionHint: null },
+    {
+      conceptId: 'VERB_WANT',
+      gloss: 'QUERER',
+      directionalVector: 'NONE',
+      facialExpressionHint: 'NEUTRAL',
+    },
+    {
+      conceptId: 'NOUN_WATER',
+      gloss: 'AGUA',
+      directionalVector: 'NONE',
+      facialExpressionHint: null,
+    },
+  ];
+  const push = (sequenceId: number, n: number, patch: Partial<UnifiedTranslationResult> = {}) => {
+    fixture.componentRef.setInput('liveUpdate', {
+      sessionId: 'cumulative',
+      sequenceId,
+      tokenCount: n,
+      timestampMs: sequenceId * 100,
+      conceptId: tokens[n - 1].conceptId,
+      provisionalGloss: tokens
+        .slice(0, n)
+        .map((t) => t.gloss)
+        .join(' '),
+      sentenceTokens: tokens.slice(0, n),
+      refinedSentence: n === 1 ? 'Eu.' : 'Eu quero água.',
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: 'NONE',
+      confidence: 0.98,
+      isFinal: true,
+      ...patch,
+    });
+    fixture.detectChanges();
+  };
+  push(1, 1);
+  push(3, 3);
+  push(2, 2);
+  expect(panel.collectedSegments()).toBe(1);
+  expect(panel.canReviewWhole()).toBe(true);
+  await panel.reviewWholeSentence();
+  expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body)).tokens).toEqual(tokens);
+  expect(panel.sentenceSuggestion()).toBe('Eu quero água.');
+  push(4, 1, { isLowConfidence: true });
+  expect(panel.sentenceSuggestion()).toBeNull();
+  expect(panel.canReviewWhole()).toBe(false);
+  push(5, 1);
+  expect(panel.canReviewWhole()).toBe(false);
+  panel.clearConversationDraft();
+  push(8, 3, { sentenceTokens: tokens.slice(1) });
+  expect(panel.canReviewWhole()).toBe(false);
+  panel.clearConversationDraft();
+  push(11, 3, { provisionalGloss: 'EU NAO QUERER AGUA' });
+  expect(panel.canReviewWhole()).toBe(false);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
