@@ -3,7 +3,7 @@
     pip install numpy wordfreq simplemma
     python tools/avatar_signs/build.py --avatar frontend/public/assets/avatars/brunette-t.glb
 
-Baixa os sinais escolhidos (~450 MB na primeira vez, guardados em --cache), adapta cada um ao avatar
+Baixa os sinais escolhidos (~250 MB na primeira vez, guardados em --cache), adapta cada um ao avatar
 e grava signs.bin, signs.json e words.tsv. O formato está descrito em docs/avatar-signs.md.
 """
 
