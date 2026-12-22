@@ -348,7 +348,9 @@ export class Via1PanelComponent {
     this.reviewTokens.set(
       this.uncertainWindows.size
         ? []
-        : [...windows.values()].flatMap((window) => window.tokens ?? [null]),
+        : [...windows.values()].flatMap<GlossToSentenceToken | null>(
+            (window) => window.tokens ?? [null],
+          ),
     );
     this.collectedSegments.set(windows.size);
     this.confirmationStatus.set('');

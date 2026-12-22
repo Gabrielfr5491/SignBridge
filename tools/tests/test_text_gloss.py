@@ -46,3 +46,23 @@ def test_combined_sources_keep_earlier_pair_and_exclude_ambiguity(tmp_path):
     assert all(source != "MEDO" for source, _ in rows)
     for split, group in splits.items():
         assert all(partition(source) == split for source, _ in group)
+
+
+def test_beam_masks_special_tokens_and_stops_at_eos():
+    from sentence_beam import decode
+    from train_text_gloss import BOS, EOS, PAD
+
+    torch.manual_seed(19)
+    model = SentenceTranslator(10, 10).eval()
+    source = torch.tensor([[BOS, 5, EOS, PAD], [BOS, 7, 8, EOS]])
+    with torch.no_grad():
+        model.output.weight.zero_()
+        model.output.bias.zero_()
+        model.output.bias[EOS] = 10
+        model.output.bias[PAD] = 20
+        model.output.bias[BOS] = 20
+    for width in (1, 4):
+        result = decode(model, source, width)
+        assert result[:, 0].tolist() == [BOS, BOS]
+        assert result[:, 1:].eq(EOS).all()
+        assert result.size(1) <= 3

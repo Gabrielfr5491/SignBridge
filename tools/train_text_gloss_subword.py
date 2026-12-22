@@ -17,6 +17,7 @@ import sentencepiece as sp
 import torch
 from torch.nn.utils.rnn import pad_sequence
 
+from sentence_beam import decode
 from train_continuous_libras import edit_distance
 from train_text_gloss import (
     BOS,
@@ -44,7 +45,14 @@ def main():
         action="store_true",
         help="Use lower LR, higher dropout and a new 500-sentence test block",
     )
+    p.add_argument(
+        "--dialogue", action="store_true",
+        help="Specialize a reverse checkpoint on short first/second person glosses",
+    )
+    p.add_argument("--beam", type=int, choices=range(1, 9), default=1)
     a = p.parse_args()
+    if a.dialogue and not (a.reverse and a.refine):
+        p.error("Dialogue requires --reverse --refine and a general checkpoint")
     if a.refine and not a.warm_start:
         p.error("Refinement requires a prior checkpoint")
     if a.warm_start and a.warm_start.resolve() == a.out.resolve():
@@ -99,6 +107,22 @@ def main():
         ]
     if not groups["validation"] or len(groups["test"]) < 1000:
         raise ValueError("Insufficient evaluation data")
+    if a.dialogue:
+        # Keep the original tokenizer. Exclude all previous test blocks before
+        # filtering, so their examples cannot reappear under the new ordering.
+        groups["test"] = sorted(
+            groups["test"], key=lambda pair: hashlib.sha256(pair[0].encode()).digest()
+        )[2000:]
+        persons = {"EU", "VOCÊ", "VOCÊS", "NÓS", "TU"}
+        groups = {
+            split: [(s, t) for s, t in pairs
+                    if persons.intersection(s.split()) and t.endswith((".", "?", "!"))]
+            for split, pairs in groups.items()
+        }
+        train = groups["train"]
+        audit["dialogue_subset"] = {k: len(v) for k, v in groups.items()}
+        if min(map(len, groups.values())) < 250:
+            raise ValueError("Insufficient first/second person examples")
     rows = [(enc(s), enc(t)) for s, t in train]
     rows = [(s, t) for s, t in rows if max(len(s), len(t)) <= MAX_TOKENS + 2]
     buckets = defaultdict(list)
@@ -128,7 +152,7 @@ def main():
         rng.seed(42 + offset)
         torch.manual_seed(42 + offset)
     if a.refine:
-        if len(groups["test"]) < 2000:
+        if not a.dialogue and len(groups["test"]) < 2000:
             raise ValueError("Refinement needs a full additional test block")
         for layer in net.modules():
             if isinstance(layer, torch.nn.Dropout):
@@ -163,34 +187,7 @@ def main():
             s = pad_sequence(
                 [enc(x) for x, _ in chunk], batch_first=True, padding_value=PAD
             )
-            # Encode once then autoregressive decode using the same encoder memory.
-            pos = net.position(torch.arange(s.shape[1]))
-            padding = s.eq(PAD)
-            memory = net.transformer.encoder(
-                net.source(s) + pos, src_key_padding_mask=padding
-            )
-            seq = torch.full((len(chunk), 1), BOS, dtype=torch.long)
-            ended = torch.zeros(len(chunk), dtype=torch.bool)
-            for _ in range(MAX_TOKENS + 1):
-                pos = net.position(torch.arange(seq.shape[1]))
-                mask = torch.ones((seq.shape[1], seq.shape[1]), dtype=torch.bool).triu(
-                    1
-                )
-                hidden = net.transformer.decoder(
-                    net.target(seq) + pos,
-                    memory,
-                    tgt_mask=mask,
-                    tgt_key_padding_mask=seq.eq(PAD),
-                    memory_key_padding_mask=padding,
-                )
-                logits = net.output(hidden[:, -1])
-                logits[:, PAD] = logits[:, BOS] = float("-inf")
-                next_id = logits.argmax(-1)
-                next_id[ended] = PAD
-                seq = torch.cat([seq, next_id[:, None]], dim=1)
-                ended |= next_id.eq(EOS)
-                if ended.all():
-                    break
+            seq = decode(net, s, a.beam)
             for (_, ref), ids in zip(chunk, seq.tolist()):
                 pieces = []
                 for idx in ids[1:]:
@@ -198,7 +195,7 @@ def main():
                         break
                     if idx != PAD:
                         pieces.append(idx)
-                hyp = tokenize(tok.decode(pieces))
+                hyp = tokenize(tok.decode(pieces)) if EOS in ids else []
                 reference = tokenize(ref)
                 n += 1
                 errors += edit_distance(reference, hyp)
@@ -279,9 +276,10 @@ def main():
     # final held-out test: use a distinct deterministic half from the word baseline.
     groups["test"] = sorted(
         groups["test"], key=lambda pair: hashlib.sha256(pair[0].encode()).digest()
-    )[500:]
+    )[0 if a.dialogue else 500:]
     test = score("test", 500)
     metrics = {
+        "beam": a.beam,
         "start_epoch": offset,
         "initial_lr": learning_rate,
         "refine": a.refine,
@@ -295,7 +293,12 @@ def main():
         "dataset": dataset,
         "source_license": "CC BY-SA 4.0",
     }
-    if prior and len(groups["test"]) >= 1000:
+    if a.dialogue:
+        metrics["focus"] = "first_second_person"
+        metrics["excluded_test_prefix"] = 2000
+        net.load_state_dict(prior["state_dict"])
+        metrics["prior_test"] = score("test", 500)
+    elif prior and len(groups["test"]) >= 1000:
         extra_offset = 1000 if a.refine else 500
         metrics["additional_test_start"] = 500 + extra_offset
         groups["test"] = groups["test"][extra_offset:]

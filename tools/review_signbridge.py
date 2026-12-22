@@ -41,6 +41,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--visual", required=True, type=Path)
     parser.add_argument("--texto", required=True, type=Path)
+    parser.add_argument("--beam", type=int, choices=range(1, 9), default=1)
     parser.add_argument("--holistic", type=Path, help="Modelo MediaPipe para vídeos")
     parser.add_argument("turnos", nargs="+", type=Path)
     args = parser.parse_args()
@@ -64,7 +65,7 @@ def main():
                 np.save(target, extract(file, args.holistic))
                 turns.append(target)
         result = infer(args.visual, turns)
-    review(result["turns"], lambda text: run(args.texto, text))
+    review(result["turns"], lambda text: run(args.texto, text, args.beam))
 
 
 if __name__ == "__main__":

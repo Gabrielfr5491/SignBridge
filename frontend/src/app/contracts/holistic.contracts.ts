@@ -38,12 +38,14 @@ export interface UnifiedTranslationResult {
   isFinal: boolean;
   sequenceId?: number;
   tokenCount?: number;
-  sentenceTokens?: readonly {
-    conceptId: string;
-    gloss: string;
-    directionalVector: string;
-    facialExpressionHint: string | null;
-  }[] | null;
+  sentenceTokens?:
+    | readonly {
+        conceptId: string;
+        gloss: string;
+        directionalVector: string;
+        facialExpressionHint: string | null;
+      }[]
+    | null;
   isLowConfidence?: boolean;
   recognitionSource?: 'personal-local';
 }

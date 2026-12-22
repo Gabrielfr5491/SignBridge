@@ -456,8 +456,8 @@ it('rearms camera recognition without losing a current conversation draft', asyn
 });
 
 it('reviews a complete camera snapshot even when intermediate finals were cancelled', async () => {
-  const fetchMock = jest.fn(
-    async (_input: RequestInfo | URL, _init?: RequestInit) =>
+  const fetchMock = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>(
+    async () =>
       ({
         ok: true,
         json: async () => ({
