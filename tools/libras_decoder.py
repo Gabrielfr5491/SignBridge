@@ -24,7 +24,8 @@ class DecodedSentence:
 
 
 class SentenceDecoder:
-    def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 4.0) -> None:
+    def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 4.0,
+                 temperature: float = 1.0) -> None:
         if not sentences or any(not s or BLANK in s for s in sentences):
             raise ValueError("Every sentence needs at least one gloss and no blank.")
         labels, first, last, skip = [], [], [], []
@@ -41,19 +42,22 @@ class SentenceDecoder:
         self.labels = np.array(labels)
         self.first, self.last = np.array(first), np.array(last)
         self.skip = np.array(skip)
-        self.entry_penalty = entry_penalty
+        self.entry_penalty, self.temperature = entry_penalty, temperature
 
-    def decode(self, log_probs: np.ndarray, margin: float | None = None) -> list[DecodedSentence]:
+    def decode(self, log_probs: np.ndarray, margin: float | None = None,
+               fading: int | None = None) -> list[DecodedSentence]:
         """Best sequence of complete sentences. An unfinished sentence at the end is not reported.
 
         With ``margin``, only the leading sentences shared by every path within that log-probability of the
         best one are returned: what follows can still turn "Sim" into "Sim, confirmo".
+        ``fading`` is the last gloss already given back: its remaining frames are not a new sign.
         """
         count = len(self.labels)
         path = np.full(count, -np.inf)
         entered = np.zeros(count, np.int64)
         history = np.full(count, -1, np.int64)
         idle, idle_history = 0.0, -1
+        residue = 0.0 if fading is not None else -np.inf
         records: list[tuple[int, int, int, int]] = []  # sentence, start, end, previous record
         for t, frame in enumerate(np.asarray(log_probs, np.float64)):
             previous, origin, past = path, entered, history
@@ -73,6 +77,9 @@ class SentenceDecoder:
                 state = self.last[best]
                 records.append((best, int(origin[state]), t, int(past[state])))
                 idle, idle_history = float(ends[best]), len(records) - 1
+            if fading is not None:
+                idle = max(idle, residue)
+                residue += float(frame[fading])
             idle += float(frame[BLANK])
         if margin is not None:
             limit = max(idle, float(path.max())) - margin
@@ -120,7 +127,7 @@ class SentenceDecoder:
             path = np.maximum(np.maximum(path, one), two) + frame[self.labels]
             lead += float(frame[BLANK])
         ends = np.maximum(tail, path[self.last])
-        return float(1.0 / np.exp(ends - ends[sentence]).sum()) if np.isfinite(ends[sentence]) else 0.0
+        return float(1.0 / np.exp((ends - ends[sentence]) / self.temperature).sum()) if np.isfinite(ends[sentence]) else 0.0
 
 
 class StreamingTranslator:
@@ -133,6 +140,7 @@ class StreamingTranslator:
         self.network, self.decoder = network, decoder
         self.margin, self.lookahead, self.stride, self.window = margin, lookahead, stride, window
         self.frames: list[np.ndarray] = []
+        self.fading: int | None = None
         self.begin = 0  # first frame of the buffer that does not belong to a sentence already given back
         self.pending = 0
 
@@ -143,7 +151,7 @@ class StreamingTranslator:
 
     def finish(self) -> list[DecodedSentence]:
         found = self._advance(last=True)
-        self.frames, self.begin = [], 0
+        self.frames, self.begin, self.fading = [], 0, None
         return found
 
     def _advance(self, last: bool) -> list[DecodedSentence]:
@@ -153,9 +161,13 @@ class StreamingTranslator:
         log_probs = self.network(np.stack(self.frames))[self.begin :]
         # The newest outputs change while their right context is missing, so they do not vote yet.
         usable = log_probs if last else log_probs[: max(0, len(log_probs) - self.lookahead)]
-        ready = self.decoder.decode(usable, None if last else self.margin) if len(usable) else []
+        ready = self.decoder.decode(usable, None if last else self.margin, self.fading) if len(usable) else []
+        if not ready and len(self.frames) - self.begin > self.window:
+            # Out of room with readings still competing: give the oldest sentence of the best one, not silence.
+            ready = self.decoder.decode(usable, fading=self.fading)[:1]
         if ready:
             self.begin += ready[-1].end
+            self.fading = int(self.decoder.labels[self.decoder.last[ready[-1].sentence]])
         self.begin = max(self.begin, len(self.frames) - self.window)
         drop = max(0, self.begin - self.CONTEXT)
         del self.frames[:drop]

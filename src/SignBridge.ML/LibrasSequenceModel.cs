@@ -1,0 +1,206 @@
+using System.Text.Json;
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
+
+namespace SignBridge.ML;
+
+/// <summary>A sentence recognized in the camera stream, with its text in the languages the app speaks.</summary>
+public sealed record RecognizedSentence(string Portuguese, string English, string Gloss, float Confidence, long EndTimestampMs);
+
+/// <summary>
+/// Continuous Libras recognizer trained on whole sentences (<c>tools/train_libras_sequence.py</c>). Sentences,
+/// texts and decoding settings travel inside the ONNX file, so model and settings cannot get out of step.
+/// </summary>
+public sealed class LibrasSequenceModel : IDisposable
+{
+    public const string FileName = "libras-sequence.onnx";
+    private const string MetadataKey = "signbridge";
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    private readonly InferenceSession _session;
+    private readonly string _inputName;
+
+    public LibrasSequenceModel(string modelPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(modelPath);
+        using SessionOptions options = new()
+        {
+            GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
+            // Many people can be signing at once: one thread per call keeps them from fighting over cores.
+            IntraOpNumThreads = 1,
+        };
+        _session = new InferenceSession(modelPath, options);
+        try
+        {
+            _inputName = _session.InputMetadata.Keys.Single();
+            Settings = JsonSerializer.Deserialize<LibrasSequenceSettings>(
+                _session.ModelMetadata.CustomMetadataMap[MetadataKey], JsonOptions)
+                ?? throw new InvalidDataException("The model has no sentence metadata.");
+            Decoder = new LibrasSentenceDecoder(
+                [.. Settings.Sentences.Select(static s => s.Glosses)], Settings.EntryPenalty, Settings.Temperature);
+        }
+        catch
+        {
+            _session.Dispose();
+            throw;
+        }
+    }
+
+    public LibrasSequenceSettings Settings { get; }
+
+    internal LibrasSentenceDecoder Decoder { get; }
+
+    public LibrasSentenceReader CreateReader() => new(this);
+
+    /// <summary>Log-probabilities, <c>count × Settings.Classes</c>, for consecutive 162-value frames.</summary>
+    internal float[] Run(float[] frames, int count)
+    {
+        var input = new DenseTensor<float>(frames, [1, count, SignFeatureLayout.FeaturesPerFrame]);
+        using var outputs = _session.Run([NamedOnnxValue.CreateFromTensor(_inputName, input)]);
+        return [.. outputs[0].AsEnumerable<float>()];
+    }
+
+    public void Dispose() => _session.Dispose();
+}
+
+public sealed record LibrasSequenceSettings(
+    string Version,
+    int Fps,
+    int Classes,
+    int Context,
+    int Lookahead,
+    int Stride,
+    int Window,
+    double EntryPenalty,
+    double Margin,
+    double Temperature,
+    float MinConfidence,
+    IReadOnlyList<LibrasKnownSentence> Sentences);
+
+public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt, string En);
+
+/// <summary>
+/// One person's camera stream. Frames go in at any rate; each sentence comes out once, as soon as no competing
+/// reading is left. Not thread-safe: the caller holds the session lock.
+/// </summary>
+public sealed class LibrasSentenceReader
+{
+    private const long MaximumGapMs = 1000;
+    private readonly LibrasSequenceModel _model;
+    private readonly double _frameMs;
+    private readonly List<float[]> _frames = [];
+    private readonly List<long> _times = [];
+    private int _begin; // first buffered frame that does not belong to a sentence already given back
+    private int? _fading; // last gloss given back, which may still be visible for a few frames
+    private int _pending;
+    private double _nextGridMs;
+    private float[]? _previous;
+    private long _previousMs;
+
+    internal LibrasSentenceReader(LibrasSequenceModel model)
+    {
+        _model = model;
+        _frameMs = 1000.0 / model.Settings.Fps;
+    }
+
+    public IReadOnlyList<RecognizedSentence> Push(ReadOnlySpan<float> frame, long timestampMs)
+    {
+        if (frame.Length != SignFeatureLayout.FeaturesPerFrame)
+        {
+            throw new ArgumentException($"Expected {SignFeatureLayout.FeaturesPerFrame} values.", nameof(frame));
+        }
+
+        if (_previous is not null && timestampMs <= _previousMs)
+        {
+            return [];
+        }
+
+        List<RecognizedSentence> found = [];
+        if (_previous is not null && timestampMs - _previousMs > MaximumGapMs)
+        {
+            found.AddRange(Finish());
+        }
+
+        float[] current = frame.ToArray();
+        if (_previous is null)
+        {
+            _nextGridMs = timestampMs;
+        }
+
+        // Nearest observation on a fixed grid, as in training. Blending would invent half-visible hands.
+        for (; _nextGridMs <= timestampMs; _nextGridMs += _frameMs)
+        {
+            bool usePrevious = _previous is not null && _nextGridMs - _previousMs <= timestampMs - _nextGridMs;
+            _frames.Add(usePrevious ? _previous! : current);
+            _times.Add((long)_nextGridMs);
+            if (++_pending >= _model.Settings.Stride)
+            {
+                Advance(last: false, found);
+            }
+        }
+
+        _previous = current;
+        _previousMs = timestampMs;
+        return found;
+    }
+
+    /// <summary>Reads what is left when the person stops, and gets ready for a new stream.</summary>
+    public IReadOnlyList<RecognizedSentence> Finish()
+    {
+        List<RecognizedSentence> found = [];
+        Advance(last: true, found);
+        _frames.Clear();
+        _times.Clear();
+        _begin = 0;
+        _fading = null;
+        _previous = null;
+        return found;
+    }
+
+    private void Advance(bool last, List<RecognizedSentence> found)
+    {
+        LibrasSequenceSettings settings = _model.Settings;
+        _pending = 0;
+        // The newest outputs change while their right context is missing, so they do not vote yet.
+        int usable = _frames.Count - (last ? 0 : settings.Lookahead);
+        if (usable <= _begin)
+        {
+            return;
+        }
+
+        float[] input = new float[_frames.Count * SignFeatureLayout.FeaturesPerFrame];
+        for (int i = 0; i < _frames.Count; i++)
+        {
+            _frames[i].CopyTo(input, i * SignFeatureLayout.FeaturesPerFrame);
+        }
+
+        float[] logProbs = _model.Run(input, _frames.Count);
+        int classes = settings.Classes;
+        ReadOnlySpan<float> open = logProbs.AsSpan((_begin * classes)..(usable * classes));
+        IReadOnlyList<DecodedSentence> ready = _model.Decoder.Decode(open, classes, last ? null : settings.Margin, _fading);
+        if (ready.Count == 0 && _frames.Count - _begin > settings.Window)
+        {
+            // Out of room with readings still competing: give the oldest sentence of the best one, not silence.
+            ready = [.. _model.Decoder.Decode(open, classes, fading: _fading).Take(1)];
+        }
+
+        foreach (DecodedSentence sentence in ready)
+        {
+            LibrasKnownSentence known = settings.Sentences[sentence.Sentence];
+            found.Add(new RecognizedSentence(
+                known.Pt, known.En, known.Gloss, (float)sentence.Confidence, _times[_begin + sentence.End - 1]));
+        }
+
+        if (ready.Count > 0)
+        {
+            _begin += ready[^1].End;
+            _fading = settings.Sentences[ready[^1].Sentence].Glosses[^1];
+        }
+
+        _begin = Math.Max(_begin, _frames.Count - settings.Window);
+        int drop = Math.Max(0, _begin - settings.Context);
+        _frames.RemoveRange(0, drop);
+        _times.RemoveRange(0, drop);
+        _begin -= drop;
+    }
+}

@@ -155,3 +155,13 @@ def test_streaming_returns_each_sentence_once_and_in_order():
     found = [s.sentence for row in np.log(probabilities) for s in stream.push(row)]
     assert len(stream.frames) <= 60 + stream.CONTEXT + stream.stride
     assert found + [s.sentence for s in stream.finish()] == [0, 1] * 8
+
+
+def test_rest_clips_have_no_target_and_no_movement():
+    from train_libras_sequence import rest_clips
+
+    rng = np.random.default_rng(0)
+    clips = [Clip(rng.normal(size=(20, 162)).astype(np.float32), ("A",), "p1")] * 4
+    for clip in rest_clips(clips, rng, 3):
+        assert clip.glosses == ()
+        assert len(clip.frames) >= 30 and np.ptp(clip.frames, axis=0).max() == 0
