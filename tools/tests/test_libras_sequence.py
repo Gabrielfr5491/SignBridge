@@ -104,3 +104,19 @@ def test_model_learns_order_of_two_toy_movements():
         output = model(x, lengths).numpy()
     guesses = [[g for g, _ in greedy_decode(o[:n], vocabulary)] for o, n in zip(output, lengths)]
     assert score([s.glosses for s in sentences], guesses)["exact_sentence_rate"] > 0.9
+
+
+def test_extraction_order_covers_every_person_before_repeating():
+    from extract_uece_landmarks import by_repetition
+
+    names = [f"r/{s}/{p}/IMG_{i}.mp4" for s in ("1_Sim", "2_Luz") for p in ("P1", "P2") for i in (1, 2)]
+    first_half = by_repetition(names)[:4]
+    assert len({n.rsplit("/", 1)[0] for n in first_half}) == 4
+
+
+def test_pseudo_glosses_keep_content_words_in_order():
+    from uece_sentences import pseudo_glosses, sentence_from_folder
+
+    assert sentence_from_folder("116_Eu estou sem luz.") == "Eu estou sem luz"
+    assert pseudo_glosses("Quero receber no meu e-mail") == ("QUERER", "RECEBER", "EMAIL")
+    assert pseudo_glosses("Não, eu não quero") == ("NAO", "NAO", "QUERER")
