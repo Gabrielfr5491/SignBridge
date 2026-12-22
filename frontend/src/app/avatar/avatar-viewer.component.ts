@@ -241,7 +241,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
               <img
                 class="sb-demo-thumb-img"
                 [src]="
-                  fallbackPosterUrl() ?? 'assets/videos/libras/poster-ola-onde-fica-o-banheiro.jpg'
+                  fallbackPosterUrl() ?? 'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg'
                 "
                 [alt]="'Miniatura da demonstração em Libras: ' + demoPhraseLabel()"
               />
@@ -565,7 +565,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly fallbackVideoUrl = input<string | null>(null);
   readonly fallbackCaptionVttUrl = input<string | null>(null);
   readonly fallbackPosterUrl = input<string | null>(
-    'assets/videos/libras/poster-ola-onde-fica-o-banheiro.jpg',
+    'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg',
   );
   readonly fallbackCoverageState = input<'idle' | 'covered' | 'uncovered'>('idle');
   readonly fallbackUncoveredKind = input<'phrase' | 'variant'>('phrase');
