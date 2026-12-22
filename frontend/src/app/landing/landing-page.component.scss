@@ -84,7 +84,7 @@
   align-items: center;
   gap: 0.6rem;
 }
-.frame figcaption {
+figcaption {
   margin: 0.7rem 0 0;
   font-size: 0.86rem;
   line-height: 1.4;
@@ -271,7 +271,6 @@ li::before {
 }
 :host {
   overflow-wrap: anywhere;
-  hyphens: auto;
 }
 .grid > *,
 .grid > * > *,

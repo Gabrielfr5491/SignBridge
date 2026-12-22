@@ -8,6 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { guessSign, signFrame, vocabulary } from './isolated-sign';
 import { Clip, Examples, features, parsePhrases, suggest } from './phrase-model';
@@ -16,7 +17,7 @@ import { Clip, Examples, features, parsePhrases, suggest } from './phrase-model'
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'sb-phrase-lab',
-  imports: [RouterLink],
+  imports: [RouterLink, WorkspaceHeadingComponent],
   templateUrl: './phrase-lab.component.html',
   styleUrl: './phrase-lab.component.scss',
 })

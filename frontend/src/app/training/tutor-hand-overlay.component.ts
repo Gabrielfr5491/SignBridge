@@ -61,6 +61,9 @@ export interface FingerAdjustmentCallout {
   actionText: string;
 }
 
+// Azul-marinho da marca: contraste alto com os traços claros nos dois temas.
+const STAGE_COLOR = '#10234f';
+
 @Component({
   selector: 'sb-tutor-hand-overlay',
   standalone: true,
@@ -215,12 +218,12 @@ export class TutorHandOverlayComponent {
     const width = canvas.width;
     const height = canvas.height;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#353d49';
+    ctx.fillStyle = STAGE_COLOR;
     ctx.fillRect(0, 0, width, height);
 
     if (ref63.length < 63) {
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = '14px sans-serif';
+      ctx.font = '14px "Manrope Variable", Arial, sans-serif';
       ctx.fillText('Carregando postura de referência...', 24, height / 2);
       return;
     }
@@ -251,7 +254,7 @@ export class TutorHandOverlayComponent {
     }
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 13px sans-serif';
+    ctx.font = '600 13px "Manrope Variable", Arial, sans-serif';
     ctx.fillText(isLeftHanded ? 'Mão esquerda (espelhada)' : 'Mão direita (padrão)', 16, 24);
   }
 
@@ -276,19 +279,19 @@ export class TutorHandOverlayComponent {
     const height = canvas.height;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = '#353d49';
+    ctx.fillStyle = STAGE_COLOR;
     ctx.fillRect(0, 0, width, height);
 
     if (handLost) {
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 15px sans-serif';
+      ctx.font = 'bold 15px "Manrope Variable", Arial, sans-serif';
       ctx.fillText('Mão fora do quadro — reenquadre sua mão', 24, height / 2);
       return;
     }
 
     if (landmarks63.length < 63) {
       ctx.fillStyle = '#cbd5e1';
-      ctx.font = 'bold 14px sans-serif';
+      ctx.font = 'bold 14px "Manrope Variable", Arial, sans-serif';
       ctx.fillText('Ainda não avaliado — clique em "Ver exemplo de correção"', 20, height / 2);
       return;
     }
@@ -386,7 +389,7 @@ export class TutorHandOverlayComponent {
         this.drawArrow(ctx, tipPt.x, tipPt.y, endPt.x, endPt.y);
 
         const labelText = `Ajustar ${primary.fingerLabel}`;
-        ctx.font = 'bold 13px sans-serif';
+        ctx.font = 'bold 13px "Manrope Variable", Arial, sans-serif';
         const textWidth = ctx.measureText(labelText).width;
         const boxW = textWidth + 16;
         const boxH = 26;
@@ -405,7 +408,7 @@ export class TutorHandOverlayComponent {
     }
 
     ctx.fillStyle = '#f8fafc';
-    ctx.font = '600 13px sans-serif';
+    ctx.font = '600 13px "Manrope Variable", Arial, sans-serif';
     ctx.fillText(
       isLeftHanded ? 'Sua mão esquerda (com guia tracejada)' : 'Sua mão (com guia tracejada)',
       16,

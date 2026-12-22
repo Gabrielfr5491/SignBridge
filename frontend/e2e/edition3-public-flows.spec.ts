@@ -74,20 +74,22 @@ test('private conversation can exchange four messages and present one without ca
     await page.getByTestId('via1-confirm-btn').click();
     await expect(page.getByTestId('via1-confirm-btn')).toBeDisabled();
   }
-  const first = page.getByTestId('via1-confirmed-list').getByRole('listitem').first();
-  await expect(first).toContainText('Claro.');
-  await first.getByRole('button', { name: 'Mostrar em tela cheia' }).click();
+  const messages = page.getByTestId('via1-confirmed-list').getByRole('listitem');
+  await expect(messages.first()).toContainText('Olá!');
+  const latest = messages.last();
+  await expect(latest).toContainText('Claro.');
+  await latest.getByRole('button', { name: 'Mostrar em tela cheia' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Claro.');
   await expect(dialog).not.toContainText('Olá!');
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(first.getByRole('button', { name: 'Mostrar em tela cheia' })).toBeFocused();
-  await first.getByRole('button', { name: 'Corrigir mensagem' }).click();
+  await expect(latest.getByRole('button', { name: 'Mostrar em tela cheia' })).toBeFocused();
+  await latest.getByRole('button', { name: 'Corrigir mensagem' }).click();
   await draft.fill('Claro, posso sim.');
   await page.getByTestId('via1-confirm-btn').click();
-  await expect(first).toContainText('Corrigida');
-  await expect(page.getByTestId('via1-confirmed-list').getByRole('listitem')).toHaveCount(4);
+  await expect(latest).toContainText('Corrigida');
+  await expect(messages).toHaveCount(4);
 });
 
 test('mobile text fallback works without API, camera permission or speech', async ({ page }) => {
