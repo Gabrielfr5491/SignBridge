@@ -78,13 +78,15 @@ public sealed record LibrasSequenceSettings(
     float MinConfidence,
     IReadOnlyList<LibrasKnownSentence> Sentences,
     double WeakestSign = 0,
-    double ForeignSign = 1);
+    double ForeignSign = 1,
+    int Pause = 0);
 
 public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt, string En);
 
 /// <summary>
 /// One person's camera stream. Frames go in at any rate; each sentence comes out once, as soon as no competing
-/// reading is left. Not thread-safe: the caller holds the session lock.
+/// reading is left or the person lowers both hands for <see cref="LibrasSequenceSettings.Pause"/> frames.
+/// Not thread-safe: the caller holds the session lock.
 /// </summary>
 public sealed class LibrasSentenceReader
 {
@@ -96,6 +98,8 @@ public sealed class LibrasSentenceReader
     private int _begin; // first buffered frame that does not belong to a sentence already given back
     private int? _fading; // last gloss given back, which may still be visible for a few frames
     private int _pending;
+    private int _lowered; // latest frames in a row with both hands lowered
+    private bool _signing; // a hand was up since the last pause
     private double _nextGridMs;
     private float[]? _previous;
     private long _previousMs;
@@ -134,11 +138,20 @@ public sealed class LibrasSentenceReader
         for (; _nextGridMs <= timestampMs; _nextGridMs += _frameMs)
         {
             bool usePrevious = _previous is not null && _nextGridMs - _previousMs <= timestampMs - _nextGridMs;
-            _frames.Add(usePrevious ? _previous! : current);
+            float[] nearest = usePrevious ? _previous! : current;
+            _frames.Add(nearest);
             _times.Add((long)_nextGridMs);
-            if (++_pending >= _model.Settings.Stride)
+            _pending++;
+            _lowered = SignFeatureLayout.IsAnyHandRaised(nearest) ? 0 : _lowered + 1;
+            _signing |= _lowered == 0;
+            if (_signing && _model.Settings.Pause > 0 && _lowered >= _model.Settings.Pause)
             {
-                Advance(last: false, found);
+                _signing = false;
+                Advance(ended: true, found);
+            }
+            else if (_pending >= _model.Settings.Stride)
+            {
+                Advance(ended: false, found);
             }
         }
 
@@ -151,21 +164,24 @@ public sealed class LibrasSentenceReader
     public IReadOnlyList<RecognizedSentence> Finish()
     {
         List<RecognizedSentence> found = [];
-        Advance(last: true, found);
+        Advance(ended: true, found);
         _frames.Clear();
         _times.Clear();
         _begin = 0;
         _fading = null;
+        _pending = 0;
+        _lowered = 0;
+        _signing = false;
         _previous = null;
         return found;
     }
 
-    private void Advance(bool last, List<RecognizedSentence> found)
+    private void Advance(bool ended, List<RecognizedSentence> found)
     {
         LibrasSequenceSettings settings = _model.Settings;
         _pending = 0;
         // The newest outputs change while their right context is missing, so they do not vote yet.
-        int usable = _frames.Count - (last ? 0 : settings.Lookahead);
+        int usable = _frames.Count - (ended ? 0 : settings.Lookahead);
         if (usable <= _begin)
         {
             return;
@@ -180,7 +196,7 @@ public sealed class LibrasSentenceReader
         float[] logProbs = _model.Run(input, _frames.Count);
         int classes = settings.Classes;
         ReadOnlySpan<float> open = logProbs.AsSpan((_begin * classes)..(usable * classes));
-        IReadOnlyList<DecodedSentence> ready = _model.Decoder.Decode(open, classes, last ? null : settings.Margin, _fading);
+        IReadOnlyList<DecodedSentence> ready = _model.Decoder.Decode(open, classes, ended ? null : settings.Margin, _fading);
         if (ready.Count == 0 && _frames.Count - _begin > settings.Window)
         {
             // Out of room with readings still competing: give the oldest sentence of the best one, not silence.

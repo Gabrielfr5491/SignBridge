@@ -12,7 +12,7 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from libras_sequence import BLANK
+from libras_sequence import BLANK, resting
 
 WEAKEST_SIGN = 0.2  # every sign of a sentence must have been seen with at least this probability
 FOREIGN_SIGN = 0.9  # a sign the sentence does not have, seen above this probability, refuses it
@@ -155,37 +155,53 @@ class SentenceDecoder:
 
 
 class StreamingTranslator:
-    """Feeds camera frames in order and gives back each sentence once no competing reading is left."""
+    """Feeds camera frames in order and gives back each sentence once no competing reading is left.
+
+    With ``pause``, that many frames in a row with both hands lowered also end the turn. At 0, "Sim" waits for as
+    long as "Sim, confirmo" is possible, which is until the person signs again or the window runs out.
+    """
 
     CONTEXT = 32  # frames the network sees to each side of an output
 
-    def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder,
-                 margin: float = 5.0, lookahead: int = 8, stride: int = 8, window: int = 240) -> None:
+    def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder, margin: float = 5.0,
+                 lookahead: int = 8, stride: int = 4, window: int = 240, pause: int = 6) -> None:
         self.network, self.decoder = network, decoder
         self.margin, self.lookahead, self.stride, self.window = margin, lookahead, stride, window
+        self.pause = pause
+        self._clear()
+
+    def _clear(self) -> None:
         self.frames: list[np.ndarray] = []
         self.fading: int | None = None
         self.begin = 0  # first frame of the buffer that does not belong to a sentence already given back
         self.pending = 0
+        self.lowered = 0  # latest frames in a row with both hands lowered
+        self.signing = False  # a hand was up since the last pause
 
     def push(self, frame: np.ndarray) -> list[DecodedSentence]:
         self.frames.append(frame)
         self.pending += 1
-        return self._advance(last=False) if self.pending >= self.stride else []
+        if self.pause:
+            self.lowered = self.lowered + 1 if resting(frame[None])[0] else 0
+            self.signing |= self.lowered == 0
+            if self.signing and self.lowered >= self.pause:
+                self.signing = False
+                return self._advance(ended=True)
+        return self._advance(ended=False) if self.pending >= self.stride else []
 
     def finish(self) -> list[DecodedSentence]:
-        found = self._advance(last=True)
-        self.frames, self.begin, self.fading = [], 0, None
+        found = self._advance(ended=True)
+        self._clear()
         return found
 
-    def _advance(self, last: bool) -> list[DecodedSentence]:
+    def _advance(self, ended: bool) -> list[DecodedSentence]:
         self.pending = 0
         if len(self.frames) <= self.begin:
             return []
         log_probs = self.network(np.stack(self.frames))[self.begin :]
         # The newest outputs change while their right context is missing, so they do not vote yet.
-        usable = log_probs if last else log_probs[: max(0, len(log_probs) - self.lookahead)]
-        ready = self.decoder.decode(usable, None if last else self.margin, self.fading) if len(usable) else []
+        usable = log_probs if ended else log_probs[: max(0, len(log_probs) - self.lookahead)]
+        ready = self.decoder.decode(usable, None if ended else self.margin, self.fading) if len(usable) else []
         if not ready and len(self.frames) - self.begin > self.window:
             # Out of room with readings still competing: give the oldest sentence of the best one, not silence.
             ready = self.decoder.decode(usable, fading=self.fading)[:1]
