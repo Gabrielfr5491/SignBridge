@@ -171,8 +171,8 @@ export class AnimationQueueController {
     this.queue.push(...items);
   }
 
-  peekNext(): QueuedClipItem | null {
-    return this.queue[0] ?? null;
+  peek(count: number): readonly QueuedClipItem[] {
+    return this.queue.slice(0, count);
   }
 
   takeNext(): QueuedClipItem | null {

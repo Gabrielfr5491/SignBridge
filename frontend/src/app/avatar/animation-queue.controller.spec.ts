@@ -130,7 +130,7 @@ describe('animation-queue.controller', () => {
 
     controller.replaceQueue(clips);
     expect(controller.size).toBe(1);
-    expect(controller.peekNext()?.conceptId).toBe('GREETING_HELLO');
+    expect(controller.peek(1)[0]?.conceptId).toBe('GREETING_HELLO');
     expect(controller.takeNext()?.conceptId).toBe('GREETING_HELLO');
     expect(controller.size).toBe(0);
     expect(controller.takeNext()).toBeNull();
