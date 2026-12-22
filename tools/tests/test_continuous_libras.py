@@ -41,3 +41,20 @@ def test_one_epoch_smoke_not_accuracy():
     assert metrics["test"]["sentences"] == 1
     assert metrics["test"]["idle_controls"] == 1
     assert not metrics["production_ready"]
+
+
+@pytest.mark.parametrize("split, turn, message", [
+    ("test", 1, "Conversation leakage"),
+    ("train", 0, "Duplicate conversation turn"),
+    ("train", None, "turn index"),
+])
+def test_manifest_dialogue_constraints(tmp_path, split, turn, message):
+    np.save(tmp_path / "clip.npy", np.zeros((10, 186)))
+    row = {"split": "train", "signer": "a", "recording_id": "r1", "landmarks": "clip.npy",
+           "glosses": ["A"], "license": "fixture", "consent_verified": True,
+           "conversation_id": "meeting", "turn_index": 0}
+    other = dict(row, split=split, signer="b", recording_id="r2", turn_index=turn)
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps([row, other]))
+    with pytest.raises(ValueError, match=message):
+        read_manifest(path)

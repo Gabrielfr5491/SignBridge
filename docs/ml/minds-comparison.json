@@ -1,0 +1,77 @@
+{
+  "production_ready": false,
+  "artificial_sequences": true,
+  "new_signers": false,
+  "repetitions": [
+    4,
+    5
+  ],
+  "baseline": {
+    "epoch": 22,
+    "single_clip": {
+      "exact": 11,
+      "total": 16
+    },
+    "assembled_sequences": {
+      "sequences": 96,
+      "exact": 26,
+      "glosses": 288,
+      "edits": 109,
+      "exact_sequence_rate": 0.2708333333333333,
+      "gloss_error_rate": 0.3784722222222222,
+      "empty_outputs": 0,
+      "by_length": {
+        "2": {
+          "total": 32,
+          "exact": 15
+        },
+        "3": {
+          "total": 32,
+          "exact": 7
+        },
+        "4": {
+          "total": 32,
+          "exact": 4
+        }
+      },
+      "adjacent_repeats": {
+        "total": 42,
+        "exact": 13
+      }
+    }
+  },
+  "varied_tempo": {
+    "epoch": 5,
+    "single_clip": {
+      "exact": 11,
+      "total": 16
+    },
+    "assembled_sequences": {
+      "sequences": 96,
+      "exact": 26,
+      "glosses": 288,
+      "edits": 130,
+      "exact_sequence_rate": 0.2708333333333333,
+      "gloss_error_rate": 0.4513888888888889,
+      "empty_outputs": 1,
+      "by_length": {
+        "2": {
+          "total": 32,
+          "exact": 15
+        },
+        "3": {
+          "total": 32,
+          "exact": 7
+        },
+        "4": {
+          "total": 32,
+          "exact": 4
+        }
+      },
+      "adjacent_repeats": {
+        "total": 42,
+        "exact": 13
+      }
+    }
+  }
+}

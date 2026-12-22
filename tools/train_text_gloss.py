@@ -7,13 +7,13 @@ No model or corpus is published by this script.
 from __future__ import annotations
 
 import argparse
-from collections import Counter, defaultdict
 import csv
 import hashlib
 import json
-from pathlib import Path
 import re
 import unicodedata
+from collections import Counter, defaultdict
+from pathlib import Path
 
 import torch
 from torch import nn
@@ -43,15 +43,31 @@ def partition(source):
     return "train" if bucket < 80 else "validation" if bucket < 90 else "test"
 
 
-def load_pairs(path, reverse=False):
-    groups = defaultdict(set)
-    ignored = 0
+def read_pairs(path, columns):
     with Path(path).open(encoding="utf-8-sig", newline="") as file:
         reader = csv.DictReader(file)
-        if not {"pt-br", "libras-gloss"}.issubset(reader.fieldnames or []):
-            raise ValueError("Expected original v2 CSV columns pt-br and libras-gloss")
+        if not set(columns).issubset(reader.fieldnames or []):
+            raise ValueError(f"Expected CSV columns {columns}")
         for row in reader:
-            source, target = normalized(row["pt-br"] or ""), normalized(row["libras-gloss"] or "")
+            yield tuple(normalized(row[key] or "") for key in columns)
+
+
+def load_pairs(path, reverse=False, bilingual=None):
+    groups = defaultdict(set)
+    ignored = 0
+    sources = [(path, ("pt-br", "libras-gloss"))]
+    if bilingual is not None:
+        sources.append((bilingual, ("portuguese", "libras")))
+    seen = set()
+    added = 0
+    for index, (file, columns) in enumerate(sources):
+        for source, target in read_pairs(file, columns):
+            if bilingual is not None:
+                key = (source.casefold(), target.casefold())
+                if key in seen:
+                    continue
+                seen.add(key)
+                added += index
             if reverse:
                 source, target = target, source
             if not source or not target or max(len(tokenize(source)), len(tokenize(target))) > MAX_TOKENS:
@@ -64,11 +80,11 @@ def load_pairs(path, reverse=False):
         if len({target for _, target in candidates}) != 1:
             ambiguous += 1
             continue
-        source, target = sorted(candidates)[0]
+        source, target = min(candidates)
         splits[partition(key)].append((source, target))
     if any(not values for values in splits.values()):
         raise ValueError("Each split requires sentence pairs")
-    return splits, {"empty_or_long_rows": ignored, "ambiguous_source_groups": ambiguous,
+    return splits, {"additional_unique_pairs": added, "empty_or_long_rows": ignored, "ambiguous_source_groups": ambiguous,
                     "split_sizes": {k: len(v) for k, v in splits.items()}}
 
 
