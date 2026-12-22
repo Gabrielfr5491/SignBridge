@@ -219,8 +219,7 @@
           <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
         } @else {
           <p>
-            A câmera reconhece 167 frases e palavras de atendimento de uma companhia de energia.
-            Ainda não traduz conversa livre. Revise as sugestões.
+            Reconhece 167 frases de atendimento de energia, não conversa livre. Revise as sugestões.
           </p>
         }
       }
@@ -280,21 +279,6 @@
           </div>
         }
       </div>
-      @if (via1SourceLocale() !== 'ASL-US') {
-        <p class="sb-section-hint" data-testid="libras-dataset-credit">
-          O reconhecimento de frases em Libras foi treinado com o conjunto
-          <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
-            >LIBRAS-EQT-UECE</a
-          >
-          (Moraes et al., 2026), licença
-          <a
-            href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br"
-            target="_blank"
-            rel="noopener"
-            >CC BY-NC 4.0</a
-          >.
-        </p>
-      }
 
       @if (cameraInstruction(); as instruction) {
         <p role="status" class="sb-camera-instruction">{{ instruction }}</p>
@@ -332,6 +316,21 @@
           (signReplyRequested)="prepareConversationReply($event)"
           (recognitionTurnEnded)="resetRecognitionTurn()"
         />
+        @if (via1SourceLocale() !== 'ASL-US') {
+          <p class="sb-section-hint" data-testid="libras-dataset-credit">
+            O reconhecimento de frases em Libras foi treinado com o conjunto
+            <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
+              >LIBRAS-EQT-UECE</a
+            >
+            (Moraes et al., 2026), licença
+            <a
+              href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br"
+              target="_blank"
+              rel="noopener"
+              >CC BY-NC 4.0</a
+            >.
+          </p>
+        }
       </section>
 
       <section
