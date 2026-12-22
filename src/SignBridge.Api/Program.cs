@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
@@ -15,6 +16,7 @@ using SignBridge.Api.Via1;
 using SignBridge.Api.Via2;
 using SignBridge.Core.Geometry;
 using SignBridge.Core.Pivot;
+using SignBridge.ML;
 using SignBridge.Nlp;
 using SignBridge.Rigging3D.Export;
 
@@ -123,7 +125,16 @@ builder.Services.AddSingleton<IceServerConfigurationProvider>();
 builder.Services.AddSingleton<MedicalTriageService>();
 builder.Services.AddSingleton<BilingualRoomCoordinator>();
 builder.Services.AddSingleton<Via1ClassifierRegistry>();
-builder.Services.AddSingleton<Via1SessionCoordinator>();
+// SIGNBRIDGE_LIBRAS_SEQUENCE=off goes back to the sign-by-sign classifier without a new deploy.
+if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SEQUENCE"], "off", StringComparison.OrdinalIgnoreCase)
+    && Via1ClassifierRegistry.ResolveModelPath(LibrasSequenceModel.FileName) is string librasSequencePath)
+{
+    builder.Services.AddSingleton(_ => new LibrasSequenceModel(librasSequencePath));
+}
+
+builder.Services.AddSingleton(static sp => new Via1SessionCoordinator(
+    sp.GetRequiredService<Via1ClassifierRegistry>(),
+    librasSequence: sp.GetService<LibrasSequenceModel>()));
 builder.Services.AddSingleton<Via1RefinementBackgroundService>();
 builder.Services.AddHostedService(static sp => sp.GetRequiredService<Via1RefinementBackgroundService>());
 
@@ -171,6 +182,7 @@ app.MapGet("/health", async (
     Via1ClassifierRegistry classifierRegistry,
     ValidatedClipStore clipStore,
     TrainingStudioService studio,
+    [FromServices] LibrasSequenceModel? librasSequence,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
@@ -187,6 +199,7 @@ app.MapGet("/health", async (
         {
             librasLoaded = classifierRegistry.IsLibrasModelLoaded,
             aslLoaded = classifierRegistry.IsAslModelLoaded,
+            librasSequence = librasSequence?.Settings.Version,
             usingFallback = classifierRegistry.IsUsingFallback,
         },
         clips = new

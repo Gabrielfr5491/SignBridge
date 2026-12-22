@@ -17,6 +17,7 @@ import torch
 
 from libras_sequence import (
     BLANK_TOKEN, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
+    with_rest,
 )
 from uece_sentences import pseudo_glosses
 
@@ -62,29 +63,42 @@ def join_sentences(clips: Sequence[Clip], rng: np.random.Generator, count: int) 
     return joined
 
 
+def rest_clips(clips: Sequence[Clip], rng: np.random.Generator, count: int) -> list[Clip]:
+    """A person who is not signing: one resting pose held for 2-12 seconds, with nothing to recognize."""
+    picks = rng.choice(len(clips), count, replace=False)
+    return [
+        Clip(np.repeat(clips[i].frames[[0 if rng.random() < 0.5 else -1]], int(rng.integers(30, 181)), 0), (), clips[i].signer)
+        for i in picks
+    ]
+
+
 def vocabulary_of(clips: Sequence[Clip]) -> list[str]:
     return [BLANK_TOKEN, *sorted({g for clip in clips for g in clip.glosses})]
 
 
 def train(
     clips: Sequence[Clip], vocabulary: Sequence[str], epochs: int, seed: int, width: int = 160,
-    batch_size: int = 32, rate: float = 2e-3, joined_share: float = 0.25, log: bool = True,
+    batch_size: int = 32, rate: float = 2e-3, joined_share: float = 0.25, rest_share: float = 0.03, log: bool = True,
 ) -> SequenceRecognizer:
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     index = {gloss: i for i, gloss in enumerate(vocabulary)}
     model = SequenceRecognizer(len(vocabulary), width=width)
     optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=0.02)
-    steps = epochs * -(-(len(clips) + int(len(clips) * joined_share)) // batch_size)
-    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps + epochs, pct_start=0.15)
+    per_epoch = len(clips) + int(len(clips) * joined_share) + int(len(clips) * rest_share)
+    steps = epochs * -(-per_epoch // batch_size)
+    schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.15)
     for epoch in range(epochs):
         model.train()
         started, total = time.time(), 0.0
-        pool = [*clips, *join_sentences(clips, rng, int(len(clips) * joined_share))]
+        pool = [*clips, *join_sentences(clips, rng, int(len(clips) * joined_share)),
+                *rest_clips(clips, rng, int(len(clips) * rest_share))]
         groups = batches(pool, batch_size, rng)
         for group in groups:
-            x, lengths = pad([augment(pool[i].frames, rng) for i in group])
-            targets = [torch.tensor([index[g] for g in pool[i].glosses]) for i in group]
+            x, lengths = pad([
+                augment(with_rest(pool[i].frames, rng) if rng.random() < 0.2 else pool[i].frames, rng) for i in group
+            ])
+            targets = [torch.tensor([index[g] for g in pool[i].glosses], dtype=torch.long) for i in group]
             loss = torch.nn.functional.ctc_loss(
                 model(x, lengths).transpose(0, 1), torch.cat(targets), lengths,
                 torch.tensor([len(t) for t in targets]), zero_infinity=True,

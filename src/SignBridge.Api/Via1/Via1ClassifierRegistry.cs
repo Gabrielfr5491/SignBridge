@@ -88,7 +88,7 @@ public sealed class Via1ClassifierRegistry : IDisposable
         _aslClassifier.Dispose();
     }
 
-    private static string? ResolveModelPath(string fileName)
+    internal static string? ResolveModelPath(string fileName)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir is not null)

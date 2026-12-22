@@ -104,6 +104,12 @@ def compose(clips: Sequence[Clip], rng: np.random.Generator, gap: tuple[int, int
     return Clip(np.concatenate(parts).astype(np.float32), tuple(glosses), clips[0].signer)
 
 
+def with_rest(frames: np.ndarray, rng: np.random.Generator, longest: int = 90) -> np.ndarray:
+    """Hold the first and last pose for up to ``longest`` frames: people wait before, after and between sentences."""
+    before, after = (int(n) for n in rng.integers(0, longest + 1, 2))
+    return np.concatenate([np.repeat(frames[:1], before, 0), frames, np.repeat(frames[-1:], after, 0)])
+
+
 def augment(frames: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Camera angle, body size, tempo, jitter and short tracking losses. Never mirrors the signer."""
     out = change_tempo(frames, float(rng.uniform(0.75, 1.35)))
