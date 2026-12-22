@@ -1,0 +1,163 @@
+"""Split a continuous stream into whole known sentences, without needing a pause between them.
+
+The network gives one probability per gloss and frame. This decoder finds the best path through a loop of
+known sentences, so where one sentence ends and the next begins comes out of the path itself. It is mirrored
+by ``LibrasSentenceDecoder`` in .NET; ``export_libras_sequence.py`` writes the parity fixture for both.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable, Sequence
+
+import numpy as np
+
+from libras_sequence import BLANK
+
+
+@dataclass(frozen=True)
+class DecodedSentence:
+    sentence: int
+    start: int
+    end: int  # exclusive
+    confidence: float
+
+
+class SentenceDecoder:
+    def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 4.0) -> None:
+        if not sentences or any(not s or BLANK in s for s in sentences):
+            raise ValueError("Every sentence needs at least one gloss and no blank.")
+        labels, first, last, skip = [], [], [], []
+        for sentence in sentences:
+            first.append(len(labels))
+            for position, token in enumerate(sentence):
+                if position:
+                    labels.append(BLANK)
+                    skip.append(False)
+                labels.append(token)
+                # Two different glosses may touch; a repeated gloss needs the blank between them.
+                skip.append(position > 0 and token != sentence[position - 1])
+            last.append(len(labels) - 1)
+        self.labels = np.array(labels)
+        self.first, self.last = np.array(first), np.array(last)
+        self.skip = np.array(skip)
+        self.entry_penalty = entry_penalty
+
+    def decode(self, log_probs: np.ndarray, margin: float | None = None) -> list[DecodedSentence]:
+        """Best sequence of complete sentences. An unfinished sentence at the end is not reported.
+
+        With ``margin``, only the leading sentences shared by every path within that log-probability of the
+        best one are returned: what follows can still turn "Sim" into "Sim, confirmo".
+        """
+        count = len(self.labels)
+        path = np.full(count, -np.inf)
+        entered = np.zeros(count, np.int64)
+        history = np.full(count, -1, np.int64)
+        idle, idle_history = 0.0, -1
+        records: list[tuple[int, int, int, int]] = []  # sentence, start, end, previous record
+        for t, frame in enumerate(np.asarray(log_probs, np.float64)):
+            previous, origin, past = path, entered, history
+            from_prior = np.r_[-np.inf, previous[:-1]]
+            from_prior[self.first] = idle - self.entry_penalty
+            from_skip = np.where(self.skip, np.r_[-np.inf, -np.inf, previous[:-2]][:count], -np.inf)
+            choice = np.argmax(np.stack([previous, from_prior, from_skip]), axis=0)
+            source = np.maximum(np.arange(count) - choice, 0)
+            path = np.choose(choice, [previous, from_prior, from_skip]) + frame[self.labels]
+            entered, history = origin[source], past[source]
+            fresh = self.first[choice[self.first] == 1]
+            entered[fresh], history[fresh] = t, idle_history
+
+            ends = previous[self.last]
+            best = int(np.argmax(ends))
+            if ends[best] > idle:
+                state = self.last[best]
+                records.append((best, int(origin[state]), t, int(past[state])))
+                idle, idle_history = float(ends[best]), len(records) - 1
+            idle += float(frame[BLANK])
+        if margin is not None:
+            limit = max(idle, float(path.max())) - margin
+            rivals = {int(h) for h in history[path >= limit]} | ({idle_history} if idle >= limit else set())
+            # A path that has just completed a sentence without a blank yet still counts as unfinished.
+            chains = [self._chain(records, rival) for rival in rivals]
+            agreed = 0
+            for group in zip(*chains):
+                if len({records[r][0] for r in group}) > 1:
+                    break
+                agreed += 1
+            leader = idle_history if idle >= path.max() else int(history[int(np.argmax(path))])
+            chosen = self._chain(records, leader)[:agreed]
+        else:
+            ends = path[self.last]
+            best = int(np.argmax(ends))
+            if ends[best] > idle:
+                state = self.last[best]
+                records.append((best, int(entered[state]), len(log_probs), int(history[state])))
+                idle_history = len(records) - 1
+            chosen = self._chain(records, idle_history)
+        return [
+            DecodedSentence(sentence, start, end, self.confidence(log_probs[start:end], sentence))
+            for sentence, start, end, _ in (records[r] for r in chosen)
+        ]
+
+    @staticmethod
+    def _chain(records: list[tuple[int, int, int, int]], record: int) -> list[int]:
+        chain = []
+        while record >= 0:
+            chain.append(record)
+            record = records[record][3]
+        return chain[::-1]
+
+    def confidence(self, segment: np.ndarray, sentence: int) -> float:
+        """Share of this sentence among all known sentences competing for the same frames (0-1)."""
+        count = len(self.labels)
+        path = np.full(count, -np.inf)
+        lead, tail = 0.0, np.full(len(self.first), -np.inf)
+        for frame in np.asarray(segment, np.float64):
+            one = np.r_[-np.inf, path[:-1]]
+            one[self.first] = lead
+            two = np.where(self.skip, np.r_[-np.inf, -np.inf, path[:-2]][:count], -np.inf)
+            tail = np.maximum(tail, path[self.last]) + frame[BLANK]
+            path = np.maximum(np.maximum(path, one), two) + frame[self.labels]
+            lead += float(frame[BLANK])
+        ends = np.maximum(tail, path[self.last])
+        return float(1.0 / np.exp(ends - ends[sentence]).sum()) if np.isfinite(ends[sentence]) else 0.0
+
+
+class StreamingTranslator:
+    """Feeds camera frames in order and gives back each sentence once no competing reading is left."""
+
+    CONTEXT = 28  # frames the network sees to each side of an output
+
+    def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder,
+                 margin: float = 8.0, lookahead: int = 8, stride: int = 8, window: int = 240) -> None:
+        self.network, self.decoder = network, decoder
+        self.margin, self.lookahead, self.stride, self.window = margin, lookahead, stride, window
+        self.frames: list[np.ndarray] = []
+        self.begin = 0  # first frame of the buffer that does not belong to a sentence already given back
+        self.pending = 0
+
+    def push(self, frame: np.ndarray) -> list[DecodedSentence]:
+        self.frames.append(frame)
+        self.pending += 1
+        return self._advance(last=False) if self.pending >= self.stride else []
+
+    def finish(self) -> list[DecodedSentence]:
+        found = self._advance(last=True)
+        self.frames, self.begin = [], 0
+        return found
+
+    def _advance(self, last: bool) -> list[DecodedSentence]:
+        self.pending = 0
+        if len(self.frames) <= self.begin:
+            return []
+        log_probs = self.network(np.stack(self.frames))[self.begin :]
+        # The newest outputs change while their right context is missing, so they do not vote yet.
+        usable = log_probs if last else log_probs[: max(0, len(log_probs) - self.lookahead)]
+        ready = self.decoder.decode(usable, None if last else self.margin) if len(usable) else []
+        if ready:
+            self.begin += ready[-1].end
+        self.begin = max(self.begin, len(self.frames) - self.window)
+        drop = max(0, self.begin - self.CONTEXT)
+        del self.frames[:drop]
+        self.begin -= drop
+        return ready

@@ -120,3 +120,38 @@ def test_pseudo_glosses_keep_content_words_in_order():
     assert sentence_from_folder("116_Eu estou sem luz.") == "Eu estou sem luz"
     assert pseudo_glosses("Quero receber no meu e-mail") == ("QUERER", "RECEBER", "EMAIL")
     assert pseudo_glosses("Não, eu não quero") == ("NAO", "NAO", "QUERER")
+
+
+def test_decoder_splits_two_sentences_without_a_pause():
+    from libras_decoder import SentenceDecoder
+
+    decoder = SentenceDecoder([(1, 2), (2,), (3, 3)], entry_penalty=1.0)
+    best = [0, 1, 1, 2, 0, 3, 0, 3, 0, 2, 0, 1]  # the last "1" starts a sentence that never finishes
+    probabilities = np.full((len(best), 4), 0.02)
+    probabilities[np.arange(len(best)), best] = 0.94
+    found = decoder.decode(np.log(probabilities))
+    assert [(f.sentence, f.start, f.end) for f in found] == [(0, 1, 4), (2, 5, 8), (1, 9, 10)]
+    assert all(f.confidence > 0.99 for f in found)
+
+
+def test_decoder_confidence_drops_when_sentences_compete():
+    from libras_decoder import SentenceDecoder
+
+    decoder = SentenceDecoder([(1, 2), (1, 3)], entry_penalty=0.0)
+    clear = np.log([[0.9, 0.04, 0.03, 0.03], [0.02, 0.94, 0.02, 0.02], [0.02, 0.02, 0.94, 0.02]])
+    doubtful = np.log([[0.9, 0.04, 0.03, 0.03], [0.02, 0.94, 0.02, 0.02], [0.02, 0.02, 0.5, 0.46]])
+    assert decoder.decode(clear)[0].confidence > 0.95
+    assert 0.5 < decoder.decode(doubtful)[0].confidence < 0.55
+
+
+def test_streaming_returns_each_sentence_once_and_in_order():
+    from libras_decoder import SentenceDecoder, StreamingTranslator
+
+    best = np.array(([0] * 6 + [1] * 3 + [2] * 3 + [0] * 4 + [3] * 3 + [0] * 5) * 8)
+    probabilities = np.full((len(best), 4), 0.02)
+    probabilities[np.arange(len(best)), best] = 0.94
+    decoder = SentenceDecoder([(1, 2), (3,)], entry_penalty=1.0)
+    stream = StreamingTranslator(lambda frames: frames, decoder, window=60)
+    found = [s.sentence for row in np.log(probabilities) for s in stream.push(row)]
+    assert len(stream.frames) <= 60 + stream.CONTEXT + stream.stride
+    assert found + [s.sentence for s in stream.finish()] == [0, 1] * 8
