@@ -14,6 +14,9 @@ import numpy as np
 
 from libras_sequence import BLANK
 
+WEAKEST_SIGN = 0.2  # every sign of a sentence must have been seen with at least this probability
+FOREIGN_SIGN = 0.9  # a sign the sentence does not have, seen above this probability, refuses it
+
 
 @dataclass(frozen=True)
 class DecodedSentence:
@@ -25,7 +28,7 @@ class DecodedSentence:
 
 class SentenceDecoder:
     def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 6.0,
-                 temperature: float = 3.0) -> None:
+                 temperature: float = 3.0, weakest_sign: float = 0.0, foreign_sign: float = 1.0) -> None:
         if not sentences or any(not s or BLANK in s for s in sentences):
             raise ValueError("Every sentence needs at least one gloss and no blank.")
         labels, first, last, skip = [], [], [], []
@@ -42,7 +45,9 @@ class SentenceDecoder:
         self.labels = np.array(labels)
         self.first, self.last = np.array(first), np.array(last)
         self.skip = np.array(skip)
+        self.sentences = [tuple(s) for s in sentences]
         self.entry_penalty, self.temperature = entry_penalty, temperature
+        self.weakest_sign, self.foreign_sign = weakest_sign, foreign_sign
 
     def decode(self, log_probs: np.ndarray, margin: float | None = None,
                fading: int | None = None) -> list[DecodedSentence]:
@@ -115,7 +120,13 @@ class SentenceDecoder:
         return chain[::-1]
 
     def confidence(self, segment: np.ndarray, sentence: int) -> float:
-        """Share of this sentence among all known sentences competing for the same frames (0-1)."""
+        """Share of this sentence among all known sentences competing for the same frames (0-1).
+
+        Zero when the signs themselves contradict it: a sentence outside the list is often read as its nearest
+        neighbour, and then one of the neighbour's signs was never seen or a sign it does not have was.
+        """
+        if not self.agrees(segment, sentence):
+            return 0.0
         count = len(self.labels)
         path = np.full(count, -np.inf)
         lead, tail = 0.0, np.full(len(self.first), -np.inf)
@@ -129,11 +140,24 @@ class SentenceDecoder:
         ends = np.maximum(tail, path[self.last])
         return float(1.0 / np.exp((ends - ends[sentence]) / self.temperature).sum()) if np.isfinite(ends[sentence]) else 0.0
 
+    def agrees(self, segment: np.ndarray, sentence: int) -> bool:
+        """Every sign was seen, in order, at least once with some conviction, and no other sign with a lot."""
+        glosses = self.sentences[sentence]
+        probabilities = np.exp(np.asarray(segment, np.float64))
+        others = np.ones(probabilities.shape[1], bool)
+        others[[BLANK, *glosses]] = False
+        if others.any() and probabilities[:, others].max() > self.foreign_sign:
+            return False
+        weakest = np.r_[1.0, np.zeros(len(glosses))]  # best possible weakest peak after the first n signs
+        for frame in probabilities:
+            weakest[1:] = np.maximum(weakest[1:], np.minimum(weakest[:-1], frame[list(glosses)]))
+        return bool(weakest[-1] >= self.weakest_sign)
+
 
 class StreamingTranslator:
     """Feeds camera frames in order and gives back each sentence once no competing reading is left."""
 
-    CONTEXT = 28  # frames the network sees to each side of an output
+    CONTEXT = 32  # frames the network sees to each side of an output
 
     def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder,
                  margin: float = 5.0, lookahead: int = 8, stride: int = 8, window: int = 240) -> None:

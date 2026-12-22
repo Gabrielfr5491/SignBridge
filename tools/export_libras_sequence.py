@@ -20,7 +20,7 @@ import onnx
 import onnxruntime as ort
 import torch
 
-from libras_decoder import SentenceDecoder, StreamingTranslator
+from libras_decoder import FOREIGN_SIGN, WEAKEST_SIGN, SentenceDecoder, StreamingTranslator
 from libras_sequence import BLANK_TOKEN, FPS, SequenceRecognizer, change_tempo, resample_to_fps, with_rest
 
 TEXTS = Path(__file__).with_name("uece_sentence_texts.json")
@@ -29,6 +29,7 @@ ATTRIBUTION = (
     "Non-commercial use only."
 )
 DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 3.0, "minConfidence": 0.65,
+            "weakestSign": WEAKEST_SIGN, "foreignSign": FOREIGN_SIGN,
             "lookahead": 8, "stride": 8, "window": 240}
 
 
@@ -75,7 +76,8 @@ def translator(path: Path) -> tuple[StreamingTranslator, dict]:
     """The exported file running with the Python decoder, configured only by its own metadata."""
     session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
     data = json.loads(session.get_modelmeta().custom_metadata_map["signbridge"])
-    decoder = SentenceDecoder([tuple(s["glosses"]) for s in data["sentences"]], data["entryPenalty"], data["temperature"])
+    decoder = SentenceDecoder([tuple(s["glosses"]) for s in data["sentences"]], data["entryPenalty"], data["temperature"],
+                              data["weakestSign"], data["foreignSign"])
     return StreamingTranslator(
         lambda frames: session.run(None, {"frames": frames[None]})[0][0],
         decoder, data["margin"], data["lookahead"], data["stride"], data["window"],
