@@ -20,16 +20,17 @@ import onnx
 import onnxruntime as ort
 import torch
 
-from libras_decoder import FOREIGN_SIGN, WEAKEST_SIGN, SentenceDecoder, StreamingTranslator
+from libras_decoder import FOREIGN_SIGN, MIN_CONFIDENCE, WEAKEST_SIGN, SentenceDecoder, StreamingTranslator
 from libras_sequence import BLANK_TOKEN, FPS, SequenceRecognizer, change_tempo, resample_to_fps, with_rest
 
 TEXTS = Path(__file__).with_name("uece_sentence_texts.json")
+SIGN_TEXTS = Path(__file__).with_name("sign_texts.json")  # signs of sign_priority.txt that are still to be recorded
 ATTRIBUTION = (
     "Trained on landmarks extracted from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0, "
     "and MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0. "
     "Non-commercial use only."
 )
-DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 2.0, "minConfidence": 0.65,
+DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 2.0, "minConfidence": MIN_CONFIDENCE,
             "weakestSign": WEAKEST_SIGN, "foreignSign": FOREIGN_SIGN,
             "lookahead": 8, "stride": 4, "window": 240, "pause": 6}
 
@@ -170,7 +171,7 @@ def main() -> None:
     saved = torch.load(args.checkpoint, weights_only=True)
     model = SequenceRecognizer(len(saved["vocabulary"]), width=saved["width"])
     model.load_state_dict(saved["state"])
-    texts = json.loads(TEXTS.read_text(encoding="utf-8"))
+    texts = {k: v for file in (SIGN_TEXTS, TEXTS) for k, v in json.loads(file.read_text(encoding="utf-8")).items()}
     data = metadata_for(saved["vocabulary"], saved["sentences"], texts, args.version, attribution=ATTRIBUTION, **args.settings)
     difference = write_onnx(model, data, args.output)
     print(f"{args.output}: {args.output.stat().st_size / 1e6:.1f} MB, {len(data['sentences'])} sentences, parity {difference:.1e}")
