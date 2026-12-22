@@ -28,7 +28,7 @@ ATTRIBUTION = (
     "Trained on landmarks extracted from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0. "
     "Non-commercial use only."
 )
-DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 1.0, "minConfidence": 0.65,
+DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 3.0, "minConfidence": 0.65,
             "lookahead": 8, "stride": 8, "window": 240}
 
 
