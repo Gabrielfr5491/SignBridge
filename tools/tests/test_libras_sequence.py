@@ -125,7 +125,7 @@ def test_pseudo_glosses_keep_content_words_in_order():
 def test_decoder_splits_two_sentences_without_a_pause():
     from libras_decoder import SentenceDecoder
 
-    decoder = SentenceDecoder([(1, 2), (2,), (3, 3)], entry_penalty=1.0)
+    decoder = SentenceDecoder([(1, 2), (2,), (3, 3)], entry_penalty=1.0, temperature=1.0)
     best = [0, 1, 1, 2, 0, 3, 0, 3, 0, 2, 0, 1]  # the last "1" starts a sentence that never finishes
     probabilities = np.full((len(best), 4), 0.02)
     probabilities[np.arange(len(best)), best] = 0.94
@@ -137,7 +137,7 @@ def test_decoder_splits_two_sentences_without_a_pause():
 def test_decoder_confidence_drops_when_sentences_compete():
     from libras_decoder import SentenceDecoder
 
-    decoder = SentenceDecoder([(1, 2), (1, 3)], entry_penalty=0.0)
+    decoder = SentenceDecoder([(1, 2), (1, 3)], entry_penalty=0.0, temperature=1.0)
     clear = np.log([[0.9, 0.04, 0.03, 0.03], [0.02, 0.94, 0.02, 0.02], [0.02, 0.02, 0.94, 0.02]])
     doubtful = np.log([[0.9, 0.04, 0.03, 0.03], [0.02, 0.94, 0.02, 0.02], [0.02, 0.02, 0.5, 0.46]])
     assert decoder.decode(clear)[0].confidence > 0.95
