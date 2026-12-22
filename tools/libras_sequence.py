@@ -76,6 +76,43 @@ def change_tempo(frames: np.ndarray, speed: float) -> np.ndarray:
     return frames[np.linspace(0, len(frames) - 1, count).round().astype(int)]
 
 
+def active_span(frames: np.ndarray, margin: int = 1) -> np.ndarray:
+    """Drop the resting ends of an isolated clip: hands lowered below the elbows or untracked."""
+    active = np.flatnonzero(~resting(frames))
+    if len(active) < 4:
+        return frames
+    return frames[max(0, active[0] - margin) : active[-1] + 1 + margin]
+
+
+def join(clips: Sequence[Clip], rng: np.random.Generator, gap: tuple[int, int] = (2, 7),
+         pause_share: float = 0.0) -> tuple[np.ndarray, list[int]]:
+    """One stream out of isolated clips, and the frame where the signing of each one ends.
+
+    Joints are interpolated movement, not hard cuts. In ``pause_share`` of them the hands first come down for 0.5
+    to 2 seconds, as people do between two turns of a conversation.
+    """
+    if not clips:
+        raise ValueError("At least one clip is required.")
+    parts: list[np.ndarray] = []
+    ends: list[int] = []
+    for clip in clips:
+        frames = active_span(clip.frames)
+        if parts and rng.random() < pause_share:
+            parts += [transition(parts[-1][-1], clip.frames[0], 5), np.repeat(clip.frames[:1], int(rng.integers(8, 31)), 0)]
+        if parts:
+            parts.append(transition(parts[-1][-1], frames[0], int(rng.integers(gap[0], gap[1] + 1))))
+        parts.append(frames)
+        ends.append(sum(map(len, parts)))
+    return np.concatenate(parts).astype(np.float32), ends
+
+
+def compose(clips: Sequence[Clip], rng: np.random.Generator, pause_share: float = 0.0, same_signer: bool = True) -> Clip:
+    if same_signer and len({clip.signer for clip in clips}) > 1:
+        raise ValueError("A composed sentence must come from a single signer.")
+    frames, _ = join(clips, rng, pause_share=pause_share)
+    return Clip(frames, tuple(g for clip in clips for g in clip.glosses), " + ".join(sorted({c.signer for c in clips})))
+
+
 def raised_hands(frames: np.ndarray) -> np.ndarray:
     """(T, 2) left and right: the camera sees the hand and it is above its elbow."""
     wrists = np.stack([frames[:, o + 1] for o in WRIST_OFFSETS], axis=1)
@@ -97,40 +134,35 @@ def mirror(frames: np.ndarray) -> np.ndarray:
     return swapped.reshape(len(frames), -1).astype(np.float32)
 
 
-def active_span(frames: np.ndarray, margin: int = 1) -> np.ndarray:
-    """Drop the resting ends of an isolated clip: hands lowered below the elbows or untracked."""
-    active = np.flatnonzero(~resting(frames))
-    if len(active) < 4:
-        return frames
-    return frames[max(0, active[0] - margin) : active[-1] + 1 + margin]
-
-
-def compose(clips: Sequence[Clip], rng: np.random.Generator, gap: tuple[int, int] = (2, 7)) -> Clip:
-    """Join isolated clips of ONE signer with interpolated transitions, not hard cuts."""
-    if not clips:
-        raise ValueError("At least one clip is required.")
-    if len({clip.signer for clip in clips}) != 1:
-        raise ValueError("A composed sentence must come from a single signer.")
-    parts: list[np.ndarray] = []
-    glosses: list[str] = []
-    for clip in clips:
-        frames = active_span(clip.frames)
-        if parts:
-            parts.append(transition(parts[-1][-1], frames[0], int(rng.integers(gap[0], gap[1] + 1))))
-        parts.append(frames)
-        glosses.extend(clip.glosses)
-    return Clip(np.concatenate(parts).astype(np.float32), tuple(glosses), clips[0].signer)
-
-
 def with_rest(frames: np.ndarray, rng: np.random.Generator, longest: int = 90) -> np.ndarray:
     """Hold the first and last pose for up to ``longest`` frames: people wait before, after and between sentences."""
     before, after = (int(n) for n in rng.integers(0, longest + 1, 2))
     return np.concatenate([np.repeat(frames[:1], before, 0), frames, np.repeat(frames[-1:], after, 0)])
 
 
+def vary_body(frames: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+    """Another person's arms and hands doing the same signs: arm lengths, finger lengths and hand tilt."""
+    points = frames.reshape(len(frames), -1, 3).copy()
+    for side, hand in enumerate((12, 33)):  # pose points alternate left and right; hands follow the pose
+        shoulder, elbow, wrist = side, 2 + side, 4 + side
+        upper, lower = (float(rng.uniform(0.9, 1.1)) for _ in range(2))
+        new_elbow = points[:, shoulder] + (points[:, elbow] - points[:, shoulder]) * upper
+        new_wrist = new_elbow + (points[:, wrist] - points[:, elbow]) * lower + rng.normal(0, 0.03, 3)
+        moved = new_wrist - points[:, wrist]
+        points[:, elbow], points[:, wrist] = new_elbow, new_wrist
+        points[:, 6 + side : 12 : 2] += moved[:, None]
+        seen = np.any(points[:, hand : hand + 21], axis=(1, 2))
+        shape = points[:, hand : hand + 21] - points[:, hand : hand + 1]
+        lengths = np.r_[1.0, np.repeat(rng.uniform(0.9, 1.1, 5), 4)][:, None]
+        tilt = rotation_matrix_euler_deg(*(float(a) for a in rng.uniform(-10, 10, 3)))
+        varied = (shape * lengths) @ tilt.T + points[:, hand : hand + 1]
+        points[seen, hand : hand + 21] = varied[seen]
+    return points.reshape(len(frames), -1).astype(np.float32)
+
+
 def augment(frames: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Camera angle, body size, tempo, jitter and short tracking losses. Never mirrors the signer."""
-    out = change_tempo(frames, float(rng.uniform(0.75, 1.35)))
+    """Camera angle, body, tempo, jitter and short tracking losses. Never mirrors the signer."""
+    out = change_tempo(vary_body(frames, rng), float(rng.uniform(0.75, 1.35)))
     seen = [np.any(out[:, o : o + HAND_FLOATS], axis=1) for o in HAND_OFFSETS]
     rotation = rotation_matrix_euler_deg(*(float(a) for a in rng.uniform((-8, -15, -6), (8, 15, 6))))
     out = (out.reshape(len(out), -1, 3) @ rotation.T * rng.uniform(0.88, 1.12)).reshape(len(out), -1)
@@ -160,18 +192,33 @@ class LandmarkFeatures(nn.Module):
         return torch.cat([static, velocity * 4], dim=-1)
 
 
+class Dropout(nn.Dropout):
+    """Same as ``nn.Dropout``, whose CPU random draw took a fifth of the training time."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if not self.training or self.p == 0:
+            return x
+        kept = torch.empty(x.shape, dtype=torch.float32).uniform_() >= self.p
+        return x * kept.to(x.dtype).div_(1 - self.p)
+
+
 class ResidualConv(nn.Module):
     def __init__(self, width: int, dilation: int, dropout: float) -> None:
         super().__init__()
         self.norm = nn.LayerNorm(width)
         self.conv = nn.Conv1d(width, width, 5, padding=2 * dilation, dilation=dilation, groups=width)
         self.mix = nn.Sequential(
-            nn.Linear(width, 2 * width), nn.GELU(), nn.Dropout(dropout), nn.Linear(2 * width, width)
+            nn.Linear(width, 2 * width), nn.GELU(), Dropout(dropout), nn.Linear(2 * width, width)
         )
 
     def forward(self, x: torch.Tensor, mask: torch.Tensor) -> torch.Tensor:
-        hidden = self.norm(x) * mask
-        return (x + self.mix(self.conv(hidden.transpose(1, 2)).transpose(1, 2))) * mask
+        hidden = (self.norm(x) * mask).transpose(1, 2)
+        if torch.is_autocast_enabled("cpu"):
+            with torch.autocast("cpu", enabled=False):  # depthwise convolutions are slower in half precision
+                hidden = self.conv(hidden.float())
+        else:
+            hidden = self.conv(hidden)
+        return (x + self.mix(hidden.transpose(1, 2))) * mask
 
 
 class SequenceRecognizer(nn.Module):
@@ -180,7 +227,7 @@ class SequenceRecognizer(nn.Module):
     def __init__(self, classes: int, width: int = 128, dropout: float = 0.25) -> None:
         super().__init__()
         self.features = LandmarkFeatures()
-        self.project = nn.Sequential(nn.Linear(DERIVED_FEATURES, width), nn.GELU(), nn.Dropout(dropout))
+        self.project = nn.Sequential(nn.Linear(DERIVED_FEATURES, width), nn.GELU(), Dropout(dropout))
         self.blocks = nn.ModuleList(ResidualConv(width, d, dropout) for d in (1, 2, 4, 1, 2, 4))
         self.norm = nn.LayerNorm(width)
         self.head = nn.Linear(width, classes)
@@ -194,7 +241,7 @@ class SequenceRecognizer(nn.Module):
         x = self.project(self.features(frames)) * mask
         for block in self.blocks:
             x = block(x, mask)
-        return self.head(self.norm(x)).log_softmax(-1)
+        return self.head(self.norm(x)).float().log_softmax(-1)
 
 
 def greedy_decode(
