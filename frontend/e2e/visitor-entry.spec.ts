@@ -16,7 +16,7 @@ test('home separa convite, simulação e equipe, com entrada segura pelo celular
     'href',
     '/conta',
   );
-  await expect(main.locator('video')).toHaveCount(0);
+  await expect(main.locator('video')).toHaveJSProperty('paused', true);
   await expect(
     main.locator('.hero').getByRole('link', { name: 'Simular atendimento' }),
   ).toHaveCount(0);
