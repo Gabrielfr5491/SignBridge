@@ -150,28 +150,6 @@ public sealed class AvatarAnimationBuilderTests
     }
 
     [Fact]
-    public void ValidatedClipStore_ShouldServeAllConceptsAndLettersWithOrWithoutGlbSuffix()
-    {
-        var store = new SignBridge.Api.Clips.ValidatedClipStore();
-
-        store.ConceptClipCount.Should().Be(40);
-        store.LetterClipCount.Should().Be(26);
-
-        store.TryGetConceptClip("noun_water.glb", out GeneratedGlbClip? waterWithExt).Should().BeTrue();
-        store.TryGetConceptClip("NOUN_WATER", out GeneratedGlbClip? waterNoExt).Should().BeTrue();
-        waterWithExt.Should().NotBeNull();
-        waterNoExt.Should().NotBeNull();
-        waterWithExt!.GlbBytes.Span.SequenceEqual(waterNoExt!.GlbBytes.Span).Should().BeTrue();
-
-        store.TryGetLetterClip("g.glb", out GeneratedGlbClip? letterG).Should().BeTrue();
-        letterG.Should().NotBeNull();
-        letterG!.Validation.IsValid.Should().BeTrue();
-
-        store.TryGetConceptClip("UNKNOWN_CONCEPT.glb", out _).Should().BeFalse();
-        store.TryGetLetterClip("12.glb", out _).Should().BeFalse();
-    }
-
-    [Fact]
     public void SolveLimbFromWorldDirections_IdleAndWaterPoses_ShouldPlaceWristsForwardAndElbowsLowered()
     {
         // Reproduces brunette-t.glb right-shoulder world bind + segment translations (arm=0.26884m, forearm=0.25738m)

@@ -21,6 +21,8 @@ O sistema integra reconhecimento de sinais por câmera, tradução assistida ent
 
 A câmera lê 167 frases e palavras em Libras de atendimento de uma companhia de energia, mesmo em sequência. O modelo foi treinado com o conjunto [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895) (Moraes et al., 2026, CC BY-NC 4.0) e **só pode ter uso não comercial**. Resultados e limites: [docs/ml/libras-sequence.md](docs/ml/libras-sequence.md).
 
+O avatar 3D reproduz 4.355 sinais de Libras do dicionário do VLibras (LAViD-UFPB), adaptados ao nosso personagem e distribuídos sob GPL-3.0 em [models/avatar-signs](models/avatar-signs/README.md). O SignBridge não é o VLibras e não tem o endosso dele. Como funciona e limites: [docs/avatar-signs.md](docs/avatar-signs.md).
+
 ## 2. Tecnologias utilizadas
 
 | Componente | Tecnologia |
@@ -128,6 +130,7 @@ Abra http://localhost:4200. Para usar PostgreSQL no modo nativo, configure a con
 | GET | `/api/translate/phrases` | Lista o catálogo de frases. |
 | GET | `/api/clips/concepts/{conceptId}` | Retorna o clipe glTF de um conceito. |
 | GET | `/api/clips/letters/{letter}` | Retorna a animação de uma letra do alfabeto manual. |
+| GET | `/api/clips/signs/{name}` | Retorna a animação de um sinal de Libras do dicionário, como `ONDE.glb`. |
 | GET | `/api/training/catalog` | Lista os conceitos disponíveis para treinamento. |
 | POST | `/api/training/samples` | Registra amostras numéricas consentidas para treinamento. |
 | GET | `/api/training/samples?participantId={id}` | Consulta amostras de um participante, conforme autorização. |
@@ -191,7 +194,7 @@ npm --prefix frontend run build
 
 Os cinco grupos automatizados de CI (backend, front-end, ML, Docker e testes de ponta a ponta/acessibilidade) foram aprovados na [execução de 21/12/2026](https://github.com/Gabrielfr5491/SignBridge/actions/runs/50867229483), referente à versão com Tutor sem vídeos gravados. Esses testes confirmam comportamento de software; não são prova de compreensão de conversas reais em Libras.
 
-A biblioteca inicial contém 40 conceitos e 26 letras; a validação técnica dos clipes glTF não é validação linguística. Os indicadores históricos de latência, cobertura, testes e treinamento sintético estão detalhados em [docs/QUALIDADE.md](docs/QUALIDADE.md) e [docs/ML_REPORT.md](docs/ML_REPORT.md).
+A biblioteca de Libras contém 4.355 sinais, com os 40 conceitos e as 26 letras do MVP; a de ASL, só os conceitos e as letras. A validação técnica dos clipes glTF não é validação linguística. Os indicadores históricos de latência, cobertura, testes e treinamento sintético estão detalhados em [docs/QUALIDADE.md](docs/QUALIDADE.md) e [docs/ML_REPORT.md](docs/ML_REPORT.md).
 
 ## 7. Documentação complementar
 
