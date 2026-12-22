@@ -1,9 +1,9 @@
 """Order in which /gravar asks people to record the avatar signs.
 
     pip install wordfreq
-    python tools/avatar_signs/recording_list.py tools/avatar_signs/recording_priority.txt
+    python tools/avatar_signs/recording_list.py
 
-recording_priority.txt has sign names of models/avatar-signs/signs.json, one per line, that go first. After them come
+tools/sign_priority.txt has sign names of models/avatar-signs/signs.json, one per line, that go first. After them come
 the words of the front-desk sentences of the site, then the most frequent words in Portuguese. Names that share one
 movement appear once, because one recording teaches all of them.
 """
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -20,6 +19,7 @@ from wordfreq import zipf_frequency
 
 ROOT = Path(__file__).resolve().parents[2]
 PACK = ROOT / "models/avatar-signs"
+PRIORITY = ROOT / "tools/sign_priority.txt"
 FRONT = ROOT / "frontend/src/app"
 OUTPUT = FRONT / "recording/sign-list.json"
 SENTENCES = [FRONT / "atendimento/phrase-bank.ts", FRONT / "atendimento/live-topics.ts"]
@@ -51,8 +51,7 @@ def main() -> None:
         groups[tuple(place)].append(name)
     group_of = {name: place for place, names in groups.items() for name in names}
 
-    first = Path(sys.argv[1]).read_text(encoding="utf-8").split("\n") if len(sys.argv) > 1 else []
-    wanted = [name.strip() for name in first if name.strip()]
+    wanted = PRIORITY.read_text(encoding="utf-8").split()
     unknown = [name for name in wanted if name not in signs]
     if unknown:
         raise SystemExit(f"Not in signs.json: {', '.join(unknown)}")
