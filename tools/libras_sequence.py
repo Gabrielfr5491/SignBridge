@@ -76,12 +76,25 @@ def change_tempo(frames: np.ndarray, speed: float) -> np.ndarray:
     return frames[np.linspace(0, len(frames) - 1, count).round().astype(int)]
 
 
-def resting(frames: np.ndarray) -> np.ndarray:
-    """Frames in which neither hand is raised: below the elbow or not visible to the camera."""
+def raised_hands(frames: np.ndarray) -> np.ndarray:
+    """(T, 2) left and right: the camera sees the hand and it is above its elbow."""
     wrists = np.stack([frames[:, o + 1] for o in WRIST_OFFSETS], axis=1)
     elbows = np.stack([frames[:, o + 1] for o in ELBOW_OFFSETS], axis=1)
     seen = np.stack([np.any(frames[:, o : o + HAND_FLOATS], axis=1) for o in HAND_OFFSETS], axis=1)
-    return ~((wrists > elbows) & seen).any(axis=1)
+    return (wrists > elbows) & seen
+
+
+def resting(frames: np.ndarray) -> np.ndarray:
+    """Frames in which neither hand is raised."""
+    return ~raised_hands(frames).any(axis=1)
+
+
+def mirror(frames: np.ndarray) -> np.ndarray:
+    """The same signing as a left-handed person does it: sides swapped and X reversed."""
+    points = frames.reshape(len(frames), -1, 3)
+    pose = points[:, :12].reshape(len(frames), 6, 2, 3)[:, :, ::-1].reshape(len(frames), 12, 3)
+    swapped = np.concatenate([pose, points[:, 33:], points[:, 12:33]], axis=1) * np.array([-1, 1, 1], np.float32)
+    return swapped.reshape(len(frames), -1).astype(np.float32)
 
 
 def active_span(frames: np.ndarray, margin: int = 1) -> np.ndarray:

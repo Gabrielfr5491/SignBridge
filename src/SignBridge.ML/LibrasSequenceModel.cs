@@ -91,6 +91,10 @@ public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt,
 public sealed class LibrasSentenceReader
 {
     private const long MaximumGapMs = 1000;
+
+    // Same values as StreamingTranslator in tools/libras_decoder.py.
+    private const double HandMemory = 0.995;
+    private const double LeftHanded = -5;
     private readonly LibrasSequenceModel _model;
     private readonly double _frameMs;
     private readonly List<float[]> _frames = [];
@@ -100,6 +104,7 @@ public sealed class LibrasSentenceReader
     private int _pending;
     private int _lowered; // latest frames in a row with both hands lowered
     private bool _signing; // a hand was up since the last pause
+    private double _leading; // frames the right hand signed alone minus those of the left hand, the latest counting more
     private double _nextGridMs;
     private float[]? _previous;
     private long _previousMs;
@@ -142,7 +147,13 @@ public sealed class LibrasSentenceReader
             _frames.Add(nearest);
             _times.Add((long)_nextGridMs);
             _pending++;
-            _lowered = SignFeatureLayout.IsAnyHandRaised(nearest) ? 0 : _lowered + 1;
+            (bool left, bool right) = SignFeatureLayout.RaisedHands(nearest);
+            if (left != right)
+            {
+                _leading = (_leading * HandMemory) + (right ? 1 : -1);
+            }
+
+            _lowered = left || right ? 0 : _lowered + 1;
             _signing |= _lowered == 0;
             if (_signing && _model.Settings.Pause > 0 && _lowered >= _model.Settings.Pause)
             {
@@ -172,6 +183,7 @@ public sealed class LibrasSentenceReader
         _pending = 0;
         _lowered = 0;
         _signing = false;
+        _leading = 0;
         _previous = null;
         return found;
     }
@@ -190,7 +202,16 @@ public sealed class LibrasSentenceReader
         float[] input = new float[_frames.Count * SignFeatureLayout.FeaturesPerFrame];
         for (int i = 0; i < _frames.Count; i++)
         {
-            _frames[i].CopyTo(input, i * SignFeatureLayout.FeaturesPerFrame);
+            Span<float> destination = input.AsSpan(i * SignFeatureLayout.FeaturesPerFrame, SignFeatureLayout.FeaturesPerFrame);
+            if (_leading < LeftHanded)
+            {
+                // Everyone in the training data leads with the right hand, so a left-handed person is read in a mirror.
+                SignFeatureLayout.CopyMirrored(_frames[i], destination);
+            }
+            else
+            {
+                _frames[i].CopyTo(destination);
+            }
         }
 
         float[] logProbs = _model.Run(input, _frames.Count);

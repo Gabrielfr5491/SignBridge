@@ -12,7 +12,7 @@ from typing import Callable, Sequence
 
 import numpy as np
 
-from libras_sequence import BLANK, resting
+from libras_sequence import BLANK, mirror, raised_hands
 
 WEAKEST_SIGN = 0.2  # every sign of a sentence must have been seen with at least this probability
 FOREIGN_SIGN = 0.9  # a sign the sentence does not have, seen above this probability, refuses it
@@ -162,6 +162,8 @@ class StreamingTranslator:
     """
 
     CONTEXT = 32  # frames the network sees to each side of an output
+    HAND_MEMORY = 0.995  # how much of the evidence about the leading hand is left after each one-handed frame
+    LEFT_HANDED = -5  # frames of advantage of the left hand that make a person left-handed
 
     def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder, margin: float = 5.0,
                  lookahead: int = 8, stride: int = 4, window: int = 240, pause: int = 6) -> None:
@@ -177,12 +179,16 @@ class StreamingTranslator:
         self.pending = 0
         self.lowered = 0  # latest frames in a row with both hands lowered
         self.signing = False  # a hand was up since the last pause
+        self.leading = 0.0  # frames the right hand signed alone minus those of the left hand, the latest counting more
 
     def push(self, frame: np.ndarray) -> list[DecodedSentence]:
         self.frames.append(frame)
         self.pending += 1
+        left, right = raised_hands(frame[None])[0]
+        if left != right:
+            self.leading = self.leading * self.HAND_MEMORY + (1 if right else -1)
         if self.pause:
-            self.lowered = self.lowered + 1 if resting(frame[None])[0] else 0
+            self.lowered = 0 if left or right else self.lowered + 1
             self.signing |= self.lowered == 0
             if self.signing and self.lowered >= self.pause:
                 self.signing = False
@@ -198,7 +204,9 @@ class StreamingTranslator:
         self.pending = 0
         if len(self.frames) <= self.begin:
             return []
-        log_probs = self.network(np.stack(self.frames))[self.begin :]
+        frames = np.stack(self.frames)
+        # Everyone in the training data leads with the right hand, so a left-handed person is read in a mirror.
+        log_probs = self.network(mirror(frames) if self.leading < self.LEFT_HANDED else frames)[self.begin :]
         # The newest outputs change while their right context is missing, so they do not vote yet.
         usable = log_probs if ended else log_probs[: max(0, len(log_probs) - self.lookahead)]
         ready = self.decoder.decode(usable, None if ended else self.margin, self.fading) if len(usable) else []
