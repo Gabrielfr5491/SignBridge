@@ -1,6 +1,7 @@
 @use 'styles/brand';
 @use 'styles/tokens';
 @use 'styles/studio';
+@use 'styles/conversation';
 @use 'styles/atendimento';
 @use 'styles/accessibility';
 
@@ -27,6 +28,20 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+// Sem isto, links sem estilo próprio caem no azul do navegador, ilegível no tema escuro.
+:where(a) {
+  color: var(--sb-accent);
+}
+
+:where(h1, h2, h3) {
+  text-wrap: balance;
+}
+
+summary::marker {
+  color: var(--sb-text-secondary);
+  font-size: 0.85em;
 }
 
 :focus-visible {
@@ -91,6 +106,19 @@ textarea {
   &:hover:not(:disabled) {
     border-color: var(--sb-border-strong);
   }
+}
+
+.sb-select {
+  appearance: none;
+  padding-right: 38px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 20px) 50%,
+    calc(100% - 15px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 
 .sb-checkbox {
@@ -244,10 +272,15 @@ textarea {
   }
 
   &::after {
-    content: '+';
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--sb-text-secondary);
+    content: '';
+    flex: none;
+    width: 9px;
+    height: 9px;
+    margin: -4px 4px 0;
+    border: solid var(--sb-text-secondary);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+    transition: transform 160ms ease;
   }
 
   &:hover {
@@ -260,7 +293,33 @@ textarea {
   color: var(--sb-text-primary);
 
   &::after {
-    content: '−';
+    transform: translateY(4px) rotate(225deg);
+  }
+}
+
+// Informações secundárias em uma lista só, em vez de vários cartões soltos.
+.sb-drawer-group {
+  background-color: var(--sb-bg-surface);
+  border: 1px solid var(--sb-border-subtle);
+  border-radius: var(--sb-radius-md);
+  overflow: clip;
+
+  .sb-drawer {
+    border: 0;
+    border-radius: 0;
+  }
+
+  > * + * {
+    border-top: 1px solid var(--sb-border-subtle);
+  }
+
+  > * + .sb-drawer {
+    border-top: 1px solid var(--sb-border-subtle);
+  }
+
+  .sb-drawer-summary:focus-visible {
+    outline-offset: -4px;
+    box-shadow: none;
   }
 }
 

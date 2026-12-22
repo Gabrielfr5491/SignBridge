@@ -1,8 +1,6 @@
 <section class="sb-via1-panel" aria-label="Resultado da tradução de sinais para texto e voz">
   <div class="sb-via1-header">
-    <div>
-      <h2 class="sb-section-title">Mensagem</h2>
-    </div>
+    <h2 class="sb-section-title">{{ conversationMode() ? 'Conversa' : 'Mensagem' }}</h2>
     <span
       class="sb-stage-badge"
       [class.sb-stage-badge-warn]="
@@ -15,6 +13,73 @@
     >
       {{ recognitionStateLabel() }}
     </span>
+    <button
+      type="button"
+      class="sb-outline-btn"
+      [attr.aria-pressed]="conversationMode()"
+      (click)="toggleConversation()"
+    >
+      Conversar neste dispositivo
+    </button>
+  </div>
+
+  @if (conversationMode()) {
+    <p role="status" class="sb-turn-now" [class.is-b]="conversationTurn() === 2">
+      Vez da pessoa {{ conversationTurn() }}. As mensagens ficam nesta sessão.
+    </p>
+  }
+
+  <div
+    class="sb-confirmed-box"
+    [hidden]="confirmedMessages().length === 0"
+    aria-label="Mensagens confirmadas"
+  >
+    <span class="sb-label">Mensagens confirmadas</span>
+    @if (confirmedMessages().length > 0) {
+      <div class="sb-thread-scroll">
+        <ul class="sb-thread" data-testid="via1-confirmed-list">
+          @for (msg of thread(); track msg.id) {
+            <li class="sb-turn" [class.sb-turn-b]="msg.turn === 2">
+              <span class="sb-turn-mark" aria-hidden="true">{{ msg.turn ?? '✓' }}</span>
+              <div class="sb-turn-body">
+                <span class="sb-turn-text">{{ msg.text }}</span>
+                <span class="sb-turn-meta"
+                  >{{ msg.language }}{{ msg.turn ? ' · Pessoa ' + msg.turn : ''
+                  }}{{ msg.edited ? ' · Corrigida' : ''
+                  }}{{ msg.spoken ? ' · Leitura solicitada' : '' }}</span
+                >
+              </div>
+              <div class="sb-turn-actions">
+                <button type="button" (click)="presentMessage(msg.text, $event)">
+                  <span class="sb-sr-only">Mostrar em </span><span class="short">tela cheia</span>
+                </button>
+                @if (
+                  conversationMode() && msg.language === 'pt-BR' && sourceLocale() === 'LIBRAS-BR'
+                ) {
+                  <button
+                    type="button"
+                    data-testid="via1-sign-reply"
+                    (click)="signReplyRequested.emit(msg.text)"
+                  >
+                    <span class="sb-sr-only">Sinalizar no </span><span class="short">avatar</span>
+                  </button>
+                }
+                <button type="button" (click)="copyMessage(msg.text)">
+                  Copiar<span class="sb-sr-only"> mensagem</span>
+                </button>
+                <button type="button" (click)="editConfirmed(msg); conversationDraft.focus()">
+                  Corrigir<span class="sb-sr-only"> mensagem</span>
+                </button>
+              </div>
+            </li>
+          }
+        </ul>
+      </div>
+    } @else {
+      <p class="sb-empty-hint" data-testid="via1-confirmed-list">
+        Nenhuma mensagem confirmada ainda. Revise o rascunho abaixo e clique em Confirmar.
+      </p>
+    }
   </div>
 
   <div class="sb-via1-result-card">
@@ -131,16 +196,7 @@
   </div>
 
   <div class="sb-local-conversation">
-    <button
-      type="button"
-      class="sb-outline-btn"
-      [attr.aria-pressed]="conversationMode()"
-      (click)="toggleConversation()"
-    >
-      Conversar neste dispositivo
-    </button>
     @if (conversationMode()) {
-      <p role="status">Vez da pessoa {{ conversationTurn() }}. As mensagens ficam nesta sessão.</p>
       <p>
         Modo experimental: reúne trechos reconhecidos, não traduz Libras livremente. Revise a
         mensagem inteira.
@@ -188,6 +244,18 @@
         </ul>
       }
       <div class="sb-message-actions">
+        <a
+          class="sb-outline-btn"
+          href="#via1-draft-input"
+          (click)="$event.preventDefault(); conversationDraft.focus()"
+          >Digitar resposta</a
+        >
+        <a
+          class="sb-outline-btn"
+          href="#start-btn"
+          (click)="$event.preventDefault(); requestCameraFocus.emit()"
+          >Responder com sinais</a
+        >
         <button class="sb-outline-btn" type="button" (click)="clearConversationDraft()">
           Limpar rascunho
         </button>
@@ -197,18 +265,6 @@
           </button>
         }
       </div>
-      <a
-        class="sb-outline-btn"
-        href="#via1-draft-input"
-        (click)="$event.preventDefault(); conversationDraft.focus()"
-        >Digitar resposta</a
-      >
-      <a
-        class="sb-outline-btn"
-        href="#start-btn"
-        (click)="$event.preventDefault(); requestCameraFocus.emit()"
-        >Responder com sinais</a
-      >
       <details>
         <summary>Frases úteis em português, sem câmera</summary>
         <ul>
@@ -226,63 +282,6 @@
           }
         </ul>
       </details>
-    }
-  </div>
-
-  <div
-    class="sb-confirmed-box"
-    [hidden]="confirmedMessages().length === 0"
-    aria-label="Mensagens confirmadas"
-  >
-    <span class="sb-label">Mensagens confirmadas</span>
-    @if (confirmedMessages().length > 0) {
-      <ul class="sb-confirmed-list" data-testid="via1-confirmed-list">
-        @for (msg of confirmedMessages(); track msg.id) {
-          <li class="sb-confirmed-item">
-            <span class="sb-message-text">{{ msg.text }}</span>
-            <div class="sb-message-actions">
-              <button
-                class="sb-outline-btn"
-                type="button"
-                (click)="presentMessage(msg.text, $event)"
-              >
-                Mostrar em tela cheia
-              </button>
-              @if (
-                conversationMode() && msg.language === 'pt-BR' && sourceLocale() === 'LIBRAS-BR'
-              ) {
-                <button
-                  class="sb-outline-btn"
-                  type="button"
-                  data-testid="via1-sign-reply"
-                  (click)="signReplyRequested.emit(msg.text)"
-                >
-                  Sinalizar no avatar
-                </button>
-              }
-              <button class="sb-outline-btn" type="button" (click)="copyMessage(msg.text)">
-                Copiar mensagem
-              </button>
-              <button
-                class="sb-outline-btn"
-                type="button"
-                (click)="editConfirmed(msg); conversationDraft.focus()"
-              >
-                Corrigir mensagem
-              </button>
-            </div>
-            <span class="sb-confirmed-meta"
-              >{{ msg.language }}{{ msg.turn ? ' · Pessoa ' + msg.turn : ''
-              }}{{ msg.edited ? ' · Corrigida' : ''
-              }}{{ msg.spoken ? ' · Leitura solicitada' : '' }}</span
-            >
-          </li>
-        }
-      </ul>
-    } @else {
-      <p class="sb-empty-hint" data-testid="via1-confirmed-list">
-        Nenhuma mensagem confirmada ainda. Revise o rascunho acima e clique em Confirmar.
-      </p>
     }
   </div>
 
@@ -312,90 +311,96 @@
     </div>
   </dialog>
 
-  <details class="sb-drawer" data-testid="via1-language-drawer">
-    <summary class="sb-drawer-summary">Idiomas</summary>
-    <div class="sb-via1-controls sb-drawer-body">
-      <div class="sb-field">
-        <label class="sb-label" for="via1-source-locale">Língua de sinais</label>
-        <select
-          id="via1-source-locale"
-          class="sb-select"
-          data-testid="via1-source-locale"
-          [value]="sourceLocale()"
-          (change)="onSourceLocaleChange($event)"
-        >
-          <option value="LIBRAS-BR">LIBRAS (BR)</option>
-          <option value="ASL-US">ASL (US)</option>
-        </select>
-      </div>
+  <div class="sb-drawer-group">
+    <details class="sb-drawer" data-testid="via1-language-drawer">
+      <summary class="sb-drawer-summary">Idiomas</summary>
+      <div class="sb-via1-controls sb-drawer-body">
+        <div class="sb-field">
+          <label class="sb-label" for="via1-source-locale">Língua de sinais</label>
+          <select
+            id="via1-source-locale"
+            class="sb-select"
+            data-testid="via1-source-locale"
+            [value]="sourceLocale()"
+            (change)="onSourceLocaleChange($event)"
+          >
+            <option value="LIBRAS-BR">LIBRAS (BR)</option>
+            <option value="ASL-US">ASL (US)</option>
+          </select>
+        </div>
 
-      <div class="sb-field">
-        <label class="sb-label" for="via1-target-lang">Idioma de saída e voz</label>
-        <select
-          id="via1-target-lang"
-          class="sb-select"
-          data-testid="via1-target-lang"
-          [value]="targetLanguage()"
-          (change)="onTargetLanguageChange($event)"
-        >
-          <option value="pt-BR">Português (PT-BR)</option>
-          <option value="en-US">Inglês (EN-US)</option>
-        </select>
+        <div class="sb-field">
+          <label class="sb-label" for="via1-target-lang">Idioma de saída e voz</label>
+          <select
+            id="via1-target-lang"
+            class="sb-select"
+            data-testid="via1-target-lang"
+            [value]="targetLanguage()"
+            (change)="onTargetLanguageChange($event)"
+          >
+            <option value="pt-BR">Português (PT-BR)</option>
+            <option value="en-US">Inglês (EN-US)</option>
+          </select>
+        </div>
       </div>
-    </div>
-  </details>
+    </details>
 
-  <details class="sb-drawer" data-testid="via1-examples-drawer">
-    <summary class="sb-drawer-summary">Exemplos sem câmera</summary>
-    <div class="sb-via1-presets" role="group" aria-label="Exemplos de sinais reconhecidos">
-      @for (preset of presets; track preset.id) {
+    <details class="sb-drawer" data-testid="via1-examples-drawer">
+      <summary class="sb-drawer-summary">Exemplos sem câmera</summary>
+      <div
+        class="sb-drawer-body sb-via1-presets"
+        role="group"
+        aria-label="Exemplos de sinais reconhecidos"
+      >
+        @for (preset of presets; track preset.id) {
+          <button
+            type="button"
+            class="sb-outline-btn"
+            [attr.data-testid]="preset.testId"
+            [disabled]="isRealCapture()"
+            (click)="runPreset(preset)"
+          >
+            {{ preset.label }}
+          </button>
+        }
+      </div>
+    </details>
+
+    <details class="sb-drawer" data-testid="via1-camera-states-drawer">
+      <summary class="sb-drawer-summary" data-testid="via1-camera-states-summary">
+        Testar estados da câmera (sem webcam)
+      </summary>
+      <div class="sb-drawer-body sb-via1-presets">
         <button
           type="button"
           class="sb-outline-btn"
-          [attr.data-testid]="preset.testId"
+          data-testid="via1-sim-out-of-frame"
           [disabled]="isRealCapture()"
-          (click)="runPreset(preset)"
+          (click)="simulateCameraState('HANDS_OUT_OF_FRAME')"
         >
-          {{ preset.label }}
+          Simular: Mãos fora do quadro
         </button>
-      }
-    </div>
-  </details>
-
-  <details class="sb-drawer" data-testid="via1-camera-states-drawer">
-    <summary class="sb-drawer-summary" data-testid="via1-camera-states-summary">
-      Testar estados da câmera (sem webcam)
-    </summary>
-    <div class="sb-drawer-body sb-via1-presets">
-      <button
-        type="button"
-        class="sb-outline-btn"
-        data-testid="via1-sim-out-of-frame"
-        [disabled]="isRealCapture()"
-        (click)="simulateCameraState('HANDS_OUT_OF_FRAME')"
-      >
-        Simular: Mãos fora do quadro
-      </button>
-      <button
-        type="button"
-        class="sb-outline-btn"
-        data-testid="via1-sim-unrecognized"
-        [disabled]="isRealCapture()"
-        (click)="simulateCameraState('UNRECOGNIZED_SIGN')"
-      >
-        Simular: Não reconheci este sinal
-      </button>
-      <button
-        type="button"
-        class="sb-outline-btn"
-        data-testid="via1-sim-partial"
-        [disabled]="isRealCapture()"
-        (click)="simulateCameraState('PARTIAL_RESULT')"
-      >
-        Simular: Resultado parcial
-      </button>
-    </div>
-  </details>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="via1-sim-unrecognized"
+          [disabled]="isRealCapture()"
+          (click)="simulateCameraState('UNRECOGNIZED_SIGN')"
+        >
+          Simular: Não reconheci este sinal
+        </button>
+        <button
+          type="button"
+          class="sb-outline-btn"
+          data-testid="via1-sim-partial"
+          [disabled]="isRealCapture()"
+          (click)="simulateCameraState('PARTIAL_RESULT')"
+        >
+          Simular: Resultado parcial
+        </button>
+      </div>
+    </details>
+  </div>
 
   @if (errorMessage(); as err) {
     <p role="alert" class="sb-alert-error" data-testid="via1-error">{{ err }}</p>

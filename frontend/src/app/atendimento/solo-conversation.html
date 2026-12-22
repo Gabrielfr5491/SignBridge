@@ -9,8 +9,13 @@
     dados fictícios. Não depende de um intérprete, outra pessoa ou conexão de vídeo.
   </p>
   <div class="layout">
-    <section class="panel" aria-labelledby="visitor-title">
-      <h2 id="visitor-title">1. Visitante · Libras → Português</h2>
+    <section class="panel" [class.is-now]="!question()" aria-labelledby="visitor-title">
+      <div class="panel-head">
+        <h2 id="visitor-title">1. Visitante · Libras → Português</h2>
+        <span class="sb-turn-chip" [class.is-now]="!question()">{{
+          question() ? 'Aguardando' : 'Vez do visitante'
+        }}</span>
+      </div>
       <p>
         Ensine duas frases, confira o treino e depois sinalize em qualquer ordem. O leitor compara
         movimentos reais, não o significado linguístico.
@@ -33,10 +38,15 @@
         <button (click)="draft.set('')">Descartar e sinalizar novamente</button>
       }
     </section>
-    <section class="panel" aria-labelledby="staff-title">
-      <h2 id="staff-title">2. Atendente · Português → Libras</h2>
+    <section class="panel" [class.is-now]="!!question()" aria-labelledby="staff-title">
+      <div class="panel-head">
+        <h2 id="staff-title">2. Atendente · Português → Libras</h2>
+        <span class="sb-turn-chip" [class.is-now]="!!question()">{{
+          question() ? 'Vez do atendente' : 'Aguardando'
+        }}</span>
+      </div>
       @if (question()) {
-        <p class="review">Visitante: {{ question() }}</p>
+        <p class="asked sb-bubble">Visitante: {{ question() }}</p>
         <label for="solo-reply">Resposta do atendente</label>
         <textarea
           #answer
@@ -96,7 +106,10 @@
           Registrar turno e continuar
         </button>
       } @else {
-        <p>A pergunta reconhecida e confirmada pela câmera aparecerá aqui.</p>
+        <div class="waiting">
+          <sb-icon name="reply" />
+          <p>A pergunta reconhecida e confirmada pela câmera aparecerá aqui.</p>
+        </div>
       }
     </section>
   </div>
@@ -106,18 +119,27 @@
       Objetivo: duas perguntas reconhecidas pela câmera e duas respostas sinalizadas. O resultado
       não comprova compreensão em Libras.
     </p>
-    <div role="log" aria-label="Turnos registrados" tabindex="0">
+    <div role="log" class="sb-thread" aria-label="Turnos registrados" tabindex="0">
       @for (turn of completed(); track $index) {
-        <p><strong>Visitante · reconhecido e confirmado:</strong> {{ turn.question }}</p>
-        <p>
-          <strong
-            >Atendente ·
-            {{ turn.rendering === 'avatar' ? 'avatar experimental' : 'vídeo de exemplo' }}:</strong
-          >
-          {{ turn.answer }}
-        </p>
+        <div class="sb-turn">
+          <span class="sb-turn-mark" aria-hidden="true">V</span>
+          <p class="sb-turn-body">
+            <strong class="sb-turn-who">Visitante · reconhecido e confirmado</strong>
+            <span class="sb-turn-text">{{ turn.question }}</span>
+          </p>
+        </div>
+        <div class="sb-turn sb-turn-b">
+          <span class="sb-turn-mark" aria-hidden="true">A</span>
+          <p class="sb-turn-body">
+            <strong class="sb-turn-who"
+              >Atendente ·
+              {{ turn.rendering === 'avatar' ? 'avatar experimental' : 'vídeo de exemplo' }}</strong
+            >
+            <span class="sb-turn-text">{{ turn.answer }}</span>
+          </p>
+        </div>
       } @empty {
-        <p>Nenhum turno registrado.</p>
+        <p class="empty">Nenhum turno registrado.</p>
       }
     </div>
     <button (click)="reset()">Limpar ensaio e treino</button>

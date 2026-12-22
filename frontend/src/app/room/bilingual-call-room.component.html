@@ -464,7 +464,8 @@
           </button>
         </div>
         <p class="sb-caption-value" role="status" aria-live="polite" aria-atomic="true">
-          {{ captionSpeaker() }} · {{ captionOrigin() }}: {{ subtitleText() }}
+          <span class="sb-sr-only">{{ captionSpeaker() }} · {{ captionOrigin() }}: </span
+          >{{ subtitleText() }}
         </p>
       </div>
 
@@ -499,6 +500,57 @@
       </div>
 
       <div class="sb-call-shortcuts-chat">
+        <div class="sb-room-chat" data-testid="room-chat-panel">
+          <p class="sb-section-hint">
+            O chat funciona sem câmera. Mensagens enviadas ficam visíveis para os participantes.
+          </p>
+          @if (allChatMessages().length > 0) {
+            <div class="sb-thread-scroll" role="region" aria-label="Mensagens da sala" tabindex="0">
+              <ul class="sb-thread" data-testid="room-chat-list">
+                @for (msg of allChatMessages(); track msg.messageId) {
+                  <li
+                    class="sb-turn"
+                    [class.sb-turn-b]="msg.senderId === roomService.selfConnectionId()"
+                  >
+                    <span class="sb-turn-mark" aria-hidden="true">{{
+                      msg.senderName.slice(0, 1).toUpperCase()
+                    }}</span>
+                    <div class="sb-turn-body">
+                      <strong class="sb-turn-who">{{ msg.senderName }}</strong>
+                      <span class="sb-turn-text">{{ msg.text }}</span>
+                      <span class="sb-turn-meta">{{ msg.originLabel }}</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+          <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
+            <label class="sb-label" for="room-chat-input">Chat de texto da sala</label>
+            <div class="sb-chat-row">
+              <input
+                id="room-chat-input"
+                type="text"
+                class="sb-input"
+                data-testid="room-chat-input"
+                placeholder="Escreva uma mensagem para a sala..."
+                [value]="chatDraft()"
+                (input)="onChatInput($event)"
+              />
+              <button
+                type="submit"
+                class="sb-btn"
+                data-testid="room-chat-send"
+                [disabled]="
+                  !isJoined() || isBrowserOffline() || isSendingChat() || !chatDraft().trim()
+                "
+              >
+                Enviar
+              </button>
+            </div>
+          </form>
+        </div>
+
         <div class="sb-shortcuts-bar" role="group" aria-label="Atalhos visuais de conversa">
           <span class="sb-label">Atalhos visuais (sem som)</span>
           <div class="sb-shortcut-buttons">
@@ -530,47 +582,6 @@
               Não entendi
             </button>
           </div>
-        </div>
-
-        <div class="sb-room-chat" data-testid="room-chat-panel">
-          <p class="sb-section-hint">
-            O chat funciona sem câmera. Mensagens enviadas ficam visíveis para os participantes.
-          </p>
-          <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
-            <label class="sb-label" for="room-chat-input">Chat de texto da sala</label>
-            <div class="sb-chat-row">
-              <input
-                id="room-chat-input"
-                type="text"
-                class="sb-input"
-                data-testid="room-chat-input"
-                placeholder="Escreva uma mensagem para a sala..."
-                [value]="chatDraft()"
-                (input)="onChatInput($event)"
-              />
-              <button
-                type="submit"
-                class="sb-btn"
-                data-testid="room-chat-send"
-                [disabled]="
-                  !isJoined() || isBrowserOffline() || isSendingChat() || !chatDraft().trim()
-                "
-              >
-                Enviar
-              </button>
-            </div>
-          </form>
-          @if (allChatMessages().length > 0) {
-            <ul class="sb-chat-list" data-testid="room-chat-list">
-              @for (msg of allChatMessages(); track msg.messageId) {
-                <li class="sb-chat-item">
-                  <strong>{{ msg.senderName }}</strong>
-                  <span class="sb-beta-tag">{{ msg.originLabel }}</span>
-                  <span>{{ msg.text }}</span>
-                </li>
-              }
-            </ul>
-          }
         </div>
       </div>
     </section>
