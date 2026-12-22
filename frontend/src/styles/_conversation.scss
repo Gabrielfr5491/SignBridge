@@ -1,0 +1,262 @@
+// Conversa em turnos: uma pessoa de cada lado, sempre em ordem cronológica.
+// O canto menor aponta para quem falou e repete o desenho do ícone da marca.
+.sb-thread {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+// Um único filho dentro de column-reverse mantém a rolagem no turno mais recente.
+.sb-thread-scroll {
+  display: flex;
+  flex-direction: column-reverse;
+  max-height: min(56vh, 30rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-sm);
+}
+
+.sb-turn {
+  --turn-bg: var(--sb-bg-stage);
+  --turn-mark: var(--sb-accent);
+  --turn-mark-ink: var(--sb-accent-ink);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-items: start;
+  align-self: flex-start;
+  gap: 4px 10px;
+  width: fit-content;
+  max-width: min(88%, 40rem);
+}
+
+.sb-turn-b {
+  --turn-bg: var(--mint);
+  --turn-mark: var(--green);
+  --turn-mark-ink: var(--paper);
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-items: end;
+  align-self: flex-end;
+}
+
+.sb-turn-mark {
+  grid-area: 1 / 1;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 11px 11px 11px 4px;
+  background: var(--turn-mark);
+  color: var(--turn-mark-ink);
+  font-size: 0.875rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.sb-turn-b > .sb-turn-mark {
+  grid-area: 1 / 2;
+  border-radius: 11px 11px 4px 11px;
+}
+
+.sb-turn-body {
+  grid-row: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--turn-bg);
+  color: var(--ink);
+}
+
+.sb-turn-b > .sb-turn-body {
+  grid-column: 1;
+  border-radius: 18px 18px 6px;
+}
+
+.sb-turn-who {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--sb-text-secondary);
+}
+
+.sb-turn-text {
+  display: block;
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.45;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.sb-turn-meta {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.75rem;
+  color: var(--sb-text-secondary);
+}
+
+.sb-turn-actions {
+  grid-row: 2;
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2px;
+}
+
+.sb-turn-b > .sb-turn-actions {
+  grid-column: 1;
+  justify-content: flex-end;
+}
+
+.sb-turn-actions button {
+  min-height: 44px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sb-accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+
+  // O nome completo fica para leitores de tela; na tela, só a palavra essencial.
+  .short {
+    display: inline-block;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+
+  &:hover {
+    background: var(--sb-bg-subtle-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+// Balão avulso, fora de uma lista de turnos.
+.sb-bubble {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
+  background: var(--sb-bg-stage);
+  color: var(--ink);
+  font-weight: 650;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.sb-bubble-b {
+  border-radius: 18px 18px 6px;
+  background: var(--mint);
+}
+
+// A conversa sai da foto: um balão para cada pessoa, como nas telas de atendimento.
+.sb-talk {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+  margin: -34px clamp(10px, 2vw, 24px) 0;
+  position: relative;
+}
+.sb-talk > .sb-bubble {
+  background: var(--paper);
+  font-size: clamp(0.92rem, 1.2vw, 1.06rem);
+  box-shadow: 0 8px 22px rgb(16 35 79 / 14%);
+}
+.sb-talk > .sb-bubble-b {
+  background: var(--mint);
+  transform: translateY(18px);
+}
+figure .sb-talk + figcaption {
+  margin-top: 1.9rem;
+}
+
+// De quem é a vez. A cor acompanha o lado da conversa; o texto sempre diz quem é.
+.sb-turn-now {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--sb-radius-sm);
+  background: var(--sb-bg-stage);
+  color: var(--ink);
+  font-weight: 650;
+
+  &.is-b {
+    background: var(--mint);
+  }
+}
+
+.sb-turn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  color: var(--sb-text-secondary);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+  }
+
+  &.is-now {
+    background: var(--sb-action);
+    border-color: var(--sb-action);
+    color: var(--sb-action-ink);
+
+    &::before {
+      background: currentColor;
+    }
+  }
+}
+
+.sb-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .sb-turn {
+    max-width: 96%;
+  }
+
+  .sb-thread-scroll {
+    padding: 10px;
+  }
+
+  .sb-turn > .sb-turn-actions {
+    grid-column: 1 / -1;
+  }
+
+  .sb-turn-actions button {
+    padding-inline: 8px;
+  }
+}
