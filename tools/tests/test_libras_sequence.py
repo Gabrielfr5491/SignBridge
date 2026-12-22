@@ -184,3 +184,13 @@ def test_a_sentence_is_refused_when_its_signs_were_not_the_ones_seen():
     assert decoder.confidence(segment(1, 4, 2), 0) == 0  # a sign the sentence does not have
     assert decoder.confidence(segment(1, 4, sure=0.8), 0) == 0  # its last sign was never seen
     assert decoder.confidence(segment(2, 1), 0) == 0  # right signs, wrong order
+
+
+def test_minds_recordings_become_one_word_sentences():
+    from extract_minds_landmarks import label
+    from uece_sentences import pseudo_glosses
+
+    assert label("15MacaSinalizador03-2") == ("Maçã", "MINDS 03")
+    assert pseudo_glosses(label("04AmericaSinalizador12-1")[0]) == ("AMERICA",)
+    with pytest.raises(ValueError):
+        label("something else")

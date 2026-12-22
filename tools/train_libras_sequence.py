@@ -147,9 +147,11 @@ def evaluate(model: SequenceRecognizer, clips: Sequence[Clip], vocabulary: Seque
     top5 = np.array([ref in [known[k] for k in r[:5]] for r, ref in zip(ranked, references)])
     return {
         "free_decoding": score(references, free),
-        "free_decoding_phrases_only": score([references[i] for i in phrases], [free[i] for i in phrases]),
+        "free_decoding_phrases_only": (
+            score([references[i] for i in phrases], [free[i] for i in phrases]) if phrases else None
+        ),
         "known_sentence_top1": float(top.mean()),
-        "known_sentence_top1_phrases_only": float(top[phrases].mean()),
+        "known_sentence_top1_phrases_only": float(top[phrases].mean()) if phrases else None,
         "known_sentence_top5": float(top5.mean()),
     }
 
@@ -229,7 +231,9 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--width", type=int, default=160)
-    parser.add_argument("--signers", nargs="*", help="Held-out signers to run; default is every signer.")
+    parser.add_argument("--extra", nargs="*", type=Path, default=[], help="More corpora in the same format.")
+    parser.add_argument("--signers", nargs="*",
+                        help='Held-out signers to run; default is every signer. "A+B" leaves both out of one model.')
     parser.add_argument("--unseen-sentences", type=float, default=0.0,
                         help="Also keep this share of the multi-sign sentences out of training, to test new combinations.")
     parser.add_argument("--final", action="store_true", help="Train on every signer, for export. Reports no accuracy.")
@@ -237,7 +241,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
-    clips = load_corpus(args.corpus)
+    clips = [clip for path in (args.corpus, *args.extra) for clip in load_corpus(path)]
     args.out.mkdir(parents=True, exist_ok=True)
 
     def save(model: SequenceRecognizer, vocabulary: list[str], known: list[tuple[str, ...]], name: str) -> None:
@@ -249,9 +253,10 @@ def main() -> None:
         save(train(clips, vocabulary, args.epochs, args.seed, args.width), vocabulary,
              sorted({c.glosses for c in clips}), "final")
         return
-    for signer in args.signers or sorted({c.signer for c in clips}):
-        fit = [c for c in clips if c.signer != signer]
-        held = [c for c in clips if c.signer == signer]
+    for group in args.signers or sorted({c.signer for c in clips}):
+        signers = group.split("+")
+        fit = [c for c in clips if c.signer not in signers]
+        held = [c for c in clips if c.signer in signers]
         rng = np.random.default_rng(args.seed)
         new: set[tuple[str, ...]] = set()
         if args.unseen_sentences:
@@ -261,22 +266,25 @@ def main() -> None:
         assert_disjoint_signers(train=fit, test=held)
         vocabulary = vocabulary_of(fit)
         known = sorted({c.glosses for c in fit})
-        trained_on = [c for c in held if c.glosses in set(known)]
         model = train(fit, vocabulary, args.epochs, args.seed, args.width)
-        report = {"held_out_signer": signer, "train_clips": len(fit), "test_clips": len(trained_on),
-                  "vocabulary": len(vocabulary) - 1, "known_sentences": len(known), "epochs": args.epochs,
-                  **evaluate(model, trained_on, vocabulary, known)}
-        report["live"] = evaluate_live(model, trained_on, vocabulary, known, rng)
-        name = signer
-        if new:
-            name += " unseen"
-            unseen = [c for c in held if c.glosses in new]
-            guesses = [[g for g, _ in greedy_decode(o, vocabulary)] for o in log_probabilities(model, unseen)]
-            report["unseen_sentences"] = {"different": len(new), **score([c.glosses for c in unseen], guesses),
-                                          "shown": evaluate_outside(model, unseen, vocabulary, known)}
-        (args.out / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
-        save(model, vocabulary, known, name)
-        print(json.dumps({**report, "live": {k: v for k, v in report["live"].items() if k != "confidence_and_correct"}}), flush=True)
+        save(model, vocabulary, known, group + (" unseen" if new else ""))
+        for signer in signers:
+            own = [c for c in held if c.signer == signer]
+            trained_on = [c for c in own if c.glosses in set(known)]
+            report = {"held_out_signer": signer, "train_clips": len(fit), "test_clips": len(trained_on),
+                      "vocabulary": len(vocabulary) - 1, "known_sentences": len(known), "epochs": args.epochs,
+                      **evaluate(model, trained_on, vocabulary, known)}
+            report["live"] = evaluate_live(model, trained_on, vocabulary, known, rng)
+            name = signer
+            unseen = [c for c in own if c.glosses in new]
+            if unseen:
+                name += " unseen"
+                guesses = [[g for g, _ in greedy_decode(o, vocabulary)] for o in log_probabilities(model, unseen)]
+                report["unseen_sentences"] = {"different": len(new), **score([c.glosses for c in unseen], guesses),
+                                              "shown": evaluate_outside(model, unseen, vocabulary, known)}
+            (args.out / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
+            shown = {k: v for k, v in report["live"].items() if k != "confidence_and_correct"}
+            print(json.dumps({**report, "live": shown}), flush=True)
 
 
 if __name__ == "__main__":

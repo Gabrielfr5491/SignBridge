@@ -5,8 +5,8 @@ Data: 22/12/2026. Modelo: `models/libras-sequence.onnx`.
 ## O que faz e o que não faz
 
 Lê frases inteiras enquanto a pessoa sinaliza, sem exigir pausa entre sinais ou entre frases. Reconhece
-**167 frases e palavras conhecidas** (`tools/uece_sentence_texts.json`), quase todas de atendimento de uma
-companhia de energia. Uma frase fora da lista não é traduzida: ela é recusada ou, pior, confundida com uma
+**167 frases e palavras** de atendimento de uma companhia de energia e **20 sinais isolados** de outros assuntos
+(`tools/uece_sentence_texts.json`). Uma frase fora da lista não é traduzida: ela é recusada ou, pior, confundida com uma
 frase parecida. Por isso a revisão humana antes de confirmar continua obrigatória. **Não é tradução de
 conversa livre** e não foi avaliada por pessoas surdas nem por intérpretes.
 
@@ -16,7 +16,11 @@ conversa livre** e não foi avaliada por pessoas surdas nem por intérpretes.
 gravações de 5 pessoas, cerca de 6 por frase. Os movimentos foram extraídos dos vídeos com o mesmo modelo
 MediaPipe Holistic do navegador. Nenhum vídeo ou coordenada de pessoas é publicado neste repositório.
 
-A licença **proíbe uso comercial**. Em 22/12/2026 o responsável confirmou que o projeto não é comercial. Se
+[MINDS-Libras](https://doi.org/10.5281/zenodo.2667329), Almeida et al. (2019), CC BY 4.0: 533 gravações de 12
+pessoas, com 20 sinais isolados: acontecer, aluno, amarelo, América, aproveitar, bala, banco, banheiro, barulho,
+cinco, conhecer, espelho, esquina, filho, maçã, medo, ruim, sapo, vacina e vontade.
+
+A licença do primeiro conjunto **proíbe uso comercial**. Em 22/12/2026 o responsável confirmou que o projeto não é comercial. Se
 isso mudar, remova `models/libras-sequence.onnx` ou obtenha autorização dos autores.
 
 O conjunto só traz a frase em português, sem glosas. O treino usa palavras de conteúdo dessa frase como
@@ -34,6 +38,33 @@ Python (`tools/libras_decoder.py`) e .NET (`LibrasSentenceDecoder`) têm a mesma
 modelo minúsculo de movimentos inventados em `tests/SignBridge.Tests/Fixtures`.
 
 ## Resultados
+
+### Versão atual (2026.12.2): 20 sinais a mais
+
+Três modelos, cada um sem nenhuma gravação de uma pessoa do LIBRAS-EQT-UECE (3, 4 ou 5) e de 2 ou 3 pessoas do
+MINDS-Libras. Outras 4 pessoas do MINDS-Libras ficaram fora dos três. A temperatura da confiança passou de 3,0
+para 2,0, escolhida nesses mesmos três modelos, então os números podem estar um pouco otimistas.
+
+| Medida, média dos três modelos | Versão 2026.12.1 | Versão 2026.12.2 |
+| --- | ---: | ---: |
+| Frase da lista de energia certa, gravação isolada | 82,6% | 81,2% |
+| Frases de energia em sequência que o site mostra certas | 61,8% | 61,2% |
+| Das mostradas, quantas estão certas | 87,4% | 87,2% |
+| Erro de frases em sequência, antes da recusa | 25,4% | 28,0% |
+| Sinais do dia a dia que o modelo não conhece e lê como conhecidos (Synae) | 7,0% | 10,1% |
+
+| Os 20 sinais novos, em pessoas fora do treino | 8 pessoas | Outras 4 pessoas |
+| --- | ---: | ---: |
+| Sinal certo na primeira opção | 76% | 82% |
+| O site mostra o sinal certo | 49% | 58% |
+| O site mostra algo errado | 5% | 3% |
+| O site não mostra nada | 46% | 39% |
+
+O modelo publicado usa todas as pessoas, por isso não há medida de acerto dele próprio. Nos 129 vídeos de sinais
+que ele não conhece, mostrou uma palavra errada em 14%. Os 20 sinais foram gravados
+isolados, em estúdio, com fundo verde. Dentro de frases eles não foram testados.
+
+As medidas abaixo são das versões anteriores, só com as 167 frases.
 
 Cada linha é um modelo treinado sem nenhuma gravação da pessoa testada. O número de épocas foi fixado antes.
 
@@ -82,6 +113,20 @@ obrigatória.
 Sinais soltos do dia a dia que o modelo não conhece (170 vídeos do Synae, quase todos de uma só pessoa) viram
 uma palavra conhecida em 4% a 12% das vezes, conforme o modelo, média de 8%. A recusa não muda esse número.
 
+### Quantas pessoas um sinal precisa
+
+Comparação direta de movimentos, com 226 sinais possíveis (os 20 do MINDS-Libras e os do Synae), em pessoas que
+não serviram de exemplo:
+
+| Pessoas de exemplo por sinal | Certo na primeira opção | Entre as 5 primeiras |
+| ---: | ---: | ---: |
+| 1 | 35% | 52% |
+| 2 | 39% | 58% |
+| 4 | 53% | 76% |
+| 7 | 73% | 93% |
+
+Por isso os cerca de 250 sinais do Synae, gravados quase só por uma pessoa, não entraram.
+
 ### Tentativas de ampliar o vocabulário (22/12/2026)
 
 Nenhuma entrou no site.
@@ -115,9 +160,12 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
 
     python extract_uece_landmarks.py RGB.zip holistic_landmarker.task data/uece/world
     python extract_uece_landmarks.py --pack data/uece/world data/uece/world.npz
-    python train_libras_sequence.py data/uece/world.npz --out data/uece/run --epochs 22
-    python train_libras_sequence.py data/uece/world.npz --out data/uece/run --epochs 22 --final
-    python export_libras_sequence.py data/uece/run/final.pt ../models/libras-sequence.onnx --version 2026.12.1
+    python extract_minds_landmarks.py videos_minds holistic_landmarker.task data/minds/clips
+    python extract_minds_landmarks.py --pack data/minds/clips data/minds/minds.npz
+    python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 \
+        --signers "INFORMANTE 3+MINDS 01+MINDS 02+MINDS 05"
+    python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 --final
+    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.2
 
 ## O que falta para conversa livre
 
@@ -128,6 +176,7 @@ ajudaria são gravações com consentimento de:
 - pelo menos 5 pessoas diferentes, cada uma repetindo cada frase de 5 a 6 vezes;
 - câmera de frente, com as mãos e o tronco sempre visíveis.
 
-Isso amplia a lista de frases conhecidas, assunto por assunto. Tradução sem lista exige muito mais dados. Dois
-conjuntos brasileiros dependem de pedido aos autores: V-LIBRASIL (UFPE, 1.364 sinais, 3 pessoas) e o corpus
-Libras-UFPel (cerca de 1.200 frases traduzidas, ainda não liberado).
+Isso amplia a lista de frases conhecidas, assunto por assunto. Tradução sem lista exige muito mais dados. Estes
+conjuntos dependem de pedido aos autores: V-LIBRASIL (UFPE, 1.364 sinais, 3 pessoas), LIBRAS-UFOP (56 sinais, 5
+pessoas), Apoema-Libras560 (560 sinais) e o corpus Libras-UFPel (cerca de 1.200 frases traduzidas, ainda não
+liberado).
