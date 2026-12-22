@@ -82,17 +82,26 @@ public sealed record Via1SegmentDispatch(
 /// </summary>
 public sealed class Via1SessionCoordinator
 {
+    /// <summary>Marks results that are whole sentences. Lowercase, so clients never take it for a catalogue concept.</summary>
+    public const string SentenceConceptId = "libras-sentence";
+
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
     private readonly Via1ClassifierRegistry _classifierRegistry;
     private readonly Via1SessionOptions _options;
+    private readonly LibrasSequenceModel? _librasSequence;
 
+    /// <param name="librasSequence">
+    /// When present, Libras is read as whole sentences from the continuous stream instead of one sign per pause.
+    /// </param>
     public Via1SessionCoordinator(
         Via1ClassifierRegistry classifierRegistry,
-        Via1SessionOptions? options = null)
+        Via1SessionOptions? options = null,
+        LibrasSequenceModel? librasSequence = null)
     {
         ArgumentNullException.ThrowIfNull(classifierRegistry);
         _classifierRegistry = classifierRegistry;
         _options = options ?? Via1SessionOptions.Default;
+        _librasSequence = librasSequence;
     }
 
     public bool TryProcessFrame(
@@ -159,6 +168,13 @@ public sealed class Via1SessionCoordinator
             else
             {
                 state.ConsecutiveNoHandFrames = 0;
+            }
+
+            if (_librasSequence is not null
+                && !string.Equals(sourceLocale.LanguageCode, "ASL", StringComparison.OrdinalIgnoreCase))
+            {
+                return TryReadSentence(
+                    _librasSequence, state, frame, sourceLocale, normalizedTargetLang, hasAnyHand, out dispatch, ref statusChange);
             }
 
             HolisticFramePayload filteredFrame = ApplyOneEuroToWrists(state, frame);
@@ -288,6 +304,89 @@ public sealed class Via1SessionCoordinator
         return true;
     }
 
+    /// <summary>
+    /// Continuous path: the model gives back a finished sentence, so nothing is left for the NLP stage to refine.
+    /// </summary>
+    private static bool TryReadSentence(
+        LibrasSequenceModel model,
+        SessionState state,
+        HolisticFramePayload frame,
+        SignLocale sourceLocale,
+        string targetLanguage,
+        bool hasAnyHand,
+        out Via1SegmentDispatch? dispatch,
+        ref Via1CameraRecognitionStatus? statusChange)
+    {
+        dispatch = null;
+        Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
+        if (SignFeatureLayout.TryExtractFrameFeatures(frame, features))
+        {
+            state.SentenceReader ??= model.CreateReader();
+            foreach (RecognizedSentence sentence in state.SentenceReader.Push(features, frame.TimestampMs))
+            {
+                state.ReadySentences.Enqueue(sentence);
+            }
+        }
+
+        // One result per frame. Two sentences rarely finish together, and the next frame is milliseconds away.
+        if (!state.ReadySentences.TryDequeue(out RecognizedSentence? found))
+        {
+            if (hasAnyHand && state.LastReportedState is ("IDLE" or "HANDS_OUT_OF_FRAME"))
+            {
+                statusChange = Report(state, frame.SessionId, "DETECTING_SIGN", "Lendo os sinais", 0f);
+            }
+
+            return false;
+        }
+
+        if (found.Confidence < model.Settings.MinConfidence)
+        {
+            statusChange = Report(state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci esta frase", found.Confidence);
+            return false;
+        }
+
+        statusChange = Report(state, frame.SessionId, "RECOGNIZED", "Frase reconhecida", found.Confidence);
+        long sequenceId = ++state.NextSequenceId;
+        bool english = string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
+        var result = new UnifiedTranslationResult
+        {
+            SessionId = frame.SessionId,
+            TimestampMs = found.EndTimestampMs,
+            ConceptId = SentenceConceptId,
+            ProvisionalGloss = found.Gloss,
+            RefinedSentence = english ? found.English : found.Portuguese,
+            SourceLanguage = sourceLocale.Code,
+            TargetLanguage = targetLanguage,
+            DirectionalVector = DirectionalVerbCodes.None,
+            Confidence = found.Confidence,
+            IsFinal = true,
+            SequenceId = sequenceId,
+            TokenCount = 1,
+            IsLowConfidence = false,
+        };
+        dispatch = new Via1SegmentDispatch(
+            sequenceId,
+            result,
+            new GlossToSentenceRequest(
+                Tokens: [new GlossTokenInput(SentenceConceptId, found.Gloss, DirectionalVerbCodes.None, null)],
+                SourceSignLocale: sourceLocale.Code,
+                TargetLanguage: targetLanguage));
+        return true;
+    }
+
+    private static Via1CameraRecognitionStatus Report(
+        SessionState state, string sessionId, string code, string message, float confidence)
+    {
+        state.LastReportedState = code;
+        return new Via1CameraRecognitionStatus
+        {
+            SessionId = sessionId,
+            State = code,
+            Message = message,
+            Confidence = confidence,
+        };
+    }
+
     public void RemoveConnection(string connectionId)
     {
         if (!string.IsNullOrWhiteSpace(connectionId))
@@ -366,6 +465,8 @@ public sealed class Via1SessionCoordinator
         public readonly float[] SequenceBuffer = new float[SignFeatureLayout.TotalFeatureCount];
         public readonly List<GlossTokenInput> SentenceTokens = new(Via1SessionOptions.DefaultMaxTokensPerSentence);
         public readonly object SyncLock = new();
+        public readonly Queue<RecognizedSentence> ReadySentences = new();
+        public LibrasSentenceReader? SentenceReader;
 
         public bool HasLastTimestamp;
         public long LastTimestampMs;
@@ -405,6 +506,8 @@ public sealed class Via1SessionCoordinator
             Spotter = new KineticActionSpotter();
             Array.Clear(SequenceBuffer);
             SentenceTokens.Clear();
+            SentenceReader = null;
+            ReadySentences.Clear();
             WindowHasLowConfidence = false;
             HasLastTimestamp = false;
             LastTimestampMs = 0;

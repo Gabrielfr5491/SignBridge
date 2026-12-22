@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Numerics;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
@@ -91,12 +92,15 @@ public sealed class Via1EndpointsIntegrationTests : IClassFixture<WebApplication
     [Fact]
     public async Task StreamHolisticFrame_OverMessagePackHub_ShouldEmitProvisionalGlossThenAsyncRefinedSentence()
     {
+        // Sign-by-sign path: still used for ASL, and for Libras when the sentence model is switched off.
+        await using WebApplicationFactory<Program> factory = _factory.WithWebHostBuilder(
+            static builder => builder.UseSetting("SIGNBRIDGE_LIBRAS_SEQUENCE", "off"));
         await using HubConnection connection = new HubConnectionBuilder()
             .WithUrl(
-                new Uri(_factory.Server.BaseAddress, "/hubs/sign"),
+                new Uri(factory.Server.BaseAddress, "/hubs/sign"),
                 options =>
                 {
-                    options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                    options.HttpMessageHandlerFactory = _ => factory.Server.CreateHandler();
                 })
             .AddMessagePackProtocol()
             .Build();

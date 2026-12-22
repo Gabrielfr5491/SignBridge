@@ -215,7 +215,13 @@
           são enviados ao servidor.
         </p>
       } @else if (!isStreaming() && !isStartingCamera()) {
-        <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
+        @if (via1SourceLocale() === 'ASL-US') {
+          <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
+        } @else {
+          <p>
+            Reconhece 167 frases de atendimento de energia, não conversa livre. Revise as sugestões.
+          </p>
+        }
       }
       <div class="sb-capture-toolbar">
         <button
@@ -310,6 +316,21 @@
           (signReplyRequested)="prepareConversationReply($event)"
           (recognitionTurnEnded)="resetRecognitionTurn()"
         />
+        @if (via1SourceLocale() !== 'ASL-US') {
+          <p class="sb-section-hint" data-testid="libras-dataset-credit">
+            O reconhecimento de frases em Libras foi treinado com o conjunto
+            <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
+              >LIBRAS-EQT-UECE</a
+            >
+            (Moraes et al., 2026), licença
+            <a
+              href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br"
+              target="_blank"
+              rel="noopener"
+              >CC BY-NC 4.0</a
+            >.
+          </p>
+        }
       </section>
 
       <section
@@ -586,7 +607,8 @@
             </p>
           } @else {
             <p>
-              <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
+              <strong>Câmera:</strong> reconhecimento experimental. Em Libras, lê frases conhecidas
+              de atendimento de energia, mesmo em sequência. Em ASL, lê sinais isolados. Um modelo
               disponível não significa cobertura validada de um sinal ou frase.
             </p>
           }
