@@ -34,6 +34,8 @@ A ordem das palavras continua a do português. A Libras tem gramática própria,
 
 Os clipes ficam um ano no cache do navegador. **Ao mudar os sinais, aumente `SIGN_LIBRARY_VERSION`** em `sign-player.ts`.
 
+Sem 3D ou sem a API, o site mostra vídeos curtos gravados com este mesmo avatar. `frontend/scripts/generate-libras-videos.mjs` refaz esses vídeos quando os sinais mudam.
+
 ## Como os movimentos foram adaptados
 
 `tools/avatar_signs/retarget.py` compara os dois esqueletos na pose de descanso e transfere a rotação de cada osso. Depois corrige o que muda com o tamanho do corpo:
