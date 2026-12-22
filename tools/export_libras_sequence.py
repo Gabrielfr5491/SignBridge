@@ -25,10 +25,11 @@ from libras_sequence import BLANK_TOKEN, FPS, SequenceRecognizer, change_tempo, 
 
 TEXTS = Path(__file__).with_name("uece_sentence_texts.json")
 ATTRIBUTION = (
-    "Trained on landmarks extracted from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0. "
+    "Trained on landmarks extracted from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0, "
+    "and MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0. "
     "Non-commercial use only."
 )
-DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 3.0, "minConfidence": 0.65,
+DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 2.0, "minConfidence": 0.65,
             "weakestSign": WEAKEST_SIGN, "foreignSign": FOREIGN_SIGN,
             "lookahead": 8, "stride": 8, "window": 240}
 

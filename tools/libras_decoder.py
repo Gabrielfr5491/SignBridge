@@ -28,7 +28,7 @@ class DecodedSentence:
 
 class SentenceDecoder:
     def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 6.0,
-                 temperature: float = 3.0, weakest_sign: float = 0.0, foreign_sign: float = 1.0) -> None:
+                 temperature: float = 2.0, weakest_sign: float = 0.0, foreign_sign: float = 1.0) -> None:
         if not sentences or any(not s or BLANK in s for s in sentences):
             raise ValueError("Every sentence needs at least one gloss and no blank.")
         labels, first, last, skip = [], [], [], []
