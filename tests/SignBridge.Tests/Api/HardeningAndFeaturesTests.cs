@@ -44,6 +44,7 @@ public sealed class HardeningAndFeaturesTests : IClassFixture<WebApplicationFact
         root.GetProperty("onnx").TryGetProperty("usingFallback", out _).Should().BeTrue();
         root.GetProperty("clips").GetProperty("concepts").GetInt32().Should().Be(40);
         root.GetProperty("clips").GetProperty("letters").GetInt32().Should().Be(26);
+        root.GetProperty("clips").GetProperty("librasSigns").GetInt32().Should().BeGreaterThan(4000);
         root.GetProperty("clips").GetProperty("locales").GetInt32().Should().BeGreaterThanOrEqualTo(2);
 
         using HttpResponseMessage readyResp = await client.GetAsync("/readyz");
@@ -244,19 +245,19 @@ public sealed class HardeningAndFeaturesTests : IClassFixture<WebApplicationFact
             stubClient,
             new DeterministicTextToGlossOptions(MaxCacheEntries: 2));
 
-        await service.SynthesizeAsync(new TextToGlossRequest("frase um", "pt-BR", SignLocale.LibrasBr));
-        await service.SynthesizeAsync(new TextToGlossRequest("frase dois", "pt-BR", SignLocale.LibrasBr));
-        // Cache size = 2. Next distinct phrase evicts "frase um".
-        await service.SynthesizeAsync(new TextToGlossRequest("frase tres", "pt-BR", SignLocale.LibrasBr));
+        await service.SynthesizeAsync(new TextToGlossRequest("phrase one", "en-US", SignLocale.AslUs));
+        await service.SynthesizeAsync(new TextToGlossRequest("phrase two", "en-US", SignLocale.AslUs));
+        // Cache size = 2. Next distinct phrase evicts "phrase one".
+        await service.SynthesizeAsync(new TextToGlossRequest("phrase three", "en-US", SignLocale.AslUs));
         stubClient.CallCount.Should().Be(3);
 
-        // "frase tres" is still cached
-        TextToGlossResult hit = await service.SynthesizeAsync(new TextToGlossRequest("frase tres", "pt-BR", SignLocale.LibrasBr));
+        // "phrase three" is still cached
+        TextToGlossResult hit = await service.SynthesizeAsync(new TextToGlossRequest("phrase three", "en-US", SignLocale.AslUs));
         hit.CacheHit.Should().BeTrue();
         stubClient.CallCount.Should().Be(3);
 
-        // "frase um" was evicted -> triggers fresh call
-        TextToGlossResult evicted = await service.SynthesizeAsync(new TextToGlossRequest("frase um", "pt-BR", SignLocale.LibrasBr));
+        // "phrase one" was evicted -> triggers fresh call
+        TextToGlossResult evicted = await service.SynthesizeAsync(new TextToGlossRequest("phrase one", "en-US", SignLocale.AslUs));
         evicted.CacheHit.Should().BeFalse();
         stubClient.CallCount.Should().Be(4);
     }

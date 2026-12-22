@@ -63,6 +63,7 @@ public sealed record TextToGlossRequest(
 
 /// <summary>
 /// Single output unit in a synthesized sign sequence (either a known MVP concept, fingerspelling, or preserved uncovered span).
+/// <paramref name="SignName"/> names the Libras dictionary sign to show when it is more specific than the concept's own sign.
 /// </summary>
 public sealed record GlossSequenceItem(
     string ConceptId,
@@ -73,7 +74,8 @@ public sealed record GlossSequenceItem(
     string? FacialExpressionHint = null,
     string TokenKind = TokenCoverageKinds.Sign,
     string? PreservedSurfaceText = null,
-    string? SemanticRole = null);
+    string? SemanticRole = null,
+    string? SignName = null);
 
 /// <summary>
 /// Complete deterministic text-to-gloss synthesis result including cache/fallback telemetry, ambiguity, and coverage metadata.

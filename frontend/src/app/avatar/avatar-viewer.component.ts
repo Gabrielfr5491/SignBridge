@@ -32,6 +32,9 @@ import {
 } from './left-hand-kinematics';
 
 import { AvatarHandClearance } from './avatar-hand-clearance';
+import { readSignClip, SignClip, SignPlayer, versionedClipUrl } from './sign-player';
+
+const PRELOADED_CLIPS = 3;
 
 export type AvatarStageState = 'loading' | 'idle' | 'playing' | 'unavailable';
 export type AvatarFramingMode = 'default' | 'hands-face';
@@ -237,7 +240,9 @@ export type AvatarFramingMode = 'default' | 'hands-face';
             <div class="sb-demo-thumb-card" data-testid="stage-demo-thumbnail">
               <img
                 class="sb-demo-thumb-img"
-                [src]="fallbackPosterUrl() ?? 'assets/videos/libras/poster-banheiro.svg'"
+                [src]="
+                  fallbackPosterUrl() ?? 'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg'
+                "
                 [alt]="'Miniatura da demonstração em Libras: ' + demoPhraseLabel()"
               />
               <div class="sb-demo-thumb-footer">
@@ -559,7 +564,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   readonly focusFraming = input<AvatarFramingMode>('default');
   readonly fallbackVideoUrl = input<string | null>(null);
   readonly fallbackCaptionVttUrl = input<string | null>(null);
-  readonly fallbackPosterUrl = input<string | null>('assets/videos/libras/poster-banheiro.svg');
+  readonly fallbackPosterUrl = input<string | null>(
+    'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg',
+  );
   readonly fallbackCoverageState = input<'idle' | 'covered' | 'uncovered'>('idle');
   readonly fallbackUncoveredKind = input<'phrase' | 'variant'>('phrase');
   readonly fallbackTargetLocale = input<string>('LIBRAS-BR');
@@ -656,8 +663,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   private readonly queueController = new AnimationQueueController();
   private readonly clipLoader = new GLTFLoader();
-  private readonly clipCache = new Map<string, Promise<THREE.AnimationClip>>();
-  private readonly cleanupTimers = new Set<number>();
+  private readonly clipCache = new Map<string, Promise<SignClip>>();
 
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -665,7 +671,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private controls: OrbitControls | null = null;
   private avatarRoot: THREE.Object3D | null = null;
   private handClearance: AvatarHandClearance | null = null;
-  private mixer: THREE.AnimationMixer | null = null;
+  private player: SignPlayer | null = null;
   private rafId: number | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private isWebGlUnavailable = false;
@@ -675,11 +681,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private contextRestoredListener: (() => void) | null = null;
 
   private playbackEpoch = 0;
-  private currentAction: THREE.AnimationAction | null = null;
   private currentItem: QueuedClipItem | null = null;
   private currentClipCounted = false;
   private transitionInFlight = false;
-  private mixerFinishedListener: ((event: { action: THREE.AnimationAction }) => void) | null = null;
 
   private readonly bones = new Map<string, THREE.Bone>();
   private readonly morphMeshes: THREE.Mesh[] = [];
@@ -700,9 +704,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     });
 
     effect(() => {
-      const framing = this.activeFraming();
-      const isCompact = this.compact();
-      this.applyCameraFraming(framing, isCompact);
+      this.applyCameraFraming(this.activeFraming());
     });
   }
 
@@ -759,14 +761,14 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
   resetCamera(): void {
     this.manualFraming.set(null);
-    this.applyCameraFraming(this.activeFraming(), this.compact());
+    this.applyCameraFraming(this.activeFraming());
   }
 
   toggleSlowMotion(): void {
     const nextSpeed = this.playbackSpeed() < 1 ? 1 : 0.55;
     this.playbackSpeed.set(nextSpeed);
-    if (this.currentAction) {
-      this.currentAction.setEffectiveTimeScale(nextSpeed);
+    if (this.player) {
+      this.player.speed = nextSpeed;
     }
     const videoEl = this.fallbackVideoRef()?.nativeElement;
     if (videoEl) {
@@ -816,9 +818,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.framesReceived.update((count) => count + 1);
     this.hasCompletedClipSequence = false;
 
-    if (this.mixer && !this.isPlayingQueue()) {
-      this.mixer.stopAllAction();
-      this.currentAction = null;
+    if (!this.isPlayingQueue()) {
+      this.player?.stop();
     }
 
     if (echo.hasLeftHand && echo.leftHandWorldLandmarks.length >= 63) {
@@ -895,7 +896,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    if (!this.mixer) {
+    if (!this.player) {
       this.hasPendingModelStart = true;
       return;
     }
@@ -964,17 +965,8 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   private disposeSceneResources(): void {
     this.playbackEpoch++;
     this.queueController.clear();
-    for (const timerId of this.cleanupTimers) {
-      window.clearTimeout(timerId);
-    }
-    this.cleanupTimers.clear();
-
-    if (this.mixer && this.mixerFinishedListener) {
-      this.mixer.removeEventListener('finished', this.mixerFinishedListener);
-      this.mixerFinishedListener = null;
-    }
-    this.mixer?.stopAllAction();
-    this.mixer = null;
+    this.player?.stop();
+    this.player = null;
     this.clipCache.clear();
     this.handClearance?.restore();
     this.handClearance = null;
@@ -1012,20 +1004,18 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.avatarRoot = null;
   }
 
-  private applyCameraFraming(framing: AvatarFramingMode, isCompact: boolean): void {
+  /** Enquadra da cintura até um palmo acima da cabeça, o espaço em que os sinais acontecem. */
+  private applyCameraFraming(framing: AvatarFramingMode): void {
     if (!this.camera) {
       return;
     }
 
     if (framing === 'hands-face') {
-      this.camera.position.set(0, 1.38, 1.48);
-      this.controls?.target.set(0, 1.33, 0.04);
-    } else if (isCompact) {
-      this.camera.position.set(0, 1.36, 1.72);
-      this.controls?.target.set(0, 1.29, 0.04);
+      this.camera.position.set(0, 1.45, 1.42);
+      this.controls?.target.set(0, 1.42, 0.04);
     } else {
-      this.camera.position.set(0, 1.36, 1.69);
-      this.controls?.target.set(0, 1.3, 0.04);
+      this.camera.position.set(0, 1.45, 1.59);
+      this.controls?.target.set(0, 1.41, 0.04);
     }
 
     const lookTarget = this.controls?.target ?? new THREE.Vector3(0, 1.26, 0.04);
@@ -1034,19 +1024,14 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
   }
 
   private resetActivePlaybackState(): void {
-    for (const timerId of this.cleanupTimers) {
-      window.clearTimeout(timerId);
-    }
-    this.cleanupTimers.clear();
-    this.mixer?.stopAllAction();
-    this.currentAction = null;
+    this.player?.stop();
     this.currentItem = null;
     this.currentClipCounted = false;
     this.transitionInFlight = false;
   }
 
   private async advanceQueue(epoch: number): Promise<void> {
-    if (epoch !== this.playbackEpoch || !this.mixer) {
+    if (epoch !== this.playbackEpoch || !this.player) {
       return;
     }
 
@@ -1056,58 +1041,25 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.preloadNextClip();
+    this.preloadNextClips();
 
     try {
-      const baseClip = await this.loadAnimationClip(nextItem.clipUrl);
-      if (epoch !== this.playbackEpoch || !this.mixer) {
+      const sign = await this.loadSignClip(nextItem.clipUrl);
+      if (epoch !== this.playbackEpoch || !this.player) {
         return;
       }
 
-      const clipInstance = baseClip.clone();
-      clipInstance.name = nextItem.id;
-
-      const nextAction = this.mixer.clipAction(clipInstance);
-      nextAction.reset();
-      nextAction.enabled = true;
-      nextAction.setEffectiveTimeScale(this.playbackSpeed());
-      nextAction.setEffectiveWeight(1);
-      nextAction.setLoop(THREE.LoopOnce, 1);
-      nextAction.clampWhenFinished = true;
-      nextAction.play();
-
-      const previousAction = this.currentAction;
-      if (previousAction && previousAction !== nextAction) {
-        const fadeSeconds = Math.min(
-          nextItem.crossFadeSeconds,
-          Math.max(0.05, clipInstance.duration * 0.45),
-        );
-        previousAction.crossFadeTo(nextAction, fadeSeconds, false);
-        const staleClip = previousAction.getClip();
-        const timerId = window.setTimeout(
-          () => {
-            this.cleanupTimers.delete(timerId);
-            if (this.mixer && this.currentAction !== previousAction) {
-              previousAction.stop();
-              this.mixer.uncacheAction(staleClip);
-              this.mixer.uncacheClip(staleClip);
-            }
-          },
-          Math.ceil(fadeSeconds * 1000) + 120,
-        );
-        this.cleanupTimers.add(timerId);
-      }
-
-      this.currentAction = nextAction;
+      this.player.speed = this.playbackSpeed();
+      this.player.play(sign, nextItem.crossFadeSeconds);
       this.currentItem = nextItem;
       this.currentClipCounted = false;
       this.transitionInFlight = false;
 
-      const cueBlendshapes =
+      this.applyBlendshapes(
         nextItem.liveBlendshapes && nextItem.liveBlendshapes.length > 0
           ? nextItem.liveBlendshapes
-          : mapFacialExpressionHintToBlendshapes(nextItem.facialExpressionHint);
-      this.applyBlendshapes(cueBlendshapes);
+          : mapFacialExpressionHintToBlendshapes(nextItem.facialExpressionHint),
+      );
 
       this.runInZone(() => {
         if (epoch !== this.playbackEpoch) {
@@ -1134,6 +1086,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
     this.markCurrentClipPlayed();
     this.transitionInFlight = false;
+    this.player?.release();
     this.hasCompletedClipSequence = true;
     this.currentTarget = getNeutralLeftArmPose();
     this.isPlayingQueue.set(false);
@@ -1153,26 +1106,19 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.playedCountChanged.emit(nextCount);
   }
 
-  private preloadNextClip(): void {
-    const upcoming = this.queueController.peekNext();
-    if (upcoming) {
-      void this.loadAnimationClip(upcoming.clipUrl).catch(() => undefined);
+  private preloadNextClips(): void {
+    for (const upcoming of this.queueController.peek(PRELOADED_CLIPS)) {
+      void this.loadSignClip(upcoming.clipUrl).catch(() => undefined);
     }
   }
 
-  private loadAnimationClip(clipUrl: string): Promise<THREE.AnimationClip> {
+  private loadSignClip(clipUrl: string): Promise<SignClip> {
     const cached = this.clipCache.get(clipUrl);
     if (cached) {
       return cached;
     }
 
-    const promise = this.clipLoader.loadAsync(clipUrl).then((gltf) => {
-      const clip = gltf.animations[0];
-      if (!clip) {
-        throw new Error(`GLB '${clipUrl}' does not contain animation tracks.`);
-      }
-      return clip;
-    });
+    const promise = this.clipLoader.loadAsync(versionedClipUrl(clipUrl)).then(readSignClip);
 
     this.clipCache.set(clipUrl, promise);
     promise.catch(() => {
@@ -1247,7 +1193,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     controls.minPolarAngle = Math.PI * 0.28;
     controls.maxPolarAngle = Math.PI * 0.56;
     this.controls = controls;
-    this.applyCameraFraming(this.activeFraming(), this.compact());
+    this.applyCameraFraming(this.activeFraming());
 
     scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 1.2));
 
@@ -1295,24 +1241,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
 
         this.avatarRoot = gltf.scene;
         this.handClearance = new AvatarHandClearance(gltf.scene, (name) => this.findBone(name));
-        const mixer = new THREE.AnimationMixer(gltf.scene);
-        this.mixerFinishedListener = (event) => {
-          if (
-            event.action === this.currentAction &&
-            this.isPlayingQueue() &&
-            !this.transitionInFlight
-          ) {
-            this.transitionInFlight = true;
-            this.runInZone(() => this.markCurrentClipPlayed());
-            if (this.queueController.size > 0) {
-              void this.advanceQueue(this.playbackEpoch);
-            } else {
-              this.runInZone(() => this.finishQueue(this.playbackEpoch));
-            }
-          }
-        };
-        mixer.addEventListener('finished', this.mixerFinishedListener);
-        this.mixer = mixer;
+        this.player = new SignPlayer(gltf.scene);
 
         this.applyNeutralSignReadyPose();
         scene.add(gltf.scene);
@@ -1365,37 +1294,23 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
         this.lastFrameTimestamp = now;
 
         this.handClearance?.restore();
-        if (this.mixer && this.avatarRoot) {
-          this.mixer.update(deltaSeconds);
+        if (this.player) {
+          this.player.update(deltaSeconds);
+          if (!this.player.isResting) {
+            this.setMorphWeights(this.player.faceWeights);
+          }
 
-          if (
-            this.isPlayingQueue() &&
-            this.currentAction &&
-            this.currentItem &&
-            !this.transitionInFlight &&
-            this.queueController.size > 0
-          ) {
-            const duration = this.currentAction.getClip().duration;
-            const remaining = duration - this.currentAction.time;
-            const leadWindow = Math.min(
-              this.currentItem.crossFadeSeconds,
-              Math.max(0.05, duration * 0.45),
-            );
-            if (remaining <= leadWindow) {
-              this.transitionInFlight = true;
-              this.runInZone(() => this.markCurrentClipPlayed());
-              void this.advanceQueue(this.playbackEpoch);
-            }
+          if (this.isPlayingQueue() && !this.transitionInFlight && this.player.isSignDone) {
+            this.transitionInFlight = true;
+            this.runInZone(() => this.markCurrentClipPlayed());
+            void this.advanceQueue(this.playbackEpoch);
           }
         }
 
-        if (
-          !this.isPlayingQueue() &&
-          (!this.hasCompletedClipSequence || this.framesReceived() > 0)
-        ) {
-          this.smoothStepLimbs(0.24);
-        } else if (!this.isPlayingQueue() && this.hasCompletedClipSequence) {
-          this.smoothStepLimbs(0.14);
+        if (!this.isPlayingQueue() && (this.player?.isResting ?? true)) {
+          this.smoothStepLimbs(
+            this.hasCompletedClipSequence && this.framesReceived() === 0 ? 0.14 : 0.24,
+          );
         }
 
         if (this.canvasHost()?.nativeElement.offsetParent !== null) {
@@ -1513,6 +1428,13 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       });
     }
 
+    this.player?.setSentenceFace(blendshapes);
+    if (this.player?.isResting ?? true) {
+      this.setMorphWeights(blendshapes);
+    }
+  }
+
+  private setMorphWeights(blendshapes: readonly number[]): void {
     for (const mesh of this.morphMeshes) {
       const dict = mesh.morphTargetDictionary;
       const influences = mesh.morphTargetInfluences;
@@ -1521,8 +1443,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       }
 
       for (let i = 0; i < ARKIT_52_BLENDSHAPES.length && i < blendshapes.length; i++) {
-        const name = ARKIT_52_BLENDSHAPES[i];
-        const targetIndex = dict[name];
+        const targetIndex = dict[ARKIT_52_BLENDSHAPES[i]];
         if (targetIndex !== undefined) {
           const value = blendshapes[i] ?? 0;
           influences[targetIndex] = Number.isFinite(value) ? THREE.MathUtils.clamp(value, 0, 1) : 0;

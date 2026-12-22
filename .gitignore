@@ -40,7 +40,7 @@ frontend/test-results/
 frontend/playwright-report/
 *.mp4
 *.webm
-!frontend/public/assets/videos/libras/*.webm
+!frontend/public/assets/videos/sinais/*.webm
 *.mkv
 *.avi
 training-data/

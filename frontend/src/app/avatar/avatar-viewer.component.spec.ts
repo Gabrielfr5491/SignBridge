@@ -31,11 +31,11 @@ describe('AvatarViewerComponent', () => {
     fixture.componentRef.setInput('fallbackCoverageState', 'covered');
     fixture.componentRef.setInput(
       'fallbackVideoUrl',
-      'assets/videos/libras/quero-agua-por-favor.webm',
+      'assets/videos/sinais/quero-agua-por-favor.webm',
     );
     fixture.componentRef.setInput(
       'fallbackCaptionVttUrl',
-      'assets/videos/libras/quero-agua-por-favor.vtt',
+      'assets/videos/sinais/quero-agua-por-favor.vtt',
     );
 
     const queue: QueuedClipItem[] = [
