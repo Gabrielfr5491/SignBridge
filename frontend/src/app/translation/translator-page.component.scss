@@ -154,7 +154,7 @@
 }
 
 .sb-sequence-block {
-  margin-top: var(--sb-space-md);
+  margin-top: var(--sb-space-sm);
 }
 
 .sb-coverage-notice,
@@ -427,6 +427,7 @@
 }
 .sb-light-disclosure summary {
   cursor: pointer;
+  font-weight: 700;
   min-height: 48px;
   align-content: center;
 }
@@ -490,5 +491,13 @@
 @media (min-width: 901px) and (max-height: 850px) {
   .sb-stage-unit {
     padding: 12px;
+  }
+}
+
+// A câmera continua à vista enquanto a conversa cresce ao lado.
+@media (min-width: 901px) and (min-height: 700px) {
+  #panel-sign-to-text {
+    position: sticky;
+    top: 16px;
   }
 }

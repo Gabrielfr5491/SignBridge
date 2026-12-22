@@ -16,6 +16,7 @@ import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { findLocalLibrasDemo, LocalLibrasDemoEntry } from '../translation/libras-demo-catalog';
 import { TextToSignService } from '../translation/text-to-sign.service';
 import { PhraseReaderComponent } from './phrase-reader';
+import { IconComponent } from './shared';
 
 interface Exchange {
   question: string;
@@ -26,7 +27,13 @@ interface Exchange {
 @Component({
   selector: 'sb-solo-conversation',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, WorkspaceHeadingComponent, PhraseReaderComponent, AvatarViewerComponent],
+  imports: [
+    RouterLink,
+    WorkspaceHeadingComponent,
+    PhraseReaderComponent,
+    AvatarViewerComponent,
+    IconComponent,
+  ],
   templateUrl: './solo-conversation.html',
   styleUrl: './solo-conversation.scss',
 })

@@ -525,184 +525,188 @@
         </div>
       </section>
 
-      <sb-feature-guide guide="demo" />
+      <div class="sb-drawer-group">
+        <sb-feature-guide guide="demo" />
 
-      <details class="sb-drawer" data-testid="privacy-limits-drawer">
-        <summary class="sb-drawer-summary">Privacidade e limites atuais do sistema</summary>
-        <div class="sb-drawer-body">
-          <div class="sb-limits-grid">
-            <div class="sb-limits-card">
-              <h4>Só para traduzir</h4>
-              <p>
-                A câmera processa a imagem no navegador e envia os pontos detectados ao serviço de
-                tradução. Este fluxo não envia o vídeo ou o áudio da câmera.
-              </p>
+        <details class="sb-drawer" data-testid="privacy-limits-drawer">
+          <summary class="sb-drawer-summary">Privacidade e limites atuais do sistema</summary>
+          <div class="sb-drawer-body">
+            <div class="sb-limits-grid">
+              <div class="sb-limits-card">
+                <h4>Só para traduzir</h4>
+                <p>
+                  A câmera processa a imagem no navegador e envia os pontos detectados ao serviço de
+                  tradução. Este fluxo não envia o vídeo ou o áudio da câmera.
+                </p>
+              </div>
+              <div class="sb-limits-card">
+                <h4>Contribuir com gravação</h4>
+                <p>
+                  A contribuição é opcional e separada da prática. Veja no Estúdio quais dados são
+                  enviados e como pedir a exclusão.
+                </p>
+              </div>
             </div>
-            <div class="sb-limits-card">
-              <h4>Contribuir com gravação</h4>
-              <p>
-                A contribuição é opcional e separada da prática. Veja no Estúdio quais dados são
-                enviados e como pedir a exclusão.
-              </p>
-            </div>
+            <p class="sb-validation-note">
+              Avaliação separa sinalizantes de treino e teste, com métricas distintas para sinais
+              isolados e frases completas (relatório técnico em docs/ML_REPORT.md).
+            </p>
           </div>
-          <p class="sb-validation-note">
-            Avaliação separa sinalizantes de treino e teste, com métricas distintas para sinais
-            isolados e frases completas (relatório técnico em docs/ML_REPORT.md).
-          </p>
-        </div>
-      </details>
+        </details>
+      </div>
     </div>
   </div>
 
-  <details class="sb-drawer" data-testid="translator-coverage">
-    <summary class="sb-drawer-summary">O que está disponível nesta direção?</summary>
-    <div class="sb-drawer-body">
-      @if (translatorMode() === 'text-to-sign') {
-        <p>
-          <strong>Avatar:</strong> a cobertura depende da frase, do idioma e da variante. Trechos
-          sem sinal aparecem como texto.
-        </p>
-        @if (canUseIllustratedDemo()) {
+  <div class="sb-drawer-group">
+    <details class="sb-drawer" data-testid="translator-coverage">
+      <summary class="sb-drawer-summary">O que está disponível nesta direção?</summary>
+      <div class="sb-drawer-body">
+        @if (translatorMode() === 'text-to-sign') {
           <p>
-            <strong>Vídeos ilustrados em Libras do Brasil:</strong>
-            {{ availableVideoExamples.join(' · ') }}
+            <strong>Avatar:</strong> a cobertura depende da frase, do idioma e da variante. Trechos
+            sem sinal aparecem como texto.
           </p>
-          <p><strong>Prática de postura no Tutor:</strong> {{ practiceExamples.join(', ') }}.</p>
+          @if (canUseIllustratedDemo()) {
+            <p>
+              <strong>Vídeos ilustrados em Libras do Brasil:</strong>
+              {{ availableVideoExamples.join(' · ') }}
+            </p>
+            <p><strong>Prática de postura no Tutor:</strong> {{ practiceExamples.join(', ') }}.</p>
+          } @else {
+            <p>
+              Os vídeos ilustrados deste piloto são de português para Libras do Brasil; não há
+              demonstração nesta combinação.
+            </p>
+          }
         } @else {
+          @if (cameraModelAvailable() === false) {
+            <p>
+              <strong>Câmera:</strong> não há um modelo carregado para esta língua. O rascunho
+              manual e as simulações continuam disponíveis.
+            </p>
+          } @else {
+            <p>
+              <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
+              disponível não significa cobertura validada de um sinal ou frase.
+            </p>
+          }
           <p>
-            Os vídeos ilustrados deste piloto são de português para Libras do Brasil; não há
-            demonstração nesta combinação.
+            <strong>Texto:</strong> revise a sugestão antes de confirmar. Se mudar quem fez a ação
+            ou houver dúvida sobre uma negação, corrija no rascunho antes de falar.
           </p>
         }
-      } @else {
-        @if (cameraModelAvailable() === false) {
-          <p>
-            <strong>Câmera:</strong> não há um modelo carregado para esta língua. O rascunho manual
-            e as simulações continuam disponíveis.
-          </p>
-        } @else {
-          <p>
-            <strong>Câmera:</strong> reconhecimento experimental de sinais isolados. Um modelo
-            disponível não significa cobertura validada de um sinal ou frase.
-          </p>
-        }
-        <p>
-          <strong>Texto:</strong> revise a sugestão antes de confirmar. Se mudar quem fez a ação ou
-          houver dúvida sobre uma negação, corrija no rascunho antes de falar.
-        </p>
-      }
-    </div>
-  </details>
-
-  <details class="sb-drawer" data-testid="translation-report">
-    <summary class="sb-drawer-summary">Preparar um relato de erro de tradução</summary>
-    <div class="sb-drawer-body sb-report-fields">
-      <p>
-        Confira a prévia antes de copiar. Nenhuma conversa, imagem, código de sala ou gravação é
-        anexada ou enviada.
-      </p>
-      <label for="translation-report-type">Tipo de problema</label>
-      <select
-        class="sb-select"
-        id="translation-report-type"
-        #reportProblem
-        [value]="reportType()"
-        (change)="reportType.set(reportProblem.value); reportStatus.set('')"
-      >
-        @for (kind of reportTypes; track kind) {
-          <option [value]="kind">{{ kind }}</option>
-        }
-      </select>
-      <label for="translation-report-note">Descrição opcional, sem informações pessoais</label>
-      <textarea
-        class="sb-input"
-        id="translation-report-note"
-        #reportNote
-        rows="3"
-        maxlength="280"
-        [value]="reportDraft()"
-        (input)="reportDraft.set(reportNote.value); reportStatus.set('')"
-      ></textarea>
-      <pre data-testid="translation-report-preview" class="sb-report-preview">{{
-        reportPreview()
-      }}</pre>
-      <button type="button" class="sb-outline-btn" (click)="copyTranslationReport()">
-        Copiar relato
-      </button>
-      <p role="status">{{ reportStatus() }}</p>
-    </div>
-  </details>
-
-  <details class="sb-drawer" data-testid="diagnostics-drawer">
-    <summary class="sb-drawer-summary" data-testid="diagnostics-summary">
-      Diagnóstico técnico
-    </summary>
-    <div class="sb-drawer-body sb-diagnostics-body">
-      <div class="sb-diag-actions">
-        <button type="button" class="sb-btn" data-testid="pulse-btn" (click)="onPulseLeftHand()">
-          Testar mão esquerda no avatar
-        </button>
       </div>
+    </details>
 
-      <dl class="sb-telemetry">
-        <div>
-          <dt>Worker MediaPipe</dt>
-          <dd data-testid="worker-status">{{ workerStatus() }}</dd>
+    <details class="sb-drawer" data-testid="translation-report">
+      <summary class="sb-drawer-summary">Preparar um relato de erro de tradução</summary>
+      <div class="sb-drawer-body sb-report-fields">
+        <p>
+          Confira a prévia antes de copiar. Nenhuma conversa, imagem, código de sala ou gravação é
+          anexada ou enviada.
+        </p>
+        <label for="translation-report-type">Tipo de problema</label>
+        <select
+          class="sb-select"
+          id="translation-report-type"
+          #reportProblem
+          [value]="reportType()"
+          (change)="reportType.set(reportProblem.value); reportStatus.set('')"
+        >
+          @for (kind of reportTypes; track kind) {
+            <option [value]="kind">{{ kind }}</option>
+          }
+        </select>
+        <label for="translation-report-note">Descrição opcional, sem informações pessoais</label>
+        <textarea
+          class="sb-input"
+          id="translation-report-note"
+          #reportNote
+          rows="3"
+          maxlength="280"
+          [value]="reportDraft()"
+          (input)="reportDraft.set(reportNote.value); reportStatus.set('')"
+        ></textarea>
+        <pre data-testid="translation-report-preview" class="sb-report-preview">{{
+          reportPreview()
+        }}</pre>
+        <button type="button" class="sb-outline-btn" (click)="copyTranslationReport()">
+          Copiar relato
+        </button>
+        <p role="status">{{ reportStatus() }}</p>
+      </div>
+    </details>
+
+    <details class="sb-drawer" data-testid="diagnostics-drawer">
+      <summary class="sb-drawer-summary" data-testid="diagnostics-summary">
+        Diagnóstico técnico
+      </summary>
+      <div class="sb-drawer-body sb-diagnostics-body">
+        <div class="sb-diag-actions">
+          <button type="button" class="sb-btn" data-testid="pulse-btn" (click)="onPulseLeftHand()">
+            Testar mão esquerda no avatar
+          </button>
         </div>
-        <div>
-          <dt>FPS Worker</dt>
-          <dd data-testid="worker-fps">{{ workerFps() }}</dd>
-        </div>
-        <div>
-          <dt>FPS Avatar</dt>
-          <dd data-testid="avatar-fps">{{ avatarFps() }}</dd>
-        </div>
-        <div>
-          <dt>SignalR RTT último / p50 / p95 (ms)</dt>
-          <dd>
-            <span data-testid="rtt-last-ms">{{ lastRttMs() }}</span> /
-            <span data-testid="rtt-p50-ms">{{ p50RttMs() }}</span> /
-            <span data-testid="rtt-p95-ms">{{ p95RttMs() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Pipeline E2E p50 / p95 (ms)</dt>
-          <dd>
-            <span data-testid="e2e-p50-ms">{{ e2eP50Ms() }}</span> /
-            <span data-testid="e2e-p95-ms">{{ e2eP95Ms() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>Quadros no Avatar</dt>
-          <dd data-testid="avatar-frames-count">{{ framesReceivedByAvatar() }}</dd>
-        </div>
-        <div>
-          <dt>Mão Esquerda</dt>
-          <dd data-testid="left-hand-status">
-            {{ hasLeftHand() ? 'Detectada' : 'Aguardando mão esquerda' }}
-          </dd>
-        </div>
-        <div>
-          <dt>Motor de Glosa</dt>
-          <dd data-testid="via2-engine">{{ via2Engine() }}</dd>
-        </div>
-        <div>
-          <dt>Clipe em Execução</dt>
-          <dd data-testid="via2-active-item">{{ via2ActiveItem() }}</dd>
-        </div>
-        <div>
-          <dt>Clipes Reproduzidos / Fila</dt>
-          <dd>
-            <span data-testid="via2-played-count">{{ via2PlayedCount() }}</span> /
-            <span data-testid="via2-total-count">{{ via2TotalCount() }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt>WebGL (3D)</dt>
-          <dd data-testid="webgl-diagnostic-status">{{ webglDiagnosticStatus() }}</dd>
-        </div>
-      </dl>
-    </div>
-  </details>
+
+        <dl class="sb-telemetry">
+          <div>
+            <dt>Worker MediaPipe</dt>
+            <dd data-testid="worker-status">{{ workerStatus() }}</dd>
+          </div>
+          <div>
+            <dt>FPS Worker</dt>
+            <dd data-testid="worker-fps">{{ workerFps() }}</dd>
+          </div>
+          <div>
+            <dt>FPS Avatar</dt>
+            <dd data-testid="avatar-fps">{{ avatarFps() }}</dd>
+          </div>
+          <div>
+            <dt>SignalR RTT último / p50 / p95 (ms)</dt>
+            <dd>
+              <span data-testid="rtt-last-ms">{{ lastRttMs() }}</span> /
+              <span data-testid="rtt-p50-ms">{{ p50RttMs() }}</span> /
+              <span data-testid="rtt-p95-ms">{{ p95RttMs() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Pipeline E2E p50 / p95 (ms)</dt>
+            <dd>
+              <span data-testid="e2e-p50-ms">{{ e2eP50Ms() }}</span> /
+              <span data-testid="e2e-p95-ms">{{ e2eP95Ms() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Quadros no Avatar</dt>
+            <dd data-testid="avatar-frames-count">{{ framesReceivedByAvatar() }}</dd>
+          </div>
+          <div>
+            <dt>Mão Esquerda</dt>
+            <dd data-testid="left-hand-status">
+              {{ hasLeftHand() ? 'Detectada' : 'Aguardando mão esquerda' }}
+            </dd>
+          </div>
+          <div>
+            <dt>Motor de Glosa</dt>
+            <dd data-testid="via2-engine">{{ via2Engine() }}</dd>
+          </div>
+          <div>
+            <dt>Clipe em Execução</dt>
+            <dd data-testid="via2-active-item">{{ via2ActiveItem() }}</dd>
+          </div>
+          <div>
+            <dt>Clipes Reproduzidos / Fila</dt>
+            <dd>
+              <span data-testid="via2-played-count">{{ via2PlayedCount() }}</span> /
+              <span data-testid="via2-total-count">{{ via2TotalCount() }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>WebGL (3D)</dt>
+            <dd data-testid="webgl-diagnostic-status">{{ webglDiagnosticStatus() }}</dd>
+          </div>
+        </dl>
+      </div>
+    </details>
+  </div>
 </main>

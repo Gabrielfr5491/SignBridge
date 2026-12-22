@@ -3,23 +3,59 @@
 }
 .scope {
   max-width: 75ch;
-  color: var(--muted);
+  margin: 0;
+  color: var(--sb-text-secondary);
 }
 .layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1rem;
+  gap: var(--sb-space-md);
+  align-items: start;
 }
 .panel {
   min-width: 0;
-  border: 1px solid var(--sb-border-strong);
-  border-radius: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
   background: var(--paper);
   padding: clamp(1rem, 3vw, 1.6rem);
 }
+// A borda marca o lado que está com a vez; a etiqueta diz o mesmo em texto.
+.panel.is-now {
+  border-color: var(--sb-accent);
+  box-shadow: 0 0 0 1px var(--sb-accent);
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 0.9rem;
+}
 h2 {
   font-size: 1.24rem;
-  margin-top: 0;
+  line-height: 1.25;
+  margin: 0;
+}
+.asked {
+  margin-bottom: 1rem;
+}
+.waiting {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: clamp(1.5rem, 5vw, 3.5rem) 1rem;
+  border-radius: var(--sb-radius-sm);
+  background: var(--soft);
+  color: var(--sb-text-secondary);
+  text-align: center;
+}
+.waiting p {
+  max-width: 32ch;
+  margin: 0;
+}
+.waiting sb-icon {
+  color: var(--sb-accent);
 }
 .review {
   border-left: 4px solid var(--sb-accent);
@@ -36,7 +72,8 @@ button {
   min-height: 46px;
   border: 1px solid var(--sb-border-strong);
   border-radius: 10px;
-  background: var(--soft);
+  background: var(--paper);
+  font-weight: 650;
   margin: 0.3rem 0.4rem 0.3rem 0;
   padding: 0.65rem 0.9rem;
   cursor: pointer;
@@ -45,6 +82,12 @@ button.primary {
   background: var(--sb-action);
   color: var(--sb-action-ink);
   font-weight: 650;
+}
+button:not(.primary, :disabled):hover {
+  background: var(--soft);
+}
+button.primary:not(:disabled):hover {
+  background: var(--sb-action-hover);
 }
 button:disabled {
   opacity: 0.55;
@@ -70,13 +113,21 @@ sb-avatar-viewer {
   display: block;
   min-width: 0;
 }
-.history {
-  margin-top: 1rem;
-}
-.history div {
-  max-height: 15rem;
+.history > .sb-thread {
+  max-height: 26rem;
   overflow: auto;
-  overflow-wrap: anywhere;
+  margin-block: 1rem;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-sm);
+  background: var(--page);
+}
+.history .sb-turn-body,
+.empty {
+  margin: 0;
+}
+.empty {
+  color: var(--sb-text-secondary);
 }
 .history a {
   display: inline-block;
