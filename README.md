@@ -19,7 +19,7 @@ O sistema integra reconhecimento de sinais por câmera, tradução assistida ent
 
 > A tradução automática é experimental: o vocabulário, as variantes regionais e a interpretação de conversas espontâneas ainda necessitam de validação linguística com usuários fluentes em Libras. O SignBridge não substitui interpretação profissional nem deve ser usado para decisões clínicas, de urgência ou de dosagem.
 
-A câmera lê 167 frases e palavras em Libras de atendimento de uma companhia de energia, mesmo em sequência. O modelo foi treinado com o conjunto [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895) (Moraes et al., 2026, CC BY-NC 4.0) e **só pode ter uso não comercial**. Resultados e limites: [docs/ml/libras-sequence.md](docs/ml/libras-sequence.md).
+A câmera lê 167 frases e palavras em Libras de atendimento de uma companhia de energia, mesmo em sequência, e mais 20 sinais. O modelo foi treinado com os conjuntos [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895) (Moraes et al., 2026, CC BY-NC 4.0) e [MINDS-Libras](https://doi.org/10.5281/zenodo.2667329) (Almeida et al., 2019, CC BY 4.0) e **só pode ter uso não comercial**. Resultados e limites: [docs/ml/libras-sequence.md](docs/ml/libras-sequence.md).
 
 ## 2. Tecnologias utilizadas
 
