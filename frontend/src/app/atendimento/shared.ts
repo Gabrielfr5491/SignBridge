@@ -25,6 +25,8 @@ const icons = {
   desk: 'M2 19h20M4 16a8 8 0 1 1 16 0H4ZM12 8V5m-2 0h4',
   store:
     'M4 11v10h16V11M2 9l2-6h16l2 6a3.33 3.33 0 0 1-6.66 0 3.34 3.34 0 0 1-6.68 0A3.33 3.33 0 0 1 2 9ZM9 21v-6h6v6',
+  power: 'M13 2 5 13h6l-1 9 9-12h-6z',
+  play: 'M8 5v14l11-7z',
   campus: 'M2 9l10-5 10 5-10 5L2 9Zm4 3v5q6 5 12 0v-5M22 9v7',
 };
 @Component({
