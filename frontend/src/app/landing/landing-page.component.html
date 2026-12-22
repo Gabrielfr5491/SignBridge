@@ -28,7 +28,11 @@
           fetchpriority="high"
           alt="Cena ilustrativa de duas mulheres conversando na recepção, com um tablet sobre o balcão."
         />
-        <figcaption>Atendimento presencial · imagem ilustrativa</figcaption>
+        <div class="sb-talk" aria-hidden="true">
+          <p class="sb-bubble">Onde retiro meu documento?</p>
+          <p class="sb-bubble sb-bubble-b">No balcão 2, à direita.</p>
+        </div>
+        <figcaption>Atendimento presencial · imagem e conversa ilustrativas</figcaption>
       </figure>
     </div>
   </section>
@@ -41,7 +45,7 @@
         <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
           <sb-icon [name]="item.icon" />
           <h3>{{ item.place }}</h3>
-          <p>{{ item.question }}</p>
+          <p class="sb-bubble">{{ item.question }}</p>
           <span>Simular em texto <sb-icon name="arrow" /></span>
         </a>
       }

@@ -8,6 +8,12 @@ main {
   padding: clamp(24px, 5vw, 66px) 0;
   overflow-wrap: anywhere;
 }
+main:has(> sb-workspace-heading) {
+  padding-top: 0;
+}
+sb-workspace-heading {
+  margin-bottom: 28px;
+}
 h1 {
   font-size: clamp(2rem, 4vw, 3.6rem);
   line-height: 1.07;

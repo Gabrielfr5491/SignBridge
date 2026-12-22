@@ -1,29 +1,36 @@
 :host {
   display: block;
-  max-width: 66rem;
-  margin: auto;
-  padding: clamp(1rem, 3vw, 2rem);
-  overflow-wrap: anywhere;
-}
-h1 {
-  font-size: clamp(1.75rem, 4vw, 2.6rem);
-  letter-spacing: -0.03em;
-  line-height: 1.12;
-  margin: 1.2rem 0 0.5rem;
 }
 h2,
 p {
   margin: 0 0 1rem;
 }
-a {
+sb-workspace-heading > a {
   color: inherit;
+  font-weight: 700;
+  padding-block: 0.6rem;
   text-underline-offset: 0.24em;
 }
 section {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  gap: clamp(1.5rem, 4vw, 3rem);
-  margin-top: 1.75rem;
+  gap: var(--sb-space-md);
+  align-items: start;
+}
+.practice {
+  display: grid;
+  gap: var(--sb-space-md);
+  min-width: 0;
+}
+.block {
+  min-width: 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
+}
+h2 {
+  font-size: 1.3rem;
 }
 .preview {
   position: relative;
@@ -37,7 +44,7 @@ video {
   aspect-ratio: 4/3;
   transform: scaleX(-1);
 }
-span {
+.preview > span {
   position: absolute;
   bottom: 0.8rem;
   left: 0.8rem;
@@ -63,7 +70,36 @@ button {
   justify-content: space-between;
   font-size: 1rem;
 }
+// Um ponto por repetição já gravada.
+i {
+  position: relative;
+  width: 38px;
+  height: 8px;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: radial-gradient(circle at 4px 50%, currentColor 3.5px, transparent 4px) 0 0 / 14px
+      100% repeat-x;
+  }
+
+  &::before {
+    width: 38px;
+    opacity: 0.25;
+  }
+
+  &::after {
+    width: calc(var(--done, 0) * 14px);
+    max-width: 100%;
+    color: var(--green);
+  }
+}
 strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -71,13 +107,12 @@ button:disabled {
   opacity: 1;
   cursor: not-allowed;
   background: var(--sb-bg-elevated);
-  color: var(--sb-text-primary);
-  border-style: dashed;
+  color: var(--sb-text-secondary);
+  border-color: var(--sb-border-subtle);
 }
 .privacy {
-  border-top: 1px solid var(--sb-divider);
-  padding-top: 1rem;
-  margin-top: 0.8rem;
+  margin: 0;
+  color: var(--sb-text-secondary);
   font-size: 0.94rem;
 }
 @media (max-width: 760px) {
@@ -106,7 +141,7 @@ button:disabled {
 .idle video {
   display: none;
 }
-.idle span {
+.preview.idle > span {
   position: static;
   text-align: center;
   background: none;
@@ -141,6 +176,9 @@ summary {
 details {
   margin-bottom: 0.65rem;
 }
-button + h2 {
-  margin-top: 1rem;
+@media (min-width: 761px) and (min-height: 700px) {
+  section > div:first-child {
+    position: sticky;
+    top: 16px;
+  }
 }
