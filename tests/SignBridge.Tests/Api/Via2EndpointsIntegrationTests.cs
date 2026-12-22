@@ -54,6 +54,49 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
         letterUrls[6].GetString().Should().Be("/api/clips/letters/l.glb?locale=LIBRAS-BR");
     }
 
+    [Theory]
+    [InlineData("Minha mãe foi ao banco pagar a conta", 6)]
+    [InlineData("Bom dia! Você me ajuda, por favor?", 3)]
+    [InlineData("O telefone da Rosa é 5 1", 4)]
+    public async Task PostTextToSign_EveryClipUrl_ShouldServeAClip(string text, int expectedItems)
+    {
+        using HttpClient client = _factory.CreateClient();
+        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/translate/text-to-sign", new { text });
+        using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+
+        JsonElement[] items = doc.RootElement.GetProperty("items").EnumerateArray().ToArray();
+        items.Should().HaveCount(expectedItems);
+        doc.RootElement.GetProperty("coverageStatus").GetString().Should().Be("COVERED");
+        foreach (JsonElement item in items)
+        {
+            string?[] urls = item.GetProperty("isFingerspelling").GetBoolean()
+                ? item.GetProperty("letterClipUrls").EnumerateArray().Select(static u => u.GetString()).ToArray()
+                : [item.GetProperty("clipUrl").GetString()];
+            urls.Should().NotBeEmpty();
+            foreach (string? url in urls)
+            {
+                using HttpResponseMessage clip = await client.GetAsync(url);
+                clip.StatusCode.Should().Be(HttpStatusCode.OK, because: url);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task PostTextToSign_DirectionalVerb_ShouldServeADifferentSignForEachDirection()
+    {
+        using HttpClient client = _factory.CreateClient();
+
+        async Task<byte[]> ClipFor(string text)
+        {
+            using HttpResponseMessage response = await client.PostAsJsonAsync("/api/translate/text-to-sign", new { text });
+            using JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            return await client.GetByteArrayAsync(doc.RootElement.GetProperty("items")[0].GetProperty("clipUrl").GetString());
+        }
+
+        byte[] youHelpMe = await ClipFor("você me ajuda");
+        (await ClipFor("eu te ajudo")).Should().NotEqual(youHelpMe);
+    }
+
     [Fact]
     public async Task GetClipEndpoints_ShouldDifferentiateLibrasAndAslAndReturnCacheControlAnd304ForETag()
     {

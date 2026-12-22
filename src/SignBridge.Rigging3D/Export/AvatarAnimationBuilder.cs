@@ -164,7 +164,9 @@ public static class AvatarAnimationBuilder
             }
 
             var curve = node.UseRotation(request.ClipName);
-            foreach (BoneKeyframe frame in resampled)
+            Quaternion first = resampled[0].BoneRotations[boneName];
+            bool isStill = resampled.All(frame => frame.BoneRotations[boneName] == first);
+            foreach (BoneKeyframe frame in isStill ? [resampled[0], resampled[^1]] : resampled)
             {
                 curve.WithPoint(frame.TimeSeconds, frame.BoneRotations[boneName]);
             }
@@ -175,6 +177,19 @@ public static class AvatarAnimationBuilder
 
         ModelRoot model = scene.ToGltf2();
         model.Asset.Generator = "SignBridge.Rigging3D AvatarAnimationBuilder";
+
+        if (request.Performance is { } performance)
+        {
+            // Read by the viewer from animations[0].extras.
+            model.LogicalAnimations[0].Extras = JsonSerializer.SerializeToNode(
+                new
+                {
+                    signStart = performance.SignStartSeconds,
+                    signEnd = performance.SignEndSeconds,
+                    faceFps = performance.FaceFps,
+                    face = performance.FaceChannels,
+                });
+        }
 
         ArraySegment<byte> segment = model.WriteGLB();
         byte[] glbBytes = segment.ToArray();

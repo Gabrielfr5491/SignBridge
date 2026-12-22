@@ -81,10 +81,11 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             request,
             fallbackReason: "Ollama chat client not configured.");
 
-        // Preserve a missing interrogative because the closed concept schema
-        // cannot recover its meaning. Other unknown words may still be mapped
-        // by the existing LLM path.
+        // The LLM only knows the closed concept schema: it cannot recover a missing interrogative
+        // and would flatten the dictionary signs back to 40 concepts. Other unknown words may
+        // still be mapped by it.
         if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal)
+            || ruleBaseline.Items.Any(static item => item.SignName is not null)
             || RuleBasedTextToGlossSynthesizer.HasUncoveredQuestionWord(ruleBaseline))
         {
             _phraseCache.Set(cacheKey, ruleBaseline);
