@@ -77,7 +77,7 @@ Todos os resultados quantitativos abaixo foram coletados diretamente sobre a bas
 Em alinhamento estrito com os princípios de transparência científica deste projeto, assumem-se explicitamente cinco limitações abertas da versão atual (`v1.0.0`):
 
 1. **Modelos ONNX iniciais (`bootstrap-synthetic`):** Os artefatos `libras.onnx` e `asl.onnx` validaram o pipeline completo de treinamento, separação por sinalizante e inferência zero-alocação sobre coordenadas sintéticas estruturadas, não substituindo ainda coleta em larga escala de vídeos reais anotados do MINDS-Libras / ASL Citizen ou sessões humanas em `/training`.
-2. **Clipes 3D iniciais (`66` `.glb`):** Embora `100%` válidos pelo `gltf-validator` e anatomicamente limitados, seus keyframes iniciais são procedurais autorais para validação técnica, devendo ser substituídos progressivamente por capturas humanas reais registradas via `/training`.
+2. **Clipes 3D iniciais (`66` `.glb`):** Embora `100%` válidos pelo `gltf-validator` e anatomicamente limitados, seus keyframes iniciais são procedurais autorais para validação técnica, devendo ser substituídos progressivamente por capturas humanas reais registradas via `/training`. Em 2026-12-22, os de Libras deram lugar a 4.355 sinais animados por especialistas do LAViD-UFPB ([`docs/avatar-signs.md`](avatar-signs.md)); os de ASL continuam procedurais.
 3. **Validação linguística e usabilidade humana (`PENDENTE_VALIDACAO`):** As `86` variantes lexicais, os `52` mapeamentos de datilologia e a tabela vazia de falsos cognatos aguardam execução presencial com revisores surdos e participantes de teste SUS — nenhum dado humano foi simulado no código ou nos relatórios ([`docs/validacao/`](validacao/)).
 4. **FPS em GPU física versus Chromium headless (`SwiftShader`):** Em execução automatizada sem GPU física dedicada, o Worker MediaPipe utiliza delegate CPU (`5,6–7,1 FPS` de extração e `18,8–26,1 FPS` de renderização). A meta de `60 FPS` no avatar e `30 FPS` na captura permanece condicionada à execução em hardware com aceleração gráfica real.
 5. **WebRTC em NAT corporativo estrito:** Embora a plataforma configure STUN/TURN parametrizável e degrade de modo seguro para legendas + avatar PiP quando ICE/TURN falha, a travessia P2P em redes de terceiros exige implantação dedicada de servidor `coturn` com credenciais válidas.
@@ -100,6 +100,7 @@ Conclui-se que a combinação de arquitetura limpa em `.NET 10`, contratos biná
 - Rezende, P. L. F. et al. **SignBank / Corpus Libras UFSC** — Banco lexical e referenciação acadêmica de LIBRAS.
 - **MINDS-Libras Dataset** (Zenodo record 2667329, licença CC BY 4.0) e **ASL Citizen** (licença CC BY 4.0).
 - TalkingHead / met4citizen. **Avatar base `brunette-t.glb`** (licença CC BY-NC 4.0 — [ADR 0004](adr/0004-avatar-selection-and-licensing.md)).
+- LAViD-UFPB. **Dicionário de sinais do VLibras** (`vlibras-dictionary-sources`, licença GPL-3.0), via PM-Monte, `libras-livre-sinais` — [`docs/avatar-signs.md`](avatar-signs.md).
 - W3C. **Web Content Accessibility Guidelines (WCAG) 2.2** (nível AA) e motor **Deque `axe-core`**.
 - Brooke, J. (1996). **SUS: A 'quick and dirty' usability scale**.
 - Registros internos de arquitetura e qualidade: [`docs/adr/0001..0012`](adr/), [`docs/ML_REPORT.md`](ML_REPORT.md), [`docs/QUALIDADE.md`](QUALIDADE.md) e [`docs/PENDENTE_VALIDACAO.md`](PENDENTE_VALIDACAO.md).

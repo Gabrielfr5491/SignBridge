@@ -206,6 +206,7 @@ app.MapGet("/health", async (
         {
             concepts = clipStore.ConceptClipCount,
             letters = clipStore.LetterClipCount,
+            librasSigns = clipStore.LibrasSignCount,
             totalLocalized = clipStore.TotalLocalizedClipCount,
             locales = clipStore.SupportedLocalesCount,
         },
@@ -320,6 +321,25 @@ app.MapPost("/api/translate/text-to-sign", async (
             continue;
         }
 
+        if (item.SignName is not null)
+        {
+            playbackItems.Add(new TextToSignPlaybackItemDto(
+                ConceptId: item.ConceptId,
+                Gloss: item.Gloss,
+                IsFingerspelling: false,
+                FingerspellingWord: null,
+                DirectionalVector: item.DirectionalVector,
+                FacialExpressionHint: item.FacialExpressionHint,
+                ValidationStatus: LinguisticValidationStatus.PendingValidation,
+                UsedRegionalFallback: targetLocale.Code != SignLocale.LibrasBr,
+                ClipUrl: $"/api/clips/signs/{Uri.EscapeDataString(item.SignName)}.glb",
+                LetterClipUrls: [],
+                TokenKind: item.TokenKind,
+                PreservedSurfaceText: item.PreservedSurfaceText,
+                SemanticRole: item.SemanticRole));
+            continue;
+        }
+
         (SignVariant? variant, bool usedRegionalFallback) = await pivotRepository
             .ResolveVariantAsync(item.ConceptId, targetLocale, ct)
             .ConfigureAwait(false);
@@ -328,7 +348,7 @@ app.MapPost("/api/translate/text-to-sign", async (
             ? (variant?.Gloss ?? item.Gloss)
             : item.Gloss;
         string validationStatus = variant?.ValidationStatus ?? LinguisticValidationStatus.PendingValidation;
-        string clipUrl = $"/api/clips/concepts/{item.ConceptId.ToLowerInvariant()}.glb?locale={encodedLocale}";
+        string clipUrl = ConceptClipUrl.For(item.ConceptId, targetLocale, item.DirectionalVector);
 
         playbackItems.Add(new TextToSignPlaybackItemDto(
             ConceptId: item.ConceptId,
@@ -430,61 +450,20 @@ app.MapPost("/api/translate/gloss-to-sentence", async (
         ReviewReason: result.ReviewReason));
 }).RequireRateLimiting("nlp-translate");
 
-app.MapGet("/api/clips/concepts/{conceptId}", (
-    string conceptId,
-    string? locale,
-    HttpContext httpContext,
-    ValidatedClipStore clipStore) =>
-{
-    if (!clipStore.TryGetConceptClip(conceptId, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
-    {
-        return Results.NotFound(new { error = $"Concept clip '{conceptId}' not found." });
-    }
+app.MapGet("/api/clips/concepts/{conceptId}", (string conceptId, string? locale, string? direction, HttpContext http, ValidatedClipStore clips) =>
+    ServeLibraryClip(http, clips.FindConceptClip(conceptId, locale, direction), "Concept clip", conceptId));
 
-    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
-});
+app.MapGet("/api/clips/{locale}/concepts/{conceptId}", (string locale, string conceptId, string? direction, HttpContext http, ValidatedClipStore clips) =>
+    ServeLibraryClip(http, clips.FindConceptClip(conceptId, locale, direction), "Concept clip", conceptId));
 
-app.MapGet("/api/clips/{locale}/concepts/{conceptId}", (
-    string locale,
-    string conceptId,
-    HttpContext httpContext,
-    ValidatedClipStore clipStore) =>
-{
-    if (!clipStore.TryGetConceptClip(conceptId, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
-    {
-        return Results.NotFound(new { error = $"Concept clip '{conceptId}' not found." });
-    }
+app.MapGet("/api/clips/letters/{letter}", (string letter, string? locale, HttpContext http, ValidatedClipStore clips) =>
+    ServeLibraryClip(http, clips.FindLetterClip(letter, locale), "Fingerspelling clip", letter));
 
-    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
-});
+app.MapGet("/api/clips/{locale}/letters/{letter}", (string locale, string letter, HttpContext http, ValidatedClipStore clips) =>
+    ServeLibraryClip(http, clips.FindLetterClip(letter, locale), "Fingerspelling clip", letter));
 
-app.MapGet("/api/clips/letters/{letter}", (
-    string letter,
-    string? locale,
-    HttpContext httpContext,
-    ValidatedClipStore clipStore) =>
-{
-    if (!clipStore.TryGetLetterClip(letter, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
-    {
-        return Results.NotFound(new { error = $"Fingerspelling clip '{letter}' not found." });
-    }
-
-    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
-});
-
-app.MapGet("/api/clips/{locale}/letters/{letter}", (
-    string locale,
-    string letter,
-    HttpContext httpContext,
-    ValidatedClipStore clipStore) =>
-{
-    if (!clipStore.TryGetLetterClip(letter, locale, out GeneratedGlbClip? clip, out string etag) || clip is null)
-    {
-        return Results.NotFound(new { error = $"Fingerspelling clip '{letter}' not found." });
-    }
-
-    return ServeImmutableGlbWithETag(httpContext, clip.GlbBytes, etag, "public, max-age=31536000, immutable");
-});
+app.MapGet("/api/clips/signs/{name}", (string name, HttpContext http, ValidatedClipStore clips) =>
+    ServeLibraryClip(http, clips.FindSignClip(name), "Libras sign", name));
 
 app.MapGet("/api/training/catalog", () => Results.Ok(TrainingStudioService.GetCatalog()));
 
@@ -673,12 +652,19 @@ app.MapHub<BilingualSignRoomHub>("/hubs/room");
 
 if (args.Length >= 2 && string.Equals(args[0], "--export-clips", StringComparison.Ordinal))
 {
-    IReadOnlyList<string> exported = MvpClipLibraryGenerator.ExportAllToDirectory(args[1]);
+    IReadOnlyList<string> exported = app.Services.GetRequiredService<ValidatedClipStore>().ExportLibrasTo(args[1]);
     Console.WriteLine($"Exported {exported.Count} validated GLB clips to {Path.GetFullPath(args[1])}");
     return;
 }
 
 app.Run();
+
+static IResult ServeLibraryClip(HttpContext httpContext, ValidatedClipStore.ClipEntry? entry, string kind, string requested)
+{
+    return entry is null
+        ? Results.NotFound(new { error = $"{kind} '{requested}' not found." })
+        : ServeImmutableGlbWithETag(httpContext, entry.Clip.GlbBytes, entry.ETag, "public, max-age=31536000, immutable");
+}
 
 static IResult ServeImmutableGlbWithETag(
     HttpContext httpContext,

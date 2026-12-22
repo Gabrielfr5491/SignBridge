@@ -11,6 +11,16 @@ public sealed record BoneKeyframe(
     IReadOnlyDictionary<string, Quaternion> BoneRotations);
 
 /// <summary>
+/// What a skeletal clip alone cannot say: when the hands start and finish the sign (outside that window they are being
+/// raised or lowered) and the ARKit face weights of each frame.
+/// </summary>
+public sealed record SignPerformance(
+    float SignStartSeconds,
+    float SignEndSeconds,
+    int FaceFps,
+    IReadOnlyDictionary<string, IReadOnlyList<float>> FaceChannels);
+
+/// <summary>
 /// Specification for building and validating a glTF 2.0 binary (<c>.glb</c>) skeletal animation clip.
 /// </summary>
 public sealed record SignAnimationClipRequest(
@@ -20,7 +30,8 @@ public sealed record SignAnimationClipRequest(
     bool ApplyAnatomicalClamping = true,
     bool ApplyOneEuroSmoothing = false,
     OneEuroFilterOptions? SmoothingOptions = null,
-    string? ClipId = null);
+    string? ClipId = null,
+    SignPerformance? Performance = null);
 
 /// <summary>
 /// Strict glTF 2.0 binary validation outcome produced before any <c>.glb</c> clip is served.
@@ -44,16 +55,8 @@ public sealed record GeneratedGlbClip(
     GlbValidationResult Validation);
 
 /// <summary>
-/// Complete initial library of validated MVP concept clips (40) and manual alphabet letter clips (26).
+/// Validated procedural concept clips (40) and manual alphabet letter clips (26).
 /// </summary>
 public sealed record MvpClipLibrary(
     IReadOnlyDictionary<string, GeneratedGlbClip> ConceptClips,
     IReadOnlyDictionary<char, GeneratedGlbClip> LetterClips);
-
-/// <summary>
-/// Locale-indexed library of validated MVP concept and alphabet clips supporting LIBRAS vs. ASL articulation
-/// and regional dialect variants.
-/// </summary>
-public sealed record MvpLocalizedClipLibrary(
-    IReadOnlyDictionary<(string Locale, string ConceptId), GeneratedGlbClip> ConceptClips,
-    IReadOnlyDictionary<(string Locale, char Letter), GeneratedGlbClip> LetterClips);

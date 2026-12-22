@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Numerics;
+using SignBridge.Api.Clips;
 using SignBridge.Api.Via1;
 using SignBridge.Core.Contracts;
 using SignBridge.Core.Geometry;
@@ -341,7 +342,7 @@ public sealed class BilingualRoomCoordinator
                 string? clipUrl = translated.AvatarCommand.AnimationClipUrl;
                 if (string.IsNullOrWhiteSpace(clipUrl) && !translated.IsFingerspelled)
                 {
-                    clipUrl = $"/api/clips/concepts/{translated.ConceptId.ToLowerInvariant()}.glb?locale={Uri.EscapeDataString(targetLocaleCode)}";
+                    clipUrl = ConceptClipUrl.For(translated.ConceptId, peer.Locale, directionalVector);
                 }
                 else if (!string.IsNullOrWhiteSpace(clipUrl) && !clipUrl.Contains("locale=", StringComparison.OrdinalIgnoreCase))
                 {
