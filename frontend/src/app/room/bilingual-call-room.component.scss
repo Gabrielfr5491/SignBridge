@@ -203,8 +203,10 @@
 .sb-call-placeholder {
   display: flex;
   flex-direction: column;
+  align-items: center;
   justify-content: center;
   gap: 8px;
+  text-align: center;
   pointer-events: none;
   padding: clamp(0.85rem, 2.5vw, 1.75rem);
 }
@@ -328,7 +330,7 @@
 
 .sb-call-shortcuts-chat {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
   gap: var(--sb-space-md);
   align-items: start;
 }
@@ -350,30 +352,6 @@
 .sb-chat-row {
   display: flex;
   gap: 8px;
-}
-
-.sb-chat-list {
-  list-style: none;
-  margin: 6px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 160px;
-  overflow-y: auto;
-}
-
-.sb-chat-item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 6px;
-  border: 1px solid var(--sb-border-subtle);
-  font-size: 0.8125rem;
-  background: var(--sb-bg-stage);
-  overflow-wrap: anywhere;
 }
 
 .sb-room-form {
