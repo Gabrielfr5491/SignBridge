@@ -15,22 +15,25 @@ from typing import Sequence
 import numpy as np
 import torch
 
-from libras_decoder import FOREIGN_SIGN, WEAKEST_SIGN, DecodedSentence, SentenceDecoder, StreamingTranslator
+from libras_decoder import (FOREIGN_SIGN, MIN_CONFIDENCE, WEAKEST_SIGN, DecodedSentence, SentenceDecoder,
+                            StreamingTranslator)
 from libras_sequence import (
-    BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
-    with_rest,
+    BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, join,
+    mirror, score, transition, with_rest,
 )
 from libras_vocabulary import label_glosses
 
 
 def load_corpus(path: Path) -> list[Clip]:
+    """Clips of a corpus. Left-handed people are mirrored: the reader does the same before the network sees them."""
     with np.load(path, allow_pickle=False) as data:
         frames, ends = data["frames"], data["ends"]
         sentences, signers = data["sentences"].tolist(), data["signers"].tolist()
+        hands = data["hands"].tolist() if "hands" in data else ["right"] * len(ends)
     starts = np.r_[0, ends[:-1]]
     return [
-        Clip(frames[a:b], label_glosses(sentence), signer)
-        for a, b, sentence, signer in zip(starts, ends, sentences, signers, strict=True)
+        Clip(mirror(frames[a:b]) if hand == "left" else frames[a:b], label_glosses(sentence), signer)
+        for a, b, sentence, signer, hand in zip(starts, ends, sentences, signers, hands, strict=True)
         if b - a >= 8
     ]
 
@@ -50,17 +53,27 @@ def pad(frames: Sequence[np.ndarray]) -> tuple[torch.Tensor, torch.Tensor]:
     return torch.nn.utils.rnn.pad_sequence(tensors, batch_first=True), torch.tensor([len(f) for f in frames])
 
 
-def join_sentences(clips: Sequence[Clip], rng: np.random.Generator, count: int) -> list[Clip]:
-    """Streams of 2-4 real recordings of the same person with no resting pause between them."""
+def join_sentences(clips: Sequence[Clip], rng: np.random.Generator, count: int, mixed_share: float = 0.25) -> list[Clip]:
+    """Streams of 2-4 real recordings, half of the joints with the hands lowered in between.
+
+    Most streams come from one person. ``mixed_share`` of them join people, so signs that only some people
+    recorded are also seen next to everyone else's sentences.
+    """
     by_signer: dict[str, list[Clip]] = {}
     for clip in clips:
         by_signer.setdefault(clip.signer, []).append(clip)
     signers = sorted(by_signer)
     joined = []
     for i in range(count):
-        pool = by_signer[signers[i % len(signers)]]
-        picks = rng.choice(len(pool), int(rng.integers(2, 5)), replace=False)
-        joined.append(compose([pool[p] for p in picks], rng))
+        size = int(rng.integers(2, 5))
+        if rng.random() < mixed_share:
+            people = rng.choice(len(signers), min(size, len(signers)), replace=False)
+            picks = [by_signer[signers[p]][int(rng.integers(len(by_signer[signers[p]])))] for p in people]
+        else:
+            # A random recording picks the person, so people count by how much they recorded.
+            pool = by_signer[clips[int(rng.integers(len(clips)))].signer]
+            picks = [pool[p] for p in rng.choice(len(pool), min(size, len(pool)), replace=False)]
+        joined.append(compose(picks, rng, pause_share=0.5, same_signer=False))
     return joined
 
 
@@ -79,7 +92,7 @@ def vocabulary_of(clips: Sequence[Clip]) -> list[str]:
 
 def train(
     clips: Sequence[Clip], vocabulary: Sequence[str], epochs: int, seed: int, width: int = 160,
-    batch_size: int = 32, rate: float = 2e-3, joined_share: float = 0.25, rest_share: float = 0.03, log: bool = True,
+    batch_size: int = 32, rate: float = 2e-3, joined_share: float = 0.4, rest_share: float = 0.03, log: bool = True,
 ) -> SequenceRecognizer:
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -100,8 +113,10 @@ def train(
                 augment(with_rest(pool[i].frames, rng) if rng.random() < 0.2 else pool[i].frames, rng) for i in group
             ])
             targets = [torch.tensor([index[g] for g in pool[i].glosses], dtype=torch.long) for i in group]
+            with torch.autocast("cpu", torch.bfloat16):  # twice as fast on recent processors, same loss
+                outputs = model(x, lengths)
             loss = torch.nn.functional.ctc_loss(
-                model(x, lengths).transpose(0, 1), torch.cat(targets), lengths,
+                outputs.transpose(0, 1), torch.cat(targets), lengths,
                 torch.tensor([len(t) for t in targets]), zero_infinity=True,
             )
             optimizer.zero_grad(set_to_none=True)
@@ -156,12 +171,16 @@ def evaluate(model: SequenceRecognizer, clips: Sequence[Clip], vocabulary: Seque
     }
 
 
-def conversations(clips: Sequence[Clip], rng: np.random.Generator, count: int) -> list[tuple[Clip, list[tuple[str, ...]]]]:
-    """Streams of 2-4 recordings of one person, with the sentences they contain."""
+def conversations(clips: Sequence[Clip], rng: np.random.Generator,
+                  count: int) -> list[tuple[np.ndarray, list[tuple[str, ...]], list[int]]]:
+    """Streams of 2-4 recordings of one person who then rests, with their sentences and where each one ends."""
     result = []
     for _ in range(count):
         picks = [clips[i] for i in rng.choice(len(clips), int(rng.integers(2, 5)), replace=False)]
-        result.append((compose(picks, rng), [clip.glosses for clip in picks]))
+        frames, ends = join(picks, rng, pause_share=0.5)
+        rest = picks[0].frames[:1]
+        stream = np.concatenate([frames, transition(frames[-1], rest[0], 5), np.repeat(rest, 5 * FPS, 0)])
+        result.append((stream, [clip.glosses for clip in picks], ends))
     return result
 
 
@@ -176,21 +195,28 @@ def evaluate_live(model: SequenceRecognizer, held: Sequence[Clip], vocabulary: S
     def network(frames: np.ndarray) -> np.ndarray:
         return model(torch.from_numpy(frames)[None])[0].numpy()
 
-    def read(frames: np.ndarray) -> tuple[list[DecodedSentence], list[float]]:
-        reader, found, delays = StreamingTranslator(network, decoder), [], []
-        for frame in frames:
+    def read(frames: np.ndarray) -> tuple[list[DecodedSentence], list[int]]:
+        """The sentences and how many frames had gone in when each one came out."""
+        reader, found, moments = StreamingTranslator(network, decoder), [], []
+        for count, frame in enumerate(frames, 1):
             ready = reader.push(frame)
             found += ready
-            delays += [(len(reader.frames) - reader.begin) / FPS] * len(ready)
-        return found + reader.finish(), delays
+            moments += [count] * len(ready)
+        rest = reader.finish()
+        return found + rest, moments + [len(frames)] * len(rest)
 
     references, hypotheses, delays, judged = [], [], [], []
-    for stream, sentences in conversations(held, rng, count):
-        found, waited = read(stream.frames)
+    for stream, sentences, ends in conversations(held, rng, count):
+        found, moments = read(stream)
         references.append(sentences)
         hypotheses.append([known[f.sentence] for f in found])
-        delays += waited
         judged += [(round(f.confidence, 4), known[f.sentence] in sentences) for f in found]
+        following = 0
+        for sentence, moment in zip(hypotheses[-1], moments):
+            if sentence in sentences[following:]:
+                position = sentences.index(sentence, following)
+                delays.append((moment - ends[position]) / FPS)
+                following = position + 1
     still = [read(np.repeat(clip.frames[:1], 20 * FPS, 0))[0] for clip in rest_clips(held, rng, 40)]
     result = score(references, hypotheses)
     return {
@@ -205,7 +231,7 @@ def evaluate_live(model: SequenceRecognizer, held: Sequence[Clip], vocabulary: S
 
 @torch.no_grad()
 def evaluate_outside(model: SequenceRecognizer, clips: Sequence[Clip], vocabulary: Sequence[str],
-                     known: Sequence[tuple[str, ...]], minimum: float = 0.65, checked: bool = True) -> dict[str, int]:
+                     known: Sequence[tuple[str, ...]], minimum: float = MIN_CONFIDENCE, checked: bool = True) -> dict[str, int]:
     """What the site would show for sentences that are not on its list."""
     index = {gloss: i for i, gloss in enumerate(vocabulary)}
     limits = {"weakest_sign": WEAKEST_SIGN, "foreign_sign": FOREIGN_SIGN} if checked else {}
