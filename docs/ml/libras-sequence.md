@@ -40,15 +40,34 @@ Cada linha é um modelo treinado sem nenhuma gravação da pessoa testada. O nú
 | Pessoa fora do treino | Gravações | Frase certa, gravação isolada | Erro de frases em sequência | Espera mediana | Frases falsas por minuto em repouso |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1 | 1067 | 83,8% | 23,9% | 0,9 s | 0 |
+| 2 | 1074 | 84,6% | 27,1% | 0,9 s | 0 |
 | 3 | 1068 | 81,0% | 27,5% | 1,0 s | 0 |
+| 4 | 1074 | 84,0% | 27,7% | 1,0 s | 0 |
 | 5 | 1064 | 82,7% | 24,4% | 1,1 s | 0 |
+| **Média** | | **83,2%** | **26,1%** | | |
 
 "Em sequência" junta de 2 a 4 gravações reais da mesma pessoa, sem a pausa de repouso entre elas, e soma frases
 trocadas, perdidas e inventadas. É uma **simulação** de conversa: ninguém sinalizou essas frases de uma vez.
 
-O site só mostra a frase com confiança de 0,65 ou mais. Nessas mesmas pessoas, isso mostra cerca de 86% das
-frases lidas, das quais 82% a 87% estão certas. A temperatura da confiança (3,0) e a penalidade do
-decodificador foram escolhidas olhando essas pessoas, então esses dois números são um pouco otimistas.
+O repouso foi testado com uma pose parada, não com gestos do dia a dia, como coçar o rosto.
+
+O site só mostra a frase com confiança de 0,65 ou mais. A temperatura da confiança (3,0) foi escolhida com as
+pessoas 1, 3 e 5. Nas pessoas 2 e 4, que ficaram fora dessa escolha, o site mostraria 86% e 82% das frases
+lidas, das quais 85% e 90% estão certas. A penalidade do decodificador foi ajustada antes, com 4 das 5 pessoas.
+
+### Frases fora da lista
+
+Dois modelos treinados sem 12 frases foram testados com essas frases, em 156 gravações de duas pessoas novas:
+
+| O que o site mostraria | Gravações |
+| --- | ---: |
+| Algo errado, em geral uma frase parecida ("receber no WhatsApp" vira "receber no e-mail") | 49% |
+| Só partes verdadeiras ("Quero mudar." e "Dia 1º.") | 38% |
+| Nada | 13% |
+
+A confiança **não** protege desses erros: ela compara as frases conhecidas entre si. Também foi testado recusar
+frases que explicam mal os sinais, sem ganho que compensasse as frases certas perdidas. A proteção hoje é a
+revisão antes de confirmar.
 
 O classificador anterior (`models/libras.onnx`), treinado com movimentos sintéticos, acertou 0 de 10 gravações
 reais de "sim" e "quero", os únicos sinais comparáveis encontrados na amostra medida.
