@@ -454,3 +454,39 @@ it('rearms camera recognition without losing a current conversation draft', asyn
   expect(panel.draftSentence()).toBe('Olá. Água.');
   expect(panel.confirmedMessages()).toHaveLength(0);
 });
+
+it('keeps the last suggestion readable until the next sign starts', async () => {
+  await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+  const fixture = TestBed.createComponent(Via1PanelComponent);
+  fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+  fixture.componentRef.setInput('startInConversation', true);
+  fixture.componentRef.setInput('isRealCapture', true);
+  fixture.componentRef.setInput('liveUpdate', {
+    sessionId: 'local',
+    sequenceId: 1,
+    tokenCount: 1,
+    timestampMs: 100,
+    conceptId: 'PERSONAL_PHRASE',
+    provisionalGloss: 'Quero água.',
+    refinedSentence: 'Quero água.',
+    sourceLanguage: 'LIBRAS-BR',
+    targetLanguage: 'pt-BR',
+    directionalVector: null,
+    confidence: 0,
+    isFinal: true,
+    recognitionSource: 'personal-local',
+  });
+  fixture.detectChanges();
+  const report = (state: string) => {
+    fixture.componentRef.setInput('cameraStatus', { state, message: state, confidence: 0 });
+    fixture.detectChanges();
+  };
+
+  report('AWAITING_SIGN');
+  expect(fixture.nativeElement.textContent).toContain('Sugestão do treino pessoal');
+  expect(fixture.componentInstance.refinedSentence()).toBe('Quero água.');
+
+  report('DETECTING_SIGN');
+  expect(fixture.componentInstance.previewOrigin()).toBeNull();
+  expect(fixture.componentInstance.draftSentence()).toBe('Quero água.');
+});
