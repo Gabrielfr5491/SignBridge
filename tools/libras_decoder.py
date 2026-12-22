@@ -24,7 +24,7 @@ class DecodedSentence:
 
 
 class SentenceDecoder:
-    def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 4.0,
+    def __init__(self, sentences: Sequence[Sequence[int]], entry_penalty: float = 6.0,
                  temperature: float = 1.0) -> None:
         if not sentences or any(not s or BLANK in s for s in sentences):
             raise ValueError("Every sentence needs at least one gloss and no blank.")
@@ -136,7 +136,7 @@ class StreamingTranslator:
     CONTEXT = 28  # frames the network sees to each side of an output
 
     def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder,
-                 margin: float = 8.0, lookahead: int = 8, stride: int = 8, window: int = 240) -> None:
+                 margin: float = 5.0, lookahead: int = 8, stride: int = 8, window: int = 240) -> None:
         self.network, self.decoder = network, decoder
         self.margin, self.lookahead, self.stride, self.window = margin, lookahead, stride, window
         self.frames: list[np.ndarray] = []

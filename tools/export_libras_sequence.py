@@ -24,7 +24,11 @@ from libras_decoder import SentenceDecoder, StreamingTranslator
 from libras_sequence import BLANK_TOKEN, FPS, SequenceRecognizer, change_tempo, resample_to_fps, with_rest
 
 TEXTS = Path(__file__).with_name("uece_sentence_texts.json")
-DEFAULTS = {"entryPenalty": 4.0, "margin": 8.0, "temperature": 1.0, "minConfidence": 0.65,
+ATTRIBUTION = (
+    "Trained on landmarks extracted from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0. "
+    "Non-commercial use only."
+)
+DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 1.0, "minConfidence": 0.65,
             "lookahead": 8, "stride": 8, "window": 240}
 
 
@@ -161,7 +165,7 @@ def main() -> None:
     model = SequenceRecognizer(len(saved["vocabulary"]), width=saved["width"])
     model.load_state_dict(saved["state"])
     texts = json.loads(TEXTS.read_text(encoding="utf-8"))
-    data = metadata_for(saved["vocabulary"], saved["sentences"], texts, args.version, **args.settings)
+    data = metadata_for(saved["vocabulary"], saved["sentences"], texts, args.version, attribution=ATTRIBUTION, **args.settings)
     difference = write_onnx(model, data, args.output)
     print(f"{args.output}: {args.output.stat().st_size / 1e6:.1f} MB, {len(data['sentences'])} sentences, parity {difference:.1e}")
 
