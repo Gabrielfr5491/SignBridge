@@ -168,6 +168,8 @@ export class Via1PanelComponent {
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
+  /** Ordem de leitura da conversa: do turno mais antigo ao mais recente. */
+  readonly thread = computed(() => [...this.confirmedMessages()].reverse());
   readonly presets = PRESET_SCENARIOS;
 
   readonly origin = signal<'manual' | 'simulação' | 'câmera'>('manual');

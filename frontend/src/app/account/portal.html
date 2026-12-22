@@ -1,6 +1,10 @@
 <main id="main-content" tabindex="-1" [attr.aria-busy]="busy()">
   @if (!cloud.configured) {
-    <h1>{{ unit ? 'Fila de atendimento' : 'Minha conta' }}</h1>
+    <sb-workspace-heading
+      icon="desk"
+      [title]="unit ? 'Fila de atendimento' : 'Minha conta'"
+      description="Unidades, filas e convites da sua equipe."
+    />
     <p>
       O acesso às contas e filas não está configurado neste ambiente. Você ainda pode experimentar
       uma chamada por convite.

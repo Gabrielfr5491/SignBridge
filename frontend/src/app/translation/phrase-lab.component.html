@@ -1,118 +1,134 @@
-<a routerLink="/translator" [queryParams]="{ mode: 'sign-to-text' }">Voltar ao Tradutor</a>
-<h1>Praticar Libras com a câmera</h1>
-<p>
-  Teste um sinal do vocabulário ou ensine suas próprias frases. As sugestões são experimentais e
-  podem errar.
-</p>
-<section>
-  <div>
-    <div class="preview" #preview [class.idle]="!camera.isStreaming()">
-      <video #video muted playsinline autoplay aria-label="Prévia espelhada da câmera"></video>
-      @if (!camera.isStreaming()) {
-        <svg
-          width="120"
-          height="100"
-          viewBox="0 0 120 100"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="3"
-          stroke-linecap="round"
-          aria-hidden="true"
-        >
-          <path d="M8 27V9H27M93 9H112V27M112 73V91H93M27 91H8V73" />
-          <circle cx="60" cy="36" r="16" />
-          <path d="M26 80C30 51 90 51 94 80" /></svg
-        ><span>{{ busy() ? 'Aguardando permissão' : 'Câmera desligada' }}</span>
+<main id="main-content" class="sb-workspace" tabindex="-1">
+  <sb-workspace-heading
+    title="Praticar Libras com a câmera"
+    icon="frame"
+    description="Teste um sinal do vocabulário ou ensine suas próprias frases. As sugestões são experimentais e podem errar."
+  >
+    <a routerLink="/translator" [queryParams]="{ mode: 'sign-to-text' }">Voltar ao Tradutor</a>
+  </sb-workspace-heading>
+  <section>
+    <div>
+      <div class="preview" #preview [class.idle]="!camera.isStreaming()">
+        <video #video muted playsinline autoplay aria-label="Prévia espelhada da câmera"></video>
+        @if (!camera.isStreaming()) {
+          <svg
+            width="120"
+            height="100"
+            viewBox="0 0 120 100"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M8 27V9H27M93 9H112V27M112 73V91H93M27 91H8V73" />
+            <circle cx="60" cy="36" r="16" />
+            <path d="M26 80C30 51 90 51 94 80" /></svg
+          ><span>{{ busy() ? 'Aguardando permissão' : 'Câmera desligada' }}</span>
+        } @else {
+          <span>{{
+            recording()
+              ? 'Capturando'
+              : !camera.workerReady()
+                ? camera.workerStatus()
+                : hands()
+                  ? 'Mão detectada'
+                  : 'Mostre as mãos'
+          }}</span>
+        }
+      </div>
+      <p role="status">{{ message() }}</p>
+      @if (camera.isStreaming() || busy()) {
+        <button class="sb-btn" (click)="close()">
+          {{ busy() ? 'Cancelar e desligar câmera' : 'Desligar câmera' }}
+        </button>
       } @else {
-        <span>{{
-          recording()
-            ? 'Capturando'
-            : !camera.workerReady()
-              ? camera.workerStatus()
-              : hands()
-                ? 'Mão detectada'
-                : 'Mostre as mãos'
-        }}</span>
+        <button class="sb-btn sb-btn-primary" (click)="open(video)">Ativar câmera</button>
       }
     </div>
-    <p role="status">{{ message() }}</p>
-    @if (camera.isStreaming() || busy()) {
-      <button class="sb-btn" (click)="close()">
-        {{ busy() ? 'Cancelar e desligar câmera' : 'Desligar câmera' }}
-      </button>
-    } @else {
-      <button class="sb-btn sb-btn-primary" (click)="open(video)">Ativar câmera</button>
-    }
-  </div>
-  <div>
-    <h2>Sinal isolado</h2>
-    <p>
-      Faça um único sinal em quatro segundos. O modelo só conhece estas 20 opções e pode confundir
-      outros movimentos com elas.
-    </p>
-    <details>
-      <summary>Ver os 20 sinais</summary>
-      <p>{{ vocabulary }}.</p>
-    </details>
-    <button
-      class="sb-btn"
-      [disabled]="busy() || !camera.workerReady() || !hands()"
-      (click)="capture('', true)"
-    >
-      Testar um sinal
-    </button>
-    <h2>Suas frases</h2>
-    <p>Repita cada frase três vezes. O teste só compara as frases que você gravou nesta sessão.</p>
-    @if (editing) {
-      <label for="phrase-list">Digite de 2 a 6 frases curtas, uma por linha</label>
-      <textarea
-        id="phrase-list"
-        #list
-        rows="6"
-        maxlength="600"
-        [value]="phrases.join('\n')"
-        [attr.aria-invalid]="!!editError"
-        aria-describedby="edit-feedback"
-        (input)="editError = ''"
-      ></textarea>
-      <p id="edit-feedback" role="alert">{{ editError }}</p>
-      <button class="sb-btn sb-btn-primary" [disabled]="busy()" (click)="savePhrases(list.value)">
-        Salvar lista
-      </button>
-      <button class="sb-btn" (click)="editing = false; editError = ''">Cancelar</button>
-    } @else {
-      @if (!examples.size) {
-        <button class="sb-btn" [disabled]="busy()" (click)="editing = true">
-          Escolher outras frases
-        </button>
-      }
-      <p>Selecione a frase e aguarde o aviso “Sinalize agora”. Você terá quatro segundos.</p>
-      @for (p of phrases; track p) {
+    <div class="practice">
+      <div class="block">
+        <h2>Sinal isolado</h2>
+        <p>
+          Faça um único sinal em quatro segundos. O modelo só conhece estas 20 opções e pode
+          confundir outros movimentos com elas.
+        </p>
+        <details>
+          <summary>Ver os 20 sinais</summary>
+          <p>{{ vocabulary }}.</p>
+        </details>
         <button
-          class="sb-btn phrase"
-          [disabled]="busy() || !camera.workerReady() || !hands() || count(p) === 3"
-          (click)="capture(p)"
+          class="sb-btn"
+          [disabled]="busy() || !camera.workerReady() || !hands()"
+          (click)="capture('', true)"
         >
-          {{ p }} <strong>{{ count(p) }} / 3</strong>
+          Testar um sinal
         </button>
-      }
-      <button
-        class="sb-btn sb-btn-primary"
-        [disabled]="!ready || busy() || !hands() || !camera.workerReady()"
-        (click)="capture()"
-      >
-        Testar uma frase
-      </button>
-      @if (examples.size) {
-        <button class="sb-btn" [disabled]="busy()" (click)="undo()">
-          Desfazer última repetição
-        </button>
-        <button class="sb-btn" (click)="reset()">Apagar exemplos</button>
-      }
-    }
-    <p class="privacy">
-      Os movimentos ficam na memória desta página. Ao sair ou recarregar, você perde o treino. Vídeo
-      e exemplos não são enviados ao servidor.
-    </p>
-  </div>
-</section>
+      </div>
+      <div class="block">
+        <h2>Suas frases</h2>
+        <p>
+          Repita cada frase três vezes. O teste só compara as frases que você gravou nesta sessão.
+        </p>
+        @if (editing) {
+          <label for="phrase-list">Digite de 2 a 6 frases curtas, uma por linha</label>
+          <textarea
+            id="phrase-list"
+            #list
+            rows="6"
+            maxlength="600"
+            [value]="phrases.join('\n')"
+            [attr.aria-invalid]="!!editError"
+            aria-describedby="edit-feedback"
+            (input)="editError = ''"
+          ></textarea>
+          <p id="edit-feedback" role="alert">{{ editError }}</p>
+          <button
+            class="sb-btn sb-btn-primary"
+            [disabled]="busy()"
+            (click)="savePhrases(list.value)"
+          >
+            Salvar lista
+          </button>
+          <button class="sb-btn" (click)="editing = false; editError = ''">Cancelar</button>
+        } @else {
+          @if (!examples.size) {
+            <button class="sb-btn" [disabled]="busy()" (click)="editing = true">
+              Escolher outras frases
+            </button>
+          }
+          <p>Selecione a frase e aguarde o aviso “Sinalize agora”. Você terá quatro segundos.</p>
+          @for (p of phrases; track p) {
+            <button
+              class="sb-btn phrase"
+              [disabled]="busy() || !camera.workerReady() || !hands() || count(p) === 3"
+              (click)="capture(p)"
+            >
+              {{ p }}
+              <strong
+                ><i aria-hidden="true" [style.--done]="count(p)"></i>{{ count(p) }} / 3</strong
+              >
+            </button>
+          }
+          <button
+            class="sb-btn sb-btn-primary"
+            [disabled]="!ready || busy() || !hands() || !camera.workerReady()"
+            (click)="capture()"
+          >
+            Testar uma frase
+          </button>
+          @if (examples.size) {
+            <button class="sb-btn" [disabled]="busy()" (click)="undo()">
+              Desfazer última repetição
+            </button>
+            <button class="sb-btn" (click)="reset()">Apagar exemplos</button>
+          }
+        }
+      </div>
+      <p class="privacy">
+        Os movimentos ficam na memória desta página. Ao sair ou recarregar, você perde o treino.
+        Vídeo e exemplos não são enviados ao servidor.
+      </p>
+    </div>
+  </section>
+</main>

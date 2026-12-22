@@ -1,14 +1,13 @@
 <main class="sb-workspace" id="main-content" tabindex="-1">
-  <header>
-    <div>
-      <h1>
-        {{ joined() || invited ? topic().title + ' em Libras' : 'Teste uma chamada em Libras' }}
-      </h1>
-    </div>
+  <sb-workspace-heading
+    icon="chat"
+    [title]="joined() || invited ? topic().title + ' em Libras' : 'Teste uma chamada em Libras'"
+    description="Vídeo e texto entre duas pessoas, cada uma no seu aparelho."
+  >
     @if (!ended() && (joined() || busy())) {
       <button type="button" (click)="finish()">Encerrar atendimento</button>
     }
-  </header>
+  </sb-workspace-heading>
   <p role="status" class="notice">{{ notice() }}</p>
   @if (invalid || ended()) {
     @if (invalid) {
@@ -16,56 +15,58 @@
     }
     <a href="/demonstracao/ao-vivo">Criar outra sala</a> · <a routerLink="/">Voltar ao início</a>
   } @else if (!joined()) {
-    <p class="entry-intro">
-      @if (invited) {
-        Fale por vídeo com quem enviou o convite. O SignBridge não fornece intérprete.
-      } @else {
-        Esta é uma chamada de teste. Combine com alguém que sinalize em Libras. O SignBridge não
-        conecta você a uma unidade nem fornece intérprete.
-      }
-    </p>
-    @if (!invited) {
-      <div class="entry-settings">
-        <div class="scenario">
-          <label for="live-scenario">Onde será a conversa?</label>
-          <select
-            id="live-scenario"
-            #scenario
-            [disabled]="busy()"
-            (change)="selectTopic(scenario.value)"
-          >
-            @for (t of topics; track t.id) {
-              <option [value]="t.id" [selected]="topic() === t">{{ t.title }}</option>
-            }
-          </select>
-        </div>
-        <fieldset [disabled]="busy()">
-          <legend>Quem está neste aparelho?</legend>
-          <div class="roles">
-            <button type="button" [attr.aria-pressed]="!staff()" (click)="staff.set(false)">
-              Visitante
-            </button>
-            <button type="button" [attr.aria-pressed]="staff()" (click)="staff.set(true)">
-              Atendente
-            </button>
-          </div>
-        </fieldset>
-      </div>
-    } @else {
-      <p class="invite-role">
-        Você entra como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
+    <section class="entry" aria-label="Preparar a chamada">
+      <p class="entry-intro">
+        @if (invited) {
+          Fale por vídeo com quem enviou o convite. O SignBridge não fornece intérprete.
+        } @else {
+          Esta é uma chamada de teste. Combine com alguém que sinalize em Libras. O SignBridge não
+          conecta você a uma unidade nem fornece intérprete.
+        }
       </p>
-    }
-    <p class="entry-privacy">
-      A câmera começa desligada, sem microfone. Quem tem o link pode entrar; o papel de atendente
-      não é verificado. Use dados fictícios.
-    </p>
-    <div class="entry-actions">
-      <button type="button" class="primary" [disabled]="busy()" (click)="join()">
-        {{ busy() ? 'Conectando…' : invited ? 'Entrar na conversa' : 'Criar convite' }}
-      </button>
-      <a routerLink="/demonstracao">Testar sozinho</a>
-    </div>
+      @if (!invited) {
+        <div class="entry-settings">
+          <div class="scenario">
+            <label for="live-scenario">Onde será a conversa?</label>
+            <select
+              id="live-scenario"
+              #scenario
+              [disabled]="busy()"
+              (change)="selectTopic(scenario.value)"
+            >
+              @for (t of topics; track t.id) {
+                <option [value]="t.id" [selected]="topic() === t">{{ t.title }}</option>
+              }
+            </select>
+          </div>
+          <fieldset [disabled]="busy()">
+            <legend>Quem está neste aparelho?</legend>
+            <div class="roles">
+              <button type="button" [attr.aria-pressed]="!staff()" (click)="staff.set(false)">
+                Visitante
+              </button>
+              <button type="button" [attr.aria-pressed]="staff()" (click)="staff.set(true)">
+                Atendente
+              </button>
+            </div>
+          </fieldset>
+        </div>
+      } @else {
+        <p class="invite-role">
+          Você entra como <strong>{{ staff() ? 'atendente' : 'visitante' }}</strong>.
+        </p>
+      }
+      <p class="entry-privacy">
+        A câmera começa desligada, sem microfone. Quem tem o link pode entrar; o papel de atendente
+        não é verificado. Use dados fictícios.
+      </p>
+      <div class="entry-actions">
+        <button type="button" class="primary" [disabled]="busy()" (click)="join()">
+          {{ busy() ? 'Conectando…' : invited ? 'Entrar na conversa' : 'Criar convite' }}
+        </button>
+        <a routerLink="/demonstracao">Testar sozinho</a>
+      </div>
+    </section>
   } @else {
     @if (!connected()) {
       <p role="status">Conexão interrompida. Aguarde a reconexão ou encerre e crie outra sala.</p>
