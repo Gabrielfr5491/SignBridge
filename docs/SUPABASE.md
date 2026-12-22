@@ -7,6 +7,10 @@
 5. Em /conta, cadastre uma empresa e uma unidade, adicione um atendente já confirmado por e-mail. Gere o QR da unidade. Em outro aparelho abra /fila/UUID_DA_UNIDADE e entre sem conta. O atendente assume a senha, abre a sala e entra na conversa. O visitante recebe o link em até dez segundos. Encerre a sala e finalize a senha no painel. O tempo vai da atribuição até a finalização manual. A presença expira em 90 segundos sem renovação. Senhas em espera expiram após duas horas.
 6. Salve progresso, preferências e favoritas apenas em aparelho pessoal. Esse recurso copia os dados locais do navegador, mesmo se criados antes de entrar. A sessão vale na aba até a expiração do token. Sair não apaga as preferências e o progresso locais. Na sala, termine treino e conferência, pause a câmera e autorize o envio das trajetórias para a conta. Carregue o treino na mesma área em outro aparelho. Exclua cópias em Minha conta. As cópias não alimentam um modelo coletivo.
 
+## Gravações de Libras
+
+`supabase/migrations/202612220001_recordings.sql` cria as tabelas de `/gravar` e as funções públicas sb_record e sb_recordings. Os passos, os limites e o que é guardado estão em [GRAVACOES.md](GRAVACOES.md).
+
 ## Verificação
 
 Execute na raiz com Node, instalando @electric-sql/pglite 0.6.3 em ambiente de teste e rodando `node supabase/check.cjs`. O teste cria banco efêmero e simula usuários do Auth. Verifique separadamente o cadastro, a confirmação e o login no projeto real.
