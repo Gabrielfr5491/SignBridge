@@ -219,7 +219,8 @@
           <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
         } @else {
           <p>
-            Reconhece 167 frases de atendimento de energia, não conversa livre. Revise as sugestões.
+            Reconhece 167 frases de atendimento de energia e 20 outros sinais, não conversa livre.
+            Revise as sugestões.
           </p>
         }
       }
@@ -318,7 +319,7 @@
         />
         @if (via1SourceLocale() !== 'ASL-US') {
           <p class="sb-section-hint" data-testid="libras-dataset-credit">
-            O reconhecimento de frases em Libras foi treinado com o conjunto
+            O reconhecimento em Libras foi treinado com os conjuntos
             <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
               >LIBRAS-EQT-UECE</a
             >
@@ -328,6 +329,16 @@
               target="_blank"
               rel="noopener"
               >CC BY-NC 4.0</a
+            >, e
+            <a href="https://doi.org/10.5281/zenodo.2667329" target="_blank" rel="noopener"
+              >MINDS-Libras</a
+            >
+            (Almeida et al., 2019), licença
+            <a
+              href="https://creativecommons.org/licenses/by/4.0/deed.pt-br"
+              target="_blank"
+              rel="noopener"
+              >CC BY 4.0</a
             >.
           </p>
         }
