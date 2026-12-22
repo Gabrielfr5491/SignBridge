@@ -202,3 +202,31 @@ def test_a_sentence_is_refused_when_its_signs_were_not_the_ones_seen():
     assert decoder.confidence(segment(1, 4, 2), 0) == 0  # a sign the sentence does not have
     assert decoder.confidence(segment(1, 4, sure=0.8), 0) == 0  # its last sign was never seen
     assert decoder.confidence(segment(2, 1), 0) == 0  # right signs, wrong order
+
+
+def test_signs_to_ignore_have_no_target_and_keep_hands_whole():
+    from ignored_signs import IgnoredSigns, distances, mirror, movement
+
+    rng = np.random.default_rng(2)
+    sign = np.cumsum(rng.normal(0, 0.05, (30, FEATURES_PER_FRAME)), 0).astype(np.float32)
+    other = np.cumsum(rng.normal(0, 0.05, (25, FEATURES_PER_FRAME)), 0).astype(np.float32)
+    assert np.allclose(mirror(mirror(sign)), sign)
+    ignored = IgnoredSigns([sign, other], [other])
+    for _ in range(20):
+        sample = ignored.sample(rng)
+        assert sample.glosses == () and np.isfinite(sample.frames).all() and len(sample.frames) >= 6
+    near, far = distances(movement(sign), np.stack([movement(sign), movement(other)]))
+    assert near < 1e-6 < far
+
+
+def test_avatar_bones_turn_into_the_layout_of_a_person():
+    from extract_avatar_landmarks import finger_bones, pose_joints, rotate
+
+    names = ["BnBraco", "BnMao"]
+    skeleton = (names, [-1, 0], np.array([[1.0, 0, 0], [0, 2.0, 0]]), np.array([[0, 0, 0, 1.0]] * 2))
+    half = 2**-0.5
+    clip = {"duration": 1.0, "tracks": [{"name": "BnBraco.quaternion", "times": [0, 1], "values": [0, 0, 0, 1, 0, 0, half, half]}]}
+    joints, _ = pose_joints(clip, skeleton)
+    assert np.allclose(joints["BnMao"][0], [1, 2, 0]) and np.allclose(joints["BnMao"][-1], [-1, 0, 0])
+    assert np.allclose(rotate(np.array([0, 0, half, half]), np.array([1.0, 0, 0])), [0, 1, 0])
+    assert finger_bones("L")[4][0] == "BnDedo1L"
