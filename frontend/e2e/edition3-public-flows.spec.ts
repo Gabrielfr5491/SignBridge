@@ -68,7 +68,7 @@ test('private conversation can exchange four messages and present one without ca
     'Claro.',
   ].entries()) {
     await expect(
-      page.getByText('Vez da pessoa ' + ((index % 2) + 1), { exact: false }),
+      page.getByText(index % 2 ? 'Vez de quem atende.' : 'Vez da pessoa surda.'),
     ).toBeVisible();
     await draft.fill(text);
     await page.getByTestId('via1-confirm-btn').click();

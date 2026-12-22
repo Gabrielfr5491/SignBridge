@@ -1,7 +1,9 @@
 import { PhraseCatalogEntry, TextToSignPlaybackItem } from './text-to-sign.contracts';
 
+export type SituationId = 'welcome' | 'request' | 'finish' | 'campus' | 'info' | 'greeting';
+
 export interface SituationPhraseGroup {
-  id: 'greeting' | 'info' | 'campus';
+  id: SituationId;
   label: string;
   phrases: readonly string[];
 }
@@ -25,7 +27,50 @@ export const AVAILABLE_VIDEO_DEMO_PHRASES: readonly string[] = [
   'Eu te ajudo',
 ];
 
+/** Frases de quem atende que têm vídeo gravado, na ordem de um atendimento. */
+export const SERVICE_DEMO_PHRASES: readonly string[] = [
+  'Bom dia! Posso ajudar?',
+  'Preciso do seu documento, por favor',
+  'Espere um momento, por favor',
+  'Seu documento está pronto',
+];
+
+/** Frases de quem atende. O avatar tem sinais para cada uma delas, do começo ao fim. */
+export const SERVICE_PHRASE_GROUPS: readonly SituationPhraseGroup[] = [
+  {
+    id: 'welcome',
+    label: 'Receber',
+    phrases: [
+      'Bom dia! Posso ajudar?',
+      'Qual é o seu nome?',
+      'Espere um momento, por favor',
+      'Vou chamar o intérprete',
+    ],
+  },
+  {
+    id: 'request',
+    label: 'Pedir informações',
+    phrases: [
+      'Preciso do seu documento, por favor',
+      'Escreva aqui, por favor',
+      'Assine aqui, por favor',
+      'Não entendi, repita por favor',
+    ],
+  },
+  {
+    id: 'finish',
+    label: 'Concluir',
+    phrases: [
+      'Seu documento está pronto',
+      'O pagamento é aqui',
+      'Volte amanhã',
+      'Obrigado, volte sempre',
+    ],
+  },
+];
+
 export const SITUATION_PHRASE_GROUPS: readonly SituationPhraseGroup[] = [
+  ...SERVICE_PHRASE_GROUPS,
   {
     id: 'campus',
     label: 'Campus',
@@ -38,7 +83,7 @@ export const SITUATION_PHRASE_GROUPS: readonly SituationPhraseGroup[] = [
   },
   {
     id: 'info',
-    label: 'Pedir informação',
+    label: 'Dia a dia',
     phrases: ['Quero água, por favor', 'Não quero água', 'Eu te ajudo', 'Vou ao banco'],
   },
   {
@@ -74,6 +119,81 @@ function makeDemoItem(
 }
 
 export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoEntry>> = {
+  'bom dia posso ajudar': {
+    id: 'service-welcome',
+    phrase: 'Bom dia! Posso ajudar?',
+    videoUrl: 'assets/videos/sinais/bom-dia-posso-ajudar.webm',
+    vttUrl: 'assets/videos/sinais/bom-dia-posso-ajudar.vtt',
+    posterUrl: 'assets/videos/sinais/poster-bom-dia-posso-ajudar.jpg',
+    glossSummary: 'BOM DIA PODER AJUDAR?',
+    featuredTutorConceptId: 'VERB_HELP',
+    items: [
+      makeDemoItem('GREETING_HELLO', 'BOM DIA', 'greeting_hello', {
+        facialExpressionHint: 'QUESTION_RAISED_BROWS',
+        clipUrl: '/api/clips/signs/BOM_DIA.glb',
+      }),
+      makeDemoItem('SIGN_PODER', 'PODER', 'poder', {
+        facialExpressionHint: 'QUESTION_RAISED_BROWS',
+        clipUrl: '/api/clips/signs/PODER.glb',
+      }),
+      makeDemoItem('VERB_HELP', 'AJUDAR', 'verb_help', {
+        facialExpressionHint: 'QUESTION_RAISED_BROWS',
+      }),
+    ],
+  },
+  'preciso do seu documento por favor': {
+    id: 'service-document',
+    phrase: 'Preciso do seu documento, por favor',
+    videoUrl: 'assets/videos/sinais/preciso-do-seu-documento.webm',
+    vttUrl: 'assets/videos/sinais/preciso-do-seu-documento.vtt',
+    posterUrl: 'assets/videos/sinais/poster-preciso-do-seu-documento.jpg',
+    glossSummary: 'PRECISAR SEU DOCUMENTO POR_FAVOR',
+    featuredTutorConceptId: 'GREETING_HELLO',
+    items: [
+      makeDemoItem('VERB_NEED', 'PRECISAR', 'verb_need'),
+      makeDemoItem('SIGN_SEU', 'SEU', 'seu', { clipUrl: '/api/clips/signs/SEU.glb' }),
+      makeDemoItem('SIGN_DOCUMENTO', 'DOCUMENTO', 'documento', {
+        clipUrl: '/api/clips/signs/DOCUMENTO.glb',
+      }),
+      makeDemoItem('COURTESY_PLEASE', 'POR_FAVOR', 'courtesy_please', {
+        facialExpressionHint: 'POLITE_SMILE',
+      }),
+    ],
+  },
+  'espere um momento por favor': {
+    id: 'service-wait',
+    phrase: 'Espere um momento, por favor',
+    videoUrl: 'assets/videos/sinais/espere-um-momento.webm',
+    vttUrl: 'assets/videos/sinais/espere-um-momento.vtt',
+    posterUrl: 'assets/videos/sinais/poster-espere-um-momento.jpg',
+    glossSummary: 'ESPERAR MOMENTO POR_FAVOR',
+    featuredTutorConceptId: 'GREETING_HELLO',
+    items: [
+      makeDemoItem('VERB_WAIT', 'ESPERAR', 'verb_wait'),
+      makeDemoItem('SIGN_MOMENTO', 'MOMENTO', 'momento', {
+        clipUrl: '/api/clips/signs/MOMENTO.glb',
+      }),
+      makeDemoItem('COURTESY_PLEASE', 'POR_FAVOR', 'courtesy_please', {
+        facialExpressionHint: 'POLITE_SMILE',
+      }),
+    ],
+  },
+  'seu documento esta pronto': {
+    id: 'service-ready',
+    phrase: 'Seu documento está pronto',
+    videoUrl: 'assets/videos/sinais/seu-documento-esta-pronto.webm',
+    vttUrl: 'assets/videos/sinais/seu-documento-esta-pronto.vtt',
+    posterUrl: 'assets/videos/sinais/poster-seu-documento-esta-pronto.jpg',
+    glossSummary: 'SEU DOCUMENTO PRONTO',
+    featuredTutorConceptId: 'GREETING_HELLO',
+    items: [
+      makeDemoItem('SIGN_SEU', 'SEU', 'seu', { clipUrl: '/api/clips/signs/SEU.glb' }),
+      makeDemoItem('SIGN_DOCUMENTO', 'DOCUMENTO', 'documento', {
+        clipUrl: '/api/clips/signs/DOCUMENTO.glb',
+      }),
+      makeDemoItem('SIGN_PRONTO', 'PRONTO', 'pronto', { clipUrl: '/api/clips/signs/PRONTO.glb' }),
+    ],
+  },
   'ola onde fica o banheiro': {
     id: 'campus-bathroom',
     phrase: 'Olá, onde fica o banheiro?',
@@ -191,12 +311,12 @@ export function findLocalLibrasDemo(
     return null;
   }
 
-  const key = normalizeComparablePhrase(phraseText);
+  const entry = LOCAL_LIBRAS_DEMO_ENTRIES[normalizeComparablePhrase(phraseText)] ?? null;
   // A question cannot reuse a statement clip with the same words.
-  if (phraseText.includes('?') && key !== normalizeComparablePhrase(FEATURED_DEMO_PHRASE)) {
+  if (phraseText.includes('?') && !entry?.phrase.includes('?')) {
     return null;
   }
-  return LOCAL_LIBRAS_DEMO_ENTRIES[key] ?? null;
+  return entry;
 }
 
 export function resolveReviewedLibrasVideo(

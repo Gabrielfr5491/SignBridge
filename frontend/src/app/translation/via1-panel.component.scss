@@ -201,6 +201,24 @@
   margin-block: 0.75rem;
 }
 
+.sb-ready-phrases {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  span {
+    flex-basis: 100%;
+    font-weight: 700;
+  }
+}
+
 .sb-message-actions {
   display: flex;
   flex-wrap: wrap;
