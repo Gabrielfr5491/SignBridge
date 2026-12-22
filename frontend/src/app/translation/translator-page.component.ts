@@ -368,7 +368,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly isLocalDemoActive = signal(false);
   readonly activeDemoPhraseLabel = signal(FEATURED_DEMO_PHRASE);
   readonly fallbackVideoUrl = signal<string | null>(null);
-  readonly fallbackPosterUrl = signal<string | null>('assets/videos/libras/poster-banheiro.svg');
+  readonly fallbackPosterUrl = signal<string | null>(
+    'assets/videos/libras/poster-ola-onde-fica-o-banheiro.jpg',
+  );
   readonly fallbackCaptionVttUrl = signal<string | null>(null);
   readonly fallbackCoverageState = signal<'idle' | 'covered' | 'uncovered'>('idle');
   readonly fallbackUncoveredKind = signal<'phrase' | 'variant'>('phrase');

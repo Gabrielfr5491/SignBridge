@@ -1,3 +1,4 @@
+using SignBridge.Core.Data;
 using SignBridge.Core.Pivot;
 using SignBridge.ML;
 
@@ -88,22 +89,7 @@ public sealed class Via1ClassifierRegistry : IDisposable
         _aslClassifier.Dispose();
     }
 
-    internal static string? ResolveModelPath(string fileName)
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir is not null)
-        {
-            string candidate = Path.Combine(dir.FullName, "models", fileName);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-
-            dir = dir.Parent;
-        }
-
-        return null;
-    }
+    internal static string? ResolveModelPath(string fileName) => ModelFiles.TryFind(fileName);
 
     private sealed class UnavailableSignClassifier : ISignClassifier
     {

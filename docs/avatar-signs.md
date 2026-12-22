@@ -1,0 +1,69 @@
+# Sinais do avatar 3D
+
+Até dezembro de 2026 o avatar fazia poses inventadas por código: duas posições de braço por conceito e dedos só abertos ou fechados. Agora ele reproduz sinais reais de Libras, animados por especialistas do LAViD-UFPB para o dicionário do VLibras. Nenhum sinal novo foi "imaginado" por modelo.
+
+Os sinais ainda não foram revisados por uma pessoa surda neste avatar. Por isso continuam com `PENDENTE_VALIDACAO`.
+
+## O que existe
+
+| Item | Quantidade |
+| --- | --- |
+| Sinais | 4.355 (3.669 movimentos diferentes) |
+| Palavras e expressões do português | 13.146 |
+| Alfabeto e números | A a Z e 0 a 9 |
+| Verbos com direção (eu → você, você → eu) | ajudar, dar, perguntar, avisar |
+
+A ASL ainda usa as poses geradas por código em `MvpClipLibraryGenerator`. As variantes `LIBRAS-BA` e `LIBRAS-SP` usam os sinais nacionais: as versões regionais anteriores também eram inventadas.
+
+## Do texto ao sinal
+
+1. `RuleBasedTextToGlossSynthesizer` procura expressões ("bom dia") e depois palavras em `words.tsv`.
+2. O que a Libras não sinaliza fica de fora: artigos, preposições, "ser" e "estar", "ter" antes de um estado ("tenho dor") e "ir" antes de um verbo ("vou comprar").
+3. Palavras ambíguas (banco, manga, ponto) usam o sentido indicado por outra palavra da frase ou pela escolha da pessoa.
+4. Nomes de pessoas são soletrados. Uma palavra sem sinal aparece como texto não traduzido, nunca como um sinal parecido.
+5. A API entrega o clipe em `/api/clips/signs/{NOME}.glb`, montado na hora por `LibrasSignLibrary` e guardado em um cache de 48 MB.
+
+A ordem das palavras continua a do português. A Libras tem gramática própria, então a tradução é compreensível, mas não equivale à de um intérprete.
+
+## No navegador
+
+`SignPlayer` encadeia os sinais: as mãos sobem no primeiro, passam direto de um para o outro e só descem no fim. Cada GLB traz em `animations[0].extras`:
+
+- `signStart` e `signEnd`: o trecho do sinal, sem a subida e a descida das mãos;
+- `faceFps` e `face`: a expressão do rosto quadro a quadro, nos canais ARKit do avatar.
+
+Os clipes ficam um ano no cache do navegador. **Ao mudar os sinais, aumente `SIGN_LIBRARY_VERSION`** em `sign-player.ts`.
+
+Sem 3D ou sem a API, o site mostra vídeos curtos gravados com este mesmo avatar. `frontend/scripts/generate-libras-videos.mjs` refaz esses vídeos quando os sinais mudam.
+
+## Como os movimentos foram adaptados
+
+`tools/avatar_signs/retarget.py` compara os dois esqueletos na pose de descanso e transfere a rotação de cada osso. Depois corrige o que muda com o tamanho do corpo:
+
+- cada mão mantém a distância que tinha do rosto, do peito e da outra mão, e o braço é recalculado para alcançar esse ponto;
+- dedos que se tocavam no original voltam a se tocar;
+- sinais feitos com a mão esquerda são espelhados, para o avatar não trocar de mão no meio da frase. Ficam como no original os sinais em que o lado importa, como DIREITA e ESQUERDA.
+
+## Refazer o pacote
+
+```bash
+pip install numpy wordfreq simplemma
+scripts/download-assets.sh
+python tools/avatar_signs/build.py               # baixa cerca de 250 MB na primeira vez
+python tools/avatar_signs/build.py --words-only  # só o vocabulário, em segundos
+```
+
+O vocabulário é escolhido em `tools/avatar_signs/lexicon.py`: palavras frequentes do português, termos de consulta e balcão, correções de lematização e expressões.
+
+## Formato
+
+- `signs.json`: ossos, canais do rosto, sinal de cada conceito e a posição de cada sinal em `signs.bin`.
+- `signs.bin`: um bloco zlib por movimento, em little-endian:
+  - cabeçalho: `u16` quadros, `u8` quadros por segundo, `u16` início e `u16` fim do sinal em ms, `u8` número de ossos;
+  - por osso: `u8` parado (1) ou não (0) e os componentes x, y, z e w do quatérnio, um componente por vez, em `i16` com a diferença para o quadro anterior, multiplicados por 4095. Osso parado guarda um quadro só;
+  - rosto: `u8` número de canais e, por canal, `u8` índice e um `u8` por quadro (0 a 255).
+- `words.tsv`: palavra ou expressão, tabulação, sinal.
+
+## Licença
+
+Os sinais são GPL-3.0 e ficam separados do código, em [`models/avatar-signs`](../models/avatar-signs/README.md), com a origem e os créditos.

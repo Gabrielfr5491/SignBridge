@@ -2,6 +2,7 @@
 
 - **Status:** Aceito (Etapa 5)
 - **Data:** 2026-11-20
+- **Atualização (2026-12-22):** os clipes procedurais de Libras foram substituídos por sinais reais do dicionário do VLibras. Veja [`docs/avatar-signs.md`](../avatar-signs.md). A ASL continua com os clipes descritos abaixo.
 
 ## Contexto
 

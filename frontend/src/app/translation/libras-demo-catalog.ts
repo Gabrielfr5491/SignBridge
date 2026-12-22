@@ -56,6 +56,7 @@ function makeDemoItem(
     directionalVector?: string;
     facialExpressionHint?: string;
     validationStatus?: 'VALIDADO' | 'PENDENTE_VALIDACAO';
+    clipUrl?: string;
   } = {},
 ): TextToSignPlaybackItem {
   return {
@@ -67,7 +68,7 @@ function makeDemoItem(
     facialExpressionHint: options.facialExpressionHint ?? 'NEUTRAL',
     validationStatus: options.validationStatus ?? 'PENDENTE_VALIDACAO',
     usedRegionalFallback: false,
-    clipUrl: `/api/clips/concepts/${slug}.glb?locale=LIBRAS-BR`,
+    clipUrl: options.clipUrl ?? `/api/clips/concepts/${slug}.glb?locale=LIBRAS-BR`,
     letterClipUrls: [],
   };
 }
@@ -84,7 +85,11 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     items: [
       makeDemoItem('GREETING_HELLO', 'OLÁ', 'greeting_hello'),
       makeDemoItem('NOUN_BATHROOM', 'BANHEIRO', 'noun_bathroom', {
-        facialExpressionHint: 'WH_QUESTION',
+        facialExpressionHint: 'QUESTION_RAISED_BROWS',
+      }),
+      makeDemoItem('SIGN_ONDE', 'ONDE', 'onde', {
+        facialExpressionHint: 'QUESTION_RAISED_BROWS',
+        clipUrl: '/api/clips/signs/ONDE.glb',
       }),
     ],
   },
@@ -152,6 +157,7 @@ export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoE
     items: [
       makeDemoItem('VERB_HELP', 'AJUDAR', 'verb_help', {
         directionalVector: '1S_TO_2S',
+        clipUrl: '/api/clips/concepts/verb_help.glb?locale=LIBRAS-BR&direction=1S_TO_2S',
       }),
     ],
   },
