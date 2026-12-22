@@ -66,7 +66,10 @@ def test_packs_the_corpus_that_training_reads(tmp_path):
     with np.load(tmp_path / "out.npz") as corpus:
         assert corpus["sentences"].tolist() == ["Preciso de ajuda", "Quanto custa?"]
         assert corpus["signers"].tolist() == ["SITE a", "SITE b"]
-        assert corpus["hands"].tolist() == ["right", "left"]
+        # Both raised the right hand of the test data. The left-handed person is mirrored.
+        right_handed, left_handed = np.split(corpus["frames"], corpus["ends"][:1])
+        assert right_handed[:, 99:].any() and not right_handed[:, 36:99].any()
+        assert left_handed[:, 36:99].any() and not left_handed[:, 99:].any()
         assert corpus["ends"][-1] == len(corpus["frames"])
 
 

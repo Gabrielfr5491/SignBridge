@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from dataset_miner import MIN_SHOULDER_SPAN_METERS, convert_mediapipe_to_gltf, normalize_anatomical_frame
-from libras_sequence import resample_to_fps
+from libras_sequence import mirror, resample_to_fps
 
 POSE_POINTS, HAND_POINTS, FACE_VALUES = 25, 21, 52
 UNITS_PER_METER = 10_000
@@ -60,7 +60,7 @@ def pack(export: Path, corpus: Path) -> None:
     content = json.loads(export.read_text(encoding="utf-8"))
     if content.get("format") != "signbridge-recordings" or content.get("version") != 1:
         raise ValueError("This file was not downloaded from /gravar/revisar.")
-    clips, sentences, signers, hands = [], [], [], []
+    clips, sentences, signers = [], [], []
     people: dict[str, set[str]] = defaultdict(set)
     for take in content["takes"]:
         try:
@@ -70,11 +70,11 @@ def pack(export: Path, corpus: Path) -> None:
         except ValueError as error:
             print(f"{take['id']}: {error}")
             continue
-        clips.append(clip)
+        # The translator also mirrors a left-handed person, so the model only learns right-handed signs.
+        clips.append(mirror(clip) if take["hand"] == "left" else clip)
         # A sign keeps its name in models/avatar-signs/signs.json; anything else is a Portuguese sentence.
         sentences.append(take.get("sign") or take["text"].rstrip(". "))
         signers.append(f"SITE {take['signer']}")
-        hands.append(take["hand"])
         people[sentences[-1]].add(take["signer"])
     if not clips:
         raise ValueError("No usable recording in this file.")
@@ -82,8 +82,6 @@ def pack(export: Path, corpus: Path) -> None:
     np.savez_compressed(
         corpus, frames=np.concatenate(clips), ends=np.cumsum([len(c) for c in clips]),
         sentences=np.array(sentences), signers=np.array(signers),
-        # A left-handed person signs the mirror image, which the current model does not recognize.
-        hands=np.array(hands),
     )
     print(f"{len(clips)} recordings, {len(people)} sentences, {len(set(signers))} people")
     for sentence, who in sorted(people.items(), key=lambda item: len(item[1])):

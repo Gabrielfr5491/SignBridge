@@ -43,7 +43,7 @@ python contributed_recordings.py gravacoes-signbridge.json data/contributed/cont
 python train_libras_sequence.py data/uece/world.npz --extra data/contributed/contributed.npz --out data/run --epochs 22
 ```
 
-O arquivo só traz gravações aprovadas. Baixe de novo antes de cada treino, porque quem apagou as próprias gravações sai do arquivo seguinte. O campo `hands` diz quem é canhoto: essa pessoa faz o sinal espelhado, e o modelo atual não reconhece sinais espelhados.
+O arquivo só traz gravações aprovadas. Baixe de novo antes de cada treino, porque quem apagou as próprias gravações sai do arquivo seguinte. As gravações de quem se declarou canhoto são espelhadas na conversão, como o tradutor faz ao ler essa pessoa.
 
 ## Limites
 
