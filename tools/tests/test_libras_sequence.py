@@ -165,3 +165,22 @@ def test_rest_clips_have_no_target_and_no_movement():
     for clip in rest_clips(clips, rng, 3):
         assert clip.glosses == ()
         assert len(clip.frames) >= 30 and np.ptp(clip.frames, axis=0).max() == 0
+
+
+def test_a_sentence_is_refused_when_its_signs_were_not_the_ones_seen():
+    from libras_decoder import SentenceDecoder
+
+    known = [(1, 2), (1, 3)]
+    decoder = SentenceDecoder(known, entry_penalty=1.0, weakest_sign=0.2, foreign_sign=0.9)
+
+    def segment(*glosses, sure=0.95):
+        probabilities = np.full((3 * len(glosses), 6), 0.002)
+        for i, gloss in enumerate(glosses):
+            probabilities[3 * i : 3 * i + 2, gloss] = sure
+            probabilities[3 * i + 2, 0] = sure
+        return np.log(probabilities)
+
+    assert decoder.confidence(segment(1, 2), 0) > 0.9
+    assert decoder.confidence(segment(1, 4, 2), 0) == 0  # a sign the sentence does not have
+    assert decoder.confidence(segment(1, 4, sure=0.8), 0) == 0  # its last sign was never seen
+    assert decoder.confidence(segment(2, 1), 0) == 0  # right signs, wrong order

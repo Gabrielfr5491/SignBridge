@@ -94,6 +94,27 @@ public sealed class LibrasSequenceModelTests : IDisposable
         results.Select(static r => r.SequenceId).Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
     }
 
+    [Theory]
+    [InlineData(new[] { 1, 2 }, 0.95, true)]
+    [InlineData(new[] { 1, 4, 2 }, 0.95, false)] // a sign the sentence does not have
+    [InlineData(new[] { 1, 4 }, 0.8, false)] // its last sign was never seen
+    public void Decoder_RefusesASentenceItsSignsContradict(int[] seen, double sure, bool trusted)
+    {
+        const int Classes = 6;
+        var decoder = new LibrasSentenceDecoder([[1, 2], [1, 3]], 1, 3, weakestSign: 0.2, foreignSign: 0.9);
+        float[] logProbs = Enumerable.Repeat((float)Math.Log(0.002), seen.Length * 3 * Classes).ToArray();
+        for (int i = 0; i < seen.Length; i++)
+        {
+            logProbs[(((i * 3) + 0) * Classes) + seen[i]] = (float)Math.Log(sure);
+            logProbs[(((i * 3) + 1) * Classes) + seen[i]] = (float)Math.Log(sure);
+            logProbs[((i * 3) + 2) * Classes] = (float)Math.Log(sure);
+        }
+
+        IReadOnlyList<DecodedSentence> found = decoder.Decode(logProbs, Classes);
+
+        found.Any(static s => s.Confidence >= 0.65).Should().Be(trusted);
+    }
+
     private float[] Frame(int index)
     {
         float[] frame = new float[SignFeatureLayout.FeaturesPerFrame];
