@@ -2,13 +2,19 @@
   display: block;
   color: var(--ink);
 }
-main {
-  width: min(94%, 1140px);
-  margin: 0 auto;
-  padding: 1.5rem 0 3rem;
-  overflow-wrap: anywhere;
+main > p {
+  margin: 0;
 }
-header,
+sb-workspace-heading > button {
+  color: var(--ink);
+}
+.entry {
+  max-width: 46rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
+}
 .controls,
 .invite {
   display: flex;
@@ -16,12 +22,6 @@ header,
   justify-content: space-between;
   gap: 1rem;
   flex-wrap: wrap;
-}
-h1 {
-  font-size: clamp(1.75rem, 4vw, 2.7rem);
-  letter-spacing: -0.025em;
-  line-height: 1.1;
-  margin: 0.4rem 0;
 }
 h2,
 legend {
@@ -96,7 +96,7 @@ a {
   margin: 0;
 }
 .entry-intro {
-  margin: 0.85rem 0 0;
+  margin: 0;
   max-width: 60ch;
 }
 .entry-settings {
@@ -170,9 +170,9 @@ a {
 .invite {
   justify-content: center;
   background: var(--paper);
-  padding: 1rem;
-  margin-top: 2rem;
-  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
 }
 .invite div {
   max-width: 32rem;
@@ -222,22 +222,29 @@ img {
 [role='log'] {
   height: clamp(10rem, 28vh, 25rem);
   overflow: auto;
-  background: var(--paper);
+  background: var(--page);
   padding: 0.8rem;
   border-radius: 0.8rem;
   border: 1px solid var(--line);
 }
 [role='log'] p {
-  background: var(--soft);
-  padding: 0.65rem;
-  margin: 0.25rem 0;
+  background: var(--sb-bg-stage);
+  padding: 0.6rem 0.85rem;
+  margin: 0.45rem 0;
   width: fit-content;
+  max-width: 88%;
   white-space: pre-wrap;
-  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 18px 6px;
 }
 [role='log'] .mine {
   margin-left: auto;
   background: var(--mint);
+  border-radius: 18px 18px 6px;
+}
+[role='log'] strong {
+  font-size: 0.78rem;
+  color: var(--sb-text-secondary);
 }
 [role='log'] strong,
 label,
