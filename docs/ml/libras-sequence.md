@@ -27,19 +27,55 @@ O conjunto só traz a frase em português, sem glosas. O treino usa palavras de 
 alvo (`tools/uece_sentences.py`). São um recurso de treino, não uma descrição linguística dos sinais.
 As frases em inglês foram traduzidas do português para este projeto.
 
+### Os mesmos nomes do avatar
+
+O objetivo é reconhecer os 4.355 sinais que o avatar 3D faz. Para isso o reconhecimento e o avatar chamam cada sinal
+pelo mesmo nome (`tools/libras_vocabulary.py`): uma gravação rotulada com o nome do sinal, ou com uma frase em
+português, entra no treino sem tabela de conversão. Nomes com o mesmo movimento, como PAGAR e PAGO, contam como um só.
+
+Hoje 96 dos 119 sinais da rede existem no avatar, e 54 deles são lidos também sozinhos. Os outros precisam de gravações de
+pessoas. `tools/sign_priority.txt` traz a ordem sugerida, começando pelo atendimento. Treinar só com os movimentos do
+avatar não funciona com pessoas reais (veja as tentativas abaixo).
+
 ## Como funciona
 
 1. Quadros de 162 valores a 15 por segundo entram numa rede convolucional treinada com CTC.
 2. O decodificador procura o melhor caminho por uma sequência de frases conhecidas. O fim de uma frase e o
    começo da outra saem desse caminho, não de uma pausa.
-3. Uma frase só é entregue quando nenhuma leitura concorrente resta ("Sim" ainda pode virar "Sim, confirmo").
+3. Uma frase é entregue quando nenhuma leitura concorrente resta ("Sim" ainda pode virar "Sim, confirmo") ou
+   quando a pessoa baixa as duas mãos por 0,4 s (`pause`, 6 quadros). Mãos baixas são mãos abaixo do cotovelo ou fora da câmera.
 
 Python (`tools/libras_decoder.py`) e .NET (`LibrasSentenceDecoder`) têm a mesma lógica, conferida por um
 modelo minúsculo de movimentos inventados em `tests/SignBridge.Tests/Fixtures`.
 
 ## Resultados
 
-### Versão atual (2026.12.2): 20 sinais a mais
+### Quanto tempo a tradução demora
+
+Até a versão 2026.12.2, só a primeira regra existia. Quem fazia "Sim" e parava ficava esperando: em 32% a 42% das
+frases certas, a tradução só saía mais de 10 s depois de a pessoa baixar as mãos. A versão 2026.12.3 tem os mesmos
+pesos, a regra das mãos baixas e uma leitura a cada 4 quadros em vez de 8.
+
+Mesmos três modelos da seção seguinte, com as pessoas 3, 4 e 5 fora do treino. As conversas são 240 simulações com
+2 a 4 gravações reais; em metade das emendas a pessoa descansa as mãos de 0,5 a 2 s.
+
+| Medida, média dos três modelos | Versão 2026.12.2 | Versão 2026.12.3 |
+| --- | ---: | ---: |
+| Uma frase e depois repouso: metade sai em até | 0,7 a 0,8 s | 0,3 s |
+| Uma frase e depois repouso: 90% saem em até | cerca de 14 s | 0,3 s |
+| Conversa: metade das frases sai em até | 0,7 s | 0,3 s |
+| Conversa: 90% das frases saem em até | 3,5 s | 0,4 s |
+| Conversa: frases que o site mostra certas | 52% | 62% |
+| Conversa: das mostradas, quantas estão certas | 84% | 82% |
+| Conversa: erro de frases, antes da recusa | 40% | 28% |
+
+O tempo conta do fim do último sinal até o servidor ter a frase, sem a rede e o navegador. O número de quadros foi
+escolhido com essas mesmas pessoas: 4, 6 e 9 quadros dão acertos parecidos. Uma pausa de 0,4 s com as mãos baixas no meio
+de uma frase, presente em 1% a 4% das gravações, pode cortá-la.
+
+O servidor gasta cerca de 1,3 s de processador por 133 s de câmera (antes, 0,9 s).
+
+### Acerto dos pesos atuais (versões 2026.12.2 e 2026.12.3): 20 sinais a mais
 
 Três modelos, cada um sem nenhuma gravação de uma pessoa do LIBRAS-EQT-UECE (3, 4 ou 5) e de 2 ou 3 pessoas do
 MINDS-Libras. Outras 4 pessoas do MINDS-Libras ficaram fora dos três. A temperatura da confiança passou de 3,0
@@ -165,7 +201,7 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 \
         --signers "INFORMANTE 3+MINDS 01+MINDS 02+MINDS 05"
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 --final
-    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.2
+    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.3
 
 ## O que falta para conversa livre
 
