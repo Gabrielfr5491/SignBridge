@@ -15,8 +15,9 @@ from typing import Sequence
 import numpy as np
 import torch
 
+from libras_decoder import DecodedSentence, SentenceDecoder, StreamingTranslator
 from libras_sequence import (
-    BLANK_TOKEN, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
+    BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
     with_rest,
 )
 from uece_sentences import pseudo_glosses
@@ -153,6 +154,52 @@ def evaluate(model: SequenceRecognizer, clips: Sequence[Clip], vocabulary: Seque
     }
 
 
+def conversations(clips: Sequence[Clip], rng: np.random.Generator, count: int) -> list[tuple[Clip, list[tuple[str, ...]]]]:
+    """Streams of 2-4 recordings of one person, with the sentences they contain."""
+    result = []
+    for _ in range(count):
+        picks = [clips[i] for i in rng.choice(len(clips), int(rng.integers(2, 5)), replace=False)]
+        result.append((compose(picks, rng), [clip.glosses for clip in picks]))
+    return result
+
+
+@torch.no_grad()
+def evaluate_live(model: SequenceRecognizer, held: Sequence[Clip], vocabulary: Sequence[str],
+                  known: Sequence[tuple[str, ...]], rng: np.random.Generator, count: int = 150) -> dict:
+    """What the person at the camera gets: frames go in one by one and sentences come out."""
+    index = {gloss: i for i, gloss in enumerate(vocabulary)}
+    decoder = SentenceDecoder([[index[g] for g in sentence] for sentence in known])
+
+    def network(frames: np.ndarray) -> np.ndarray:
+        return model(torch.from_numpy(frames)[None])[0].numpy()
+
+    def read(frames: np.ndarray) -> tuple[list[DecodedSentence], list[float]]:
+        reader, found, delays = StreamingTranslator(network, decoder), [], []
+        for frame in frames:
+            ready = reader.push(frame)
+            found += ready
+            delays += [(len(reader.frames) - reader.begin) / FPS] * len(ready)
+        return found + reader.finish(), delays
+
+    references, hypotheses, delays, judged = [], [], [], []
+    for stream, sentences in conversations(held, rng, count):
+        found, waited = read(stream.frames)
+        references.append(sentences)
+        hypotheses.append([known[f.sentence] for f in found])
+        delays += waited
+        judged += [(round(f.confidence, 4), known[f.sentence] in sentences) for f in found]
+    still = [read(np.repeat(clip.frames[:1], 20 * FPS, 0))[0] for clip in rest_clips(held, rng, 40)]
+    result = score(references, hypotheses)
+    return {
+        "conversations": result["sentences"], "sentences": result["glosses"],
+        "sentence_error_rate": result["gloss_error_rate"], "fully_correct_conversations": result["exact_sentence_rate"],
+        "delay_seconds_median": float(np.median(delays)) if delays else None,
+        "delay_seconds_p90": float(np.percentile(delays, 90)) if delays else None,
+        "false_sentences_per_minute_at_rest": sum(map(len, still)) / (len(still) * 20 / 60),
+        "confidence_and_correct": judged,
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path)
@@ -160,29 +207,52 @@ def main() -> None:
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--width", type=int, default=160)
     parser.add_argument("--signers", nargs="*", help="Held-out signers to run; default is every signer.")
+    parser.add_argument("--unseen-sentences", type=float, default=0.0,
+                        help="Also keep this share of the multi-sign sentences out of training, to test new combinations.")
+    parser.add_argument("--final", action="store_true", help="Train on every signer, for export. Reports no accuracy.")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     clips = load_corpus(args.corpus)
     args.out.mkdir(parents=True, exist_ok=True)
+
+    def save(model: SequenceRecognizer, vocabulary: list[str], known: list[tuple[str, ...]], name: str) -> None:
+        torch.save({"state": model.state_dict(), "vocabulary": vocabulary, "width": args.width,
+                    "sentences": [list(k) for k in known]}, args.out / f"{name}.pt")
+
+    if args.final:
+        vocabulary = vocabulary_of(clips)
+        save(train(clips, vocabulary, args.epochs, args.seed, args.width), vocabulary,
+             sorted({c.glosses for c in clips}), "final")
+        return
     for signer in args.signers or sorted({c.signer for c in clips}):
         fit = [c for c in clips if c.signer != signer]
         held = [c for c in clips if c.signer == signer]
+        rng = np.random.default_rng(args.seed)
+        new: set[tuple[str, ...]] = set()
+        if args.unseen_sentences:
+            phrases = sorted({c.glosses for c in fit if len(c.glosses) > 2})
+            new = {phrases[i] for i in rng.choice(len(phrases), int(len(phrases) * args.unseen_sentences), replace=False)}
+            fit = [c for c in fit if c.glosses not in new]
         assert_disjoint_signers(train=fit, test=held)
         vocabulary = vocabulary_of(fit)
         known = sorted({c.glosses for c in fit})
+        trained_on = [c for c in held if c.glosses in set(known)]
         model = train(fit, vocabulary, args.epochs, args.seed, args.width)
-        rng = np.random.default_rng(args.seed)
-        report = {"held_out_signer": signer, "train_clips": len(fit), "test_clips": len(held),
+        report = {"held_out_signer": signer, "train_clips": len(fit), "test_clips": len(trained_on),
                   "vocabulary": len(vocabulary) - 1, "known_sentences": len(known), "epochs": args.epochs,
-                  **evaluate(model, held, vocabulary, known)}
-        streams = join_sentences(held, rng, 300)
-        guesses = [[g for g, _ in greedy_decode(o, vocabulary)] for o in log_probabilities(model, streams)]
-        report["joined_sentences_free_decoding"] = score([s.glosses for s in streams], guesses)
-        (args.out / f"{signer}.json").write_text(json.dumps(report, indent=2) + "\n")
-        torch.save({"state": model.state_dict(), "vocabulary": vocabulary, "width": args.width}, args.out / f"{signer}.pt")
-        print(json.dumps(report), flush=True)
+                  **evaluate(model, trained_on, vocabulary, known)}
+        report["live"] = evaluate_live(model, trained_on, vocabulary, known, rng)
+        name = signer
+        if new:
+            name += " unseen"
+            unseen = [c for c in held if c.glosses in new]
+            guesses = [[g for g, _ in greedy_decode(o, vocabulary)] for o in log_probabilities(model, unseen)]
+            report["unseen_sentences"] = {"different": len(new), **score([c.glosses for c in unseen], guesses)}
+        (args.out / f"{name}.json").write_text(json.dumps(report, indent=2) + "\n")
+        save(model, vocabulary, known, name)
+        print(json.dumps({**report, "live": {k: v for k, v in report["live"].items() if k != "confidence_and_correct"}}), flush=True)
 
 
 if __name__ == "__main__":
