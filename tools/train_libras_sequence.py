@@ -20,7 +20,7 @@ from libras_sequence import (
     BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
     with_rest,
 )
-from uece_sentences import pseudo_glosses
+from libras_vocabulary import label_glosses
 
 
 def load_corpus(path: Path) -> list[Clip]:
@@ -29,7 +29,7 @@ def load_corpus(path: Path) -> list[Clip]:
         sentences, signers = data["sentences"].tolist(), data["signers"].tolist()
     starts = np.r_[0, ends[:-1]]
     return [
-        Clip(frames[a:b], pseudo_glosses(sentence), signer)
+        Clip(frames[a:b], label_glosses(sentence), signer)
         for a, b, sentence, signer in zip(starts, ends, sentences, signers, strict=True)
         if b - a >= 8
     ]

@@ -25,7 +25,7 @@ LEMMAS = {
     "faltou": "FALTAR", "faltando": "FALTAR", "falta": "FALTAR", "faltar": "FALTAR",
     "religar": "RELIGAR", "religacao": "RELIGAR", "liguem": "RELIGAR", "ligada": "RELIGAR",
     "cadastar": "CADASTRAR", "cadastrar": "CADASTRAR", "email": "EMAIL", "confirmo": "CONFIRMAR",
-    "voltar": "VOLTAR", "volta": "VOLTAR", "urgencia": "URGENTE", "existem": "HAVER", "tem": "HAVER",
+    "voltar": "VOLTAR", "volta": "VOLTAR", "existem": "HAVER", "tem": "HAVER",
     "enviar": "ENVIAR", "receber": "RECEBER", "modificar": "ALTERAR", "mudar": "ALTERAR",
     "alterar": "ALTERAR", "atualizar": "ALTERAR", "01": "UM", "10": "DEZ", "15": "QUINZE", "30": "TRINTA",
     "2a": "SEGUNDA", "quebraram": "QUEBRAR", "mexeram": "MEXER", "certo": "CERTO",
