@@ -57,17 +57,46 @@ lidas, das quais 85% e 90% estão certas. A penalidade do decodificador foi ajus
 
 ### Frases fora da lista
 
-Dois modelos treinados sem 12 frases foram testados com essas frases, em 156 gravações de duas pessoas novas:
+Uma frase só é mostrada quando os sinais vistos concordam com ela. Ela é recusada quando algum sinal dela quase
+não apareceu (menos de 0,2) ou quando a rede viu com clareza (0,9 ou mais) um sinal que ela não tem. Os dois
+limites (`weakestSign` e `foreignSign`, nos metadados do modelo) foram escolhidos com a pessoa 3 e outro sorteio
+de frases retiradas.
 
-| O que o site mostraria | Gravações |
-| --- | ---: |
-| Algo errado, em geral uma frase parecida ("receber no WhatsApp" vira "receber no e-mail") | 49% |
-| Só partes verdadeiras ("Quero mudar." e "Dia 1º.") | 38% |
-| Nada | 13% |
+Medição em dois modelos treinados sem 8 frases, com 96 gravações dessas frases feitas pelas pessoas 3 e 5, que
+também ficaram fora do treino:
 
-A confiança **não** protege desses erros: ela compara as frases conhecidas entre si. Também foi testado recusar
-frases que explicam mal os sinais, sem ganho que compensasse as frases certas perdidas. A proteção hoje é a
-revisão antes de confirmar.
+| O que o site mostraria | Sem a recusa | Com a recusa |
+| --- | ---: | ---: |
+| Algo errado, em geral uma frase parecida | 36 | 12 |
+| Só partes verdadeiras ("Quero mudar." e "Dia 1º.") | 48 | 44 |
+| Nada | 12 | 40 |
+
+O ganho veio quase todo da pessoa 3 (28 para 10); na pessoa 5 foi de 8 para 2. São só 8 frases: o número varia
+com o sorteio.
+
+A recusa tem custo. Nas frases **da lista**, em sequência e com a pessoa fora do treino (média das 5), o site
+passa a mostrar certas 61% das frases sinalizadas em vez de 67%. Das mostradas, 88% estão certas (antes 87%). A
+pessoa precisa repetir mais, e em troca aparece menos tradução errada. A revisão antes de confirmar continua
+obrigatória.
+
+Sinais soltos do dia a dia que o modelo não conhece (170 vídeos do Synae, quase todos de uma só pessoa) viram
+uma palavra conhecida em 4% a 12% das vezes, conforme o modelo, média de 8%. A recusa não muda esse número.
+
+### Tentativas de ampliar o vocabulário (22/12/2026)
+
+Nenhuma entrou no site.
+
+| Tentativa | Resultado |
+| --- | --- |
+| Aprender 543 sinais do dia a dia só com o avatar do VLibras e testar em pessoas reais | Rede: 4% a 10% de acerto na primeira opção. Comparação direta pela direção dos dedos: 14% a 21%. |
+| Trocar as posições das mãos pela direção de cada osso dos dedos | Frase isolada: média de 83,4% para 85,8% (pessoas 1 a 4), mas sinais desconhecidos lidos como conhecidos: 19% a 35%. |
+| O mesmo, treinando também com cerca de 5 mil sinais para ignorar (avatar e MINDS-Libras) | Frases fora da lista: 7 erradas em 96, contra 12. Sinais desconhecidos lidos como conhecidos: 9% a 17%, contra 4% a 9% do modelo atual nas mesmas pessoas (3, 4 e 5). |
+
+A última versão mostra um pouco mais de frases certas, porém inventa mais diante de sinais que não conhece. Sem
+ganho claro, os pesos publicados não mudaram.
+
+Fontes: Synae no Zenodo (IFCE, CC BY 4.0), MINDS-Libras (CC BY 4.0) e as animações do avatar do VLibras
+no Hugging Face (`PM-Monte/libras-livre-sinais`, GPL-3.0). Nada delas está no modelo publicado.
 
 O classificador anterior (`models/libras.onnx`), treinado com movimentos sintéticos, acertou 0 de 10 gravações
 reais de "sim" e "quero", os únicos sinais comparáveis encontrados na amostra medida.
@@ -88,9 +117,17 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
     python extract_uece_landmarks.py --pack data/uece/world data/uece/world.npz
     python train_libras_sequence.py data/uece/world.npz --out data/uece/run --epochs 22
     python train_libras_sequence.py data/uece/world.npz --out data/uece/run --epochs 22 --final
-    python export_libras_sequence.py data/uece/run/final.pt ../models/libras-sequence.onnx --version 2026.12
+    python export_libras_sequence.py data/uece/run/final.pt ../models/libras-sequence.onnx --version 2026.12.1
 
-## Próximo passo para conversa livre
+## O que falta para conversa livre
 
-Faltam gravações com consentimento, de mais pessoas e de outros assuntos, com a tradução em português. A
-mesma sequência de comandos aceita um conjunto maior; o que limita hoje é o vocabulário dos dados.
+Os dados abertos encontrados não bastam: não há um conjunto livre de conversas em Libras com tradução. O que mais
+ajudaria são gravações com consentimento de:
+
+- frases inteiras com a tradução em português, sobre cumprimentos, família, saúde, compras, tempo e trabalho;
+- pelo menos 5 pessoas diferentes, cada uma repetindo cada frase de 5 a 6 vezes;
+- câmera de frente, com as mãos e o tronco sempre visíveis.
+
+Isso amplia a lista de frases conhecidas, assunto por assunto. Tradução sem lista exige muito mais dados. Dois
+conjuntos brasileiros dependem de pedido aos autores: V-LIBRASIL (UFPE, 1.364 sinais, 3 pessoas) e o corpus
+Libras-UFPel (cerca de 1.200 frases traduzidas, ainda não liberado).

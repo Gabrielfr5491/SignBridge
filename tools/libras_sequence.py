@@ -25,6 +25,8 @@ HAND_FLOATS = 63
 WRIST_OFFSETS = (12, 15)  # pose landmarks 15 (left) and 16 (right) inside the 162 layout
 ELBOW_OFFSETS = (6, 9)  # pose landmarks 13 (left) and 14 (right)
 HAND_OFFSETS = (POSE_FLOATS, POSE_FLOATS + HAND_FLOATS)
+POSE_POINTS = 6  # shoulders, elbows and wrists; pose finger points duplicate the hands
+DERIVED_FEATURES = 2 * (POSE_POINTS * 3 + 2 * (HAND_FLOATS + 1))
 
 
 @dataclass(frozen=True)
@@ -124,53 +126,20 @@ def augment(frames: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     return out.astype(np.float32)
 
 
-FINGER_ENDS = tuple(joint for finger in range(5) for joint in range(1 + 4 * finger, 5 + 4 * finger))
-FINGER_STARTS = tuple(end - 1 if (end - 1) % 4 else 0 for end in FINGER_ENDS)
-HAND_FEATURES = 60 + 15 + 3 + 3 + 2 + 1  # bone directions, finger bending, palm normal, palm direction, wrist, visible
-DERIVED_FEATURES = 2 * HAND_FEATURES + 2 + 2 * 2 * 2  # both hands, distance between wrists, wrist speeds
-
-
-def _unit(vectors: torch.Tensor) -> torch.Tensor:
-    return vectors / (vectors.pow(2).sum(-1, keepdim=True) + 1e-8).sqrt()
-
-
-def _cross(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
-    return torch.stack([
-        a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1],
-        a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2],
-        a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0],
-    ], -1)
-
-
 class LandmarkFeatures(nn.Module):
-    """162 raw values -> where the hands are and which way every finger bone points.
-
-    Directions do not change with the size of the body or the hand. Wrist depth is left out: the camera
-    estimates it badly.
-    """
+    """162 raw values -> pose, wrist-relative hand shape, visibility and their velocities."""
 
     def forward(self, frames: torch.Tensor) -> torch.Tensor:
-        batch, time = frames.shape[0], frames.shape[1]
-        parts, wrists = [], []
-        for hand_offset, wrist_offset in zip(HAND_OFFSETS, WRIST_OFFSETS):
-            raw = frames[:, :, hand_offset : hand_offset + HAND_FLOATS]
-            visible = (raw.abs().sum(-1, keepdim=True) > 1e-5).to(frames.dtype)
-            hand = raw.reshape(batch, time, HAND_FLOATS // 3, 3)
-            bones = _unit(hand[:, :, FINGER_ENDS] - hand[:, :, FINGER_STARTS])
-            fingers = bones.reshape(batch, time, 5, 4, 3)
-            bending = (fingers[:, :, :, :1] * fingers[:, :, :, 1:]).sum(-1).reshape(batch, time, 15)
-            palm = _unit(_cross(hand[:, :, 5] - hand[:, :, 0], hand[:, :, 17] - hand[:, :, 0]))
-            pointing = _unit(hand[:, :, 9] - hand[:, :, 0])
-            wrist = frames[:, :, wrist_offset : wrist_offset + 2]
-            wrists.append(wrist)
-            parts += [bones.reshape(batch, time, 60) * visible, bending * visible, palm * visible,
-                      pointing * visible, wrist * visible * 1.5, visible]
-        parts.append(wrists[0] - wrists[1])
-        for step in (1, 3):
-            for wrist in wrists:
-                moved = wrist[:, step:] - wrist[:, :-step]
-                parts.append(torch.cat([torch.zeros_like(wrist[:, :step]), moved], 1)[:, :time] * (6 / step))
-        return torch.cat(parts, dim=-1)
+        parts = [frames[:, :, : POSE_POINTS * 3]]
+        for offset in HAND_OFFSETS:
+            hand = frames[:, :, offset : offset + HAND_FLOATS]
+            visible = (hand.abs().sum(-1, keepdim=True) > 1e-5).to(frames.dtype)
+            shape = hand - hand[:, :, :3].repeat(1, 1, HAND_FLOATS // 3)
+            palm = shape[:, :, 27:30].pow(2).sum(-1, keepdim=True).add(1e-8).sqrt()
+            parts += [(shape / palm.clamp(min=1e-3)).clamp(-4, 4) * visible, visible]
+        static = torch.cat(parts, dim=-1)
+        velocity = torch.cat([torch.zeros_like(static[:, :1]), static[:, 1:] - static[:, :-1]], dim=1)
+        return torch.cat([static, velocity * 4], dim=-1)
 
 
 class ResidualConv(nn.Module):
@@ -193,7 +162,7 @@ class SequenceRecognizer(nn.Module):
     def __init__(self, classes: int, width: int = 128, dropout: float = 0.25) -> None:
         super().__init__()
         self.features = LandmarkFeatures()
-        self.project = nn.Sequential(nn.Linear(DERIVED_FEATURES, width), nn.GELU(), nn.Dropout(0.3 if dropout else 0.0))
+        self.project = nn.Sequential(nn.Linear(DERIVED_FEATURES, width), nn.GELU(), nn.Dropout(dropout))
         self.blocks = nn.ModuleList(ResidualConv(width, d, dropout) for d in (1, 2, 4, 1, 2, 4))
         self.norm = nn.LayerNorm(width)
         self.head = nn.Linear(width, classes)

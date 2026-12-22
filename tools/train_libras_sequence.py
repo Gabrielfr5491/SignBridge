@@ -15,7 +15,6 @@ from typing import Sequence
 import numpy as np
 import torch
 
-from ignored_signs import IgnoredSigns
 from libras_decoder import FOREIGN_SIGN, WEAKEST_SIGN, DecodedSentence, SentenceDecoder, StreamingTranslator
 from libras_sequence import (
     BLANK_TOKEN, FPS, Clip, SequenceRecognizer, assert_disjoint_signers, augment, compose, greedy_decode, score,
@@ -81,7 +80,6 @@ def vocabulary_of(clips: Sequence[Clip]) -> list[str]:
 def train(
     clips: Sequence[Clip], vocabulary: Sequence[str], epochs: int, seed: int, width: int = 160,
     batch_size: int = 32, rate: float = 2e-3, joined_share: float = 0.25, rest_share: float = 0.03, log: bool = True,
-    ignored: IgnoredSigns | None = None, ignored_share: float = 0.1,
 ) -> SequenceRecognizer:
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -89,7 +87,6 @@ def train(
     model = SequenceRecognizer(len(vocabulary), width=width)
     optimizer = torch.optim.AdamW(model.parameters(), lr=rate, weight_decay=0.02)
     per_epoch = len(clips) + int(len(clips) * joined_share) + int(len(clips) * rest_share)
-    per_epoch += int(len(clips) * ignored_share) if ignored else 0
     steps = epochs * -(-per_epoch // batch_size)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.15)
     for epoch in range(epochs):
@@ -97,8 +94,6 @@ def train(
         started, total = time.time(), 0.0
         pool = [*clips, *join_sentences(clips, rng, int(len(clips) * joined_share)),
                 *rest_clips(clips, rng, int(len(clips) * rest_share))]
-        if ignored:
-            pool += [ignored.sample(rng) for _ in range(int(len(clips) * ignored_share))]
         groups = batches(pool, batch_size, rng)
         for group in groups:
             x, lengths = pad([
@@ -232,19 +227,17 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--epochs", type=int, default=24)
+    parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--width", type=int, default=160)
     parser.add_argument("--signers", nargs="*", help="Held-out signers to run; default is every signer.")
     parser.add_argument("--unseen-sentences", type=float, default=0.0,
                         help="Also keep this share of the multi-sign sentences out of training, to test new combinations.")
     parser.add_argument("--final", action="store_true", help="Train on every signer, for export. Reports no accuracy.")
-    parser.add_argument("--ignored", type=Path, help="Signs to stay silent on, from ignored_signs.py.")
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--seed", type=int, default=7)
     args = parser.parse_args()
     torch.set_num_threads(args.threads)
     clips = load_corpus(args.corpus)
-    ignored = IgnoredSigns.load(args.ignored) if args.ignored else None
     args.out.mkdir(parents=True, exist_ok=True)
 
     def save(model: SequenceRecognizer, vocabulary: list[str], known: list[tuple[str, ...]], name: str) -> None:
@@ -253,7 +246,7 @@ def main() -> None:
 
     if args.final:
         vocabulary = vocabulary_of(clips)
-        save(train(clips, vocabulary, args.epochs, args.seed, args.width, ignored=ignored), vocabulary,
+        save(train(clips, vocabulary, args.epochs, args.seed, args.width), vocabulary,
              sorted({c.glosses for c in clips}), "final")
         return
     for signer in args.signers or sorted({c.signer for c in clips}):
@@ -269,7 +262,7 @@ def main() -> None:
         vocabulary = vocabulary_of(fit)
         known = sorted({c.glosses for c in fit})
         trained_on = [c for c in held if c.glosses in set(known)]
-        model = train(fit, vocabulary, args.epochs, args.seed, args.width, ignored=ignored)
+        model = train(fit, vocabulary, args.epochs, args.seed, args.width)
         report = {"held_out_signer": signer, "train_clips": len(fit), "test_clips": len(trained_on),
                   "vocabulary": len(vocabulary) - 1, "known_sentences": len(known), "epochs": args.epochs,
                   **evaluate(model, trained_on, vocabulary, known)}
