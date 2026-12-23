@@ -19,8 +19,9 @@ import { ShellStatusService } from '../config/shell-status.service';
 import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
-import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
+import { SIGNBRIDGE_FETCH_FN, TextToSignService } from '../translation/text-to-sign.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
+import { AvatarInterpreter } from './avatar-interpreter';
 import { BilingualRoomService } from './bilingual-room.service';
 import {
   buildLiveFacialBlendshapes,
@@ -66,12 +67,14 @@ export class BilingualCallRoomComponent implements OnDestroy {
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly speechSynthesis = inject(SpeechSynthesisService);
   private readonly captureService = inject(HolisticCaptureService);
+  private readonly textToSign = inject(TextToSignService);
 
   private readonly lobbyVideoRef = viewChild<ElementRef<HTMLVideoElement>>('lobbyVideo');
   private readonly localVideoRef = viewChild<ElementRef<HTMLVideoElement>>('localVideo');
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
   private readonly captionRef = viewChild<ElementRef<HTMLElement>>('caption');
-  private readonly avatarViewer = viewChild(AvatarViewerComponent);
+  readonly avatarViewer = viewChild(AvatarViewerComponent);
+  readonly interpreter = new AvatarInterpreter(this.avatarViewer);
   private readonly captureSession = this.captureService.createSession();
 
   readonly apiBaseUrl = signal(resolveSignBridgeApiBaseUrl());
@@ -221,6 +224,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
           .filter((message) => message.senderId !== this.roomService.selfConnectionId());
         if (received.length) this.showCaption();
         this.readAloud(received);
+        this.sign(received);
       });
     });
   }
@@ -474,7 +478,9 @@ export class BilingualCallRoomComponent implements OnDestroy {
 
   private scheduleAvatarResize(): void {
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
+      requestAnimationFrame(() => {
+        if (!this.destroyed) this.avatarViewer()?.refreshLayout();
+      });
     }
   }
 
@@ -483,6 +489,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.isJoining.set(false);
     this.hasEntered.set(false);
     this.stopLocalMedia();
+    this.interpreter.clear();
     await this.roomService.disconnect();
     this.isTranslatorDown.set(false);
     this.statusMessage.set('Você saiu da sala bilíngue.');
@@ -581,7 +588,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
 
   simulateTranslatorDown(): void {
     this.isTranslatorDown.set(true);
-    this.avatarViewer()?.stopSequence();
+    this.interpreter.clear();
     this.statusMessage.set(
       'Tradutor automático indisponível. Vídeo e chat de texto continuam ativos como alternativa.',
     );
@@ -673,9 +680,34 @@ export class BilingualCallRoomComponent implements OnDestroy {
     }
   }
 
+  /** The camera writes for whoever reads, but a person writes in their own language. */
+  private languageOf({ kind, senderId }: RoomChatMessage): 'pt-BR' | 'en-US' {
+    const sender = this.roomService.participants().find((p) => p.connectionId === senderId);
+    const locale = kind === 'signed' ? this.selectedLocale() : sender?.locale;
+    return locale?.startsWith('ASL') ? 'en-US' : 'pt-BR';
+  }
+
   private readAloud(messages: readonly RoomChatMessage[]): void {
-    const language = this.selectedLocale().startsWith('ASL') ? 'en-US' : 'pt-BR';
-    for (const message of messages) this.speechSynthesis.speakNext(message.text, language);
+    for (const message of messages)
+      this.speechSynthesis.speakNext(message.text, this.languageOf(message));
+  }
+
+  /** What the camera read was already seen in signs, on video or as commands for the avatar. */
+  private sign(messages: readonly RoomChatMessage[]): void {
+    if (this.isTranslatorDown()) return;
+    for (const message of messages) {
+      if (message.kind === 'signed') continue;
+      const request = {
+        text: message.text,
+        sourceLanguage: this.languageOf(message),
+        targetSignLocale: this.selectedLocale(),
+      };
+      this.interpreter.add({
+        text: message.text,
+        signs: async (stop) =>
+          (await this.textToSign.sequence(this.apiBaseUrl(), request, stop)).queue,
+      });
+    }
   }
 
   private handleIncomingAvatarCommand(cmd: TargetAvatarCommand): void {
@@ -715,18 +747,11 @@ export class BilingualCallRoomComponent implements OnDestroy {
       liveBlendshapes: cmd.faceBlendshapes,
     }));
 
-    const viewer = this.avatarViewer();
-    if (!viewer) {
-      return;
-    }
-
     if (cmd.faceBlendshapes.length > 0) {
-      viewer.applyLiveBlendshapes(cmd.faceBlendshapes);
+      this.avatarViewer()?.applyLiveBlendshapes(cmd.faceBlendshapes);
     }
 
-    if (queue.length > 0) {
-      viewer.playSequence(queue);
-    }
+    this.interpreter.add({ text: cmd.subtitleText, signs: async () => queue });
   }
 
   private stopLobbyCamera(): void {

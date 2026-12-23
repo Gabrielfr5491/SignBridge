@@ -441,6 +441,13 @@
             [focusFraming]="isAvatarExpanded() ? 'hands-face' : 'default'"
             (playedCountChanged)="onPipPlayedCountChanged($event)"
           />
+          @if (interpreter.signing(); as text) {
+            @if (text !== subtitleText()) {
+              <p class="sb-room-avatar-line" data-testid="room-avatar-signing">
+                Sinalizando: “{{ text }}”
+              </p>
+            }
+          }
         </div>
       </div>
 
