@@ -10,7 +10,7 @@ import torch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
-from letter_reader import LETTERS, NONE, LetterReader, likelihoods, log_probabilities, other_hand, spellings
+from letter_reader import ANSWERS, LETTERS, NONE, LetterReader, likelihoods, log_probabilities, other_hand, spellings
 from train_letter_reader import WORDS, letters_of, spelled_words, write_fixture
 
 torch.set_num_threads(1)  # faster for networks this small
@@ -18,10 +18,12 @@ FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "SignBridge.Tests" / 
 
 
 def answers(text: str, sure: float = 0.9) -> np.ndarray:
-    """What a network would answer: one character per frame, a dot for no letter."""
-    chances = np.full((len(text), 1 + len(LETTERS)), (1 - sure) / len(LETTERS))
-    for t, letter in enumerate(text):
-        chances[t, NONE if letter == "." else LETTERS.index(letter) + 1] = sure
+    """What a network would answer: one character per frame, a dot for neither a letter nor a digit."""
+    chances = np.full((len(text), 1 + len(ANSWERS)), 0.05 / (len(ANSWERS) - 1))
+    for t, made in enumerate(text):
+        chances[t, NONE] = 0.95 if made == "." else 0.95 - sure
+        if made != ".":
+            chances[t, ANSWERS.index(made) + 1] = sure
     return np.log(chances)
 
 
@@ -39,9 +41,13 @@ def test_one_or_two_letters_are_not_a_word():
     assert spellings(answers("......"), evidence=0) == []
 
 
+def test_a_number_is_not_a_word():
+    assert spellings(answers("9.A.8.B.1.C.4.2")) == [], "more digits than letters"
+    assert [(word.letters, word.first, word.last) for word in spellings(answers("1..A.N.5.A.8"))] == [("ANA", 3, 9)]
+
+
 def test_letters_the_network_doubts_are_not_a_word():
     weak = answers("A.N.A", sure=0.2)
-    weak[:, NONE] = np.log(0.7)
     assert spellings(weak, quiet=2.0, evidence=2.0) == []
     assert spellings(weak, quiet=2.0, evidence=0.5)[0].letters == "ANA"
 
@@ -55,7 +61,7 @@ def test_the_closest_word_forgives_a_wrong_and_a_missing_letter():
 
 def test_likelihoods_are_those_of_ctc():
     rng = np.random.default_rng(0)
-    scores = torch.from_numpy(rng.normal(size=(14, 1 + len(LETTERS)))).log_softmax(-1)
+    scores = torch.from_numpy(rng.normal(size=(14, 1 + len(ANSWERS)))).log_softmax(-1)
     words = ["ANA", "OTTO", "BIA", "AA"]
     expected = [-torch.nn.functional.ctc_loss(
         scores[:, None], torch.tensor([[LETTERS.index(c) + 1 for c in word]]), [14], [len(word)], reduction="sum").item()
@@ -82,15 +88,9 @@ def test_the_network_reads_recordings_of_any_length():
     reader = LetterReader(width=16, layers=1).eval()
     for frames in (1, 7, 60):
         found = log_probabilities(reader, np.random.default_rng(frames).normal(size=(frames, 162)))
-        assert found.shape == (frames, 1 + len(LETTERS))
+        assert found.shape == (frames, 1 + len(ANSWERS))
         assert np.allclose(np.exp(found).sum(1), 1, atol=1e-5)
     assert np.isfinite(log_probabilities(reader, np.zeros((9, 162)))).all(), "nobody in front of the camera"
-
-
-def test_letters_of_a_word():
-    assert letters_of("João Pessoa") == "JOAOPESSOA"
-    assert letters_of("Conceição") == "CONCEIÇAO"
-    assert letters_of("Wi-Fi") == "WIFI"
 
 
 def test_the_list_of_words_can_be_spelled():

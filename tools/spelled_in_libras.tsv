@@ -1,0 +1,208 @@
+# Words and numbers made with the hand, letter by letter, in open collections of Libras. Found and checked by eye on
+# 2026-12-23. Only places, no movement.
+# collection: a file of sign_clips.py, or uece, which is world.npz and always the sentence "CPF ou número da conta".
+# name: of the clip, or the person. take: which of the recordings with that name, from 1, or * for every one.
+# first, last: frames of the word inside the recording (after the hand is raised, except in uece); nothing when it is all.
+# letters: "?" when it is not clear, or when a number has a sign of its own: it teaches neither letters nor their absence.
+collection	name	take	first	last	letters
+avatar	AIDS	1			AIDS
+avatar	ALHO	1			ALHO
+avatar	ALÔ	1			ALO
+avatar	APP	1			APP
+avatar	AR	1			AR
+avatar	AÇO	1			AÇO
+avatar	BLOG	1			BLOG
+avatar	CHÁ	1			CHA
+avatar	CPF	1			CPF
+avatar	CREME	1			CREME
+avatar	EX	1			EX
+avatar	FIFA	1			FIFA
+avatar	FORD	1			FORD
+avatar	FÉ	1			FE
+avatar	GÁS	1			GAS
+avatar	IF	1			IF
+avatar	IMPEACHMENT	1			IMPEACHMENT
+avatar	ISSO	1			ISSO
+avatar	KIT	1			KIT
+avatar	KM	1			KM
+avatar	LESTE	1			LESTE
+avatar	LINE	1			LINE
+avatar	LIXO	1			LIXO
+avatar	MAIO	1			MAIO
+avatar	MEL	1			MEL
+avatar	NOBEL	1			NOBEL
+avatar	OESTE	1			OESTE
+avatar	OK	1			OK
+avatar	ONLINE	1			ONLINE
+avatar	ON_LINE	1			ONLINE
+avatar	OU	1			OU
+avatar	PAQUISTÃO	1			PAQUISTAO
+avatar	PAR	1			PAR
+avatar	PDF	1			PDF
+avatar	PER	1			PER
+avatar	PRAZO	1			PRAZO
+avatar	PRÉ	1			PRE
+avatar	PRÓ	1			PRO
+avatar	PÁ	1			PA
+avatar	PÉ	1			PE
+avatar	RAÇA	1			RAÇA
+avatar	RIM	1			RIM
+avatar	RIO	1			RIO
+avatar	RIO_BRANCO	1			RIOBRANCO
+avatar	SALA	1			SALA
+avatar	SBT	1			SBT
+avatar	SE	1			SE
+avatar	SENHA	1			SENHA
+avatar	SI	1			SI
+avatar	SUCO	1			SUCO
+avatar	AR_PURO	1			?
+avatar	AVE	1			?
+avatar	AZUL	1			?
+avatar	DATA	1			?
+avatar	EXAME_DE_DNA	1			?
+avatar	FIM	1			?
+avatar	FIM_DE_SEMANA	1			?
+avatar	FINAL	1			?
+avatar	FOLHA_CORRIDA	1			?
+avatar	JOÃO	1			?
+avatar	NUNCA	1			?
+avatar	PAI	1			?
+avatar	PAIS	1			?
+avatar	PAZ	1			?
+avatar	POLÍCIA_CIVIL	1			?
+avatar	SALTO	1			?
+avatar	SENÃO	1			?
+avatar	SIM	1			?
+avatar	SÃO_LUÍS	1			?
+avatar	TIM	1			?
+avatar	ÁS	1			?
+signbank	ALHO	3			ALHO
+signbank	AR	1			AR
+signbank	BABÁ	1			BABA
+signbank	BAR	1			BAR
+signbank	BMW	1			BMW
+signbank	BOBO	2			BOBO
+signbank	DIA	2			DIA
+signbank	FIM	1			FIM
+signbank	IR	2			VOU
+signbank	IR	3			VAI
+signbank	MAL	2			MAL
+signbank	MAR	1			MAR
+signbank	MÃE	3			MAE
+signbank	OI	1			OI
+signbank	OI	2			OI
+signbank	OK	1			OK
+signbank	OU	1			OU
+signbank	PAI	1			PAI
+signbank	PAI	4			PAI
+signbank	PS	1	0	10	PS
+signbank	PS	2	0	8	PS
+signbank	PS	3	0	10	PS
+signbank	PS	4	0	8	PS
+signbank	SAL	1			SAL
+signbank	SE	1			SE
+signbank	SHOW	1			SHOW
+signbank	SIM	2			SIM
+signbank	SOL	1			SOL
+signbank	SUS	1			SUS
+signbank	VIVO	1			VIVO
+signbank	VOVÓ	2			VOVO
+signbank	AZUL	1			?
+signbank	AZUL	2			?
+signbank	CAFÉ	1			?
+signbank	LATA	1			?
+signbank	MIL	1			?
+signbank	NUNCA	1			?
+signbank	SENAI	1			?
+signbank	SER	1			?
+signbank	SIM	1			?
+signbank	UFSC	1			?
+signbank	USAR	1			?
+signbank	USAR	2			?
+signbank	VER	1			?
+signbank	VER	2			?
+uece	INFORMANTE 1	1	18	47	CPF
+uece	INFORMANTE 1	1	71	107	CONTA
+uece	INFORMANTE 1	2	28	44	CPF
+uece	INFORMANTE 1	2	65	96	CONTA
+uece	INFORMANTE 1	3	12	24	CPF
+uece	INFORMANTE 1	3	53	85	CONTA
+uece	INFORMANTE 1	4	19	32	CPF
+uece	INFORMANTE 1	4	62	91	CONTA
+uece	INFORMANTE 1	5	8	23	CPF
+uece	INFORMANTE 1	5	48	82	CONTA
+uece	INFORMANTE 1	6	15	26	CPF
+uece	INFORMANTE 1	6	56	88	CONTA
+uece	INFORMANTE 2	1	0	22	CPF
+uece	INFORMANTE 2	1	30	74	CONTA
+uece	INFORMANTE 2	2	2	23	CPF
+uece	INFORMANTE 2	2	44	77	CONTA
+uece	INFORMANTE 2	3	10	23	CPF
+uece	INFORMANTE 2	3	47	79	CONTA
+uece	INFORMANTE 2	4	5	23	CPF
+uece	INFORMANTE 2	4	34	76	CONTA
+uece	INFORMANTE 2	5	2	22	CPF
+uece	INFORMANTE 2	5	32	72	CONTA
+uece	INFORMANTE 2	6	13	26	CPF
+uece	INFORMANTE 2	6	49	80	CONTA
+uece	INFORMANTE 3	1	9	33	CPF
+uece	INFORMANTE 3	1	74	113	CONTA
+uece	INFORMANTE 3	2	10	32	CPF
+uece	INFORMANTE 3	2	72	108	CONTA
+uece	INFORMANTE 3	3	14	32	CPF
+uece	INFORMANTE 3	3	78	118	CONTA
+uece	INFORMANTE 3	4	10	31	CPF
+uece	INFORMANTE 3	4	73	108	CONTA
+uece	INFORMANTE 3	5	10	32	CPF
+uece	INFORMANTE 3	5	72	110	CONTA
+uece	INFORMANTE 3	6	13	30	CPF
+uece	INFORMANTE 3	6	75	109	CONTA
+uece	INFORMANTE 4	1	3	25	CPF
+uece	INFORMANTE 4	1	60	91	CONTA
+uece	INFORMANTE 4	2	1	21	CPF
+uece	INFORMANTE 4	2	54	84	CONTA
+uece	INFORMANTE 4	3	0	18	CPF
+uece	INFORMANTE 4	3	47	80	CONTA
+uece	INFORMANTE 4	4	19	32	CPF
+uece	INFORMANTE 4	4	65	101	CONTA
+uece	INFORMANTE 4	5	19	37	CPF
+uece	INFORMANTE 4	5	76	109	CONTA
+uece	INFORMANTE 4	6	2	20	CPF
+uece	INFORMANTE 4	6	50	70	CONTA
+uece	INFORMANTE 5	1	50	67	CONTA
+uece	INFORMANTE 5	2	23	39	CPF
+uece	INFORMANTE 5	2	44	67	CONTA
+uece	INFORMANTE 5	4	23	41	CPF
+uece	INFORMANTE 5	4	52	65	CONTA
+uece	INFORMANTE 5	5	48	70	CONTA
+uece	INFORMANTE 5	6	46	66	CONTA
+avatar	DEZ	1			10
+avatar	QUINZE	1			15
+avatar	TRINTA	1			30
+avatar	ZERO	1			?
+avatar	DOIS	1			?
+avatar	TRÊS	1			?
+avatar	QUATRO	1			?
+avatar	CINCO	1			?
+avatar	SEIS	1			?
+avatar	SETE	1			?
+avatar	OITO	1			?
+avatar	NOVE	1			?
+avatar	DOZE	1			?
+avatar	VINTE	1			?
+avatar	QUARENTA	1			?
+avatar	CINQUENTA	1			?
+signbank	ZERO	1			0
+signbank	QUATRO	1			4
+signbank	SEIS	1			6
+signbank	SEIS	2			?
+signbank	SETE	1			7
+signbank	SETE	2			?
+signbank	OITO	1			8
+signbank	OITO	2			?
+signbank	NOVE	1			?
+signbank	NOVE	2			9
+signbank	DEZ	1			?
+signbank	DEZ	2			10
+synae	DEZ	1			10
+minds	CINCO	*			5

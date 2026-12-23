@@ -19,7 +19,7 @@ public sealed class LibrasLetterReader : IDisposable
 {
     public const string FileName = "libras-letters.onnx";
     private const string MetadataKey = "signbridge";
-    private const int None = 0; // what the network answers when no letter is being made; then come the letters
+    private const int None = 0; // the answer when nothing is spelled; then come the letters and the digits
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly InferenceSession _session;
@@ -42,7 +42,7 @@ public sealed class LibrasLetterReader : IDisposable
             Settings = JsonSerializer.Deserialize<LibrasLetterSettings>(
                 _session.ModelMetadata.CustomMetadataMap[MetadataKey], JsonOptions)
                 ?? throw new InvalidDataException("The model has no list of words.");
-            _answers = 1 + Settings.Letters.Length;
+            _answers = 1 + Settings.Letters.Length + Settings.Digits.Length;
             _words = [.. Settings.Words.Select(word =>
                 word.Letters.Select(letter => 1 + Settings.Letters.IndexOf(letter, StringComparison.Ordinal)).ToArray())];
         }
@@ -62,7 +62,7 @@ public sealed class LibrasLetterReader : IDisposable
         return frames.Count < Settings.Fewest ? [] : Find(Answers(frames));
     }
 
-    /// <summary>For each frame, the log-probability of no letter and of each one.</summary>
+    /// <summary>For each frame, the log-probability of nothing, of each letter and of each digit.</summary>
     public float[] Answers(IReadOnlyList<float[]> frames)
     {
         ArgumentNullException.ThrowIfNull(frames);
@@ -73,37 +73,41 @@ public sealed class LibrasLetterReader : IDisposable
     }
 
     /// <summary>
-    /// A word is letters that come soon after one another, with little doubt that they are letters. Same rule as
-    /// <c>spellings</c> in tools/letter_reader.py.
+    /// A word is letters that come soon after one another, with little doubt that they are letters. With more digits than
+    /// letters it is a number. Same rule as <c>spellings</c> in tools/letter_reader.py.
     /// </summary>
     public IReadOnlyList<SpelledWord> Find(float[] answers)
     {
         ArgumentNullException.ThrowIfNull(answers);
         List<SpelledWord> found = [];
         List<char> letters = [];
-        int first = 0, last = 0, before = None;
+        int digits = 0, first = 0, last = 0, latest = 0, before = None;
         int count = answers.Length / _answers;
         for (int t = 0; t < count; t++)
         {
             int made = Best(answers.AsSpan(t * _answers, _answers));
             if (made != None)
             {
-                if (letters.Count > 0 && t - last > Settings.Gap)
+                if (t - latest > Settings.Gap)
                 {
                     Close();
                 }
 
-                if (letters.Count == 0)
-                {
-                    first = t;
-                }
+                latest = t;
+            }
 
+            if (made > Settings.Letters.Length)
+            {
+                digits += made == before ? 0 : 1;
+            }
+            else if (made != None)
+            {
+                first = letters.Count == 0 ? t : first;
+                last = t;
                 if (made != before)
                 {
                     letters.Add(Settings.Letters[made - 1]);
                 }
-
-                last = t;
             }
 
             before = made;
@@ -114,18 +118,19 @@ public sealed class LibrasLetterReader : IDisposable
 
         void Close()
         {
-            if (letters.Count >= Settings.Fewest && Evidence(answers, first, last) >= Settings.Evidence)
+            if (letters.Count >= Math.Max(Settings.Fewest, digits) && Evidence(answers, first, last) >= Settings.Evidence)
             {
                 found.Add(new SpelledWord(string.Concat(letters), first, last, Closest(answers, count, first, last)));
             }
 
             letters.Clear();
+            digits = 0;
         }
     }
 
     public void Dispose() => _session.Dispose();
 
-    /// <summary>The network says "no letter" too often about people it never saw, so that answer counts less.</summary>
+    /// <summary>The network says "nothing" too often about people it never saw, so that answer counts less.</summary>
     private int Best(ReadOnlySpan<float> answers)
     {
         int best = None;
@@ -147,7 +152,10 @@ public sealed class LibrasLetterReader : IDisposable
         double sum = 0;
         for (int t = first; t <= last; t++)
         {
-            sum += 1 - Math.Exp(answers[(t * _answers) + None]);
+            foreach (float letter in answers.AsSpan((t * _answers) + 1, Settings.Letters.Length))
+            {
+                sum += Math.Exp(letter);
+            }
         }
 
         return sum;
@@ -213,8 +221,9 @@ public sealed class LibrasLetterReader : IDisposable
     }
 }
 
-/// <param name="Letters">In the order the network answers them, after "no letter".</param>
-/// <param name="Quiet">Taken from the logarithm of the answer "no letter".</param>
+/// <param name="Letters">In the order the network answers them, after "nothing".</param>
+/// <param name="Digits">Answered after the letters.</param>
+/// <param name="Quiet">Taken from the logarithm of the answer "nothing".</param>
 /// <param name="Gap">Frames without letters that end a word.</param>
 /// <param name="Fewest">Letters a word has at least.</param>
 /// <param name="Evidence">Frames with a letter that a word has at least, each one counting its probability.</param>
@@ -223,6 +232,7 @@ public sealed class LibrasLetterReader : IDisposable
 public sealed record LibrasLetterSettings(
     string Version,
     string Letters,
+    string Digits,
     double Quiet,
     int Gap,
     int Fewest,

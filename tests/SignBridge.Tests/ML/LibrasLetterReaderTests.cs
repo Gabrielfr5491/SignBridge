@@ -44,7 +44,16 @@ public sealed class LibrasLetterReaderTests : IDisposable
     public void Find_ALetterMadeTwiceIsReadTwice() =>
         _reader.Find(Answers("O.TT.TT.O")).Should().ContainSingle().Which.Letters.Should().Be("OTTO");
 
+    [Fact]
+    public void Find_ADigitInsideAWordIsNotALetter()
+    {
+        SpelledWord found = _reader.Find(Answers("1..A.N.5.A.8")).Should().ContainSingle().Subject;
+
+        (found.Letters, found.First, found.Last).Should().Be(("ANA", 3, 9));
+    }
+
     [Theory]
+    [InlineData("9.A.8.B.1.C.4.2", 0.9)] // more digits than letters: a number
     [InlineData("..A...B.....", 0.9)]
     [InlineData("............", 0.9)]
     [InlineData("A.N.A", 0.3)] // three letters, but it doubts them
@@ -68,15 +77,14 @@ public sealed class LibrasLetterReaderTests : IDisposable
     public void Find_DoesNotOfferAWordLongerThanWhatWasSpelled() =>
         _reader.Find(Answers("ANA")).Should().ContainSingle().Which.Words.Should().Equal("Ana", "Bia");
 
-    /// <summary>One character per frame, a dot for no letter.</summary>
+    /// <summary>One character per frame, a dot for neither a letter nor a digit.</summary>
     private float[] Answers(string text, double sure = 0.9)
     {
-        string letters = "." + _reader.Settings.Letters;
-        return [.. text.SelectMany(made => letters.Select(letter => (float)Math.Log(
-            made == '.' ? (letter == '.' ? 0.9 : 0.1 / 27)
-            : letter == made ? sure
-            : letter == '.' ? 0.95 - sure
-            : 0.05 / 26)))];
+        string all = "." + _reader.Settings.Letters + _reader.Settings.Digits;
+        return [.. text.SelectMany(made => all.Select(answer => (float)Math.Log(
+            answer == made ? (made == '.' ? 0.95 : sure)
+            : answer == '.' ? 0.95 - sure
+            : 0.05 / (all.Length - 2))))];
     }
 
     private void ShouldBeExpected(float[] found)

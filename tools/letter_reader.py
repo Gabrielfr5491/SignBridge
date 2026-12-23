@@ -1,8 +1,9 @@
 """Names and other words spelled with one hand, a letter after the other, as Libras does when a word has no sign.
 
-The network (``train_letter_reader.py``) says for each frame of the camera which letter is being made, or none. It was
-trained with CTC, so it learned where the letters are by itself. What it reads has mistakes, as when a person reads
-somebody else's spelling, so the words of a list that come closest to it are offered as well.
+The network (``train_letter_reader.py``) says for each frame of the camera which letter or digit is being made, or none.
+It was trained with CTC, so it learned where the letters are by itself. What it reads has mistakes, as when a person reads
+somebody else's spelling, so the words of a list that come closest to it are offered as well. Digits are only recognised so
+that a number is not taken for a word: many of them have the shape of a letter.
 """
 
 from __future__ import annotations
@@ -15,7 +16,9 @@ import torch
 from torch import nn
 
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZÇ"
-NONE = 0  # what the network answers when no letter is being made; then come the letters
+DIGITS = "0123456789"
+ANSWERS = LETTERS + DIGITS
+NONE = 0  # what the network answers when neither a letter nor a digit is being made; then come ANSWERS
 WIDTH, LAYERS = 176, 2
 LEFT_HAND, RIGHT_HAND = 12, 33  # where the points of each hand start
 FINGERS = [(0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (0, 9, 10, 11, 12), (0, 13, 14, 15, 16), (0, 17, 18, 19, 20)]
@@ -78,7 +81,7 @@ class LetterFeatures(nn.Module):
 class LetterReader(nn.Module):
     """(B, T, 21, 3) right hand and (B, T, 3) other hand to (B, T, answers) logits, and to the same ones before the LSTM."""
 
-    def __init__(self, answers: int = 1 + len(LETTERS), width: int = WIDTH, layers: int = LAYERS, dropout: float = 0.2) -> None:
+    def __init__(self, answers: int = 1 + len(ANSWERS), width: int = WIDTH, layers: int = LAYERS, dropout: float = 0.2) -> None:
         super().__init__()
         self.features = LetterFeatures()
         self.enter = nn.Linear(LetterFeatures.SIZE, width)
@@ -102,7 +105,7 @@ class LetterReader(nn.Module):
 
 
 class LetterReaderFile(nn.Module):
-    """What the site runs: (1, T, 162) to (1, T, 28) log-probabilities of no letter and of each letter of Libras.
+    """What the site runs: (1, T, 162) to (1, T, 38) log-probabilities of nothing, of each letter and of each digit.
 
     Letters of other alphabets that the network learned with are left out: here nobody makes them.
     """
@@ -114,7 +117,7 @@ class LetterReaderFile(nn.Module):
     def forward(self, frames: torch.Tensor) -> torch.Tensor:
         points = frames.unflatten(2, (54, 3))
         answers, _ = self.reader(points[:, :, RIGHT_HAND:], other_hand(points))
-        return answers[:, :, : 1 + len(LETTERS)].log_softmax(-1)
+        return answers[:, :, : 1 + len(ANSWERS)].log_softmax(-1)
 
 
 @torch.no_grad()
@@ -133,25 +136,31 @@ class Spelling:
 
 def spellings(answers: np.ndarray, quiet: float = QUIET, gap: int = GAP, fewest: int = FEWEST,
               evidence: float = EVIDENCE) -> list[Spelling]:
-    """Where a word was spelled: letters that come soon after one another, with no doubt that they are letters."""
+    """Where a word was spelled: letters that come soon after one another, with no doubt that they are letters.
+
+    With more digits than letters it is a number.
+    """
     louder = answers.copy()
     louder[:, NONE] -= quiet
     best = louder.argmax(1)
-    words: list[list[tuple[int, int, int]]] = []  # letters with their first and last frames
+    runs: list[list[tuple[int, int, int]]] = []  # letters and digits with their first and last frames
     for t, answer in enumerate(best):
         if answer == NONE:
             continue
         if t and best[t - 1] == answer:
-            words[-1][-1] = (*words[-1][-1][:2], t)
-        elif words and t - words[-1][-1][2] <= gap:
-            words[-1].append((answer, t, t))
+            runs[-1][-1] = (*runs[-1][-1][:2], t)
+        elif runs and t - runs[-1][-1][2] <= gap:
+            runs[-1].append((answer, t, t))
         else:
-            words.append([(answer, t, t)])
+            runs.append([(answer, t, t)])
     found = []
-    for word in words:
+    for run in runs:
+        word = [made for made in run if made[0] <= len(LETTERS)]
+        if len(word) < max(fewest, len(run) - len(word)):
+            continue
         first, last = word[0][1], word[-1][2]
-        sure = float((1 - np.exp(answers[first : last + 1, NONE])).sum())
-        if len(word) >= fewest and sure >= evidence:
+        sure = float(np.exp(answers[first : last + 1, 1 : 1 + len(LETTERS)]).sum())
+        if sure >= evidence:
             found.append(Spelling("".join(LETTERS[letter - 1] for letter, _, _ in word), first, last, sure))
     return found
 
