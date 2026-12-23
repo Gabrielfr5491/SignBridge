@@ -73,7 +73,7 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
   await page.goto(
     base + '/translator?mode=sign-to-text&conversation=1&webgl=0&api=' + encodeURIComponent(base),
   );
-  await expect(page.getByText('Vez da pessoa surda.')).toBeVisible();
+  await expect(page.getByText('Vez de quem usa Libras.')).toBeVisible();
   await page.getByTestId('start-btn').click();
   await expect(page.getByTestId('stop-btn')).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Mostrar linhas das mãos' })).toBeVisible();

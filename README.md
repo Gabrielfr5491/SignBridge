@@ -4,7 +4,7 @@
 
 ## 1. Descrição do projeto
 
-O SignBridge 3D é um apoio em Libras para atender pessoas surdas. A pessoa sinaliza para a câmera e quem atende lê uma sugestão em português; quem atende escreve ou fala, e o avatar 3D responde em Libras. O foco são empresas, instituições de ensino, lojas, farmácias e recepções, sem exigir que o visitante crie uma conta.
+O SignBridge 3D aproxima quem usa Libras e quem usa português, no atendimento e no dia a dia. Uma pessoa sinaliza para a câmera e quem atende lê uma sugestão em português; quem atende escreve ou fala, e o avatar 3D responde em Libras. O foco são empresas, instituições de ensino, lojas, farmácias e recepções, sem exigir que o visitante crie uma conta.
 
 O sistema integra reconhecimento de sinais por câmera, tradução assistida entre Libras e português, reprodução de sinais por avatar 3D, treinamento interativo e ferramentas de atendimento. Também possui suporte experimental a ASL e inglês.
 
