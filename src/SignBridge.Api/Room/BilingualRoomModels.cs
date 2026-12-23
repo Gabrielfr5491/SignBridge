@@ -202,3 +202,13 @@ public sealed record RoomChatMessageDto
     public long TimestampMs { get; init; }
 }
 
+/// <summary>What the avatar of the other person did with a message: <c>signing</c>, <c>signed</c> or <c>text-only</c>.</summary>
+[MessagePackObject]
+public sealed record SigningReportDto
+{
+    [Key("messageId")]
+    public required string MessageId { get; init; }
+
+    [Key("state")]
+    public required string State { get; init; }
+}

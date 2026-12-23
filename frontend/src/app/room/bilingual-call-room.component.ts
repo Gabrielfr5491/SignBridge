@@ -13,6 +13,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
+import { AvatarSignsCreditComponent } from '../avatar/avatar-signs-credit.component';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
@@ -20,7 +21,12 @@ import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.com
 import { SpeechRecognitionService } from '../translation/speech-recognition.service';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
-import { SIGNBRIDGE_FETCH_FN, TextToSignService } from '../translation/text-to-sign.service';
+import {
+  reasonNotSigned,
+  SIGNBRIDGE_FETCH_FN,
+  SignSequence,
+  TextToSignService,
+} from '../translation/text-to-sign.service';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { AvatarInterpreter } from './avatar-interpreter';
 import { BilingualRoomService } from './bilingual-room.service';
@@ -29,10 +35,13 @@ import {
   RoomChatMessage,
   RoomFacialPreset,
   RoomSignLocale,
+  SigningState,
   TargetAvatarCommand,
 } from './room.contracts';
+import { RoomChatComponent } from './room-chat.component';
 import { RoomSigningComponent } from './room-signing.component';
 import { RoomVoice } from './room-voice';
+import { SigningProgress } from './signing-progress';
 
 export interface RoomConceptOption {
   conceptId: string;
@@ -55,8 +64,10 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
   standalone: true,
   imports: [
     WorkspaceHeadingComponent,
+    AvatarSignsCreditComponent,
     AvatarViewerComponent,
     MedicalTriagePanelComponent,
+    RoomChatComponent,
     RoomSigningComponent,
   ],
   templateUrl: './bilingual-call-room.component.html',
@@ -75,6 +86,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   private readonly lobbyVideoRef = viewChild<ElementRef<HTMLVideoElement>>('lobbyVideo');
   private readonly localVideoRef = viewChild<ElementRef<HTMLVideoElement>>('localVideo');
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
+  private readonly avatarFrameRef = viewChild<ElementRef<HTMLElement>>('avatarFrame');
   private readonly captionRef = viewChild<ElementRef<HTMLElement>>('caption');
   readonly avatarViewer = viewChild(AvatarViewerComponent);
   readonly interpreter = new AvatarInterpreter(this.avatarViewer);
@@ -180,6 +192,21 @@ export class BilingualCallRoomComponent implements OnDestroy {
     return this.roomService.participants().filter((p) => p.connectionId !== selfId);
   });
 
+  /** What the avatar of the other person is doing with what this person says. */
+  readonly progress = new SigningProgress({
+    messages: this.allChatMessages,
+    states: () => this.roomService.signingStates(),
+    self: () => this.roomService.selfConnectionId(),
+    other: () => this.peerTargets()[0]?.connectionId,
+    whyNot: async (message) => {
+      const locale = this.peerTargets()[0].locale as RoomSignLocale;
+      const signs = await this.signsOf(message, locale);
+      return signs.queue.length
+        ? 'O avatar não está em uso no aparelho da outra pessoa.'
+        : reasonNotSigned(signs);
+    },
+  });
+
   private destroyed = false;
   private lobbyAttempt = 0;
   private mediaAttempt = 0;
@@ -239,7 +266,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
         const received = messages
           .slice(known + 1)
           .filter((message) => message.senderId !== this.roomService.selfConnectionId());
-        if (received.length) this.showCaption();
+        if (received.length) this.showWhatWasSaid();
         this.readAloud(received);
         this.sign(received);
       });
@@ -273,10 +300,6 @@ export class BilingualCallRoomComponent implements OnDestroy {
 
   onDisplayNameInput(event: Event): void {
     this.displayNameInput.set((event.target as HTMLInputElement).value);
-  }
-
-  onChatInput(event: Event): void {
-    this.chatDraft.set((event.target as HTMLInputElement).value);
   }
 
   async toggleLobbyCamera(): Promise<void> {
@@ -696,9 +719,10 @@ export class BilingualCallRoomComponent implements OnDestroy {
   }
 
   /** Nobody should have to look for what the other person said, but a page that moves disturbs whoever is writing. */
-  private showCaption(): void {
-    if (!document.activeElement?.matches('input:not([type=checkbox]), select, textarea')) {
-      this.captionRef()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+  private showWhatWasSaid(): void {
+    if (document.activeElement?.matches('input:not([type=checkbox]), select, textarea')) return;
+    for (const part of [this.avatarFrameRef(), this.captionRef()]) {
+      part?.nativeElement.scrollIntoView?.({ block: 'nearest' });
     }
   }
 
@@ -713,20 +737,32 @@ export class BilingualCallRoomComponent implements OnDestroy {
     for (const message of messages) this.voice.read(message.text, this.languageOf(message));
   }
 
+  private signsOf(
+    message: RoomChatMessage,
+    targetSignLocale: RoomSignLocale,
+    stop?: AbortSignal,
+  ): Promise<SignSequence> {
+    return this.textToSign.sequence(
+      this.apiBaseUrl(),
+      { text: message.text, sourceLanguage: this.languageOf(message), targetSignLocale },
+      stop,
+    );
+  }
+
   /** What the camera read was already seen in signs, on video or as commands for the avatar. */
   private sign(messages: readonly RoomChatMessage[]): void {
-    if (this.isTranslatorDown()) return;
     for (const message of messages) {
       if (message.kind === 'signed') continue;
-      const request = {
-        text: message.text,
-        sourceLanguage: this.languageOf(message),
-        targetSignLocale: this.selectedLocale(),
-      };
+      const report = (state: SigningState) =>
+        this.roomService.reportSigning(message.messageId, state);
+      if (this.isTranslatorDown()) {
+        report('text-only');
+        continue;
+      }
       this.interpreter.add({
         text: message.text,
-        signs: async (stop) =>
-          (await this.textToSign.sequence(this.apiBaseUrl(), request, stop)).queue,
+        signs: async (stop) => (await this.signsOf(message, this.selectedLocale(), stop)).queue,
+        report,
       });
     }
   }

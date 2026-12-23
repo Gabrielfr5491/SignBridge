@@ -20,6 +20,8 @@ import {
   RoomParticipant,
   RoomSignLocale,
   RoomTriageAlert,
+  SigningReport,
+  SigningState,
   TargetAvatarCommand,
   WebRtcCallState,
   WebRtcSignal,
@@ -40,6 +42,24 @@ export const SIGNBRIDGE_RTC_FACTORY = new InjectionToken<RtcPeerConnectionFactor
     },
   },
 );
+
+/** The server cuts what is longer. */
+const LONGEST_MESSAGE = 500;
+
+/** Parts that end with a sentence, or at least with a word. */
+function inParts(text: string): string[] {
+  const parts: string[] = [];
+  let rest = text;
+  while (rest.length > LONGEST_MESSAGE) {
+    const start = rest.slice(0, LONGEST_MESSAGE + 1);
+    const sentence = [...start.matchAll(/[.!?…](?=\s)/g)].at(-1);
+    const word = start.search(/\s\S*$/);
+    const end = sentence ? sentence.index + 1 : word > 0 ? word : LONGEST_MESSAGE;
+    parts.push(rest.slice(0, end).trim());
+    rest = rest.slice(end).trim();
+  }
+  return [...parts, rest];
+}
 
 @Injectable({ providedIn: 'root' })
 export class BilingualRoomService extends SignReading {
@@ -81,6 +101,7 @@ export class BilingualRoomService extends SignReading {
   private readonly lastErrorSignal = signal<string | null>(null);
   private readonly chatMessagesSignal = signal<readonly RoomChatMessage[]>([]);
   private readonly readingStateSignal = signal('IDLE');
+  private readonly signingStatesSignal = signal<ReadonlyMap<string, SigningState>>(new Map());
 
   readonly connectionStatus = this.connectionStatusSignal.asReadonly();
   readonly webrtcState = this.webrtcStateSignal.asReadonly();
@@ -98,6 +119,8 @@ export class BilingualRoomService extends SignReading {
   readonly degradationReason = this.degradationReasonSignal.asReadonly();
   readonly lastError = this.lastErrorSignal.asReadonly();
   readonly chatMessages = this.chatMessagesSignal.asReadonly();
+  /** What the avatar of the other person did with each message, by the id of the message. */
+  readonly signingStates = this.signingStatesSignal.asReadonly();
 
   /** What the server saw last in the images of this person's camera. */
   readonly readingState = this.readingStateSignal.asReadonly();
@@ -367,7 +390,16 @@ export class BilingualRoomService extends SignReading {
       throw new Error('Conexão com a sala não está ativa.');
     }
 
-    await this.connection.invoke('SendRoomMessage', roomId, trimmed, kind);
+    for (const part of inParts(trimmed)) {
+      await this.connection.invoke('SendRoomMessage', roomId, part, kind);
+    }
+  }
+
+  /** Says to whoever wrote a message what the avatar on this device is doing with it. */
+  reportSigning(messageId: string, state: SigningState): void {
+    const roomId = this.roomIdSignal();
+    if (!roomId || this.connection?.state !== HubConnectionState.Connected) return;
+    void this.connection.send('ReportSigning', roomId, messageId, state).catch(() => undefined);
   }
 
   disconnect(): Promise<void> {
@@ -385,6 +417,7 @@ export class BilingualRoomService extends SignReading {
     this.selfConnectionIdSignal.set(null);
     this.participantsSignal.set([]);
     this.chatMessagesSignal.set([]);
+    this.signingStatesSignal.set(new Map());
     this.readingStateSignal.set('IDLE');
     this.latestAvatarCommandSignal.set(null);
     this.latestLiveBlendshapesSignal.set(null);
@@ -534,6 +567,13 @@ export class BilingualRoomService extends SignReading {
       this.ngZone.run(() => {
         if (this.connection !== conn) return;
         this.chatMessagesSignal.update((current) => [...current.slice(-29), msg]);
+      });
+    });
+
+    conn.on('SigningReported', ({ messageId, state }: SigningReport) => {
+      this.ngZone.run(() => {
+        if (this.connection !== conn) return;
+        this.signingStatesSignal.update((states) => new Map(states).set(messageId, state));
       });
     });
   }

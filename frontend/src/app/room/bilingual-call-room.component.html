@@ -418,6 +418,7 @@
         </div>
 
         <div
+          #avatarFrame
           class="sb-pip-frame"
           [class.sb-pip-expanded]="isAvatarExpanded()"
           role="region"
@@ -453,7 +454,7 @@
           <sb-avatar-viewer
             [hidden]="avatarViewer()?.isUnavailable()"
             [compact]="!isAvatarExpanded()"
-            [focusFraming]="isAvatarExpanded() ? 'hands-face' : 'default'"
+            focusFraming="hands-face"
             (stopRequested)="interpreter.stop()"
             (playedCountChanged)="onPipPlayedCountChanged($event)"
           />
@@ -535,114 +536,21 @@
         />
       </div>
 
-      <div class="sb-room-chat" data-testid="room-chat-panel">
-        <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
-          <label class="sb-label" for="room-chat-input">{{
-            canSpeak() ? 'Escreva ou fale para a outra pessoa' : 'Escreva para a outra pessoa'
-          }}</label>
-          <div class="sb-chat-row">
-            <input
-              id="room-chat-input"
-              type="text"
-              class="sb-input"
-              data-testid="room-chat-input"
-              placeholder="Escreva uma mensagem..."
-              [value]="chatDraft()"
-              (input)="onChatInput($event)"
-            />
-            <button
-              type="submit"
-              class="sb-btn"
-              data-testid="room-chat-send"
-              [disabled]="
-                !isJoined() || isBrowserOffline() || isSendingChat() || !chatDraft().trim()
-              "
-            >
-              Enviar
-            </button>
-            @if (canSpeak()) {
-              <button
-                type="button"
-                class="sb-btn sb-room-mic"
-                [class.is-on]="voice.isOn()"
-                data-testid="room-mic"
-                [disabled]="!voice.isOn() && (!isJoined() || isBrowserOffline())"
-                (click)="voice.toggle()"
-              >
-                {{ voice.isOn() ? 'Parar de falar' : 'Falar' }}
-              </button>
-            }
-          </div>
-          <p class="sb-room-mic-status" role="status" data-testid="room-mic-status">
-            {{ voice.problem() || voice.status() }}
-          </p>
-          @if (voice.hearing(); as heard) {
-            <p class="sb-room-hearing" data-testid="room-hearing">“{{ heard }}”</p>
-          }
-        </form>
-        <div class="sb-shortcuts-bar" role="group" aria-label="Atalhos visuais de conversa">
-          <span class="sb-label">Atalhos visuais (sem som)</span>
-          <div class="sb-shortcut-buttons">
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-repeat"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Pode repetir?')"
-            >
-              Pode repetir?
-            </button>
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-slower"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Mais devagar')"
-            >
-              Mais devagar
-            </button>
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-not-understood"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Não entendi')"
-            >
-              Não entendi
-            </button>
-          </div>
-        </div>
-        <p class="sb-section-hint">
-          O que você enviar fica visível para os participantes.
-          @if (canSpeak()) {
-            “Falar” usa a transcrição do navegador: no Chrome, por exemplo, o áudio vai para o
-            Google. O SignBridge não recebe o áudio.
-          } @else if (!lgpdPrivacyMode()) {
-            Para falar em vez de escrever, abra a sala no Chrome, no Edge ou no Safari.
-          }
-        </p>
-        @if (allChatMessages().length > 0) {
-          <div class="sb-thread-scroll" role="region" aria-label="Mensagens da sala" tabindex="0">
-            <ul class="sb-thread" data-testid="room-chat-list">
-              @for (msg of allChatMessages(); track msg.messageId) {
-                <li
-                  class="sb-turn"
-                  [class.sb-turn-b]="msg.senderId === roomService.selfConnectionId()"
-                >
-                  <span class="sb-turn-mark" aria-hidden="true">{{
-                    msg.senderName.slice(0, 1).toUpperCase()
-                  }}</span>
-                  <div class="sb-turn-body">
-                    <strong class="sb-turn-who">{{ msg.senderName }}</strong>
-                    <span class="sb-turn-text">{{ msg.text }}</span>
-                    <span class="sb-turn-meta">{{ msg.originLabel }}</span>
-                  </div>
-                </li>
-              }
-            </ul>
-          </div>
-        }
-      </div>
+      <sb-room-chat
+        data-testid="room-chat-panel"
+        [voice]="voice"
+        [progress]="progress"
+        [messages]="allChatMessages()"
+        [self]="roomService.selfConnectionId()"
+        [(draft)]="chatDraft"
+        [connected]="isJoined() && !isBrowserOffline()"
+        [sending]="isSendingChat()"
+        [canSpeak]="canSpeak()"
+        [lgpdPrivacyMode]="lgpdPrivacyMode()"
+        (written)="sendChatSubmit($event)"
+        (shortcut)="sendVisualShortcut($event)"
+      />
+      <sb-avatar-signs-credit />
     </section>
 
     <details class="sb-drawer" data-testid="room-test-drawer">

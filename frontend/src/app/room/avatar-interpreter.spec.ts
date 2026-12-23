@@ -7,14 +7,19 @@ describe('AvatarInterpreter', () => {
   function setup() {
     const isPlayingQueue = signal(false);
     const isUnavailable = signal(false);
+    const playbackError = signal<string | null>(null);
     const signed: string[] = [];
+    const prepared: string[] = [];
+    const words = (queue: readonly QueuedClipItem[]) => queue.map(({ label }) => label).join(' ');
     const interpreter = TestBed.runInInjectionContext(
       () =>
         new AvatarInterpreter(() => ({
           isPlayingQueue,
           isUnavailable,
+          playbackError,
+          prepare: (queue) => prepared.push(words(queue)),
           playSequence: (queue) => {
-            if (queue.length) signed.push(queue.map(({ label }) => label).join(' '));
+            if (queue.length) signed.push(words(queue));
             isPlayingQueue.set(queue.length > 0);
           },
           stopSequence: () => isPlayingQueue.set(false),
@@ -39,7 +44,9 @@ describe('AvatarInterpreter', () => {
     return {
       interpreter,
       isUnavailable,
+      playbackError,
       signed,
+      prepared,
       asked,
       reports,
       say: async (...texts: string[]) => {
@@ -74,18 +81,18 @@ describe('AvatarInterpreter', () => {
   }
 
   it('signs one turn after the other, without cutting the one before', async () => {
-    const { interpreter, signed, asked, reports, say, answer, finish } = setup();
+    const { interpreter, signed, reports, say, answer, finish } = setup();
     await say('Bom dia', 'Tudo bem?');
-    expect(asked).toEqual(['Bom dia']);
     await answer('Bom dia', 'BOM_DIA');
     await say('Espere aqui');
+    await answer('Tudo bem?', 'TUDO_BEM');
     expect(signed).toEqual(['BOM_DIA']);
     expect(interpreter.signing()).toBe('Bom dia');
 
     await finish();
-    expect(interpreter.signing()).toBe('');
-    await answer('Tudo bem?', 'TUDO_BEM');
+    expect(interpreter.signing()).toBe('Tudo bem?');
     await finish();
+    expect(interpreter.signing()).toBe('');
     await answer('Espere aqui', 'ESPERAR', 'AQUI');
     expect(signed).toEqual(['BOM_DIA', 'TUDO_BEM', 'ESPERAR AQUI']);
     // So whoever wrote knows when to go on.
@@ -96,6 +103,32 @@ describe('AvatarInterpreter', () => {
       'Tudo bem?: signed',
       'Espere aqui: signing',
     ]);
+  });
+
+  it('gets the next signs ready while the avatar is still signing', async () => {
+    const { asked, prepared, say, answer } = setup();
+    await say('Bom dia', 'Tudo bem?', 'Espere aqui');
+    expect(asked).toEqual(['Bom dia']);
+    await answer('Bom dia', 'BOM_DIA');
+    expect(asked).toEqual(['Bom dia', 'Tudo bem?']);
+    await answer('Tudo bem?', 'TUDO_BEM');
+    expect(prepared).toContain('TUDO_BEM');
+    // One ahead is enough, because the conversation may end before.
+    expect(asked).toEqual(['Bom dia', 'Tudo bem?']);
+  });
+
+  it('says that only the text arrived when the avatar breaks off or is stopped', async () => {
+    const { interpreter, playbackError, reports, say, answer, finish, settle } = setup();
+    await say('Bom dia', 'Tudo bem?', 'Espere aqui');
+    await answer('Bom dia', 'BOM_DIA');
+    playbackError.set('Não foi possível reproduzir o sinal');
+    await finish();
+    expect(reports).toEqual(['Bom dia: signing', 'Bom dia: text-only']);
+
+    playbackError.set(null);
+    interpreter.stop();
+    await settle();
+    expect(reports.slice(2)).toEqual(['Tudo bem?: text-only', 'Espere aqui: text-only']);
   });
 
   it('goes on to the next turn when one has no signs or they do not arrive', async () => {

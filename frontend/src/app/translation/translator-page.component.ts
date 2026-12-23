@@ -15,6 +15,7 @@ import {
 } from '@angular/core';
 import { Router } from '@angular/router';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
+import { AvatarSignsCreditComponent } from '../avatar/avatar-signs-credit.component';
 import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { isRenderApi, readApiJson } from '../config/api-readiness';
@@ -68,6 +69,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
   imports: [
     WorkspaceHeadingComponent,
     FeatureGuideComponent,
+    AvatarSignsCreditComponent,
     AvatarViewerComponent,
     ReadingCreditsComponent,
     Via1PanelComponent,

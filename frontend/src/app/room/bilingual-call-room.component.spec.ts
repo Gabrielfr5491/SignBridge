@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { QueuedClipItem } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
@@ -21,6 +21,7 @@ import {
   RoomJoined,
   RoomParticipant,
   RoomTriageAlert,
+  SigningState,
   TargetAvatarCommand,
 } from './room.contracts';
 import { SignedMessage } from './signed-message';
@@ -40,6 +41,7 @@ function createMockRoomService(otherLocale = 'ASL-US') {
   const lastPivotLatencyMs = signal(0);
   const degradationReason = signal<string | null>(null);
   const chatMessages = signal<readonly RoomChatMessage[]>([]);
+  const signingStates = signal<ReadonlyMap<string, SigningState>>(new Map());
 
   return {
     connectionStatus: connectionStatus.asReadonly(),
@@ -55,6 +57,8 @@ function createMockRoomService(otherLocale = 'ASL-US') {
     lastPivotLatencyMs: lastPivotLatencyMs.asReadonly(),
     degradationReason: degradationReason.asReadonly(),
     chatMessages: chatMessages.asReadonly(),
+    signingStates: signingStates.asReadonly(),
+    reportSigning: jest.fn(),
     readingState: signal('IDLE').asReadonly(),
     readingLanguage: signal('pt-BR').asReadonly(),
     signed: new SignedMessage(
@@ -109,6 +113,9 @@ function createMockRoomService(otherLocale = 'ASL-US') {
     disconnect: jest.fn(async () => {
       connectionStatus.set('disconnected');
     }),
+    reportForTest(messageId: string, state: SigningState) {
+      signingStates.update((states) => new Map(states).set(messageId, state));
+    },
     receiveForTest(kind: string, ...texts: string[]) {
       chatMessages.update((prev) => [
         ...prev,
@@ -147,7 +154,9 @@ class FakeAvatarComponent {
   readonly isUnavailable = signal(false);
   readonly isPlayingQueue = signal(false);
   readonly canRepeat = signal(false);
+  readonly playbackError = signal<string | null>(null);
   readonly signed: string[] = [];
+  readonly prepare = jest.fn();
   readonly refreshLayout = jest.fn();
   readonly repeatLastSequence = jest.fn();
 
@@ -160,6 +169,15 @@ class FakeAvatarComponent {
   stopSequence(): void {
     this.isPlayingQueue.set(false);
   }
+}
+
+/** Each answer of the server may bring the next question. */
+async function settled(fixture: ComponentFixture<unknown>): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    fixture.detectChanges();
+    await Promise.resolve();
+  }
+  fixture.detectChanges();
 }
 
 describe('BilingualCallRoomComponent', () => {
@@ -316,12 +334,7 @@ describe('BilingualCallRoomComponent', () => {
         question: null,
       }));
     const fixture = TestBed.createComponent(BilingualCallRoomComponent);
-    const settle = async () => {
-      for (let i = 0; i < 4; i++) {
-        fixture.detectChanges();
-        await Promise.resolve();
-      }
-    };
+    const settle = () => settled(fixture);
     const line = () =>
       fixture.nativeElement.querySelector('[data-testid="room-avatar-signing"]')?.textContent;
     try {
@@ -351,6 +364,12 @@ describe('BilingualCallRoomComponent', () => {
       await settle();
       expect(avatar.signed).toEqual(['Bom dia', 'Espere aqui']);
       expect(line()).toBeUndefined();
+      expect(service.reportSigning.mock.calls).toEqual([
+        ['other-0', 'signing'],
+        ['other-0', 'signed'],
+        ['other-1', 'signing'],
+        ['other-1', 'signed'],
+      ]);
 
       // Nothing of this conversation is left for the next one.
       service.receiveForTest('chat', 'Até logo');
@@ -359,6 +378,59 @@ describe('BilingualCallRoomComponent', () => {
       await settle();
       expect(avatar.isPlayingQueue()).toBe(false);
       expect(avatar.canRepeat()).toBe(false);
+    } finally {
+      fixture.destroy();
+    }
+  });
+
+  it('tells whoever writes what the avatar on the other device did with it', async () => {
+    const service = createMockRoomService('LIBRAS-SP');
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const ask = jest
+      .spyOn(TestBed.inject(TextToSignService), 'sequence')
+      .mockResolvedValue({ queue: [], spelled: [], missing: ['glúten'], question: null });
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const report = async (messageId: string, state: SigningState) => {
+      service.reportForTest(messageId, state);
+      await settled(fixture);
+      return text('room-signing-note');
+    };
+    const text = (id: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`).textContent.trim();
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      fixture.detectChanges();
+      room.chatDraft.set('Sem glúten');
+      await room.sendChatSubmit(new Event('submit'));
+      expect(await report('msg-1', 'text-only')).toBe(
+        '“Sem glúten” foi só em texto. O avatar não tem sinal para “glúten”.',
+      );
+      expect(text('room-chat-list')).toContain('Só em texto');
+      // With the signs of the other person, because regions sign some words in another way.
+      expect(ask.mock.calls[0][1]).toEqual({
+        text: 'Sem glúten',
+        sourceLanguage: 'pt-BR',
+        targetSignLocale: 'LIBRAS-SP',
+      });
+
+      await room.sendVisualShortcut('Pode repetir?');
+      expect(await report('msg-2', 'signing')).toContain('sinalizando “Pode repetir?”');
+      ask.mockResolvedValue({
+        queue: [{ label: 'REPETIR' } as QueuedClipItem],
+        spelled: [],
+        missing: [],
+        question: null,
+      });
+      expect(await report('msg-2', 'text-only')).toContain(
+        'O avatar não está em uso no aparelho da outra pessoa.',
+      );
+      service.receiveForTest('chat', 'Sim');
+      fixture.detectChanges();
+      expect(text('room-signing-note')).toBe('');
     } finally {
       fixture.destroy();
     }

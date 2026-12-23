@@ -170,10 +170,9 @@ public sealed class BilingualSignRoomHub : SignReadingHub
     /// </summary>
     public async Task SendRoomMessage(string roomId, string text, string? kind = "chat")
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
 
-        string safeRoomId = roomId.Trim();
+        string safeRoomId = RequireParticipant(roomId);
         string safeText = text.Trim();
         if (safeText.Length > 500)
         {
@@ -204,6 +203,34 @@ public sealed class BilingualSignRoomHub : SignReadingHub
         await Clients.Group(safeRoomId)
             .SendAsync("ReceiveRoomMessage", message, Context.ConnectionAborted)
             .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Tells whoever wrote a message what the avatar on this device did with it, so that they know when to go on.
+    /// </summary>
+    public Task ReportSigning(string roomId, string messageId, string state)
+    {
+        string safeRoomId = RequireParticipant(roomId);
+        if (!Guid.TryParseExact(messageId, "N", out _) || state is not ("signing" or "signed" or "text-only"))
+        {
+            throw new HubException("Aviso desconhecido.");
+        }
+
+        return Clients.OthersInGroup(safeRoomId)
+            .SendAsync(
+                "SigningReported",
+                new SigningReportDto { MessageId = messageId, State = state },
+                Context.ConnectionAborted);
+    }
+
+    /// <summary>What arrives in a room is spoken and signed on the devices there, so it may only come from inside.</summary>
+    private string RequireParticipant(string roomId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(roomId);
+        string safeRoomId = roomId.Trim();
+        return _coordinator.GetParticipants(safeRoomId).Any(person => person.ConnectionId == Context.ConnectionId)
+            ? safeRoomId
+            : throw new HubException("Entre na sala antes de falar nela.");
     }
 
     private async Task PublishParticipantsAsync(string roomId)

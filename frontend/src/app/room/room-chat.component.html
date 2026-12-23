@@ -1,0 +1,94 @@
+<form class="sb-chat-form" (submit)="written.emit($event)">
+  <label class="sb-label" for="room-chat-input">{{
+    canSpeak() ? 'Escreva ou fale para a outra pessoa' : 'Escreva para a outra pessoa'
+  }}</label>
+  <div class="sb-chat-row">
+    <input
+      #text
+      id="room-chat-input"
+      type="text"
+      class="sb-input"
+      data-testid="room-chat-input"
+      placeholder="Escreva uma mensagem..."
+      [value]="draft()"
+      (input)="draft.set(text.value)"
+    />
+    <button
+      type="submit"
+      class="sb-btn"
+      data-testid="room-chat-send"
+      [disabled]="!connected() || sending() || !draft().trim()"
+    >
+      Enviar
+    </button>
+    @if (canSpeak()) {
+      <button
+        type="button"
+        class="sb-btn"
+        data-testid="room-mic"
+        [disabled]="!voice().isOn() && !connected()"
+        (click)="voice().toggle()"
+      >
+        {{ voice().isOn() ? 'Parar de falar' : 'Falar' }}
+      </button>
+    }
+  </div>
+  <div class="sb-chat-notes">
+    <p role="status" data-testid="room-mic-status">{{ voice().problem() || voice().status() }}</p>
+    @if (voice().hearing(); as heard) {
+      <p class="sb-chat-hearing" data-testid="room-hearing">“{{ heard }}”</p>
+    }
+    <p role="status" data-testid="room-signing-note">{{ progress().note() }}</p>
+  </div>
+</form>
+
+<div class="sb-chat-shortcuts" role="group" aria-label="Atalhos visuais de conversa">
+  <span class="sb-label">Atalhos visuais (sem som)</span>
+  <div class="sb-chat-buttons">
+    @for (cue of shortcuts; track cue.id) {
+      <button
+        type="button"
+        class="sb-outline-btn"
+        [attr.data-testid]="'room-shortcut-' + cue.id"
+        [disabled]="!connected()"
+        (click)="shortcut.emit(cue.text)"
+      >
+        {{ cue.text }}
+      </button>
+    }
+  </div>
+</div>
+
+<p class="sb-chat-hint">
+  O que você enviar fica visível para os participantes.
+  @if (canSpeak()) {
+    “Falar” usa a transcrição do navegador: no Chrome, por exemplo, o áudio vai para o Google. O
+    SignBridge não recebe o áudio.
+  } @else if (!lgpdPrivacyMode()) {
+    Para falar em vez de escrever, abra a sala no Chrome, no Edge ou no Safari.
+  }
+</p>
+
+@if (messages().length > 0) {
+  <div class="sb-thread-scroll" role="region" aria-label="Mensagens da sala" tabindex="0">
+    <ul class="sb-thread" data-testid="room-chat-list">
+      @for (msg of messages(); track msg.messageId) {
+        <li class="sb-turn" [class.sb-turn-b]="msg.senderId === self()">
+          <span class="sb-turn-mark" aria-hidden="true">{{
+            msg.senderName.slice(0, 1).toUpperCase()
+          }}</span>
+          <div class="sb-turn-body">
+            <strong class="sb-turn-who">{{ msg.senderName }}</strong>
+            <span class="sb-turn-text">{{ msg.text }}</span>
+            <span class="sb-turn-meta"
+              >{{ msg.originLabel }}
+              @if (progress().label(msg); as state) {
+                · {{ state }}
+              }
+            </span>
+          </div>
+        </li>
+      }
+    </ul>
+  </div>
+}
