@@ -1,4 +1,4 @@
-import { inject, Injectable, InjectionToken, NgZone, signal } from '@angular/core';
+import { computed, inject, Injectable, InjectionToken, NgZone, signal } from '@angular/core';
 import {
   HubConnection,
   HubConnectionBuilder,
@@ -6,8 +6,9 @@ import {
   LogLevel,
 } from '@microsoft/signalr';
 import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
-import { HolisticFramePayload } from '../contracts/holistic.contracts';
+import { HolisticFramePayload, UnifiedTranslationResult } from '../contracts/holistic.contracts';
 import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
+import { CameraRecognitionStatusUpdate, SignReading } from '../transport/sign-reading';
 import {
   computeBlendshapePeak,
   DirectConceptSignRequest,
@@ -23,6 +24,7 @@ import {
   WebRtcCallState,
   WebRtcSignal,
 } from './room.contracts';
+import { SignedMessage } from './signed-message';
 
 export type RtcPeerConnectionFactory = (config: RTCConfiguration) => RTCPeerConnection | null;
 
@@ -40,12 +42,12 @@ export const SIGNBRIDGE_RTC_FACTORY = new InjectionToken<RtcPeerConnectionFactor
 );
 
 @Injectable({ providedIn: 'root' })
-export class BilingualRoomService {
+export class BilingualRoomService extends SignReading {
   private readonly ngZone = inject(NgZone);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly createPeerConnection = inject(SIGNBRIDGE_RTC_FACTORY);
 
-  private connection: HubConnection | null = null;
+  protected connection: HubConnection | null = null;
   private connectionAttempt = 0;
   private videoAttempt = 0;
   private videoAllowed = false;
@@ -78,6 +80,7 @@ export class BilingualRoomService {
   private readonly degradationReasonSignal = signal<string | null>(null);
   private readonly lastErrorSignal = signal<string | null>(null);
   private readonly chatMessagesSignal = signal<readonly RoomChatMessage[]>([]);
+  private readonly readingStateSignal = signal('IDLE');
 
   readonly connectionStatus = this.connectionStatusSignal.asReadonly();
   readonly webrtcState = this.webrtcStateSignal.asReadonly();
@@ -95,6 +98,23 @@ export class BilingualRoomService {
   readonly degradationReason = this.degradationReasonSignal.asReadonly();
   readonly lastError = this.lastErrorSignal.asReadonly();
   readonly chatMessages = this.chatMessagesSignal.asReadonly();
+
+  /** What the server saw last in the images of this person's camera. */
+  readonly readingState = this.readingStateSignal.asReadonly();
+  /** What is read goes to the other person, so it is written in the language that person reads. */
+  readonly readingLanguage = computed<'pt-BR' | 'en-US'>(() => {
+    const self = this.selfConnectionIdSignal();
+    return this.participantsSignal().some(
+      (person) => person.connectionId !== self && person.locale.startsWith('ASL'),
+    )
+      ? 'en-US'
+      : 'pt-BR';
+  });
+  readonly signed = new SignedMessage(
+    this,
+    () => this.readingLanguage(),
+    (text) => this.sendRoomMessage(text, 'signed'),
+  );
 
   setLgpdPrivacyMode(enabled: boolean): void {
     this.lgpdPrivacyModeSignal.set(enabled);
@@ -135,7 +155,8 @@ export class BilingualRoomService {
       throw new Error('O identificador da sala não pode estar vazio.');
     }
 
-    const disconnecting = this.disconnect();
+    this.signed.keepAsText();
+    const disconnecting = this.close();
     const attempt = this.connectionAttempt;
     await disconnecting;
     if (attempt !== this.connectionAttempt) throw new Error('Entrada cancelada.');
@@ -330,7 +351,10 @@ export class BilingualRoomService {
     void this.connection.send('StreamRoomFrame', roomId, frame).catch(() => undefined);
   }
 
-  async sendRoomMessage(text: string, kind: 'chat' | 'quick-cue' = 'chat'): Promise<void> {
+  async sendRoomMessage(
+    text: string,
+    kind: 'chat' | 'quick-cue' | 'signed' = 'chat',
+  ): Promise<void> {
     const roomId = this.roomIdSignal();
     const trimmed = text.trim();
     if (
@@ -346,7 +370,12 @@ export class BilingualRoomService {
     await this.connection.invoke('SendRoomMessage', roomId, trimmed, kind);
   }
 
-  async disconnect(): Promise<void> {
+  disconnect(): Promise<void> {
+    this.signed.clear();
+    return this.close();
+  }
+
+  private async close(): Promise<void> {
     this.connectionAttempt++;
     this.stopWebRtcVideo();
     const existing = this.connection;
@@ -356,6 +385,7 @@ export class BilingualRoomService {
     this.selfConnectionIdSignal.set(null);
     this.participantsSignal.set([]);
     this.chatMessagesSignal.set([]);
+    this.readingStateSignal.set('IDLE');
     this.latestAvatarCommandSignal.set(null);
     this.latestLiveBlendshapesSignal.set(null);
     this.latestTriageAlertSignal.set(null);
@@ -372,6 +402,8 @@ export class BilingualRoomService {
       this.ngZone.run(() => {
         if (this.connection !== conn) return;
         this.stopWebRtcVideo();
+        this.signed.keepAsText();
+        this.readingStateSignal.set('IDLE');
         this.connectionStatusSignal.set('reconnecting');
       });
     });
@@ -404,6 +436,8 @@ export class BilingualRoomService {
       this.ngZone.run(() => {
         if (this.connection !== conn) return;
         this.stopWebRtcVideo();
+        this.signed.keepAsText();
+        this.readingStateSignal.set('IDLE');
         if (err) {
           this.connectionStatusSignal.set('error');
           this.lastErrorSignal.set(err.message);
@@ -460,6 +494,23 @@ export class BilingualRoomService {
         }
         if (command.timestampMs > 0) {
           this.lastPivotLatencyMsSignal.set(Math.max(0, Date.now() - command.timestampMs));
+        }
+      });
+    });
+
+    conn.on('CameraStatusUpdate', (status: CameraRecognitionStatusUpdate) => {
+      this.ngZone.run(() => {
+        if (this.connection !== conn) return;
+        this.readingStateSignal.set(status.state);
+        if (status.run) this.signed.takeRun(status.run);
+      });
+    });
+
+    conn.on('TranslationUpdate', (result: UnifiedTranslationResult) => {
+      this.ngZone.run(() => {
+        const text = result.refinedSentence?.trim();
+        if (this.connection === conn && text) {
+          this.signed.addSentence(result.sequenceId ?? result.timestampMs, text);
         }
       });
     });

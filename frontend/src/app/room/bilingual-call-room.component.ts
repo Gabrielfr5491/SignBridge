@@ -9,6 +9,7 @@ import {
   OnDestroy,
   HostListener,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
@@ -28,6 +29,7 @@ import {
   RoomSignLocale,
   TargetAvatarCommand,
 } from './room.contracts';
+import { RoomSigningComponent } from './room-signing.component';
 
 export interface RoomConceptOption {
   conceptId: string;
@@ -48,7 +50,12 @@ export const ROOM_CONCEPT_OPTIONS: readonly RoomConceptOption[] = [
 @Component({
   selector: 'sb-bilingual-call-room',
   standalone: true,
-  imports: [WorkspaceHeadingComponent, AvatarViewerComponent, MedicalTriagePanelComponent],
+  imports: [
+    WorkspaceHeadingComponent,
+    AvatarViewerComponent,
+    MedicalTriagePanelComponent,
+    RoomSigningComponent,
+  ],
   templateUrl: './bilingual-call-room.component.html',
   styleUrl: './bilingual-call-room.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -63,6 +70,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   private readonly lobbyVideoRef = viewChild<ElementRef<HTMLVideoElement>>('lobbyVideo');
   private readonly localVideoRef = viewChild<ElementRef<HTMLVideoElement>>('localVideo');
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
+  private readonly captionRef = viewChild<ElementRef<HTMLElement>>('caption');
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly captureSession = this.captureService.createSession();
 
@@ -104,6 +112,13 @@ export class BilingualCallRoomComponent implements OnDestroy {
   });
   readonly lobbyCameraStatus = signal('Prévia da câmera desligada');
   readonly isTranslatorDown = signal(false);
+  /** The camera sees this person signing in Libras, and the signs become text before they leave. */
+  readonly isReadingLibras = computed(
+    () =>
+      this.isLocalVideoActive() &&
+      !this.isTranslatorDown() &&
+      this.selectedLocale().startsWith('LIBRAS'),
+  );
   readonly chatDraft = signal('');
   readonly allChatMessages = computed<readonly RoomChatMessage[]>(() => {
     const serviceMessages = this.roomService.chatMessages?.() ?? [];
@@ -188,15 +203,25 @@ export class BilingualCallRoomComponent implements OnDestroy {
     });
 
     effect(() => {
-      const msgs = this.allChatMessages();
-      const latest = msgs[msgs.length - 1];
-      if (!latest || latest.messageId === this.lastChatMessageId) {
+      const messages = this.allChatMessages();
+      const known = messages.findIndex((message) => message.messageId === this.lastChatMessageId);
+      const latest = messages[messages.length - 1];
+      if (!latest || known === messages.length - 1) {
         return;
       }
       this.lastChatMessageId = latest.messageId;
       this.captionSpeaker.set(latest.senderName);
-      this.captionOrigin.set('Original');
+      this.captionOrigin.set(
+        latest.originLabel === 'Original' ? 'Original' : 'Tradução automática',
+      );
       this.subtitleText.set(latest.text);
+      untracked(() => {
+        const received = messages
+          .slice(known + 1)
+          .filter((message) => message.senderId !== this.roomService.selfConnectionId());
+        if (received.length) this.showCaption();
+        this.readAloud(received);
+      });
     });
   }
 
@@ -419,6 +444,9 @@ export class BilingualCallRoomComponent implements OnDestroy {
       this.hasEntered.set(true);
       this.isTranslatorDown.set(false);
       this.statusMessage.set(`Conectado à sala ${joined.roomId}.`);
+      this.captionSpeaker.set('Sistema');
+      this.captionOrigin.set('Sistema');
+      this.subtitleText.set('O que cada pessoa escrever ou sinalizar aparece aqui.');
       this.scheduleAvatarResize();
       if (withVideo) await this.startWebRtcVideo();
     } catch (error) {
@@ -510,7 +538,8 @@ export class BilingualCallRoomComponent implements OnDestroy {
         videoElement: localEl ?? null,
         existingStream: stream,
         audio: false,
-        sessionId: this.roomService.selfConnectionId() ?? 'room-local',
+        // The clock of the camera starts again each time, so the server must not go on from the last one.
+        sessionId: `${this.roomService.selfConnectionId() ?? 'room'}:${attempt}`,
         getSourceLanguage: () => this.selectedLocale(),
         getIsMirrored: () => true,
         onFrame: (payload) => {
@@ -635,6 +664,18 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.captionOrigin.set('Original');
     this.subtitleText.set(clean);
     return true;
+  }
+
+  /** Nobody should have to look for what the other person said, but a page that moves disturbs whoever is writing. */
+  private showCaption(): void {
+    if (!document.activeElement?.matches('input:not([type=checkbox]), select, textarea')) {
+      this.captionRef()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
+  private readAloud(messages: readonly RoomChatMessage[]): void {
+    const language = this.selectedLocale().startsWith('ASL') ? 'en-US' : 'pt-BR';
+    for (const message of messages) this.speechSynthesis.speakNext(message.text, language);
   }
 
   private handleIncomingAvatarCommand(cmd: TargetAvatarCommand): void {

@@ -14,13 +14,13 @@ import {
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
 import { TeachSignsComponent } from '../recording/teach-signs';
 import { Teaching } from '../recording/teaching.service';
+import { SignHubService } from '../transport/sign-hub.service';
 import {
   CameraRecognitionStatusUpdate,
   ReadSign,
-  SignHubService,
   SignRun,
   SignSuggestion,
-} from '../transport/sign-hub.service';
+} from '../transport/sign-reading';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
@@ -29,6 +29,7 @@ import {
 import { GlossToSentenceService } from './gloss-to-sentence.service';
 import { SERVICE_PHRASE_GROUPS } from './libras-demo-catalog';
 import { ReadSignsComponent } from './read-signs.component';
+import { SignRuns } from './sign-runs';
 import { SpeechSynthesisService } from './speech-synthesis.service';
 
 export interface Via1PresetScenario {
@@ -144,7 +145,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
 })
 export class Via1PanelComponent {
   private readonly glossToSentence = inject(GlossToSentenceService);
-  private readonly signHub = inject(SignHubService);
+  readonly signHub = inject(SignHubService);
   readonly speechSynthesis = inject(SpeechSynthesisService);
   readonly teaching = inject(Teaching);
 
@@ -182,9 +183,9 @@ export class Via1PanelComponent {
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
   /** Signs read one by one in this message. A doubt only becomes part of it when the person answers. */
-  private readonly signRuns = signal<readonly SignRun[]>([]);
-  readonly readSigns = computed(() => this.signRuns().flatMap((run) => run.signs));
-  readonly unanswered = computed(() => this.readSigns().filter((sign) => !sign.chosen).length);
+  private readonly signRuns = new SignRuns(this.signHub, () => this.targetLanguage());
+  readonly readSigns = this.signRuns.signs;
+  readonly unanswered = this.signRuns.unanswered;
   private readonly answered = new Set<number>();
   readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
   /** Ordem de leitura da conversa: do turno mais antigo ao mais recente. */
@@ -418,11 +419,7 @@ export class Via1PanelComponent {
   /** The camera read more signs, or the server decided some of them again after an answer. */
   private takeRun(run: SignRun): void {
     this.teaching.hold(run.signs);
-    this.signRuns.update((runs) =>
-      runs.some((known) => known.id === run.id)
-        ? runs.map((known) => (known.id === run.id ? run : known))
-        : [...runs, run],
-    );
+    this.signRuns.take(run);
     if (this.manualDraft || this.draftReplacementId !== null) {
       this.offerAutomaticSigns(run);
     } else if (this.setAutomaticWindow(`signs:${run.id}`, run.text, null)) {
@@ -443,17 +440,12 @@ export class Via1PanelComponent {
   }
 
   async chooseSign(sign: ReadSign, option: SignSuggestion): Promise<void> {
-    const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
-    if (!run) return;
+    if (!this.signRuns.has(sign)) return;
     // A spelled word has no sign to learn, and an earlier answer about it was wrong.
     if (option.spelled) this.teaching.unteach(sign);
     else this.teaching.teach(sign, option);
     // The answer shows at once; the sentence follows when the server puts the signs together.
-    const answer = { ...sign, chosen: option, automatic: false };
-    const signs = run.signs.map((other) => (other.id === sign.id ? answer : other));
-    this.signRuns.update((runs) =>
-      runs.map((known) => (known === run ? { ...run, signs } : known)),
-    );
+    const decided = this.signRuns.choose(sign, option);
     this.confirmationStatus.set(`“${option.text}” foi para a sua mensagem.`);
     this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
     if (this.manualDraft || this.draftReplacementId !== null) {
@@ -461,47 +453,29 @@ export class Via1PanelComponent {
       this.pendingSegments.update((all) => all.filter((entry) => entry.key !== `sign:${sign.id}`));
       this.appendSegment(this.asContinuation(option));
     }
-    const updated = await (option.spelled
-      ? this.signHub.chooseWord(sign.id, option.text, this.targetLanguage())
-      : this.signHub.chooseSign(sign.id, option.gloss, this.targetLanguage()));
-    if (!this.signRuns().some((known) => known.id === run.id)) return;
-    this.takeRun(updated ?? { ...run, signs, text: this.joined(signs) });
+    const run = await decided;
+    if (run) this.takeRun(run);
   }
 
   async removeSign(sign: ReadSign): Promise<void> {
-    const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
-    if (!run) return;
+    if (!this.signRuns.has(sign)) return;
     this.teaching.unteach(sign);
-    const signs = run.signs.filter((other) => other.id !== sign.id);
+    const decided = this.signRuns.remove(sign);
     this.confirmationStatus.set('Sinal retirado. Repita ou digite a mensagem.');
     this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
-    const updated = await this.signHub.removeSign(sign.id, this.targetLanguage());
-    if (!this.signRuns().some((known) => known.id === run.id)) return;
-    this.takeRun(updated ?? { ...run, signs, text: this.joined(signs) });
-  }
-
-  /** Only for when the server is away: the words side by side, "Quero" and "Banco" as "Quero banco". */
-  private joined(signs: readonly ReadSign[]): string {
-    return signs
-      .flatMap((sign) => (sign.chosen ? [sign.chosen] : []))
-      .map((chosen, index) => (index ? this.insideSentence(chosen) : chosen.text))
-      .join(' ');
+    const run = await decided;
+    if (run) this.takeRun(run);
   }
 
   private asContinuation(option: SignSuggestion): string {
     const draft = this.draftSentence().trim();
-    return draft !== '' && !/[.!?…]$/.test(draft) ? this.insideSentence(option) : option.text;
-  }
-
-  /** "Banco" is written with a capital letter only on its button. Names and "CPF" always are. */
-  private insideSentence({ text, spelled }: SignSuggestion): string {
-    return this.targetLanguage() !== 'pt-BR' || spelled || /^\p{Lu}{2}/u.test(text)
-      ? text
-      : text.charAt(0).toLocaleLowerCase('pt-BR') + text.slice(1);
+    return draft !== '' && !/[.!?…]$/.test(draft)
+      ? this.signRuns.insideSentence(option)
+      : option.text;
   }
 
   private closeSigns(): void {
-    this.signRuns.set([]);
+    this.signRuns.clear();
     this.answered.clear();
     this.teaching.release();
   }

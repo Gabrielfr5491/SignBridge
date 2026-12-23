@@ -136,6 +136,9 @@ public sealed class Via1SessionCoordinator
         _librasSigns = librasSigns;
     }
 
+    /// <summary>Libras is read as it is signed, and not one sign per pause.</summary>
+    public bool ReadsLibras => _librasSequence is not null;
+
     public bool TryProcessFrame(
         string connectionId,
         HolisticFramePayload frame,
@@ -440,6 +443,22 @@ public sealed class Via1SessionCoordinator
     /// <summary>Signs whose text starts with what the person typed.</summary>
     public IReadOnlyList<Via1SignSuggestion> FindSigns(string typed, string targetLanguage) =>
         _librasSigns?.Find(typed, IsEnglish(targetLanguage)) ?? [];
+
+    /// <summary>What was read so far was sent or erased. Only a hand that touched the screen stops what is being signed now.</summary>
+    public void EndMessage(string connectionId, bool touched)
+    {
+        if (_sessions.TryGetValue(connectionId, out SessionState? state))
+        {
+            lock (state.SyncLock)
+            {
+                state.Signs?.EndMessage();
+                if (touched)
+                {
+                    state.QuietUntil(state.LastFrameMs + QuietAfterTouchMs);
+                }
+            }
+        }
+    }
 
     /// <summary>Another person is going to sign: how the last one makes each sign does not help any more.</summary>
     public void ForgetSigns(string connectionId)

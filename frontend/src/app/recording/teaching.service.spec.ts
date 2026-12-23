@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Cloud } from '../account/cloud';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
-import { ReadSign } from '../transport/sign-hub.service';
+import { ReadSign } from '../transport/sign-reading';
 import { TRANSLATOR_CONSENT_VERSION } from './authorization';
 import { handsDown, handsUp, payload } from './camera-frames.fixture';
 import { storeCode, storedCode } from './contributor';

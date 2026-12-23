@@ -47,6 +47,22 @@ testou ainda.
 O código do servidor está em `LibrasSignReader` e `LibrasSignConversation`. O de treino, em `tools/`, tem a mesma
 lógica, conferida por redes minúsculas em `tests/SignBridge.Tests/Fixtures`.
 
+### Na sala de conversa
+
+Na sala, cada pessoa está no seu aparelho, e um erro da leitura chegaria à outra como se fosse a fala de quem sinalizou.
+Por isso o que a câmera lê volta **só para quem sinalizou**, no quadro "Sua mensagem em Libras":
+
+- As perguntas são as mesmas do tradutor. O sinal sem resposta não vai na mensagem.
+- Se nada foi pergunta, a mensagem vai sozinha depois de 3 segundos. Dá tempo de ler e apagar. Um toque no quadro para a
+  contagem, e "Enviar sozinho quando não houver dúvida" a desliga.
+- A pessoa pode continuar sinalizando enquanto a mensagem sai: o que vier depois entra na seguinte.
+- A outra pessoa recebe a mensagem escrita, com o aviso "Tradução automática", e pode ouvi-la em voz alta.
+- Se a conexão cai, o que já foi decidido continua no quadro.
+- O texto sai na língua de quem recebe. Quando a outra pessoa usa ASL, quem sinaliza em Libras também vê as opções em
+  inglês.
+
+O código do site está em `frontend/src/app/room/signed-message.ts`, e o do servidor, em `BilingualRoomCoordinator`.
+
 ## Dados
 
 | Fonte | O que tem | Para quê | Licença |
@@ -191,6 +207,30 @@ pessoas das conversas belgas que ficaram fora do treino, nos trechos de 10 segun
 
 Não há conversas em Libras marcadas sinal por sinal em dados abertos. Por isso o corte de uma conversa de verdade em
 Libras ainda não foi medido.
+
+### O que a sala envia sozinha
+
+Antes, a sala enviava direto o que o leitor de frases reconhecia, sem mostrar a quem sinalizou. Em 240 falas montadas,
+cada uma com um nome soletrado e até 3 sinais em volta:
+
+| | Antes | Agora |
+| --- | ---: | ---: |
+| Falas em que algo foi enviado sem perguntar | 117 | 4 |
+| Falas em que o site pergunta antes de enviar | 0 | 237 |
+
+O que era enviado estava quase sempre errado, como "Sim." ou "Bala". Das 4 de agora, 3 têm uma frase errada e em 1 falta
+um sinal.
+
+Em 2.160 falas de pessoas que ficaram fora do treino, com os 3 segundos de espera:
+
+| A pessoa fez | Falas | Enviadas sozinhas | Inteiras e certas | Certas, faltando um sinal | Com algo errado |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Um sinal ou uma frase que o site conhece | 720 | 507 | 471 | 0 | 36 |
+| Uma frase conhecida e outros sinais, antes ou depois | 360 | 189 | 1 | 157 | 31 |
+| Vários sinais, conhecidos ou não | 1.080 | 114 | 24 | 41 | 49 |
+
+Parte do que conta como errado diz quase o mesmo ("Eu desejo minha luz de volta" vira "Eu quero minha energia de volta").
+Outra parte muda o sentido: "Dia 15" vira "Dia 1º". É para esses casos que a mensagem espera 3 segundos na tela.
 
 ### Computadores lentos e pessoas canhotas
 

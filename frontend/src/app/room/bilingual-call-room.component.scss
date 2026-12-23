@@ -196,7 +196,7 @@
   width: 100%;
   display: grid;
   align-items: center;
-  min-height: clamp(270px, 35vw, 470px);
+  min-height: 220px;
   background: var(--sb-bg-stage);
 }
 
@@ -224,7 +224,14 @@
 .sb-remote-video {
   display: block;
   width: 100%;
-  height: clamp(270px, 35vw, 470px);
+  /* The caption has to fit on the screen together with the video. */
+  height: clamp(220px, min(35vw, 44vh), 470px);
+}
+
+.sb-my-side {
+  display: grid;
+  gap: var(--sb-space-md);
+  align-items: start;
 }
 
 .sb-self-view:not([hidden]) {
@@ -236,6 +243,14 @@
   border: 1px solid var(--line);
   border-radius: var(--sb-radius-sm);
   background: var(--soft);
+}
+
+.sb-self-view-side {
+  flex: 1 1 9rem;
+  display: grid;
+  gap: 0.375rem;
+  justify-items: start;
+  min-width: 0;
 }
 
 .sb-self-view .sb-pip-badge {
@@ -487,6 +502,17 @@
   flex: 1 1 10rem;
 }
 
+@media (min-width: 901px) {
+  /* Whoever signs has to see if the hands are in the image and what was read from them. */
+  .sb-my-side.is-reading {
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1fr);
+
+    .sb-local-video {
+      inline-size: 100%;
+    }
+  }
+}
+
 @media (max-width: 900px) {
   .sb-call-shortcuts-chat {
     grid-template-columns: minmax(0, 1fr);
@@ -506,10 +532,6 @@
   .sb-call-stage,
   .sb-call-stage-expanded {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sb-video-stage {
-    min-height: 250px;
   }
 
   .sb-remote-video {

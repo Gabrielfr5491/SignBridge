@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Cloud } from '../account/cloud';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
-import { ReadSign, SignSuggestion } from '../transport/sign-hub.service';
+import { ReadSign, SignSuggestion } from '../transport/sign-reading';
 import { Authorization, TRANSLATOR_CONSENT_VERSION } from './authorization';
 import { isStatus, storeCode, storedCode } from './contributor';
 import {

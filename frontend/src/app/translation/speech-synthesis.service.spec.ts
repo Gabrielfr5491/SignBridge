@@ -75,5 +75,11 @@ describe('SpeechSynthesisService', () => {
     expect(service.speak('Eu te ajudo.', 'pt-BR')).toBe(true);
     expect(cancelSpy).toHaveBeenCalledTimes(2);
     expect(speakSpy).toHaveBeenCalledTimes(2);
+
+    expect(service.speakNext('Quero pagar.', 'pt-BR')).toBe(true);
+    expect(cancelSpy).toHaveBeenCalledTimes(2);
+    expect(speakSpy).toHaveBeenCalledTimes(3);
+    service.setEnabled(false);
+    expect(service.speakNext('Obrigado.', 'pt-BR')).toBe(false);
   });
 });

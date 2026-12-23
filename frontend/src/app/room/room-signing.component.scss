@@ -1,0 +1,74 @@
+.sb-room-signing {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: 2px solid var(--sb-accent);
+  border-radius: var(--sb-radius-sm);
+  background: var(--soft);
+  min-width: 0;
+}
+
+.sb-section-title {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.sb-signing-message {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.sb-signing-text,
+.sb-signing-status {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sb-signing-text {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--sb-text-primary);
+}
+
+.sb-signing-status {
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--sb-text-secondary);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.sb-signing-time {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--sb-accent);
+  transform-origin: left;
+  animation: sb-signing-time linear forwards;
+}
+
+@keyframes sb-signing-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-signing-time {
+    display: none;
+  }
+}
+
+.sb-signing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    flex: 1 1 9rem;
+  }
+}

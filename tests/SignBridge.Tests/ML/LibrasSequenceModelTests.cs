@@ -201,27 +201,32 @@ public sealed class LibrasSequenceModelTests : IDisposable
     [Theory]
     [InlineData("ASL-US")]
     [InlineData("LIBRAS-BR")]
-    public async Task Room_SendsWhatOnePersonSignsToTheOtherAsText(string otherLocale)
+    public async Task Room_ShowsWhoSignedWhatWasReadInTheLanguageOfTheOther(string otherLocale)
     {
         using var registry = new Via1ClassifierRegistry();
         var room = new BilingualRoomCoordinator(
-            registry, new CrossSignTranslationService(new InMemorySemanticPivotRepository()), librasSequence: _model);
-        room.JoinRoom("balcao", "deaf", "Ana", "LIBRAS-BR");
+            registry,
+            new CrossSignTranslationService(new InMemorySemanticPivotRepository()),
+            new Via1SessionCoordinator(registry, librasSequence: _model));
+        room.JoinRoom("balcao", "signer", "Ana", "LIBRAS-BR");
         room.JoinRoom("balcao", "clerk", "Bruno", otherLocale);
 
-        List<RoomPeerCommandDispatch> sent = [];
+        List<string?> read = [];
         for (int i = 0; i < _fixture.Times.Length; i++)
         {
-            RoomFrameDispatch? result = await room.ProcessHolisticFrameAsync("balcao", "deaf", Payload(i, _fixture.Times[i]));
-            sent.AddRange(result!.AvatarCommands);
+            RoomFrameDispatch? result = await room.ProcessHolisticFrameAsync("balcao", "signer", Payload(i, _fixture.Times[i]));
+            result!.AvatarCommands.Should().BeEmpty("only the person who signed can say that the reading is right");
+            if (result.Sentence is not null)
+            {
+                read.Add(result.Sentence.RefinedSentence);
+            }
         }
 
         IEnumerable<string> expected = _fixture.Expected
             .Where(e => e.Confidence >= _model.Settings.MinConfidence)
             .Select(e => _model.Settings.Sentences.Single(s => s.Pt == e.Text))
             .Select(s => otherLocale == "ASL-US" ? s.En : s.Pt);
-        sent.Select(static d => d.Command.SubtitleText).Should().Equal(expected);
-        sent.Should().OnlyContain(d => d.TargetConnectionId == "clerk" && d.Command.SenderName == "Ana");
+        read.Should().Equal(expected);
     }
 
     [Theory]

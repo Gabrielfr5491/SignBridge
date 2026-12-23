@@ -81,7 +81,8 @@ export interface RoomChatMessage {
   senderId: string;
   senderName: string;
   text: string;
-  kind: 'chat' | 'quick-cue' | string;
+  /** signed is what the camera read, and not what somebody typed. */
+  kind: 'chat' | 'quick-cue' | 'signed' | string;
   originLabel: string;
   timestampMs: number;
 }
