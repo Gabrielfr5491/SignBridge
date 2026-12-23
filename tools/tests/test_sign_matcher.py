@@ -116,7 +116,7 @@ def test_learns_to_match_people_with_the_avatar(tmp_path):
     assert set(same) == {f"S{k}" for k in range(8)}
     matcher, signs = build(data, [encoder], same)
     assert signs == sorted(same)
-    assert len(matcher.examples) == 8 * 5  # four people and the avatar
+    assert len(matcher.examples) == 8 * 4 + sum(same.values())  # four people, and the avatar where it moves like them
 
 
 def test_metadata_refuses_a_sign_without_text():
