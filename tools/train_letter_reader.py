@@ -43,10 +43,13 @@ SPAIN = [NONE] + [NUMBER_OF[letter] for letter in sorted(SAME_IN_SPAIN)] + [NUMB
 BELGIUM = [NONE] + [NUMBER_OF["fr" + letter if letter in BELGIAN else letter] for letter in LETTERS if letter != "Ç"]
 LIBRAS = [NONE] + [NUMBER_OF[letter] for letter in LETTERS]
 ATTRIBUTION = (
-    "Trained on Spanish Sign Language fingerspelling, doi:10.5281/zenodo.15797079, CC BY 4.0; LSFB-CONT, University of "
-    "Namur, https://lsfb.info.unamur.be, CC BY-NC-SA 4.0; the Libras alphabet of Synae, doi:10.5281/zenodo.20724677, "
-    "CC BY 4.0; Libras Signbank, UFSC, CC BY-NC-SA 4.0; LIBRAS-EQT-UECE, CC BY-NC 4.0; ASL Now fingerspelling, MIT; and "
-    "the VLibras avatar dictionary, LAViD-UFPB, GPL-3.0. Non-commercial use only."
+    "Trained on LSE-FS-UVigo, Ruanova Lea et al. 2025, Universidade de Vigo, doi:10.5281/zenodo.15797079, CC BY 4.0; LSFB, "
+    "Fink et al. 2021, University of Namur, CC BY-NC-SA 4.0; LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0; "
+    "Synae, doi:10.5281/zenodo.20724652 and the other records of the series, CC BY 4.0; the VLibras avatar dictionary, "
+    "LAViD-UFPB, GPL-3.0; Libras Signbank, Quadros, R., versao 2.0, 2023, UFSC, CC BY-NC-SA 4.0; ASLNow!, sid220, 2023, MIT. "
+    "Signs without letters also from MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0; SignEdu-LIBRAS, "
+    "doi:10.5281/zenodo.24954075, CC BY 4.0; SWL-LSE, doi:10.5281/zenodo.13691887, CC BY 4.0; BIM-SIGN Pose, "
+    "doi:10.5281/zenodo.21631884, CC BY-NC 4.0; USL, doi:10.5281/zenodo.24916763, CC BY 4.0. Non-commercial use only."
 )
 
 

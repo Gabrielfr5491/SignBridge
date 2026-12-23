@@ -215,6 +215,7 @@ app.MapGet("/health", async (
     TrainingStudioService studio,
     [FromServices] LibrasSequenceModel? librasSequence,
     [FromServices] LibrasSignReader? librasSigns,
+    [FromServices] LibrasLetterReader? librasLetters,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
@@ -233,6 +234,7 @@ app.MapGet("/health", async (
             aslLoaded = classifierRegistry.IsAslModelLoaded,
             librasSequence = librasSequence?.Settings.Version,
             librasSigns = librasSigns?.Settings.Version,
+            librasLetters = librasLetters?.Settings.Version,
             usingFallback = classifierRegistry.IsUsingFallback,
         },
         clips = new
