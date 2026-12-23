@@ -6,46 +6,6 @@ export interface TrainingFrameInput {
   faceBlendshapes: number[];
 }
 
-export interface TrainingSampleUploadRequest {
-  participantId: string;
-  conceptId: string;
-  locale: string;
-  consentAccepted: boolean;
-  consentVersion: string;
-  frames: readonly TrainingFrameInput[];
-}
-
-export interface TrainingSampleResponse {
-  sampleId: string;
-  participantId: string;
-  conceptId: string;
-  locale: string;
-  frameCount: number;
-  durationSeconds: number;
-  glbValid: boolean;
-  landmarksOnly: boolean;
-  clipUrl: string;
-  datasetFilePath: string;
-  recordedAtUtc: string;
-}
-
-export interface TrainingSampleSummary {
-  sampleId: string;
-  participantId: string;
-  conceptId: string;
-  locale: string;
-  frameCount: number;
-  durationSeconds: number;
-  clipUrl: string;
-  recordedAtUtc: string;
-}
-
-export interface DeleteParticipantDataResponse {
-  participantId: string;
-  deletedSamples: number;
-  deletedClips: number;
-}
-
 export interface TrainingConceptOption {
   conceptId: string;
   category: string;

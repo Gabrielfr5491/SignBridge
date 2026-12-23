@@ -2,6 +2,7 @@
 
 - **Status:** Aceito (Etapa 7)
 - **Data:** 2026-11-20
+- **Alterado em 2026-12-23:** a tela de contribuição saiu de `/training`. Sinais para o treino do site são gravados só em `/gravar` ([GRAVACOES.md](../GRAVACOES.md)). Em `/training` ficam o tutor e o treino pessoal, que não envia nada. Os endpoints `/api/training/samples` continuam na API, sem tela que os use.
 
 ## Contexto
 

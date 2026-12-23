@@ -72,5 +72,5 @@ Antes da apresentação oficial da banca (conforme Seção 8 do plano), grave lo
 2. Via 2 em `/` com `"quero água Gabriel"` (mostrando glosa → datilologia `G-A-B-R-I-E-L`).
 3. Via 1 em `/` (`AJUDAR` em `1S_TO_2S` e `2S_TO_1S` gerando `"Eu te ajudo."` e `"Você me ajuda."`).
 4. Via 3 em `/room` com duas abas (`LIBRAS-BR` e `ASL-US`), avatar PiP, expressão facial ao vivo, simulação de falha TURN e alerta não-diagnóstico de triagem torácica.
-5. `/training` com aceite LGPD, tutor biomecânico (Vermelho `> 25°` → Verde `< 15°`) e exclusão imediata LGPD.
+5. `/gravar` com autorização, uma gravação e exclusão imediata; `/training` com tutor biomecânico (Vermelho `> 25°` → Verde `< 15°`).
 

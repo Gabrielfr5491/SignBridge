@@ -9,7 +9,7 @@ Este roteiro cronometrado corresponde exatamente à sequência da **Seção 8** 
 1. Subir a aplicação local (`docker compose up` ou `.NET Api Release` em `http://127.0.0.1:5050` + Angular em `http://127.0.0.1:4200`), preferencialmente com Ollama local ativo (`qwen2.5:7b-instruct`).
 2. Abrir duas abas/janelas prontas:
    - Aba 1: `/` (`Tradutor`, Via 1 + Via 2 + telemetria FPS/RTT).
-   - Aba 2: `/training` (`Estúdio & Tutor`).
+   - Aba 2: `/training` (`Tutor`) e, em outra aba, `/gravar` (`Gravar sinais`).
    - Aba 3 e Aba 4 (para Via 3 `/room`): `?room=banca-01&locale=LIBRAS-BR&name=SinalizanteBR` e `?room=banca-01&locale=ASL-US&name=InterlocutorUS`.
 3. Deixar o **vídeo gravado de reserva** aberto e pausado em segundo plano caso haja falha de rede ou webcam.
 
@@ -43,10 +43,10 @@ Este roteiro cronometrado corresponde exatamente à sequência da **Seção 8** 
 - Clicar em **Simular Falha TURN** mostrando degradação elegante para `degraded-subtitles-only` enquanto sinais continuam chegando.
 - No painel médico abaixo, apontar o aviso permanente de não-diagnóstico, marcar o consentimento LGPD, simular **Dor Torácica Esquerda** (`"Possível dor torácica esquerda — confirmar com o paciente."`) e executar a **Confirmação Humana**.
 
-### 6. Estúdio `/training` e Tutor Biomecânico (`8:00 – 9:00`, **1 min** · Slide 8)
-- Na Aba 2 (`/training`), aceitar o consentimento LGPD e mostrar a gravação 3 s (gera `.glb` + dataset JSON sem vídeo bruto).
-- Clicar em **Deslocar Dedo Indicador (> 25°)** (painel **Vermelho `#FCA5A5/#EF4444`** com dica textual), depois em **Imitar Gabarito** (**Verde `#10B981`**) e ativar o **Modo Canhoto** espelhado.
-- Clicar em **Excluir Meus Dados (LGPD)** confirmando remoção imediata.
+### 6. Gravação em `/gravar` e Tutor Biomecânico em `/training` (`8:00 – 9:00`, **1 min** · Slide 8)
+- Em `/gravar`, aceitar a autorização e gravar um item. Só os pontos das mãos, do corpo e do rosto são enviados, nunca o vídeo.
+- Na tela final, clicar em **Apagar tudo**, confirmando a remoção imediata.
+- Na Aba 2 (`/training`), clicar em **Deslocar Dedo Indicador (> 25°)** (painel **Vermelho `#FCA5A5/#EF4444`** com dica textual), depois em **Imitar Gabarito** (**Verde `#10B981`**) e ativar o **Modo Canhoto** espelhado.
 
 ### 7. Rigor Técnico e Limitações Assumidas (`9:00 – 10:00`, **1 min** · Slides 9–11)
 - Fechar com os números reais medidos: `138/138` testes `.NET`, `96,30%` de cobertura no núcleo geométrico/semântico, `21.288 B → 0 B` no benchmark ONNX, `p95 = 112,75 ms` sob carga em `20` salas simultâneas, `0` violações WCAG 2.2 AA (`@axe-core/playwright`) e `8/8` testes Playwright E2E.

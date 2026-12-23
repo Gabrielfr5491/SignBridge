@@ -10,7 +10,7 @@ Este protocolo orienta a avaliação empírica de usabilidade com **3 a 5 partic
 ## 1. Consentimento Livre e Esclarecido (LGPD)
 
 Antes de iniciar qualquer tarefa:
-1. Informar o escopo acadêmico (TCC SignBridge 3D), ausência de vínculo diagnóstico médico e direito de revogação imediata (`DELETE /api/training/participants/{id}`).
+1. Informar o escopo acadêmico (TCC SignBridge 3D), ausência de vínculo diagnóstico médico e direito de revogação imediata (em `/gravar`, a própria pessoa apaga tudo o que gravou).
 2. Assinatura física ou digital do participante autorizando apenas uso estatístico anonimizado das métricas de tempo, sucesso e questionário SUS.
 
 ## 2. Roteiro de 5 Tarefas Práticas
@@ -19,7 +19,7 @@ Antes de iniciar qualquer tarefa:
 |---|---|---|---|
 | **T1** | `/` (Via 2) | Digitar `"quero água Gabriel"` (ou ditar por voz) e selecionar `LIBRAS-BR` → `ASL-US` | Sequência completa executada no avatar 3D sem erro |
 | **T2** | `/` (Via 1) | Executar sinal `AJUDAR` diante da câmera em direção ao interlocutor | Glosa provisória exibida e frase final falada/legendada |
-| **T3** | `/training` (Estúdio + Tutor) | Aceitar consentimento LGPD, gravar sinal de 3 s e corrigir dedo indicador no Tutor até faixa Verde | Clipe `.glb` reproduzido, indicador na faixa Verde e exclusão confirmada após o teste |
+| **T3** | `/gravar` e `/training` (Tutor) | Aceitar a autorização, gravar um item em `/gravar` e corrigir dedo indicador no Tutor até faixa Verde | Gravação salva, indicador na faixa Verde e exclusão confirmada após o teste |
 | **T4** | `/room` (Via 3) | Ingressar na mesma sala com outro participante em `ASL-US` e trocar um sinal bilíngue | Avatar PiP e legenda traduzida visíveis na aba/dispositivo destino |
 | **T5** | `/room` (Triagem Médica) | Habilitar consentimento, identificar aviso não-diagnóstico e confirmar alerta de triagem | Usuário localiza disclaimer e executa confirmação com o paciente |
 

@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
 import {
   HolisticCaptureService,
@@ -22,7 +23,8 @@ describe('TrainingStudioComponent', () => {
     window.localStorage.removeItem('signbridge-tutor-progress-v1');
   });
 
-  it('requires a real capture, prepares it locally, and sends only on a separate action', async () => {
+  it('trains only this browser: real captures, no code or upload, and a link to the recording page', async () => {
+    window.localStorage.removeItem('signbridge.studio-personal-v1');
     let camera: HolisticCaptureStartOptions | undefined;
     const streaming = signal(false);
     const fakeCapture = {
@@ -35,37 +37,19 @@ describe('TrainingStudioComponent', () => {
       },
       stop: () => streaming.set(false),
     };
-    const json = (value: unknown, status = 200) =>
-      ({ ok: status < 400, status, json: async () => value }) as Response;
-    const fetchMock = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
-      const target = String(url);
-      if (target.endsWith('/api/training/catalog')) return json({ concepts: [], locales: [] });
-      if (target.includes('/api/training/samples?')) return json([]);
-      if (target.endsWith('/api/training/samples') && init?.method === 'POST') {
-        return json(
-          {
-            sampleId: 'trn_test',
-            participantId: 'signer-jest',
-            conceptId: 'VERB_HELP',
-            locale: 'LIBRAS-BR',
-            frameCount: 2,
-            durationSeconds: 3,
-            clipUrl: '/api/training/clips/trn_test.glb',
-            recordedAtUtc: new Date().toISOString(),
-          },
-          201,
-        );
-      }
-      return json({}, 404);
-    });
+    const fetchMock = jest.fn<Promise<Response>, [RequestInfo | URL, RequestInit?]>(
+      async () =>
+        ({ ok: true, status: 200, json: async () => ({ concepts: [], locales: [] }) }) as Response,
+    );
     await TestBed.configureTestingModule({
       imports: [TrainingStudioComponent],
       providers: [
+        provideRouter([]),
         { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock },
         { provide: HolisticCaptureService, useValue: { createSession: () => fakeCapture } },
         {
           provide: TRAINING_TIMING_OPTIONS,
-          useValue: { countdownStepMs: 1, recordingDurationMs: 30 },
+          useValue: { countdownStepMs: 1, recordingDurationMs: 60 },
         },
       ],
     }).compileComponents();
@@ -76,110 +60,82 @@ describe('TrainingStudioComponent', () => {
       await fixture.whenStable();
       const component = fixture.componentInstance;
       const root = fixture.nativeElement as HTMLElement;
-      const sendRequests = () =>
-        fetchMock.mock.calls.filter(
-          ([url, init]) => String(url).endsWith('/api/training/samples') && init?.method === 'POST',
-        );
+      const byId = (id: string) => root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
       expect(component.activeTab()).toBe('tutor');
       expect(root.querySelectorAll('[data-testid="tutor-reviewed-lessons"] button')).toHaveLength(
         5,
       );
-      await component.startRecording();
-      expect(sendRequests()).toHaveLength(0);
+      expect(byId('studio-tab-record')?.textContent?.trim()).toBe('Treinar meu reconhecedor');
 
       component.setTab('record');
-      component.participantId.set('signer-jest');
-      component.consentChecked.set(true);
-      await component.onAcceptConsent();
+      fixture.detectChanges();
+      expect(byId('training-record-elsewhere')?.querySelector('a')?.getAttribute('href')).toBe(
+        '/gravar',
+      );
+      expect(byId('training-participant-id')).toBeNull();
+      expect(byId('training-send-sample')).toBeNull();
+
       await component.startRecording();
-      expect(component.pendingSample()).toBeNull(); // no synthetic fallback
+      expect(component.pendingSample()).toBeNull(); // no camera, no synthetic fallback
       await component.toggleLiveCamera();
       await component.startRecording();
       expect(component.pendingSample()).toBeNull(); // camera, but no detected points
-      fixture.detectChanges();
 
-      const timer = window.setInterval(
-        () =>
-          camera?.onFrame(
-            {
-              sessionId: 'test-session',
-              timestampMs: performance.now(),
-              sourceLanguage: 'LIBRAS-BR',
-              isMirrored: true,
-              poseWorldLandmarks: [],
-              leftHandWorldLandmarks: [],
-              rightHandWorldLandmarks: [...component.referenceLandmarks()],
-              faceBlendshapes: [],
-            },
-            performance.now(),
-          ),
-        2,
-      );
-      try {
-        await component.startRecording();
-      } finally {
-        window.clearInterval(timer);
-      }
-      const captured = component.pendingSample();
-      expect(captured?.frames.length).toBeGreaterThanOrEqual(2);
-      expect(sendRequests()).toHaveLength(0);
-      fixture.detectChanges();
-      expect(root.querySelector('[data-testid="training-sample-review"]')).not.toBeNull();
-      await component.sendSample();
-      expect(sendRequests()).toHaveLength(1);
-      expect(JSON.parse(String(sendRequests()[0][1]?.body))).toEqual(captured);
-      expect(component.pendingSample()).toBeNull();
-
-      // A full phrase uses the same capture review, but cannot be uploaded
-      // with an isolated-sign label. Train a private exemplar instead.
-      component.setPersonalPhraseMode(true);
-      component.personalPhrase.set('Quero água.');
-      component.pendingPersonalLabel.set('Quero água.');
-      component.pendingSample.set({
-        ...captured!,
-        frames: Array.from({ length: 24 }, (_, i) => {
-          const pose = Array<number>(99).fill(0);
-          pose[33] = -0.2;
-          pose[36] = 0.2;
-          pose[70] = 0.6;
-          pose[73] = 0.6;
-          pose[46] = 0.1;
-          pose[49] = 0.1;
-          pose[48] = 0.2 + i * 0.012;
-          const hand = Array<number>(63).fill(0);
-          for (let j = 0; j < 21; j++) hand[j * 3 + 1] = j * 0.005;
-          return {
-            timestampMs: i * 33,
+      let step = 0;
+      const timer = window.setInterval(() => {
+        step++;
+        const pose = Array<number>(99).fill(0);
+        pose[33] = -0.2;
+        pose[36] = 0.2;
+        pose[70] = 0.6;
+        pose[73] = 0.6;
+        pose[46] = 0.1;
+        pose[49] = 0.1;
+        pose[48] = 0.2 + step * 0.012;
+        const hand = Array<number>(63).fill(0);
+        for (let j = 0; j < 21; j++) hand[j * 3 + 1] = j * 0.005;
+        camera?.onFrame(
+          {
+            sessionId: 'test-session',
+            timestampMs: step * 33,
+            sourceLanguage: 'LIBRAS-BR',
+            isMirrored: true,
             poseWorldLandmarks: pose,
             leftHandWorldLandmarks: [],
             rightHandWorldLandmarks: hand,
             faceBlendshapes: Array<number>(52).fill(0),
-          };
-        }),
-      });
+          },
+          performance.now(),
+        );
+      }, 2);
+      try {
+        component.setPersonalPhraseMode(true);
+        await component.startRecording();
+        expect(component.studioError()).toContain('frase em português');
+        component.personalPhrase.set('Quero água.');
+        await component.startRecording();
+      } finally {
+        window.clearInterval(timer);
+      }
+      expect(component.pendingSample()?.label).toBe('Quero água.');
       fixture.detectChanges();
-      expect(root.querySelector('[data-testid="training-send-sample"]')).toBeNull();
-      await component.sendSample();
-      expect(sendRequests()).toHaveLength(1);
-      root.querySelector<HTMLButtonElement>('[data-testid="training-use-personal"]')!.click();
+      expect(byId('training-sample-review')).not.toBeNull();
+      byId('training-use-personal')!.click();
       fixture.detectChanges();
-      expect(component.personalModel.labels()[0]).toEqual({
-        label: 'Quero água.',
-        examples: 1,
-        validated: false,
-      });
-      expect(sendRequests()).toHaveLength(1);
-      component.discardSample();
+      expect(component.personalModel.labels()).toEqual([
+        { label: 'Quero água.', examples: 1, validated: false },
+      ]);
+      // A take is used once: the next example, or the check, needs a new one.
+      expect(component.pendingSample()).toBeNull();
+      expect(byId('training-sample-review')).toBeNull();
 
       component.setTab('tutor');
       await component.evaluateMatchedPose();
       fixture.detectChanges();
-      expect(root.querySelector('[data-testid="tutor-overall-band"]')?.textContent?.trim()).toBe(
-        'Green',
-      );
-      expect(
-        fetchMock.mock.calls.some(([url]) => String(url).endsWith('/api/tutor/evaluate')),
-      ).toBe(false);
+      expect(byId('tutor-overall-band')?.textContent?.trim()).toBe('Green');
+      expect(fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual([
+        '/api/training/catalog',
+      ]);
     } finally {
       fixture.destroy();
     }
@@ -191,7 +147,7 @@ describe('TrainingStudioComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [TrainingStudioComponent],
-      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+      providers: [provideRouter([]), { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
     }).compileComponents();
     const fixture = TestBed.createComponent(TrainingStudioComponent);
     try {
@@ -240,7 +196,7 @@ describe('TrainingStudioComponent', () => {
     });
     await TestBed.configureTestingModule({
       imports: [TrainingStudioComponent],
-      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
+      providers: [provideRouter([]), { provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
     }).compileComponents();
     const key = 'signbridge-tutor-progress-v1';
     const first = TestBed.createComponent(TrainingStudioComponent);

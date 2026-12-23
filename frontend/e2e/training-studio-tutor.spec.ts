@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
 const frontendUrl = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
@@ -46,43 +47,32 @@ async function confirmUnavailableVariant(page: import('@playwright/test').Page):
   await expect(page.getByTestId('tutor-reference-diagram')).toHaveCount(0);
 }
 
-test('contribuição fica separada, sem captura fictícia e com exclusão confirmada', async ({
+test('Tutor treina só este navegador e leva quem quer ensinar o site para /gravar', async ({
   page,
 }) => {
-  const participantId = 'tester_' + Date.now();
-  let sendCount = 0;
-  let deleteCount = 0;
-  const cors = {
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
-    'access-control-allow-headers': 'content-type, x-signbridge-participant-token',
-  };
-  await page.route('**/api/training/samples*', async (route) => {
-    if (route.request().method() === 'POST') sendCount++;
-    await route.fulfill({ headers: cors, json: [] });
-  });
-  await page.route('**/api/training/participants/' + participantId, async (route) => {
-    if (route.request().method() === 'DELETE') deleteCount++;
-    await route.fulfill({
-      headers: cors,
-      json: { participantId, deletedSamples: 0, deletedClips: 0 },
-    });
+  const writes: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && /\/api\/training\//.test(request.url()))
+      writes.push(request.url());
   });
   await page.goto(frontendUrl + '/training');
   await expect(page.getByTestId('tutor-show-correction-btn')).toBeVisible();
-  await page.getByRole('tab', { name: 'Contribuir com amostra' }).click();
-  await expect(page.getByTestId('training-record-btn')).toBeDisabled();
-  await page.getByTestId('training-participant-id').fill(participantId);
-  await page.getByTestId('training-consent-checkbox').check();
-  await page.getByTestId('training-consent-accept').click();
-  await expect(page.getByTestId('training-record-btn')).toBeDisabled(); // still requires camera and actual points
-  expect(sendCount).toBe(0);
-  await page.getByTestId('training-delete-data-btn').click();
-  await expect(page.getByTestId('training-confirm-delete-btn')).toBeVisible();
-  expect(deleteCount).toBe(0);
-  await page.getByTestId('training-confirm-delete-btn').click();
-  await expect(page.getByTestId('training-delete-status')).toContainText('removeu 0');
-  expect(deleteCount).toBe(1);
+  await page.getByRole('tab', { name: 'Treinar meu reconhecedor' }).click();
+  await expect(page.getByTestId('training-record-btn')).toBeDisabled(); // still requires the camera
+  await expect(page.getByTestId('training-toggle-camera-btn')).toBeEnabled();
+  await expect(page.getByTestId('training-participant-id')).toHaveCount(0);
+  await expect(page.getByTestId('training-send-sample')).toHaveCount(0);
+  const axe = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(axe.violations).toEqual([]);
+  await page.setViewportSize({ width: 320, height: 720 });
+  const shell = page.locator('.sb-studio-shell');
+  expect(await shell.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await page.getByTestId('training-record-elsewhere').getByRole('link').click();
+  await expect(page).toHaveURL(/\/gravar$/);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(writes).toEqual([]);
 });
 
 test('Tutor mostra referência estática, mantém prática interativa e não carrega vídeos pré-gravados', async ({

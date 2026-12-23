@@ -132,7 +132,7 @@ Abra http://localhost:4200. Para usar PostgreSQL no modo nativo, configure a con
 | GET | `/api/clips/letters/{letter}` | Retorna a animação de uma letra do alfabeto manual. |
 | GET | `/api/clips/signs/{name}` | Retorna a animação de um sinal de Libras do dicionário, como `ONDE.glb`. |
 | GET | `/api/training/catalog` | Lista os conceitos disponíveis para treinamento. |
-| POST | `/api/training/samples` | Registra amostras numéricas consentidas para treinamento. |
+| POST | `/api/training/samples` | Registra amostras numéricas consentidas para treinamento. O site não usa mais esta operação: as gravações são feitas em `/gravar`. |
 | GET | `/api/training/samples?participantId={id}` | Consulta amostras de um participante, conforme autorização. |
 | DELETE | `/api/training/participants/{participantId}` | Exclui dados de treinamento do participante autorizado. |
 | GET | `/api/tutor/reference/{conceptId}` | Retorna a referência de postura da mão. |

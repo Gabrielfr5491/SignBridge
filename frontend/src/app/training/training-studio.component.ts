@@ -15,10 +15,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { Router } from '@angular/router';
-import { buildAbsoluteClipUrl } from '../avatar/animation-queue.controller';
+import { Router, RouterLink } from '@angular/router';
 import { TutorReferenceDiagramComponent } from './tutor-reference-diagram.component';
-import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
@@ -27,8 +25,6 @@ import {
   displaceIndexFinger,
   TrainingConceptOption,
   TrainingFrameInput,
-  TrainingSampleSummary,
-  TrainingSampleUploadRequest,
   TutorEvaluateResponse,
 } from './training.contracts';
 import { TrainingStudioService } from './training-studio.service';
@@ -42,6 +38,12 @@ import {
   StudyPathProgress,
   TUTOR_STUDY_PATHS,
 } from './tutor-study-paths';
+
+/** A recorded take that stays in this browser until the person uses or discards it. */
+interface PersonalTake {
+  label: string;
+  frames: readonly TrainingFrameInput[];
+}
 
 export interface TrainingTimingOptions {
   countdownStepMs: number;
@@ -67,7 +69,7 @@ export const TRAINING_TIMING_OPTIONS = new InjectionToken<TrainingTimingOptions>
     WorkspaceHeadingComponent,
     NgTemplateOutlet,
     TutorReferenceDiagramComponent,
-    AvatarViewerComponent,
+    RouterLink,
     TutorHandOverlayComponent,
   ],
   templateUrl: './training-studio.component.html',
@@ -80,7 +82,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   private readonly captureService = inject(HolisticCaptureService);
   private readonly shellStatus = inject(ShellStatusService);
   private readonly timingOptions = inject(TRAINING_TIMING_OPTIONS);
-  private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly studioVideoRef = viewChild<ElementRef<HTMLVideoElement>>('studioVideo');
 
   private readonly captureSession = this.captureService.createSession();
@@ -91,8 +92,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly personalPhraseMode = signal(false);
   readonly personalPhrase = signal('');
   readonly personalMessage = signal('');
-  readonly pendingPersonalLabel = signal('');
-  readonly pendingUsedLocally = signal(false);
   readonly savePersonalConsent = signal(false);
 
   openPersonalTranslator(event: Event): void {
@@ -104,47 +103,18 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   }
 
   setPersonalPhraseMode(value: boolean): void {
-    if (this.isRecording() || this.pendingSample() || this.isUploading()) return;
+    if (this.isRecording() || this.pendingSample()) return;
     this.personalPhraseMode.set(value);
-    if (value) this.selectedLocale.set('LIBRAS-BR');
   }
 
   trainWithCapture(): void {
     const sample = this.pendingSample();
-    if (!sample || this.pendingUsedLocally() || sample.locale !== 'LIBRAS-BR') return;
-    const result = this.personalModel.capture(this.pendingPersonalLabel(), sample.frames);
-    this.personalMessage.set(result.message);
-    // A held-out test must be a newly recorded capture, even after failure.
-    this.pendingUsedLocally.set(true);
-  }
-
-  exportLocalTrainingSample(): void {
-    const sample = this.pendingSample();
-    if (
-      !sample ||
-      this.personalPhraseMode() ||
-      !this.consentAccepted() ||
-      sample.frames.some((frame) => frame.poseWorldLandmarks.length !== 99)
-    ) {
-      this.personalMessage.set(
-        'Amostra incompleta. Grave com o tronco e as mãos no quadro para exportar.',
-      );
-      return;
-    }
-    // Dataset miner accepts this existing consented landmarks-only schema.
-    // The export stays with the participant and is never sent by this action.
-    const payload = { ...sample, signerId: sample.participantId, landmarksOnly: true };
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(payload)], { type: 'application/json' }),
-    );
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'signbridge-amostra-' + crypto.randomUUID() + '.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-    this.personalMessage.set(
-      'Amostra exportada. Guarde o arquivo em local privado para o treinamento geral.',
-    );
+    if (!sample) return;
+    const result = this.personalModel.capture(sample.label, sample.frames);
+    this.personalMessage.set('');
+    // A take is used once. The held-out check must be a new recording, even after a failure.
+    this.pendingSample.set(null);
+    this.countdownLabel.set(result.message);
   }
 
   beginPersonalValidation(): void {
@@ -178,10 +148,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   }
 
   readonly fromPhrase = signal<string | null>(null);
-  readonly participantId = signal('');
-  readonly consentChecked = signal(false);
-  readonly consentAccepted = signal(false);
-  readonly consentStatus = signal('Nenhuma autorização ativa. Praticar não exige contribuir.');
 
   readonly concepts = signal<readonly TrainingConceptOption[]>([
     {
@@ -202,7 +168,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   ]);
   readonly locales = signal<readonly string[]>(['LIBRAS-BR', 'LIBRAS-BA', 'LIBRAS-SP', 'ASL-US']);
   readonly selectedConceptId = signal('VERB_HELP');
-  readonly selectedLocale = signal('LIBRAS-BR');
   readonly tutorLocale = signal('LIBRAS-BR');
   readonly reviewedLessons = TUTOR_REVIEWED_LESSONS;
   readonly activeLesson = computed(() =>
@@ -262,14 +227,9 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     );
   });
 
-  readonly pendingSample = signal<TrainingSampleUploadRequest | null>(null);
-  readonly deleteCandidate = signal<string | null>(null);
-  readonly isDeleting = signal(false);
+  readonly pendingSample = signal<PersonalTake | null>(null);
   readonly selectedConceptInSearch = computed(() =>
     this.filteredConcepts().some((item) => item.conceptId === this.selectedConceptId()),
-  );
-  readonly participantValid = computed(() =>
-    /^[A-Za-z0-9_-]{1,64}$/.test(this.participantId().trim()),
   );
   readonly captureStartPending = signal(false);
   readonly cameraHand = signal<'esquerda' | 'direita' | null>(null);
@@ -277,14 +237,9 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   readonly isCameraActive = this.captureSession.isStreaming;
   readonly cameraWorkerStatus = this.captureSession.workerStatus;
   readonly cameraStatusLabel = signal('Câmera desligada');
-  readonly countdownLabel = signal('Pronto para capturar (3 s)');
+  readonly countdownLabel = signal('Pronto para gravar.');
   readonly isRecording = signal(false);
-  readonly isUploading = signal(false);
-  readonly recordedSamples = signal<readonly TrainingSampleSummary[]>([]);
-  readonly studioPlayedCount = signal(0);
-  readonly studioActiveClip = signal('Aguardando gravação');
   readonly studioError = signal<string | null>(null);
-  readonly deleteStatus = signal<string | null>(null);
 
   readonly isLeftHanded = signal(false);
   readonly lessonReferences = computed(
@@ -334,7 +289,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
       localeParam === 'LIBRAS-SP' ||
       localeParam === 'ASL-US'
     ) {
-      this.selectedLocale.set(localeParam);
       this.tutorLocale.set(localeParam);
     }
     if (fromPhraseParam) {
@@ -629,26 +583,12 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.selectLesson(conceptId);
   }
 
-  onParticipantInput(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    this.participantId.set(input.value);
-    this.consentAccepted.set(false);
-    this.consentChecked.set(false);
-    this.consentStatus.set('Confirme a autorização para este identificador.');
-    this.recordedSamples.set([]);
-    this.deleteCandidate.set(null);
-    this.discardSample();
-  }
-
   setTab(tab: 'record' | 'tutor'): void {
     if (tab === this.activeTab()) return;
     this.stopCamera();
     this.resetAttempt();
     this.activeTab.set(tab);
     this.studioError.set(null);
-    if (tab === 'record' && typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => this.avatarViewer()?.refreshLayout());
-    }
   }
 
   onTabKey(event: KeyboardEvent, tab: 'record' | 'tutor'): void {
@@ -673,7 +613,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     if (this.isRecording()) {
       this.isRecording.set(false);
       this.capturedStudioFrames.length = 0;
-      this.countdownLabel.set('Captura interrompida. Nada foi enviado.');
+      this.countdownLabel.set('Gravação interrompida.');
     }
     this.captureSession.stop(true);
     this.handLostInCamera.set(false);
@@ -697,8 +637,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         videoElement: this.studioVideoRef()?.nativeElement ?? null,
         audio: false,
         sessionId: this.sessionId,
-        getSourceLanguage: () =>
-          this.activeTab() === 'tutor' ? this.tutorLocale() : this.selectedLocale(),
+        getSourceLanguage: () => (this.activeTab() === 'tutor' ? this.tutorLocale() : 'LIBRAS-BR'),
         getIsMirrored: () => true,
         onFrame: (payload) => this.handleLiveHolisticFrame(payload),
         onStatusChange: (status) => {
@@ -716,41 +655,8 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     }
   }
 
-  onConsentCheckboxChange(event: Event): void {
-    const checkbox = event.target as HTMLInputElement;
-    this.consentChecked.set(checkbox.checked);
-    if (!checkbox.checked) {
-      this.consentAccepted.set(false);
-      this.discardSample();
-      this.stopCamera();
-      this.consentStatus.set('Autorização retirada. Nenhuma nova amostra será enviada.');
-    }
-  }
-
-  async onAcceptConsent(): Promise<void> {
-    this.studioError.set(null);
-    this.deleteStatus.set(null);
-
-    if (!this.consentChecked() || !this.participantValid() || this.activeTab() !== 'record') {
-      this.studioError.set(
-        'Informe um código válido e marque a autorização na aba de contribuição.',
-      );
-      return;
-    }
-
-    this.consentAccepted.set(true);
-    this.consentStatus.set(
-      'Autorização confirmada. Uma captura só será enviada se você escolher Enviar amostra.',
-    );
-    await this.refreshSamplesList();
-  }
-
   onConceptChange(event: Event): void {
     this.selectLesson((event.target as HTMLSelectElement).value);
-  }
-
-  onLocaleChange(event: Event): void {
-    this.selectedLocale.set((event.target as HTMLSelectElement).value);
   }
 
   onTutorLocaleChange(event: Event): void {
@@ -764,41 +670,29 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
 
   async startRecording(): Promise<void> {
     if (
-      !this.consentAccepted() ||
-      !this.participantValid() ||
       !this.isCameraActive() ||
       this.activeTab() !== 'record' ||
       this.isRecording() ||
-      this.isUploading() ||
       this.pendingSample()
     )
       return;
     const phraseMode = this.personalPhraseMode();
     const phrase = this.personalPhrase().trim();
     if (phraseMode && (!phrase || phrase.length > 80)) {
-      this.studioError.set('Informe a frase em português antes de capturar.');
+      this.studioError.set('Informe a frase em português antes de gravar.');
       return;
     }
     const conceptLabel = this.concepts().find(
       (item) => item.conceptId === this.selectedConceptId(),
     )?.librasGloss;
-    const personalLabel = phraseMode ? phrase : (conceptLabel ?? '');
+    const label = phraseMode ? phrase : (conceptLabel ?? '');
     const generation = ++this.recordingGeneration;
-    const metadata = {
-      participantId: this.participantId().trim(),
-      conceptId: this.selectedConceptId(),
-      locale: this.selectedLocale(),
-      consentAccepted: true,
-      consentVersion: 'lgpd-v1',
-    };
     const valid = () =>
       !this.destroyed &&
       generation === this.recordingGeneration &&
       this.activeTab() === 'record' &&
-      this.consentAccepted() &&
       this.isCameraActive();
     this.studioError.set(null);
-    this.deleteStatus.set(null);
     this.isRecording.set(true);
     this.capturedStudioFrames.length = 0;
     try {
@@ -808,20 +702,16 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         if (!valid()) return;
       }
       this.isCapturingRecordingFrames = true;
-      this.countdownLabel.set('Capturando pontos da câmera neste navegador…');
+      this.countdownLabel.set('Gravando… Faça o sinal agora.');
       await this.sleep(this.timingOptions.recordingDurationMs * (phraseMode ? 2 : 1));
       if (!valid()) return;
       const frames = this.capturedStudioFrames.splice(0);
       if (frames.length < 2) {
-        this.countdownLabel.set(
-          'Nenhum ponto suficiente detectado. Reenquadre as mãos e tente de novo. Nada foi enviado.',
-        );
+        this.countdownLabel.set('Não vimos suas mãos. Reenquadre e tente de novo.');
         return;
       }
-      this.pendingSample.set({ ...metadata, frames });
-      this.pendingPersonalLabel.set(personalLabel);
-      this.pendingUsedLocally.set(false);
-      this.countdownLabel.set('Captura pronta para revisão. Nada foi enviado.');
+      this.pendingSample.set({ label, frames });
+      this.countdownLabel.set('Gravação pronta. Use no treino ou descarte.');
     } finally {
       if (generation === this.recordingGeneration) {
         this.isCapturingRecordingFrames = false;
@@ -834,91 +724,7 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
   discardSample(): void {
     if (this.pendingSample()) {
       this.pendingSample.set(null);
-      this.pendingPersonalLabel.set('');
-      this.pendingUsedLocally.set(false);
-      this.countdownLabel.set('Captura descartada. Nada foi enviado.');
-    }
-  }
-
-  async sendSample(): Promise<void> {
-    const sample = this.pendingSample();
-    if (
-      !sample ||
-      this.personalPhraseMode() ||
-      !this.consentAccepted() ||
-      this.activeTab() !== 'record' ||
-      sample.participantId !== this.participantId().trim() ||
-      this.isUploading()
-    )
-      return;
-    this.isUploading.set(true);
-    this.studioError.set(null);
-    try {
-      const created = await this.studioService.uploadSample(this.apiBaseUrl(), sample);
-      if (this.destroyed) return;
-      this.pendingSample.set(null);
-      this.recordedSamples.update((current) => [created, ...current]);
-      this.countdownLabel.set(`Amostra enviada e clipe gerado (${created.frameCount} quadros).`);
-      this.playStudioClip(created.sampleId, created.conceptId, created.locale, created.clipUrl);
-    } catch {
-      this.studioError.set(
-        'Não foi possível confirmar o envio. Confira a lista de amostras antes de reenviar.',
-      );
-      await this.refreshSamplesList();
-    } finally {
-      this.isUploading.set(false);
-    }
-  }
-
-  playStudioClip(sampleId: string, conceptId: string, locale: string, clipUrl: string): void {
-    this.studioPlayedCount.set(0);
-    this.avatarViewer()?.playSequence([
-      {
-        id: sampleId,
-        label: `${conceptId} (${locale})`,
-        conceptId,
-        clipUrl: buildAbsoluteClipUrl(this.apiBaseUrl(), clipUrl),
-        isFingerspelling: false,
-        letter: null,
-        directionalVector: 'NONE',
-        facialExpressionHint: null,
-        crossFadeSeconds: 0.22,
-      },
-    ]);
-  }
-
-  requestDeleteParticipantData(): void {
-    if (this.participantValid() && this.activeTab() === 'record' && !this.isDeleting())
-      this.deleteCandidate.set(this.participantId().trim());
-  }
-
-  async deleteParticipantData(): Promise<void> {
-    const pid = this.participantId().trim();
-    if (
-      !this.participantValid() ||
-      this.activeTab() !== 'record' ||
-      this.isDeleting() ||
-      this.deleteCandidate() !== pid
-    )
-      return;
-    this.deleteCandidate.set(null);
-    this.isDeleting.set(true);
-    this.studioError.set(null);
-    try {
-      const result = await this.studioService.deleteParticipantData(this.apiBaseUrl(), pid);
-      this.recordedSamples.set([]);
-      this.avatarViewer()?.stopSequence();
-      this.studioPlayedCount.set(0);
-      this.studioActiveClip.set('Dados excluídos');
-      this.deleteStatus.set(
-        `O servidor removeu ${result.deletedSamples} amostra(s) e ${result.deletedClips} clipe(s) de ${result.participantId}.`,
-      );
-    } catch {
-      this.studioError.set(
-        'Não foi possível confirmar a exclusão. Verifique o identificador e use a sessão original de contribuição.',
-      );
-    } finally {
-      this.isDeleting.set(false);
+      this.countdownLabel.set('Gravação descartada.');
     }
   }
 
@@ -958,14 +764,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
     this.isSimulatedAttempt.set(true);
     this.studentLandmarks.set([]);
     this.tutorEvaluation.set(null);
-  }
-
-  onStudioActiveClipChanged(label: string | null): void {
-    this.studioActiveClip.set(label ?? 'Pré-visualização concluída');
-  }
-
-  onStudioPlayedCountChanged(count: number): void {
-    this.studioPlayedCount.set(count);
   }
 
   async loadCatalogAndReference(): Promise<void> {
@@ -1025,18 +823,6 @@ export class TrainingStudioComponent implements OnInit, OnDestroy {
         this.resetAttempt();
         this.handLostInCamera.set(true);
       }
-    }
-  }
-
-  private async refreshSamplesList(): Promise<void> {
-    const pid = this.participantId().trim();
-    if (!this.participantValid()) return;
-
-    try {
-      const list = await this.studioService.listSamples(this.apiBaseUrl(), pid);
-      if (pid === this.participantId().trim()) this.recordedSamples.set(list);
-    } catch {
-      // Non-fatal in offline preview
     }
   }
 
