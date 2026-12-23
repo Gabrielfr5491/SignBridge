@@ -10,6 +10,10 @@ Lê frases inteiras enquanto a pessoa sinaliza, sem exigir pausa entre sinais ou
 frase parecida. Por isso a revisão humana antes de confirmar continua obrigatória. **Não é tradução de
 conversa livre** e não foi avaliada por pessoas surdas nem por intérpretes.
 
+Quando nada é lido com confiança, um segundo modelo (`models/libras-signs.onnx`) mostra os 4 sinais mais parecidos de uma
+lista de 269, e a pessoa toca no certo. São 204 sinais que a leitura de frases não conhece. Veja
+[Sugestões](#sugestões-sinais-com-um-só-exemplo).
+
 ## Dados
 
 [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895), Moraes et al. (2026), CC BY-NC 4.0: 5.347
@@ -220,7 +224,61 @@ não serviram de exemplo:
 | 4 | 53% | 76% |
 | 7 | 73% | 93% |
 
-Por isso os cerca de 250 sinais do Synae, gravados quase só por uma pessoa, não entraram.
+Por isso os cerca de 250 sinais do Synae, gravados quase só por uma pessoa, não entraram na leitura de frases. A
+comparação treinada da seção seguinte melhorou esses números, e os sinais entraram como sugestões.
+
+### Sugestões: sinais com um só exemplo
+
+`models/libras-signs.onnx` não lê frases. Ele responde se dois movimentos são o mesmo sinal, então um sinal entra na
+lista com o vídeo de uma só pessoa. Quando a pessoa baixa as mãos e nenhuma frase foi lida com confiança, o servidor
+compara o que ela fez com os exemplos de 269 sinais e a tela pergunta "Qual destes sinais você fez?", com 4 opções.
+Nada entra na mensagem sem o toque da pessoa.
+
+A lista tem 227 sinais do avatar e 42 que ele não tem com o mesmo nome, como Pix, "não sei" e "depois de amanhã". 204
+dos 269 não estão na leitura de frases. Os outros servem para quando ela reconhece mal um sinal que conhece.
+
+**Treino** (`tools/sign_matcher.py` e `tools/train_sign_matcher.py`): duas redes de 436 mil parâmetros aprendem a
+aproximar duas versões do mesmo sinal e a afastar os outros. As versões vêm de 3.669 movimentos do avatar, com corpo,
+ritmo e câmera variados, e de gravações de pessoas: MINDS-Libras (533), Synae (219, quase sempre uma por sinal) e
+[SignEdu-LIBRAS](https://doi.org/10.5281/zenodo.24954075) (283, 12 cumprimentos de uma pessoa). O LIBRAS-EQT-UECE
+**não** entra no treino: ele é o teste com câmera e pessoas de outro conjunto.
+
+**Teste**: quatro sorteios; em cada um, um quarto dos sinais e um quarto das pessoas ficam fora do treino. Cada sinal
+testado tem o exemplo de **uma** pessoa, nunca a que está sendo testada. A escolha é entre os 269 sinais, e cada sinal
+pesa igual.
+
+| Gravações de teste | Sinais | Primeira opção | Entre 4 opções |
+| --- | ---: | ---: | ---: |
+| LIBRAS-EQT-UECE, conjunto que não entrou no treino | 45 | 59% | 85% |
+| MINDS-Libras | 20 | 50% | 85% |
+| SignEdu-LIBRAS | 11 | 36% | 68% |
+
+A comparação direta de movimentos, sem treino, acertava 35% na primeira opção com uma pessoa de exemplo. O
+SignEdu-LIBRAS só tem a mão principal, e os braços não têm profundidade, por isso é um teste mais difícil que a câmera
+do site.
+
+**Quando perguntar**: a pergunta só aparece se a semelhança com o mais parecido chega a 0,5 e o movimento dura de 7 a
+60 quadros. No caminho completo, com o mesmo corte por mãos baixas do site:
+
+| O que a pessoa fez | A pergunta aparece |
+| --- | ---: |
+| Um sinal da lista | 88% (em 82% o certo está entre as 4) |
+| Um sinal que não está na lista | 83% |
+| Dois ou três sinais seguidos, sem baixar as mãos | 43% |
+| Só levantar e baixar as mãos | 93% |
+
+Nas duas últimas linhas e com um sinal fora da lista, as 4 opções estão erradas, e a pessoa usa "Nenhum destes". A
+semelhança separa mal esses casos: com o limite em 0,6 a pergunta apareceria em 58% dos sinais fora da lista, mas o
+certo sumiria de 16 em cada 100 sinais com um só exemplo.
+
+A pergunta também não aparece quando a leitura de frases confunde o sinal com uma palavra que ela conhece, o que
+acontece com cerca de 17% dos sinais desconhecidos. Juntando tudo, a estimativa para um dos 204 sinais novos é ver o
+certo entre as opções em cerca de duas de cada três vezes. Nenhuma pessoa surda testou ainda.
+
+**O que o avatar ensina**: em 131 dos 227 sinais em comum, o movimento do avatar e o das pessoas são parecidos (o do
+avatar fica entre os 60 mais próximos de 3.669). Nos outros, o avatar usa outra variante: o vídeo de VACINA se parece
+mais com o INJEÇÃO do avatar, e o de BARULHO, com SOM. Por isso os sinais que só o avatar tem **não** entram na lista:
+só com ele, o certo ficou entre 4 opções em 30% a 43% dos casos, numa lista de 191.
 
 ### Tentativas de ampliar o vocabulário (22/12/2026)
 
@@ -249,6 +307,8 @@ certas e duas foram retidas por baixa confiança. Uma delas teria sido lida erra
 `SIGNBRIDGE_LIBRAS_SEQUENCE=off` volta ao classificador anterior, sinal por sinal, sem novo deploy.
 `/health` mostra em `onnx.librasSequence` a versão em uso.
 
+`SIGNBRIDGE_LIBRAS_SIGNS=off` desliga só as sugestões. A versão delas aparece em `onnx.librasSigns`.
+
 ## Reprodução
 
 A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.task`:
@@ -261,6 +321,15 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
         --signers "INFORMANTE 3+MINDS 01+MINDS 02+MINDS 05"
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 --final
     python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.4
+
+As sugestões usam também os vídeos do Synae e as coordenadas do SignEdu-LIBRAS, e os movimentos do avatar
+(`clips` são os sinais em JSON que `tools/avatar_signs/build.py` baixa):
+
+    python extract_open_signs.py synae videos_synae holistic_landmarker.task data/open/synae.npz
+    python extract_open_signs.py signedu deteccoes_videos.pkl data/open/signedu.npz
+    python extract_avatar_landmarks.py clips avatar.glb data/avatar.npz
+
+Os comandos de treino, teste e exportação estão no começo de `tools/train_sign_matcher.py`.
 
 ## O que falta para conversa livre
 
