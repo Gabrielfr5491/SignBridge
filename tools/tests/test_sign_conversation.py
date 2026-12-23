@@ -75,9 +75,14 @@ def test_the_signs_around_choose_between_two_that_look_alike():
 
 
 def test_every_sign_weighs_the_same():
-    tally = Tally()
+    tally, trusted = Tally(), np.array([True, False])
     for _ in range(9):
-        tally.add(np.array([0.99, 0.01]), 0)
-    tally.add(np.array([0.99, 0.01]), 1)
-    assert str(tally).split(" | ")[:3] == ["2", "50%", "100%"]
-    assert "100% (50%)" in str(tally)
+        tally.add(np.array([0.99, 0.01]), trusted, 0)
+    tally.add(np.array([0.99, 0.01]), trusted, 1)
+    assert str(tally).split(" | ") == ["2", "50%", "100%", "100%"] + ["50.0% / 50.0%"] * 4
+
+
+def test_a_sign_that_few_people_were_recorded_making_is_always_asked():
+    tally = Tally()
+    tally.add(np.array([0.01, 0.99]), np.array([True, False]), 1)
+    assert str(tally).split(" | ") == ["1", "100%", "100%", "100%"] + ["0.0% / 0.0%"] * 4

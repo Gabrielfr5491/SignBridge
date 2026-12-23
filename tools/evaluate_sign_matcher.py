@@ -35,6 +35,7 @@ OPTIONS = (1, 4, 12)
 SURE = (0.8, 0.9, 0.95, 0.98)
 MOST = 12  # recordings tested of each sign
 OWN_EXAMPLE = DEFAULTS["ownExample"]
+ENOUGH_PEOPLE = DEFAULTS["enoughPeople"]
 
 
 class Context:
@@ -94,6 +95,17 @@ def chances(similarity: Sequence[np.ndarray], context: Context, scale: float, kn
 
 
 @dataclass
+class Looks:
+    """What each recording looks like, given some of the examples of the list."""
+
+    similarity: np.ndarray  # (recordings, signs)
+    trusted: np.ndarray  # the same shape: signs that may go into the message without asking
+
+    def of(self, i: int) -> tuple[np.ndarray, np.ndarray]:
+        return self.similarity[i], self.trusted[i]
+
+
+@dataclass
 class Takes:
     """Recordings of signs and people the network did not see, compared with the examples of the list."""
 
@@ -107,18 +119,21 @@ class Takes:
     example_person: np.ndarray  # empty for the ones of the avatar and of the Signbank
     cut_badly: int  # recordings the splitter did not see as one sign
 
-    def similarity(self, own: Callable[[int], np.ndarray]) -> np.ndarray:
-        """(recordings, signs). ``own`` says which examples of the sign being tested are in the list."""
+    def looks(self, own: Callable[[int], np.ndarray]) -> Looks:
+        """``own`` says which examples of the sign being tested are in the list. The ones of the same person never are."""
         rows = np.full((len(self.sign), len(self.names)), -1.0, np.float32)
+        people = np.zeros(rows.shape, int)
         for i, sign in enumerate(self.sign):
             use = (self.example_person != self.person[i]) & ((self.example_sign != sign) | own(i))
             np.maximum.at(rows[i], self.example_sign[use], self.of_example[i, use])
-        return rows
+            recorded = {pair for pair in zip(self.example_sign[use], self.example_person[use]) if pair[1]}
+            np.add.at(people[i], [shown for shown, _ in recorded], 1)
+        return Looks(rows, people >= ENOUGH_PEOPLE)
 
     @cached_property
-    def new(self) -> np.ndarray:
+    def new(self) -> Looks:
         """As for most of the list: nobody was recorded making the sign for us, there is only the avatar or the Signbank."""
-        return self.similarity(lambda i: self.example_person == "")
+        return self.looks(lambda i: self.example_person == "")
 
 
 def seen_as(encoders: Sequence[torch.nn.Module], signs: Sequence[np.ndarray]) -> np.ndarray:
@@ -161,11 +176,13 @@ class Tally:
     """Shares in which every sign weighs the same."""
 
     def __init__(self) -> None:
-        self.places, self.sure, self.first = defaultdict(list), [], []
+        self.places, self.sure = defaultdict(list), []
 
-    def add(self, chance: np.ndarray, right: int) -> None:
+    def add(self, chance: np.ndarray, trusted: np.ndarray, right: int) -> None:
         self.places[right].append(int((chance > chance[right]).sum()))
-        self.sure.append((right, float(chance.max() / chance.sum()), int(chance.argmax()) == right))
+        best = int(chance.argmax())
+        likely = float(chance[best] / chance.sum()) if trusted[best] else 0.0
+        self.sure.append((right, likely, best == right))
 
     def __str__(self) -> str:
         among = [np.mean([np.mean(np.array(p) < n) for p in self.places.values()]) for n in OPTIONS]
@@ -174,12 +191,12 @@ class Tally:
         cells = [f"{len(self.places)}", *(f"{share:.0%}" for share in among)]
         for limit in SURE:
             sure = weight * (likely >= limit)
-            cells.append(f"{sure.sum() / weight.sum():.0%} ({(sure * good).sum() / max(sure.sum(), 1e-9):.0%})")
+            cells.append(f"{(sure * good).sum() / weight.sum():.1%} / {(sure * ~good).sum() / weight.sum():.1%}")
         return " | ".join(cells)
 
 
 def heading(first: str) -> None:
-    limits = " | ".join(f"sure at {limit}" for limit in SURE)
+    limits = " | ".join(f"Not asked from {limit}: right / wrong" for limit in SURE)
     print(f"\n| {first} | Signs | {' | '.join('First' if n == 1 else f'Among {n}' for n in OPTIONS)} | {limits} |", flush=True)
     print("| --- |" + " ---: |" * (1 + len(OPTIONS) + len(SURE)))
 
@@ -196,7 +213,10 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
     alone, rare = context.after(None)[:-1], Context(known, names, frozenset()).after(None)[:-1] + np.log(1 - SERVICE_SHARE)
     print(f"{len(names)} signs. Recordings tested: {sum(len(t.sign) for t in groups)}; not seen as one sign: "
           f"{sum(t.cut_badly for t in groups)}")
-    softmax = lambda v: np.exp(v - v.max())
+
+    def given(look: tuple[np.ndarray, np.ndarray], usual: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        score = scale * look[0] + usual
+        return np.exp(score - score.max()), look[1]
 
     heading("One sign alone, only the avatar or the Signbank as example")
     sources = np.unique(np.concatenate([takes.source for takes in groups]))
@@ -209,7 +229,7 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
                 usual, sign = alone.copy(), takes.sign[i]
                 if outside:
                     usual[sign] = rare[sign]
-                tally.add(softmax(scale * takes.new[i] + usual), sign)
+                tally.add(*given(takes.new.of(i), usual), sign)
         print(f"| {title} | {tally} |", flush=True)
 
     heading("One sign alone, with examples of other people too")
@@ -225,9 +245,9 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
                 recorded = {sign for sign in np.unique(takes.sign)
                             if len(set(takes.example_person[takes.example_sign == sign]) - {""}) > 1}
                 which = (takes.source == source) & np.isin(takes.sign, list(recorded))
-                rows = takes.similarity(others)
+                looks = takes.looks(others)
                 for i in sample(takes, which, rng):
-                    tally.add(softmax(scale * rows[i] + alone), takes.sign[i])
+                    tally.add(*given(looks.of(i), alone), takes.sign[i])
             if tally.sure:
                 print(f"| {source}, {'one other person' if most == 1 else 'everyone else'} | {tally} |", flush=True)
 
@@ -237,22 +257,23 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
         for before, sign, after in zip(row, row[1:], row[2:]):
             places[sign].append((before, after))
     heading("In a sentence")
-    flows = {
-        "nothing else is known": lambda i, takes, before, after: takes.new[i] * scale + alone,
-        "the sign before is known": lambda i, takes, before, after: takes.new[i] * scale + context.after(before)[:-1],
-        "the ones before and after are known": lambda i, takes, before, after:
-            takes.new[i] * scale + context.after(before)[:-1] + context.before(after)[:-1],
-        "the one before is known, and the person made the sign once before": lambda i, takes, before, after:
-            None if (row := second_time(takes, i)) is None else row * scale + context.after(before)[:-1],
+    usual = {
+        "nothing else is known": lambda before, after: alone,
+        "the sign before is known": lambda before, after: context.after(before)[:-1],
+        "the ones before and after are known": lambda before, after: context.after(before)[:-1] + context.before(after)[:-1],
     }
-    for title, value in flows.items():
+    taught = {"the one before is known, and the person made up to 12 other signs before": False,
+              "the one before is known, and the person made the sign once before": True}
+    usual |= dict.fromkeys(taught, usual["the sign before is known"])
+    for title, value in usual.items():
         tally, rng = Tally(), np.random.default_rng(1)
         for takes in groups:
             for i in sample(takes, np.array([bool(places.get(k)) for k in takes.sign]), rng):
                 own = places[takes.sign[i]]
                 before, after = own[rng.integers(len(own))]
-                if (row := value(i, takes, before, after)) is not None:
-                    tally.add(softmax(row), takes.sign[i])
+                look = after_teaching(takes, i, taught[title]) if title in taught else takes.new.of(i)
+                if look is not None:
+                    tally.add(*given(look, value(before, after)), takes.sign[i])
         print(f"| {title} | {tally} |", flush=True)
 
     heading("Whole sentences, nobody says which sign it was")
@@ -265,30 +286,33 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
     for title, confirmed in (("at once", False), ("each sign confirmed before the next", True)):
         tally, rng = Tally(), np.random.default_rng(1)
         for row in chosen:
-            looks = [groups[can[s][0]].new[rng.choice(can[s][1])] for s in row]
-            if confirmed:
-                for k in range(len(row)):
-                    tally.add(chances(looks[: k + 1], context, scale, dict(enumerate(row[:k])))[-1], row[k])
-            else:
-                for sign, chance in zip(row, chances(looks, context, scale)):
-                    tally.add(chance, sign)
+            looks, trusted = zip(*(groups[can[s][0]].new.of(rng.choice(can[s][1])) for s in row))
+            for k, sign in enumerate(row):
+                if confirmed or k == 0:
+                    found = chances(looks[: k + 1] if confirmed else looks, context, scale, dict(enumerate(row[:k])))
+                tally.add(found[k], trusted[k], sign)
         print(f"| {title}, {len(chosen)} sentences | {tally} |", flush=True)
 
 
-def second_time(takes: Takes, i: int, others: int = 12) -> np.ndarray | None:
-    """The person has already confirmed this sign once, and up to ``others`` other signs."""
+def after_teaching(takes: Takes, i: int, same: bool, others: int = 12) -> tuple[np.ndarray, np.ndarray] | None:
+    """The person has already confirmed up to ``others`` other signs, and also this one if ``same``."""
     rng = np.random.default_rng(i)
-    mine = np.flatnonzero((takes.person == takes.person[i]) & (np.arange(len(takes.sign)) != i))
-    same = mine[takes.sign[mine] == takes.sign[i]]
-    if len(same) == 0:
+    # Synae has a few recordings under two names, such as ACIMA and CIMA. They are not another sign.
+    another = (takes.sign != takes.sign[i]) & (takes.directions @ takes.directions[i] < 0.999)
+    mine = (takes.person == takes.person[i]) & (np.arange(len(takes.sign)) != i)
+    again = np.flatnonzero(mine & (takes.sign == takes.sign[i]))
+    if same and len(again) == 0:
         return None
-    signs = rng.permutation(np.setdiff1d(takes.sign[mine], takes.sign[i]))[:others]
-    taught = [rng.choice(same), *(rng.choice(mine[takes.sign[mine] == sign]) for sign in signs)]
-    row = takes.new[i].copy()
+    signs = rng.permutation(np.unique(takes.sign[mine & another]))[:others]
+    taught = [rng.choice(np.flatnonzero(mine & another & (takes.sign == sign))) for sign in signs]
+    if same:
+        taught.append(rng.choice(again))
+    look, trusted = (row.copy() for row in takes.new.of(i))
     for k in taught:
         alike = float(takes.directions[i] @ takes.directions[k]) + OWN_EXAMPLE
-        row[takes.sign[k]] = max(row[takes.sign[k]], alike)
-    return row
+        look[takes.sign[k]] = max(look[takes.sign[k]], alike)
+        trusted[takes.sign[k]] = True
+    return look, trusted
 
 
 def not_signs(clips: SignClips, encoders: Sequence[torch.nn.Module], splitter: SignSplitter) -> None:

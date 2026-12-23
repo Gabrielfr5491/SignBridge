@@ -23,7 +23,7 @@ import json
 import tempfile
 import time
 import zlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -45,6 +45,7 @@ SEVERAL_PEOPLE = ("MINDS", "INFORMANTE")
 TEXTS = Path(__file__).with_name("sign_names.tsv")
 SHARES = {"foreign": 0.3, "webcams": 0.2, "libras": 0.3}  # of a batch; the rest is the list against itself
 SAME_MOVEMENT = 0.04  # a recording is among this share of the list closest to another one
+VARIATIONS = 8  # of each example, which is mostly a single recording
 ATTRIBUTION = (
     "Trained on, and with examples from: Libras Signbank, Quadros, R., versao 2.0, 2023, UFSC, CC BY-NC-SA 4.0; the "
     "VLibras avatar dictionary, LAViD-UFPB, GPL-3.0; MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0; Synae, "
@@ -237,19 +238,38 @@ def restore(path: Path) -> SignEncoder:
     return encoder.eval()
 
 
+def _one_direction(found: torch.Tensor, encoders: int) -> torch.Tensor:
+    """Length 1, with the same weight for every encoder."""
+    each = F.normalize(found.reshape(len(found), encoders, -1), dim=-1)
+    return each.flatten(1) / encoders**0.5
+
+
 @torch.no_grad()
 def directions(encoders: Sequence[nn.Module], clips: SignClips, index: np.ndarray, batch: int = 512) -> torch.Tensor:
     """One direction per recording, in the middle of those of the sign alone and with the hands' way there and back."""
     found, always_visible = [], torch.from_numpy(clips.always_visible)
     for part in np.array_split(np.asarray(index, int), max(1, -(-len(index) // batch))):
         total = sum(embed(encoders, as_seen(points, always_visible[part])) for points in (clips.tight(part), clips.whole(part)))
-        # Every encoder keeps the same weight.
-        each = F.normalize(total.reshape(len(part), len(encoders), -1), dim=-1)
-        found.append(each.flatten(1) / len(encoders) ** 0.5)
+        found.append(_one_direction(total, len(encoders)))
     result = torch.cat(found)
     if not torch.isfinite(result).all():
         raise RuntimeError("A recording has no direction.")
     return result
+
+
+@torch.no_grad()
+def example_directions(encoders: Sequence[nn.Module], clips: SignClips, index: np.ndarray, batch: int = 512) -> torch.Tensor:
+    """In the middle of the recording and of how other people would make the same movement in front of other cameras."""
+    total, rng = directions(encoders, clips, index, batch), np.random.default_rng(0)
+    always_visible = torch.from_numpy(clips.always_visible)
+    with torch.random.fork_rng():
+        torch.manual_seed(0)
+        for _ in range(VARIATIONS):
+            total += torch.cat([
+                _one_direction(embed(encoders, vary(clips.anywhere(part, rng), always_visible[part])), len(encoders))
+                for part in np.array_split(np.asarray(index, int), max(1, -(-len(index) // batch)))
+            ]) / VARIATIONS
+    return _one_direction(total, len(encoders))
 
 
 def look(clips: SignClips, encoders: Sequence[nn.Module], neighbours: int = 20) -> dict:
@@ -300,7 +320,7 @@ def example_rows(clips: SignClips, encoders: Sequence[nn.Module]) -> tuple[list[
     texts = names_of_signs()
     offered = [all(texts.get(one_name(sign), ("not written yet",))) for sign in clips.signs]
     index = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED) & offered)
-    where = directions(encoders, clips, index)
+    where = example_directions(encoders, clips, index)
     rows = defaultdict(list)
     for row, i in enumerate(index):
         person = f"{i}" if clips.sources[i] in LISTED else clips.people[i]
@@ -318,10 +338,15 @@ def names_of_signs() -> dict[str, tuple[str, str]]:
     return {gloss: (pt, en) for gloss, pt, en in (line.split("\t") for line in lines)}
 
 
-def metadata_for(signs: Sequence[str], texts: dict[str, tuple[str, str]], version: str, **settings) -> dict:
+def metadata_for(signs: Sequence[str], texts: dict[str, tuple[str, str]], version: str, people: dict[str, int] | None = None,
+                 **settings) -> dict:
+    """``people``: how many were recorded making each sign. Without it, only the avatar or the Signbank showed the sign."""
     if missing := [sign for sign in signs if sign not in texts]:
         raise ValueError(f"Write the Portuguese and English text of these signs in {TEXTS.name}: {missing}")
     entries = [{"gloss": sign, "pt": texts[sign][0], "en": texts[sign][1]} for sign in signs]
+    for entry in entries:
+        if people and people.get(entry["gloss"]):
+            entry["people"] = people[entry["gloss"]]
     return {"version": version, "moments": MOMENTS, **settings, "signs": entries, "attribution": ATTRIBUTION}
 
 
@@ -395,8 +420,9 @@ def sources_in(folder: Path, names: Iterable[str]) -> list[str]:
     return [name for name in names if (folder / f"{name}.json").exists()]
 
 
-# How the site uses the answers: see "Sugestões" in docs/ml/libras-sequence.md.
-DEFAULTS = {"options": 12, "minSimilarity": 0.4, "shortest": 7, "longest": 60, "scale": 20, "sure": 0.95, "ownExample": 0.05}
+# How the site uses the answers: see docs/ml/libras-signs.md.
+DEFAULTS = {"options": 12, "minSimilarity": 0.5, "shortest": 7, "longest": 60, "scale": 20, "sure": 0.9, "enoughPeople": 2,
+            "ownExample": 0.05}
 
 
 def main() -> None:
@@ -436,8 +462,9 @@ def main() -> None:
     if args.command == "look":
         args.output.write_text(json.dumps(look(clips, encoders), ensure_ascii=False), encoding="utf-8")
     else:
-        names, owner, examples, _ = example_rows(clips, encoders)
-        metadata = metadata_for(names, names_of_signs(), args.version, **DEFAULTS)
+        names, owner, examples, people = example_rows(clips, encoders)
+        recorded = Counter(names[sign] for sign in owner[people != ""])
+        metadata = metadata_for(names, names_of_signs(), args.version, recorded, **DEFAULTS)
         write_onnx(matcher_of(encoders, owner, examples), metadata, args.output)
         print(f"{len(names)} signs, {len(owner)} examples, {args.output.stat().st_size / 1e6:.1f} MB")
 

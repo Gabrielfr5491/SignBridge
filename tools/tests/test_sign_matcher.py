@@ -16,8 +16,8 @@ from sign_clips import SignClips, pack
 from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
 from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
 from train_sign_matcher import (
-    TEXTS, Batches, example_rows, fold_of_person, fold_of_sign, left_out, look, metadata_for, names_of_signs, restore, save,
-    train, write_fixture,
+    TEXTS, Batches, directions, example_directions, example_rows, fold_of_person, fold_of_sign, left_out, look,
+    metadata_for, names_of_signs, restore, save, train, write_fixture,
 )
 
 torch.set_num_threads(1)  # faster for networks this small
@@ -162,6 +162,16 @@ def test_learns_which_recordings_are_the_same_sign(clips, trained, tmp_path):
     assert all(sign not in others for sign, others in found["signs"].items())
 
 
+def test_an_example_is_the_same_in_every_export_and_close_to_its_recording(clips, trained):
+    both, index = [trained, *encoders(1)], np.arange(len(clips.signs))
+    example = example_directions(both, clips, index)
+    torch.manual_seed(7)
+    assert torch.equal(example, example_directions(both, clips, index))
+    assert example.reshape(len(index), 2, -1).norm(dim=2).numpy() == pytest.approx(0.5**0.5, abs=1e-5)  # networks count the same
+    closest = (example @ directions(both, clips, index).T).argmax(1).numpy()
+    assert (clips.signs[closest] == clips.signs).mean() > 0.9
+
+
 def test_a_sign_without_a_text_is_never_offered(tmp_path):
     names = names_of_signs()
     rude = next(sign for sign, texts in names.items() if texts == ("", ""))
@@ -171,7 +181,9 @@ def test_a_sign_without_a_text_is_never_offered(tmp_path):
 
 
 def test_metadata_refuses_a_sign_nobody_wrote():
-    assert metadata_for(["A"], {"A": ("olá", "hello")}, "1")["signs"] == [{"gloss": "A", "pt": "olá", "en": "hello"}]
+    texts = {"A": ("olá", "hello"), "B": ("sim", "yes")}
+    assert metadata_for(["A", "B"], texts, "1", {"B": 3})["signs"] == [
+        {"gloss": "A", "pt": "olá", "en": "hello"}, {"gloss": "B", "pt": "sim", "en": "yes", "people": 3}]
     with pytest.raises(ValueError, match="'B'"):
         metadata_for(["A", "B"], {"A": ("olá", "hello")}, "1")
 
