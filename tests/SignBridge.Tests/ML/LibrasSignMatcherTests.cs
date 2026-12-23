@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
@@ -249,6 +250,31 @@ public sealed class LibrasSignMatcherTests : IDisposable
         offer.Suggestions[0].Should().Be(new Via1SignSuggestion { Gloss = "DOIS", Text = first });
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    public void Coordinator_KeepsReadingAfterAMessageUnlessAHandTouchedTheScreen(bool touched, int signs)
+    {
+        using var registry = new Via1ClassifierRegistry();
+        var coordinator = new Via1SessionCoordinator(registry, librasSequence: _sentences, librasSigns: new LibrasSignReader(_matcher));
+        List<Via1SignRun> runs = [];
+        foreach ((int i, HolisticFramePayload frame) in OneSign().Index())
+        {
+            if (i == 10 + (_sign.Length / 2))
+            {
+                coordinator.EndMessage("c", touched);
+            }
+
+            coordinator.TryProcessFrame("c", frame, "pt-BR", out _, out var status);
+            if (status?.Run is not null)
+            {
+                runs.Add(status.Run);
+            }
+        }
+
+        runs.Sum(run => run.Signs.Count).Should().Be(signs);
+    }
+
     [Fact]
     public async Task Hub_LetsThePersonAnswer()
     {
@@ -300,14 +326,15 @@ public sealed class LibrasSignMatcherTests : IDisposable
         await using WebApplicationFactory<Program> server = WithTinyModels(host);
         await using HubConnection ana = Connect(server, "/hubs/room");
         await using HubConnection bruno = Connect(server, "/hubs/room");
-        TaskCompletionSource<Via1SignRun> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Channel<Via1SignRun> read = Channel.CreateUnbounded<Via1SignRun>();
         TaskCompletionSource<RoomChatMessageDto> received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using CancellationTokenSource late = new(TimeSpan.FromSeconds(10));
         ConcurrentQueue<string> tooEarly = [];
         ana.On<Via1CameraRecognitionStatus>("CameraStatusUpdate", status =>
         {
             if (status.Run is not null)
             {
-                read.TrySetResult(status.Run);
+                read.Writer.TryWrite(status.Run);
             }
         });
         bruno.On<RoomChatMessageDto>("ReceiveRoomMessage", message => received.TrySetResult(message));
@@ -323,16 +350,25 @@ public sealed class LibrasSignMatcherTests : IDisposable
             await ana.InvokeAsync("StreamRoomFrame", "balcao", frame);
         }
 
-        Via1ReadSign sign = (await read.Task.WaitAsync(TimeSpan.FromSeconds(5))).Signs.Should().ContainSingle().Subject;
+        Via1ReadSign sign = (await read.Reader.ReadAsync(late.Token)).Signs.Should().ContainSingle().Subject;
         Via1SignSuggestion[] found = await ana.InvokeAsync<Via1SignSuggestion[]>("FindSigns", "tres", "pt-BR");
         Via1SignRun run = await ana.InvokeAsync<Via1SignRun>("ChooseSign", sign.Id, found[0].Gloss, "pt-BR");
         tooEarly.Should().BeEmpty("nobody said yet that the reading is right");
+        await ana.InvokeAsync("EndMessage", true);
         await ana.InvokeAsync("SendRoomMessage", "balcao", run.Text, "signed");
 
-        RoomChatMessageDto message = await received.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        RoomChatMessageDto message = await received.Task.WaitAsync(late.Token);
         (message.SenderName, message.Text, message.Kind, message.OriginLabel)
             .Should().Be(("Ana", "Três.", "signed", "Tradução automática"));
         tooEarly.Should().BeEmpty();
+
+        foreach (HolisticFramePayload frame in OneSign(startMs: 5000))
+        {
+            await ana.InvokeAsync("StreamRoomFrame", "balcao", frame);
+        }
+
+        (await read.Reader.ReadAsync(late.Token)).Signs.Should().ContainSingle("the first message was sent")
+            .Which.Id.Should().NotBe(sign.Id);
     }
 
     private WebApplicationFactory<Program> WithTinyModels(WebApplicationFactory<Program> host) => host.WithWebHostBuilder(
@@ -349,9 +385,9 @@ public sealed class LibrasSignMatcherTests : IDisposable
         .AddMessagePackProtocol()
         .Build();
 
-    private IEnumerable<HolisticFramePayload> OneSign() =>
+    private IEnumerable<HolisticFramePayload> OneSign(long startMs = 0) =>
         Enumerable.Repeat(Resting, 10).Concat(_sign).Concat(Enumerable.Repeat(Resting, 10))
-            .Select(static (frame, i) => Payload(frame, i * 1000L / 15));
+            .Select((frame, i) => Payload(frame, startMs + (i * 1000L / 15)));
 
     private static void ShouldBeClose(float[] actual, float[] expected)
     {

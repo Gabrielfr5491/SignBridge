@@ -444,6 +444,22 @@ public sealed class Via1SessionCoordinator
     public IReadOnlyList<Via1SignSuggestion> FindSigns(string typed, string targetLanguage) =>
         _librasSigns?.Find(typed, IsEnglish(targetLanguage)) ?? [];
 
+    /// <summary>What was read so far was sent or erased. Only a hand that touched the screen stops what is being signed now.</summary>
+    public void EndMessage(string connectionId, bool touched)
+    {
+        if (_sessions.TryGetValue(connectionId, out SessionState? state))
+        {
+            lock (state.SyncLock)
+            {
+                state.Signs?.EndMessage();
+                if (touched)
+                {
+                    state.QuietUntil(state.LastFrameMs + QuietAfterTouchMs);
+                }
+            }
+        }
+    }
+
     /// <summary>Another person is going to sign: how the last one makes each sign does not help any more.</summary>
     public void ForgetSigns(string connectionId)
     {

@@ -26,6 +26,14 @@ public abstract class SignReadingHub(Via1SessionCoordinator reading) : Hub
         Task.FromResult<Via1SignSuggestion[]>([.. reading.FindSigns(
             typed is { Length: > MostTyped } ? typed[..MostTyped] : typed ?? "", targetLanguage ?? "pt-BR")]);
 
+    /// <summary>What was read so far was sent or erased. The person may already be signing the next message.</summary>
+    /// <param name="touched">The person touched the screen for it, and the hand is going down.</param>
+    public Task EndMessage(bool touched)
+    {
+        reading.EndMessage(Context.ConnectionId, touched);
+        return Task.CompletedTask;
+    }
+
     /// <summary>Another person is going to sign.</summary>
     public Task ForgetSigns()
     {
