@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SoloConversationComponent } from './solo-conversation';
-import { TextToSignService } from '../translation/text-to-sign.service';
+import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
 import type { TextToSignResponse } from '../translation/text-to-sign.contracts';
 
 describe('Ensaio individual', () => {
@@ -36,7 +36,10 @@ describe('Ensaio individual', () => {
     translate.mockReset();
     TestBed.configureTestingModule({
       imports: [SoloConversationComponent],
-      providers: [provideRouter([]), { provide: TextToSignService, useValue: { translate } }],
+      providers: [
+        provideRouter([]),
+        { provide: SIGNBRIDGE_FETCH_FN, useValue: async () => ({ ok: true, json: translate }) },
+      ],
     }).overrideComponent(SoloConversationComponent, { set: { template: '' } });
     component = TestBed.createComponent(SoloConversationComponent).componentInstance;
   });
@@ -48,9 +51,14 @@ describe('Ensaio individual', () => {
     expect(component.question()).toBe('Preciso de ajuda.');
     expect(component.draft()).toBe('');
     component.editReply('Eu te ajudo');
-    translate.mockResolvedValue({ ...response, coverageStatus: 'PARTIAL' });
+    translate.mockResolvedValue({
+      ...response,
+      coverageStatus: 'PARTIAL',
+      untranslatedSpans: ['sacola', 'provador'],
+    });
     await component.translate();
     expect(component.queue()).toHaveLength(0);
+    expect(component.notice()).toContain('O avatar não tem sinal para “sacola” e “provador”.');
     expect(component.reply()).toBe('Eu te ajudo');
     component.finishTurn();
     expect(component.completed()).toHaveLength(0);

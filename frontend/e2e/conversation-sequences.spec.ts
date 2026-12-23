@@ -156,7 +156,7 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
   await expect(responseMessage).toBeVisible();
   await responseMessage.getByTestId('via1-sign-reply').click();
   await expect(page.getByTestId('conversation-reply-status')).toContainText(
-    'Não há cobertura completa',
+    'O avatar não tem sinal para “onde”.',
   );
   await expect(page.getByTestId('conversation-reply-text')).toHaveText('Eu te ajudo.');
   await expect(page.getByTestId('stop-btn')).toBeVisible();

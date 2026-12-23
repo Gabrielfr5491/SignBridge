@@ -95,7 +95,7 @@ test('ensaio individual usa dois turnos reconhecidos, sem escolher a pergunta no
     await expect(page.getByText('Visitante: ' + text)).toBeVisible();
     await page.getByRole('textbox', { name: 'Resposta do atendente' }).fill('Eu te ajudo');
     await page.getByRole('button', { name: 'Sinalizar resposta' }).click();
-    await expect(page.getByText(/não tem cobertura completa/)).toBeVisible();
+    await expect(page.getByText(/não tem todos os sinais desta frase/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Registrar turno e continuar' })).toBeDisabled();
     await page.getByRole('button', { name: /Ver vídeo de exemplo/ }).click();
     await expect(page.getByText(/não tradução ao vivo/)).toBeVisible();
