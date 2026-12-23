@@ -1,0 +1,101 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<title>SignBridge - prova privada de frases em Libras</title>
+<style>body{font:18px system-ui;max-width:760px;margin:auto;color:#152346;background:#eef3fb}canvas{display:block;border:1px solid #bbb}</style>
+<h1>Frases do corpus (teste técnico)</h1><p>Não validado linguisticamente. Somente frases exatas disponíveis. Não é o VLibras oficial.</p>
+<label>Frase <input id="text" size="42"></label><button id="play">Sinalizar</button>
+<p role="status" id="status"></p><div id="scene"></div>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {planPhrase} from './phrase-plan.mjs';
+import {bindClipToScene} from './bind-clip.mjs';
+const manifest=await fetch('/private/manifest.json').then(r=>r.json());
+const gltf=await new GLTFLoader().loadAsync('/private/avatar.glb');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xeef3fb);
+scene.add(gltf.scene);
+const b=new THREE.Box3().setFromObject(gltf.scene),center=b.getCenter(new THREE.Vector3()),size=b.getSize(new THREE.Vector3());
+const camera=new THREE.PerspectiveCamera(33,480/450,.001,1000);
+camera.position.set(center.x,center.y+size.y*.17,center.z+size.y*1.65);
+camera.lookAt(center.x,center.y+size.y*.16,center.z);
+scene.add(new THREE.HemisphereLight(0xffffff,0x999999,2));
+const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(4,7,9);scene.add(light);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(480,450);document.querySelector('#scene').append(renderer.domElement);
+const mixer=new THREE.AnimationMixer(gltf.scene);
+const clips=new Map();let activeAction=null,session=0,remappedMorphTracks=0;
+const status=document.querySelector('#status');
+function render(){renderer.render(scene,camera);}
+render();
+async function load(item){
+  if(!clips.has(item.path)){
+    const response=await fetch('/private/'+item.path.split('/').map(encodeURIComponent).join('/'));
+    if(!response.ok)throw Error('Clipe ausente '+item.gloss);
+    const clip=THREE.AnimationClip.parse(await response.json());
+    if(!clip.validate()||!Number.isFinite(clip.duration)||clip.duration<=0)throw Error('Clipe inválido '+item.gloss);
+    const bound = bindClipToScene(clip,gltf.scene);
+    remappedMorphTracks+=bound.remapped;
+    clips.set(item.path,bound.clip);
+  }
+  return clips.get(item.path);
+}
+// Whole phrase loaded and checked before playback; no partial phrase output.
+async function prepare(input, locale='LIBRAS-BR'){
+  const plan=planPhrase(input,manifest,locale);
+  if(!plan)return null;
+  const loaded=await Promise.all(plan.items.map(load));
+  return {...plan,clips:loaded};
+}
+function start(clip){
+  const next=mixer.clipAction(clip).reset();next.enabled=true;
+  next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;next.play();
+  if(activeAction&&activeAction!==next)activeAction.crossFadeTo(next,Math.min(.13,clip.duration/4),false);
+  activeAction=next;
+}
+async function play(input){
+  const current=++session;mixer.stopAllAction();activeAction=null;
+  const prepared=await prepare(input);
+  if(!prepared){status.textContent='Frase fora da amostra. Não há reprodução.';return null;}
+  if(session!==current)return null;
+  const played=[];
+  for(const clip of prepared.clips){
+    if(session!==current)return null;
+    start(clip);status.textContent='Reproduzindo '+clip.name;
+    let last=performance.now(), elapsed=0;
+    while(elapsed<clip.duration){
+     await new Promise(requestAnimationFrame);if(session!==current)return null;
+     const now=performance.now(),dt=Math.min(.06,(now-last)/1000);last=now;elapsed+=dt;mixer.update(dt);render();
+    }
+    played.push(clip.name);
+  }
+  status.textContent='Frase concluída (experimental, sem revisão).';
+  return played;
+}
+async function auditAll(){
+  const out=[];
+  for(const [phrase,ref] of Object.entries(manifest.phrases)){
+    const result=await prepare(phrase);
+    if(!result)throw Error('Frase ausente');
+    mixer.stopAllAction();activeAction=null;
+    // Independently apply each clip using actual AnimationMixer, with time stepping
+    // and finite-transform checks. This is technical playback, not linguistic review.
+    let tracks=0,duration=0,frames=0,changes=0;
+    for(const clip of result.clips){
+      start(clip);
+      tracks+=clip.tracks.length;duration+=clip.duration;
+      let prev='';
+      for(let t=0;t<clip.duration;t+=1/24){
+        mixer.update(Math.min(1/24,clip.duration-t));if(frames % 12===0)render();frames++;
+        const transform=[];
+        gltf.scene.traverse(o=>{if(o.isBone)transform.push(...o.position.toArray(),...o.quaternion.toArray());});
+        if(!transform.every(Number.isFinite))throw Error('Transformação inválida');
+        const s=JSON.stringify(transform);if(prev&&prev!==s)changes++;prev=s;
+      }
+    }
+    out.push({phrase,glosses:ref.map(x=>x.gloss),tracks,duration,frames,changes,exactOrder:result.clips.map(c=>c.name).join(' ')===ref.map(x=>x.gloss).join(' ')});
+  }
+  const unknown=await prepare('O gato anda de bicicleta?'),otherLocale=await prepare('Quero água.','ASL-US');
+  return {phrases:out,uniqueClips:clips.size,remappedMorphTracks,webgl:renderer.getContext().getParameter(renderer.getContext().VERSION),lastFrameRenderCalls:renderer.info.render.calls,unknownRejected:unknown===null,otherLocaleRejected:otherLocale===null};
+}
+document.querySelector('#play').onclick=()=>play(document.querySelector('#text').value).catch(err=>status.textContent=err.message);
+window.avatarResearch={auditAll,play,prepare, capture:()=>renderer.domElement.toDataURL("image/png")};
+</script></html>
