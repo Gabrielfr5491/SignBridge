@@ -16,6 +16,7 @@ from libras_sequence import BLANK, mirror, raised_hands
 
 WEAKEST_SIGN = 0.2  # every sign of a sentence must have been seen with at least this probability
 FOREIGN_SIGN = 0.9  # a sign the sentence does not have, seen above this probability, refuses it
+MIN_CONFIDENCE = 0.85  # the site shows nothing less certain than this
 
 
 @dataclass(frozen=True)

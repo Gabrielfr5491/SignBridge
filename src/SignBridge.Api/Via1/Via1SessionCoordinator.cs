@@ -66,6 +66,21 @@ public sealed record Via1CameraRecognitionStatus
 
     [Key("sessionId")]
     public string? SessionId { get; init; }
+
+    /// <summary>Signs that look like the one that was not recognized, for the person to pick the right one.</summary>
+    [Key("suggestions")]
+    public IReadOnlyList<Via1SignSuggestion> Suggestions { get; init; } = [];
+}
+
+[MessagePackObject]
+public sealed record Via1SignSuggestion
+{
+    /// <summary>The name of the sign, the same one the avatar uses when it knows the sign.</summary>
+    [Key("gloss")]
+    public required string Gloss { get; init; }
+
+    [Key("text")]
+    public required string Text { get; init; }
 }
 
 /// <summary>
@@ -89,19 +104,23 @@ public sealed class Via1SessionCoordinator
     private readonly Via1ClassifierRegistry _classifierRegistry;
     private readonly Via1SessionOptions _options;
     private readonly LibrasSequenceModel? _librasSequence;
+    private readonly LibrasSignMatcher? _librasSigns;
 
     /// <param name="librasSequence">
     /// When present, Libras is read as whole sentences from the continuous stream instead of one sign per pause.
     /// </param>
+    /// <param name="librasSigns">When present, offers the closest signs when no sentence was recognized.</param>
     public Via1SessionCoordinator(
         Via1ClassifierRegistry classifierRegistry,
         Via1SessionOptions? options = null,
-        LibrasSequenceModel? librasSequence = null)
+        LibrasSequenceModel? librasSequence = null,
+        LibrasSignMatcher? librasSigns = null)
     {
         ArgumentNullException.ThrowIfNull(classifierRegistry);
         _classifierRegistry = classifierRegistry;
         _options = options ?? Via1SessionOptions.Default;
         _librasSequence = librasSequence;
+        _librasSigns = librasSigns;
     }
 
     public bool TryProcessFrame(
@@ -307,7 +326,7 @@ public sealed class Via1SessionCoordinator
     /// <summary>
     /// Continuous path: the model gives back a finished sentence, so nothing is left for the NLP stage to refine.
     /// </summary>
-    private static bool TryReadSentence(
+    private bool TryReadSentence(
         LibrasSequenceModel model,
         SessionState state,
         HolisticFramePayload frame,
@@ -318,6 +337,8 @@ public sealed class Via1SessionCoordinator
         ref Via1CameraRecognitionStatus? statusChange)
     {
         dispatch = null;
+        bool english = string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
+        IReadOnlyList<Via1SignSuggestion> suggestions = [];
         Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
         if (SignFeatureLayout.TryExtractFrameFeatures(frame, features))
         {
@@ -326,12 +347,25 @@ public sealed class Via1SessionCoordinator
             {
                 state.ReadySentences.Enqueue(sentence);
             }
+
+            if (_librasSigns is not null && state.SentenceReader.TakeUnread() is { } unread)
+            {
+                suggestions = [.. _librasSigns.Suggest(unread).Select(s => new Via1SignSuggestion
+                {
+                    Gloss = s.Gloss,
+                    Text = english ? s.English : s.Portuguese,
+                })];
+            }
         }
 
         // One result per frame. Two sentences rarely finish together, and the next frame is milliseconds away.
         if (!state.ReadySentences.TryDequeue(out RecognizedSentence? found))
         {
-            if (hasAnyHand && state.LastReportedState is ("IDLE" or "HANDS_OUT_OF_FRAME"))
+            if (suggestions.Count > 0)
+            {
+                statusChange = Report(state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci este sinal", 0f, suggestions);
+            }
+            else if (hasAnyHand && state.LastReportedState is ("IDLE" or "HANDS_OUT_OF_FRAME"))
             {
                 statusChange = Report(state, frame.SessionId, "DETECTING_SIGN", "Lendo os sinais", 0f);
             }
@@ -341,13 +375,13 @@ public sealed class Via1SessionCoordinator
 
         if (found.Confidence < model.Settings.MinConfidence)
         {
-            statusChange = Report(state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci esta frase", found.Confidence);
+            statusChange = Report(
+                state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci esta frase", found.Confidence, suggestions);
             return false;
         }
 
         statusChange = Report(state, frame.SessionId, "RECOGNIZED", "Frase reconhecida", found.Confidence);
         long sequenceId = ++state.NextSequenceId;
-        bool english = string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
         var result = new UnifiedTranslationResult
         {
             SessionId = frame.SessionId,
@@ -375,7 +409,8 @@ public sealed class Via1SessionCoordinator
     }
 
     private static Via1CameraRecognitionStatus Report(
-        SessionState state, string sessionId, string code, string message, float confidence)
+        SessionState state, string sessionId, string code, string message, float confidence,
+        IReadOnlyList<Via1SignSuggestion>? suggestions = null)
     {
         state.LastReportedState = code;
         return new Via1CameraRecognitionStatus
@@ -384,6 +419,7 @@ public sealed class Via1SessionCoordinator
             State = code,
             Message = message,
             Confidence = confidence,
+            Suggestions = suggestions ?? [],
         };
     }
 

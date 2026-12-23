@@ -139,11 +139,50 @@ def test_recordings_are_labelled_with_the_names_of_the_avatar_signs():
     assert all(avatar_signs()[name] == name for name in wanted)
 
 
+def test_left_handed_recordings_are_mirrored_when_loaded(tmp_path):
+    from libras_sequence import mirror
+    from train_libras_sequence import load_corpus
+
+    frames = np.random.default_rng(0).normal(size=(20, FEATURES_PER_FRAME)).astype(np.float32)
+    np.savez(tmp_path / "a.npz", frames=frames, ends=[10, 20], sentences=["SIM", "BOM_DIA"], signers=["SITE 1", "SITE 2"],
+             hands=["right", "left"])
+    right, left = load_corpus(tmp_path / "a.npz")
+    assert (right.glosses, left.glosses) == (("SIM",), ("BOM_DIA",))
+    assert np.array_equal(right.frames, frames[:10]) and np.array_equal(left.frames, mirror(frames[10:]))
+
+
+def test_conversation_marks_where_each_sentence_ends():
+    from libras_sequence import resting
+    from train_libras_sequence import conversations
+
+    frames = np.zeros((20, FEATURES_PER_FRAME), np.float32)
+    frames[:, 99:162], frames[:, 16] = 0.1, -0.5  # right hand in view, below its elbow
+    frames[5:15, 16] = 0.5
+    clips = [Clip(frames, (name,), "p1") for name in "ABCD"]
+    for stream, sentences, ends in conversations(clips, np.random.default_rng(1), 5):
+        assert len(sentences) == len(ends) >= 2
+        assert resting(stream)[ends[-1] + 5 :].all()
+        assert all(np.any(~resting(stream)[a:b]) for a, b in zip([0, *ends], ends))
+
+
+def test_body_variation_keeps_missing_hands_and_shoulders():
+    from libras_sequence import vary_body
+
+    frames = np.random.default_rng(0).normal(size=(12, FEATURES_PER_FRAME)).astype(np.float32)
+    frames[4:, HAND_OFFSETS[0] : HAND_OFFSETS[0] + HAND_FLOATS] = 0
+    varied = vary_body(frames, np.random.default_rng(1))
+    assert np.array_equal(varied[:, :6], frames[:, :6])
+    assert not varied[4:, HAND_OFFSETS[0] : HAND_OFFSETS[0] + HAND_FLOATS].any()
+    assert not np.array_equal(varied[:, 99:], frames[:, 99:])
+
+
 def test_every_sentence_has_a_text_under_its_current_name():
-    from export_libras_sequence import TEXTS
+    from export_libras_sequence import SIGN_TEXTS, TEXTS
     from libras_vocabulary import label_glosses
 
-    texts = json.loads(TEXTS.read_text(encoding="utf-8"))
+    signs, texts = (json.loads(file.read_text(encoding="utf-8")) for file in (SIGN_TEXTS, TEXTS))
+    assert not set(signs) & set(texts)
+    assert all(label_glosses(name) == (name,) and len(text) == 2 and all(text) for name, text in signs.items())
     assert all(portuguese and english for portuguese, english in texts.values())
     for label in ("Não sei", "URGÊNCIA", "Religar com urgência", "Eu quero pagar com o Cartão de crédito"):
         assert "_".join(label_glosses(label)) in texts

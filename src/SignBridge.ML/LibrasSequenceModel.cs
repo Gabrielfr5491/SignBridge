@@ -47,7 +47,7 @@ public sealed class LibrasSequenceModel : IDisposable
         }
     }
 
-    public LibrasSequenceSettings Settings { get; }
+    public LibrasSequenceSettings Settings { get; init; }
 
     internal LibrasSentenceDecoder Decoder { get; }
 
@@ -108,6 +108,9 @@ public sealed class LibrasSentenceReader
     private double _nextGridMs;
     private float[]? _previous;
     private long _previousMs;
+    private readonly List<float[]> _signed = []; // everything since a hand went up
+    private bool _understood; // part of it was given back with enough confidence
+    private IReadOnlyList<float[]>? _unread;
 
     internal LibrasSentenceReader(LibrasSequenceModel model)
     {
@@ -155,10 +158,18 @@ public sealed class LibrasSentenceReader
 
             _lowered = left || right ? 0 : _lowered + 1;
             _signing |= _lowered == 0;
+            if (_signing && _signed.Count <= _model.Settings.Window)
+            {
+                _signed.Add(nearest); // longer than the window is already too long to be one sign
+            }
+
             if (_signing && _model.Settings.Pause > 0 && _lowered >= _model.Settings.Pause)
             {
                 _signing = false;
                 Advance(ended: true, found);
+                _unread = _understood ? null : _signed.GetRange(0, _signed.Count - _lowered);
+                _signed.Clear();
+                _understood = false;
             }
             else if (_pending >= _model.Settings.Stride)
             {
@@ -169,6 +180,16 @@ public sealed class LibrasSentenceReader
         _previous = current;
         _previousMs = timestampMs;
         return found;
+    }
+
+    /// <summary>
+    /// What the person signed before lowering the hands, once, if no sentence was read in it with enough confidence.
+    /// </summary>
+    public IReadOnlyList<float[]>? TakeUnread()
+    {
+        IReadOnlyList<float[]>? unread = _unread;
+        _unread = null;
+        return unread;
     }
 
     /// <summary>Reads what is left when the person stops, and gets ready for a new stream.</summary>
@@ -185,6 +206,8 @@ public sealed class LibrasSentenceReader
         _signing = false;
         _leading = 0;
         _previous = null;
+        _signed.Clear();
+        _understood = false;
         return found;
     }
 
@@ -227,6 +250,7 @@ public sealed class LibrasSentenceReader
         foreach (DecodedSentence sentence in ready)
         {
             LibrasKnownSentence known = settings.Sentences[sentence.Sentence];
+            _understood |= sentence.Confidence >= settings.MinConfidence;
             found.Add(new RecognizedSentence(
                 known.Pt, known.En, known.Gloss, (float)sentence.Confidence, _times[_begin + sentence.End - 1]));
         }

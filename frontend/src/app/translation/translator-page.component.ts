@@ -259,10 +259,12 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (!this.isStreaming()) return null;
     const status =
       this.localCameraStatus() ?? (this.personalMode() ? null : this.hubCameraStatus());
-    return status && (!status.sessionId || status.sessionId === this.resumedSession())
-      ? status
-      : null;
+    return this.ofThisTurn(status);
   });
+  /** What the recognizer said last, even after the hands leave the picture for the person to answer it. */
+  readonly recognizerStatus = computed(() =>
+    this.isStreaming() && !this.personalMode() ? this.ofThisTurn(this.hubCameraStatus()) : null,
+  );
   readonly connectionStatus = this.signHub.connectionStatus;
   readonly cameraConnectionLabel = computed(() => {
     if (this.personalMode()) return 'Reconhecimento local';
@@ -1022,6 +1024,14 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.conversationReplyNotice.set('');
     this.replyReturnFocus?.focus();
     this.replyReturnFocus = null;
+  }
+
+  private ofThisTurn(
+    status: CameraRecognitionStatusUpdate | null,
+  ): CameraRecognitionStatusUpdate | null {
+    return status && (!status.sessionId || status.sessionId === this.resumedSession())
+      ? status
+      : null;
   }
 
   resetRecognitionTurn(): void {
