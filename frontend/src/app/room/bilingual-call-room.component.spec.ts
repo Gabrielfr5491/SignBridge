@@ -1,9 +1,13 @@
-import { Component, forwardRef, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { QueuedClipItem } from '../avatar/animation-queue.controller';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { ShellStatusService } from '../config/shell-status.service';
+import {
+  BrowserSpeechRecognitionConstructor,
+  WindowWithSpeechRecognition,
+} from '../translation/speech-recognition.types';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignService } from '../translation/text-to-sign.service';
 import { SignReading } from '../transport/sign-reading';
@@ -75,6 +79,7 @@ function createMockRoomService(otherLocale = 'ASL-US') {
       };
     }),
     updateLocale: jest.fn(async () => undefined),
+    setLgpdPrivacyMode: jest.fn(),
     startWebRtcCall: jest.fn(async () => {
       webrtcState.set('negotiating');
     }),
@@ -86,7 +91,7 @@ function createMockRoomService(otherLocale = 'ASL-US') {
     sendLiveBlendshapes: jest.fn((weights: readonly number[]) => {
       liveBlendshapePeak.set(Math.max(...weights));
     }),
-    sendRoomMessage: jest.fn(async (text: string, kind: 'chat' | 'quick-cue' = 'chat') => {
+    sendRoomMessage: jest.fn(async (text: string, kind = 'chat') => {
       chatMessages.update((prev) => [
         ...prev,
         {
@@ -131,9 +136,12 @@ function createMockRoomService(otherLocale = 'ASL-US') {
 @Component({
   selector: 'sb-avatar-viewer',
   template: '',
-  providers: [{ provide: AvatarViewerComponent, useExisting: forwardRef(() => FakeAvatar) }],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    { provide: AvatarViewerComponent, useExisting: forwardRef(() => FakeAvatarComponent) },
+  ],
 })
-class FakeAvatar {
+class FakeAvatarComponent {
   readonly compact = input(false);
   readonly focusFraming = input('default');
   readonly isUnavailable = signal(false);
@@ -257,9 +265,9 @@ describe('BilingualCallRoomComponent', () => {
       imports: [BilingualCallRoomComponent],
       providers: [{ provide: BilingualRoomService, useValue: service }],
     }).compileComponents();
-    const say = jest
-      .spyOn(TestBed.inject(SpeechSynthesisService), 'speakNext')
-      .mockReturnValue(true);
+    const voice = TestBed.inject(SpeechSynthesisService);
+    voice.setEnabled(true);
+    const say = jest.spyOn(voice, 'speakNext').mockReturnValue(true);
     const fixture = TestBed.createComponent(BilingualCallRoomComponent);
     try {
       const room = fixture.componentInstance;
@@ -296,7 +304,7 @@ describe('BilingualCallRoomComponent', () => {
     })
       .overrideComponent(BilingualCallRoomComponent, {
         remove: { imports: [AvatarViewerComponent] },
-        add: { imports: [FakeAvatar] },
+        add: { imports: [FakeAvatarComponent] },
       })
       .compileComponents();
     const ask = jest
@@ -320,8 +328,8 @@ describe('BilingualCallRoomComponent', () => {
       const room = fixture.componentInstance;
       await room.joinRoom(false);
       await settle();
-      const avatar = fixture.debugElement.query(By.directive(FakeAvatar))
-        .componentInstance as FakeAvatar;
+      const avatar = fixture.debugElement.query(By.directive(FakeAvatarComponent))
+        .componentInstance as FakeAvatarComponent;
       service.receiveForTest('chat', 'Bom dia', 'Espere aqui');
       await settle();
       expect(avatar.signed).toEqual(['Bom dia']);
@@ -353,6 +361,66 @@ describe('BilingualCallRoomComponent', () => {
       expect(avatar.canRepeat()).toBe(false);
     } finally {
       fixture.destroy();
+    }
+  });
+
+  it('sends each sentence that is said, and keeps in the field what could not go', async () => {
+    let microphone!: { onresult?: (event: object) => void; onend?: () => void };
+    const speech = window as WindowWithSpeechRecognition;
+    speech.webkitSpeechRecognition = class {
+      constructor() {
+        microphone = this as typeof microphone;
+      }
+      start = () => undefined;
+      stop = () => microphone.onend?.();
+      abort = () => undefined;
+    } as unknown as BrowserSpeechRecognitionConstructor;
+    const service = createMockRoomService();
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const button = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('[data-testid="room-mic"]') as HTMLButtonElement;
+    };
+    const say = async (transcript: string) => {
+      microphone.onresult?.({
+        results: { length: 1, item: () => ({ item: () => ({ transcript }) }) },
+      });
+      fixture.detectChanges();
+      const hearing = fixture.nativeElement.querySelector('[data-testid="room-hearing"]');
+      expect(hearing.textContent).toContain(transcript);
+      microphone.onend?.();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      expect(button().textContent).toContain('Falar');
+      button().click();
+      expect(button().textContent).toContain('Parar');
+      await say('bom dia');
+      await say('em que posso ajudar');
+      expect(service.sendRoomMessage.mock.calls).toEqual([
+        ['Bom dia', 'spoken'],
+        ['Em que posso ajudar', 'spoken'],
+      ]);
+
+      service.sendRoomMessage.mockRejectedValueOnce(new Error('offline'));
+      room.chatDraft.set('Espere.');
+      await say('já volto');
+      expect(room.chatDraft()).toBe('Espere. Já volto');
+
+      // The privacy mode promises that no voice leaves this device.
+      room.toggleLgpdPrivacyMode();
+      expect(button()).toBeNull();
+      expect(room.voice.isOn()).toBe(false);
+    } finally {
+      fixture.destroy();
+      delete speech.webkitSpeechRecognition;
     }
   });
 

@@ -17,6 +17,7 @@ import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { ShellStatusService } from '../config/shell-status.service';
 import { MedicalTriagePanelComponent } from '../medical/medical-triage-panel.component';
+import { SpeechRecognitionService } from '../translation/speech-recognition.service';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
 import { TextToSignPlaybackItem } from '../translation/text-to-sign.contracts';
 import { SIGNBRIDGE_FETCH_FN, TextToSignService } from '../translation/text-to-sign.service';
@@ -31,6 +32,7 @@ import {
   TargetAvatarCommand,
 } from './room.contracts';
 import { RoomSigningComponent } from './room-signing.component';
+import { RoomVoice } from './room-voice';
 
 export interface RoomConceptOption {
   conceptId: string;
@@ -66,6 +68,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   private readonly shellStatus = inject(ShellStatusService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
   private readonly speechSynthesis = inject(SpeechSynthesisService);
+  private readonly speechRecognition = inject(SpeechRecognitionService);
   private readonly captureService = inject(HolisticCaptureService);
   private readonly textToSign = inject(TextToSignService);
 
@@ -89,6 +92,17 @@ export class BilingualCallRoomComponent implements OnDestroy {
   readonly lgpdPrivacyMode = signal(false);
   readonly isHolisticActive = this.captureSession.isStreaming;
   readonly holisticWorkerFps = this.captureSession.workerFps;
+
+  /** The privacy mode promises that no voice leaves this device, and the browser may send it to be written down. */
+  readonly canSpeak = computed(
+    () => this.speechRecognition.isSupported() && !this.lgpdPrivacyMode(),
+  );
+  readonly voice = new RoomVoice(
+    this.speechRecognition,
+    this.speechSynthesis,
+    () => (this.selectedLocale().startsWith('ASL') ? 'en-US' : 'pt-BR'),
+    (sentence) => void this.sendSpoken(sentence),
+  );
 
   readonly isLobbyCameraActive = signal(false);
   readonly isLobbyCameraPending = signal(false);
@@ -129,7 +143,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   });
 
   readonly captionSpeaker = signal('Sistema');
-  readonly captionOrigin = signal<'Sistema' | 'Original' | 'Tradução automática'>('Sistema');
+  readonly captionOrigin = signal('Sistema');
   readonly subtitleText = signal(
     'Entre na sala (Beta) para testar chamadas com legendas e Avatar de sinais.',
   );
@@ -137,6 +151,9 @@ export class BilingualCallRoomComponent implements OnDestroy {
   readonly statusMessage = signal('Pronto para entrar na sala.');
   readonly isAvatarExpanded = signal(false);
 
+  readonly showsRemoteVideo = computed(
+    () => this.roomService.hasRemoteVideo() && !this.lgpdPrivacyMode(),
+  );
   readonly isJoined = computed(() => this.roomService.connectionStatus() === 'connected');
   readonly apiHealth = this.shellStatus.apiHealth;
   readonly isJoinServiceOffline = computed(
@@ -178,10 +195,12 @@ export class BilingualCallRoomComponent implements OnDestroy {
       const status = this.roomService.connectionStatus();
       if (
         this.hasEntered() &&
-        (status === 'reconnecting' || status === 'error' || status === 'disconnected') &&
-        (this.isLocalVideoActive() || this.isLocalVideoPending())
+        (status === 'reconnecting' || status === 'error' || status === 'disconnected')
       ) {
-        this.stopLocalMedia();
+        untracked(() => {
+          this.voice.turnOff();
+          if (this.isLocalVideoActive() || this.isLocalVideoPending()) this.stopLocalMedia();
+        });
       }
     });
 
@@ -214,9 +233,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
       }
       this.lastChatMessageId = latest.messageId;
       this.captionSpeaker.set(latest.senderName);
-      this.captionOrigin.set(
-        latest.originLabel === 'Original' ? 'Original' : 'Tradução automática',
-      );
+      this.captionOrigin.set(latest.originLabel);
       this.subtitleText.set(latest.text);
       untracked(() => {
         const received = messages
@@ -246,7 +263,6 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.joinAttempt++;
     this.stopLobbyCamera();
     this.stopLocalMedia();
-    this.speechSynthesis.cancel();
     void this.roomService.disconnect();
   }
 
@@ -378,6 +394,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
     const next = !this.lgpdPrivacyMode();
     this.lgpdPrivacyMode.set(next);
     this.stopLocalMedia();
+    this.voice.turnOff();
     this.roomService.setLgpdPrivacyMode(next);
 
     if (next) {
@@ -490,6 +507,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.hasEntered.set(false);
     this.stopLocalMedia();
     this.interpreter.clear();
+    this.voice.clear();
     await this.roomService.disconnect();
     this.isTranslatorDown.set(false);
     this.statusMessage.set('Você saiu da sala bilíngue.');
@@ -651,26 +669,30 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.pipPlayedCount.set(count);
   }
 
-  private async sendMessageInternal(text: string, kind: 'chat' | 'quick-cue'): Promise<boolean> {
+  private async sendSpoken(sentence: string): Promise<void> {
+    if (await this.sendMessageInternal(sentence, 'spoken')) return;
+    this.chatDraft.update((draft) => [draft.trim(), sentence].filter(Boolean).join(' '));
+  }
+
+  private async sendMessageInternal(
+    text: string,
+    kind: 'chat' | 'quick-cue' | 'spoken',
+  ): Promise<boolean> {
     const clean = text.trim();
     if (!clean) return false;
     if (!this.isJoined() || this.isBrowserOffline()) {
       this.statusMessage.set('Sem conexão com a sala. A mensagem não foi enviada.');
       return false;
     }
-    const sender = this.displayNameInput().trim() || 'Participante';
     try {
       await this.roomService.sendRoomMessage(clean, kind);
+      return true;
     } catch {
       this.statusMessage.set(
         'Não foi possível enviar. Seu texto continua no campo; tente novamente ao reconectar.',
       );
       return false;
     }
-    this.captionSpeaker.set(sender);
-    this.captionOrigin.set('Original');
-    this.subtitleText.set(clean);
-    return true;
   }
 
   /** Nobody should have to look for what the other person said, but a page that moves disturbs whoever is writing. */
@@ -688,8 +710,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   }
 
   private readAloud(messages: readonly RoomChatMessage[]): void {
-    for (const message of messages)
-      this.speechSynthesis.speakNext(message.text, this.languageOf(message));
+    for (const message of messages) this.voice.read(message.text, this.languageOf(message));
   }
 
   /** What the camera read was already seen in signs, on video or as commands for the avatar. */
@@ -718,11 +739,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
     this.captionSpeaker.set(cmd.senderName?.trim() || 'Outro participante');
     this.captionOrigin.set(cmd.originLabel === 'Original' ? 'Original' : 'Tradução automática');
     this.subtitleText.set(cmd.subtitleText);
-
-    if (this.ttsEnabled()) {
-      const spokenLang = cmd.targetLanguage.startsWith('ASL') ? 'en-US' : 'pt-BR';
-      this.speechSynthesis.speak(cmd.subtitleText, spokenLang);
-    }
+    this.voice.read(cmd.subtitleText, cmd.targetLanguage.startsWith('ASL') ? 'en-US' : 'pt-BR');
 
     const playbackItem: TextToSignPlaybackItem = {
       conceptId: cmd.conceptId,

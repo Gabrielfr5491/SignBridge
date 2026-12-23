@@ -27,6 +27,7 @@ describe('AvatarInterpreter', () => {
       }
     };
     const asked: string[] = [];
+    const reports: string[] = [];
     const requests = new Map<
       string,
       {
@@ -40,10 +41,12 @@ describe('AvatarInterpreter', () => {
       isUnavailable,
       signed,
       asked,
+      reports,
       say: async (...texts: string[]) => {
         interpreter.add(
           ...texts.map((text) => ({
             text,
+            report: (state: string) => reports.push(`${text}: ${state}`),
             signs: (stop: AbortSignal) =>
               new Promise<QueuedClipItem[]>((resolve, reject) => {
                 asked.push(text);
@@ -71,7 +74,7 @@ describe('AvatarInterpreter', () => {
   }
 
   it('signs one turn after the other, without cutting the one before', async () => {
-    const { interpreter, signed, asked, say, answer, finish } = setup();
+    const { interpreter, signed, asked, reports, say, answer, finish } = setup();
     await say('Bom dia', 'Tudo bem?');
     expect(asked).toEqual(['Bom dia']);
     await answer('Bom dia', 'BOM_DIA');
@@ -85,24 +88,38 @@ describe('AvatarInterpreter', () => {
     await finish();
     await answer('Espere aqui', 'ESPERAR', 'AQUI');
     expect(signed).toEqual(['BOM_DIA', 'TUDO_BEM', 'ESPERAR AQUI']);
+    // So whoever wrote knows when to go on.
+    expect(reports).toEqual([
+      'Bom dia: signing',
+      'Bom dia: signed',
+      'Tudo bem?: signing',
+      'Tudo bem?: signed',
+      'Espere aqui: signing',
+    ]);
   });
 
   it('goes on to the next turn when one has no signs or they do not arrive', async () => {
-    const { signed, say, answer, fail } = setup();
+    const { signed, reports, say, answer, fail } = setup();
     await say('Sem sinal', 'Sem conexão', 'Obrigado');
     await answer('Sem sinal');
     await fail('Sem conexão');
     await answer('Obrigado', 'OBRIGADO');
     expect(signed).toEqual(['OBRIGADO']);
+    expect(reports).toEqual([
+      'Sem sinal: text-only',
+      'Sem conexão: text-only',
+      'Obrigado: signing',
+    ]);
   });
 
   it('asks for nothing when the device cannot show the avatar', async () => {
-    const { asked, isUnavailable, say, settle } = setup();
+    const { asked, reports, isUnavailable, say, settle } = setup();
     isUnavailable.set(true);
-    await say('Bom dia');
+    await say('Bom dia', 'Tudo bem?');
     isUnavailable.set(false);
     await settle();
     expect(asked).toEqual([]);
+    expect(reports).toEqual(['Bom dia: text-only', 'Tudo bem?: text-only']);
   });
 
   it('forgets the conversation, also what was still on its way', async () => {

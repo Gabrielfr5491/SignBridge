@@ -81,10 +81,18 @@ export interface RoomChatMessage {
   senderId: string;
   senderName: string;
   text: string;
-  /** signed is what the camera read, and not what somebody typed. */
-  kind: 'chat' | 'quick-cue' | 'signed' | string;
+  /** signed is what the camera read and spoken what the microphone heard, and not what somebody typed. */
+  kind: 'chat' | 'quick-cue' | 'signed' | 'spoken' | string;
   originLabel: string;
   timestampMs: number;
+}
+
+/** What the avatar on the device of the other person did with a message. */
+export type SigningState = 'signing' | 'signed' | 'text-only';
+
+export interface SigningReport {
+  messageId: string;
+  state: SigningState;
 }
 
 export interface DirectConceptSignRequest {

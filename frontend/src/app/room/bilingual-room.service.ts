@@ -353,7 +353,7 @@ export class BilingualRoomService extends SignReading {
 
   async sendRoomMessage(
     text: string,
-    kind: 'chat' | 'quick-cue' | 'signed' = 'chat',
+    kind: 'chat' | 'quick-cue' | 'signed' | 'spoken' = 'chat',
   ): Promise<void> {
     const roomId = this.roomIdSignal();
     const trimmed = text.trim();

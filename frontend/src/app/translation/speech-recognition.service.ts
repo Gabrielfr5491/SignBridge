@@ -8,19 +8,45 @@ import {
 } from './speech-recognition.types';
 import { Via2SourceLanguage } from './text-to-sign.contracts';
 
+/** After being told to stop, some browsers never say that they did. */
+const LONGEST_STOP_MS = 3000;
+
+function explain(error: string): string | null {
+  switch (error) {
+    case 'aborted':
+      return null;
+    case 'no-speech':
+      return 'Nenhuma fala foi ouvida. Tente de novo ou escreva.';
+    case 'not-allowed':
+    case 'service-not-allowed':
+      return 'O navegador não autorizou o microfone. Libere o microfone nas permissões do site ou escreva.';
+    case 'audio-capture':
+      return 'O microfone não foi encontrado ou está ocupado. Confira o aparelho ou escreva.';
+    case 'network':
+      return 'O navegador não conseguiu transformar a fala em texto. Confira a internet ou escreva.';
+    default:
+      return 'O navegador parou de ouvir. Tente de novo ou escreva.';
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class SpeechRecognitionService {
   private readonly ngZone = inject(NgZone, { optional: true });
 
   private readonly supportedSignal = signal(this.resolveConstructor() !== null);
   private readonly listeningSignal = signal(false);
+  private readonly openSignal = signal(false);
   private readonly transcriptSignal = signal('');
   private readonly errorSignal = signal<string | null>(null);
 
-  private activeRecognition: BrowserSpeechRecognition | null = null;
+  private active: { recognition: BrowserSpeechRecognition; finish: () => void } | null = null;
+  private stopTimeout: ReturnType<typeof setTimeout> | undefined;
 
   readonly isSupported = this.supportedSignal.asReadonly();
+  /** From the request until the browser hands over what it heard. */
   readonly isListening = this.listeningSignal.asReadonly();
+  /** The microphone is open, so what is said now is not lost. */
+  readonly isOpen = this.openSignal.asReadonly();
   readonly transcript = this.transcriptSignal.asReadonly();
   readonly errorMessage = this.errorSignal.asReadonly();
 
@@ -30,18 +56,22 @@ export class SpeechRecognitionService {
     return supported;
   }
 
-  start(language: Via2SourceLanguage, onFinalTranscript?: (text: string) => void): void {
+  /**
+   * Listens to one sentence. Some browsers mark what they are still hearing as final and others never do,
+   * so onEnd gets the last thing that was heard, once, when the browser stops listening.
+   */
+  start(language: Via2SourceLanguage, onEnd?: (heard: string, error: string | null) => void): void {
+    this.abort();
+    this.errorSignal.set(null);
     const RecognitionCtor = this.resolveConstructor();
+    this.supportedSignal.set(RecognitionCtor !== null);
     if (!RecognitionCtor) {
-      this.supportedSignal.set(false);
-      this.listeningSignal.set(false);
-      this.errorSignal.set('SpeechRecognition indisponível neste navegador.');
+      this.errorSignal.set(
+        'Este navegador não transforma fala em texto. Use o Chrome, o Edge ou o Safari, ou escreva.',
+      );
+      onEnd?.('', 'unsupported');
       return;
     }
-
-    this.stop();
-    this.supportedSignal.set(true);
-    this.errorSignal.set(null);
 
     const recognition = new RecognitionCtor();
     recognition.lang = language;
@@ -49,76 +79,78 @@ export class SpeechRecognitionService {
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
+    let error: string | null = null;
+    const finish = () => {
+      const heard = this.transcriptSignal();
+      this.release(recognition);
+      onEnd?.(heard, error);
+    };
+
+    recognition.onstart = () => this.runInZone(() => this.openSignal.set(true));
+
     recognition.onresult = (event: BrowserSpeechRecognitionEvent) => {
       this.runInZone(() => {
-        const parts: string[] = [];
-        let hasFinal = false;
-
-        for (let idx = 0; idx < event.results.length; idx++) {
-          const result = event.results.item(idx);
-          if (result.isFinal) {
-            hasFinal = true;
-          }
-          const primary = result.item(0);
-          if (primary?.transcript) {
-            parts.push(primary.transcript.trim());
-          }
-        }
-
-        const combined = parts.join(' ').trim();
-        this.transcriptSignal.set(combined);
-
-        if (hasFinal && combined.length > 0 && onFinalTranscript) {
-          onFinalTranscript(combined);
-        }
+        const heard = Array.from({ length: event.results.length }, (_, index) =>
+          event.results.item(index).item(0)?.transcript.trim(),
+        );
+        this.transcriptSignal.set(heard.filter(Boolean).join(' '));
       });
     };
 
     recognition.onerror = (event: BrowserSpeechRecognitionErrorEvent) => {
       this.runInZone(() => {
-        this.errorSignal.set(`Erro de reconhecimento de voz: ${event.error}`);
-        this.listeningSignal.set(false);
-        this.activeRecognition = null;
+        error = event.error;
+        this.errorSignal.set(explain(error));
+        finish();
       });
     };
 
-    recognition.onend = () => {
-      this.runInZone(() => {
-        this.listeningSignal.set(false);
-        if (this.activeRecognition === recognition) {
-          this.activeRecognition = null;
-        }
-      });
-    };
+    recognition.onend = () => this.runInZone(finish);
 
-    this.activeRecognition = recognition;
+    this.active = { recognition, finish };
     this.listeningSignal.set(true);
 
     try {
       recognition.start();
-    } catch (err: unknown) {
-      this.listeningSignal.set(false);
-      this.activeRecognition = null;
-      this.errorSignal.set(
-        `Não foi possível iniciar o microfone: ${err instanceof Error ? err.message : String(err)}`,
-      );
+    } catch {
+      error = 'start';
+      this.errorSignal.set(explain(error));
+      finish();
     }
   }
 
+  /** The browser still hands over what it heard until now. */
   stop(): void {
-    if (!this.activeRecognition) {
-      this.listeningSignal.set(false);
-      return;
-    }
-
-    const current = this.activeRecognition;
-    this.activeRecognition = null;
-    this.listeningSignal.set(false);
+    const current = this.active;
+    if (!current) return;
+    this.stopTimeout ??= setTimeout(() => this.runInZone(current.finish), LONGEST_STOP_MS);
     try {
-      current.stop();
+      current.recognition.stop();
     } catch {
-      // Ignore stop error if recognition already terminated
+      current.finish();
     }
+  }
+
+  /** Forgets what is being said. */
+  abort(): void {
+    const recognition = this.active?.recognition;
+    if (!recognition) return;
+    this.release(recognition);
+    try {
+      recognition.abort();
+    } catch {
+      // It was already over.
+    }
+  }
+
+  private release(recognition: BrowserSpeechRecognition): void {
+    recognition.onstart = recognition.onresult = recognition.onerror = recognition.onend = null;
+    clearTimeout(this.stopTimeout);
+    this.stopTimeout = undefined;
+    this.active = null;
+    this.transcriptSignal.set('');
+    this.openSignal.set(false);
+    this.listeningSignal.set(false);
   }
 
   private resolveConstructor(): BrowserSpeechRecognitionConstructor | null {

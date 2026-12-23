@@ -289,7 +289,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-avatar-compact {
-        --stage-height: 210px;
+        --stage-height: var(--avatar-height, 210px);
       }
 
       .sb-canvas-host {

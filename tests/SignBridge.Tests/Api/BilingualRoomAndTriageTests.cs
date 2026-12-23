@@ -429,5 +429,43 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
             c.SenderName == "Dra. Ana"
             && !string.IsNullOrWhiteSpace(c.OriginLabel));
     }
+
+    [Fact]
+    public async Task RoomHub_SendRoomMessage_ShouldSayWhereTheTextCameFromAndKeepEveryMessageApart()
+    {
+        Dictionary<string, string> labels = new()
+        {
+            ["chat"] = "Original",
+            ["quick-cue"] = "Original",
+            ["signed"] = "Tradução automática",
+            ["spoken"] = "Transcrição automática",
+        };
+        string roomId = $"room-origin-{Guid.NewGuid():N}";
+        await using HubConnection alice = CreateRoomConnection();
+        await using HubConnection bob = CreateRoomConnection();
+        var received = new ConcurrentQueue<RoomChatMessageDto>();
+        var all = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bob.On<RoomChatMessageDto>("ReceiveRoomMessage", message =>
+        {
+            received.Enqueue(message);
+            if (received.Count == labels.Count + 1)
+            {
+                all.TrySetResult();
+            }
+        });
+        await alice.StartAsync();
+        await bob.StartAsync();
+        await alice.InvokeAsync("JoinRoom", roomId, "Ana", SignLocale.LibrasBr);
+        await bob.InvokeAsync("JoinRoom", roomId, "Bia", SignLocale.LibrasBr);
+
+        // A person who speaks fast sends several messages in the same millisecond.
+        await Task.WhenAll(labels.Keys.Append("something-else")
+            .Select(kind => alice.InvokeAsync("SendRoomMessage", roomId, "Bom dia", kind)));
+        await all.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        received.Select(m => m.Kind).Should().BeEquivalentTo(labels.Keys.Append("chat"));
+        received.Should().OnlyContain(m => m.OriginLabel == labels[m.Kind]);
+        received.Select(m => m.MessageId).Should().OnlyHaveUniqueItems();
+    }
 }
 

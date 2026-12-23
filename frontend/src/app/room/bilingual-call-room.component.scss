@@ -178,10 +178,32 @@
 }
 
 .sb-call-stage {
+  /* The caption has to fit on the screen together with the video and the avatar. */
+  --video-height: clamp(220px, min(35vw, 44vh), 470px);
+  --avatar-height: calc(var(--video-height) - 3.5rem);
   display: grid;
   grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
   gap: 0.75rem;
   align-items: start;
+}
+
+/* Then the avatar is what there is to see. */
+.sb-call-stage.is-without-video {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr);
+  align-items: stretch;
+
+  .sb-video-panel {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  .sb-video-stage {
+    min-height: 0;
+  }
+
+  .sb-call-placeholder-title {
+    font-size: 1rem;
+  }
 }
 
 .sb-call-stage-expanded {
@@ -217,21 +239,23 @@
 
 .sb-call-placeholder-sub {
   margin: 0;
-  max-width: 42ch;
   font-size: 0.875rem;
 }
 
 .sb-remote-video {
   display: block;
   width: 100%;
-  /* The caption has to fit on the screen together with the video. */
-  height: clamp(220px, min(35vw, 44vh), 470px);
+  height: var(--video-height);
 }
 
 .sb-my-side {
   display: grid;
   gap: var(--sb-space-md);
   align-items: start;
+
+  &:has(> [hidden]):has(> sb-room-signing:empty) {
+    display: none;
+  }
 }
 
 .sb-self-view:not([hidden]) {
@@ -267,6 +291,7 @@
 
 .sb-pip-frame,
 .sb-video-panel {
+  position: relative;
   width: 100%;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--line);
@@ -291,6 +316,11 @@
   font-weight: 700;
 }
 
+.sb-pip-actions {
+  display: flex;
+  gap: 6px;
+}
+
 .sb-pip-expand-btn {
   background: var(--paper);
   color: var(--ink);
@@ -301,6 +331,11 @@
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 .sb-solid-caption-bar {
@@ -343,18 +378,46 @@
   overflow-wrap: anywhere;
 }
 
-.sb-call-shortcuts-chat {
+.sb-room-chat {
   display: grid;
   grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-  gap: var(--sb-space-md);
+  gap: var(--sb-space-sm) var(--sb-space-md);
   align-items: start;
+
+  > .sb-section-hint,
+  > .sb-thread-scroll {
+    grid-column: 1 / -1;
+  }
 }
 
-.sb-shortcuts-bar,
-.sb-room-chat {
+.sb-chat-form,
+.sb-shortcuts-bar {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+.sb-room-mic-status,
+.sb-room-hearing,
+.sb-room-avatar-line {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.sb-room-hearing {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sb-room-avatar-line {
+  padding: 0.5rem 0.75rem;
+
+  /* Over the legs of the avatar, so that the caption below stays where it is. */
+  &.is-signing {
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--paper);
+  }
 }
 
 .sb-shortcut-buttons,
@@ -491,7 +554,7 @@
 }
 
 .sb-shortcuts-bar,
-.sb-room-chat,
+.sb-chat-form,
 .sb-chat-row > *,
 .sb-room-form > *,
 .sb-room-layout .sb-field {
@@ -514,12 +577,12 @@
 }
 
 @media (max-width: 900px) {
-  .sb-call-shortcuts-chat {
+  .sb-room-chat {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-remote-video {
-    height: 220px;
+  .sb-call-stage {
+    --video-height: 220px;
   }
 }
 
@@ -530,18 +593,36 @@
   }
   .sb-prejoin-lobby,
   .sb-call-stage,
+  .sb-call-stage.is-without-video,
   .sb-call-stage-expanded {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-remote-video {
-    height: clamp(220px, 59vw, 400px);
+  .sb-call-stage {
+    --video-height: clamp(220px, 59vw, 400px);
+    --avatar-height: 230px;
+  }
+
+  .sb-call-stage.is-without-video {
+    --avatar-height: clamp(260px, 38vh, 400px);
+
+    .sb-call-placeholder {
+      padding: 0.6rem;
+    }
   }
 }
 
-.sb-chat-row {
-  @media (max-width: 480px) {
+@media (max-width: 480px) {
+  .sb-chat-row {
     flex-wrap: wrap;
+
+    input {
+      flex-basis: 100%;
+    }
+
+    button {
+      flex: 1;
+    }
   }
 }
 

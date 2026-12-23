@@ -165,7 +165,8 @@ public sealed class BilingualSignRoomHub : SignReadingHub
     /// <summary>
     /// Broadcasts a text chat message or visual turn-taking shortcut cue (<c>"Pode repetir?"</c>, <c>"Mais devagar"</c>, <c>"Não entendi"</c>)
     /// with explicit speaker attribution so communication stays functional even when translation is degraded.
-    /// A <c>signed</c> message is what the camera read, and the other person is told so.
+    /// A <c>signed</c> message is what the camera read and a <c>spoken</c> one is what the browser heard,
+    /// and the other person is told so.
     /// </summary>
     public async Task SendRoomMessage(string roomId, string text, string? kind = "chat")
     {
@@ -179,25 +180,25 @@ public sealed class BilingualSignRoomHub : SignReadingHub
             safeText = safeText[..500];
         }
 
-        string normalizedKind = kind?.ToLowerInvariant() switch
+        (string normalizedKind, string originLabel) = kind?.ToLowerInvariant() switch
         {
-            "quick-cue" => "quick-cue",
-            "signed" => "signed",
-            _ => "chat",
+            "quick-cue" => ("quick-cue", "Original"),
+            "signed" => ("signed", "Tradução automática"),
+            "spoken" => ("spoken", "Transcrição automática"),
+            _ => ("chat", "Original"),
         };
         string senderName = _coordinator.GetParticipantDisplayName(safeRoomId, Context.ConnectionId);
-        long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
         var message = new RoomChatMessageDto
         {
-            MessageId = $"{Context.ConnectionId}:{nowMs}",
+            MessageId = Guid.NewGuid().ToString("N"),
             RoomId = safeRoomId,
             SenderId = Context.ConnectionId,
             SenderName = senderName,
             Text = safeText,
             Kind = normalizedKind,
-            OriginLabel = normalizedKind == "signed" ? "Tradução automática" : "Original",
-            TimestampMs = nowMs,
+            OriginLabel = originLabel,
+            TimestampMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
         };
 
         await Clients.Group(safeRoomId)

@@ -82,4 +82,42 @@ describe('SpeechSynthesisService', () => {
     service.setEnabled(false);
     expect(service.speakNext('Obrigado.', 'pt-BR')).toBe(false);
   });
+
+  it('is speaking until the last of the texts that wait was said, or the browser forgot to say so', () => {
+    jest.useFakeTimers();
+    const spoken: { text: string; onend?: () => void; onerror?: () => void }[] = [];
+    Object.defineProperty(window, 'speechSynthesis', {
+      configurable: true,
+      value: { cancel: jest.fn(), speak: (utterance: { text: string }) => spoken.push(utterance) },
+    });
+    Object.defineProperty(globalThis, 'SpeechSynthesisUtterance', {
+      configurable: true,
+      value: class {
+        constructor(readonly text: string) {}
+      },
+    });
+    try {
+      const service = TestBed.inject(SpeechSynthesisService);
+      service.setEnabled(true);
+      service.speakNext('Boa tarde.', 'pt-BR');
+      service.speakNext('Quero pagar.', 'pt-BR');
+      expect(service.isSpeaking()).toBe(true);
+      spoken[0].onend?.();
+      expect(service.isSpeaking()).toBe(true);
+      spoken[1].onend?.();
+      expect(service.isSpeaking()).toBe(false);
+
+      // What was cancelled says so late, when something else is already being said.
+      service.speakNow('Boleto.', 'pt-BR');
+      service.speakNow('Cartão.', 'pt-BR');
+      spoken[2].onerror?.();
+      expect(service.isSpeaking()).toBe(true);
+      jest.advanceTimersByTime(4000);
+      expect(service.isSpeaking()).toBe(true);
+      jest.advanceTimersByTime(4000);
+      expect(service.isSpeaking()).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

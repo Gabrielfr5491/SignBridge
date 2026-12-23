@@ -457,7 +457,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.closeConversationReply();
     this.cancelTextRequest();
-    this.speechRecognition.stop();
+    this.speechRecognition.abort();
     this.stopPipeline();
     this.teaching.stop();
   }
@@ -466,7 +466,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (this.translatorMode() === mode) return;
     this.closeConversationReply();
     this.cancelTextRequest();
-    this.speechRecognition.stop();
+    this.speechRecognition.abort();
     this.avatarViewer()?.stopSequence();
     this.stopPipeline();
     this.translatorMode.set(mode);
@@ -708,9 +708,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.via2Error.set(null);
-    this.speechRecognition.start(this.via2SourceLanguage(), (finalTranscript) => {
-      if (this.translatorMode() !== 'text-to-sign') return;
-      this.via2InputText.set(finalTranscript);
+    this.speechRecognition.start(this.via2SourceLanguage(), (heard) => {
+      if (!heard) return;
+      this.via2InputText.set(heard);
       void this.translateAndPlayVia2();
     });
   }
