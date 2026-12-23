@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using SignBridge.Api.Room;
+using SignBridge.Api.Via1;
 using SignBridge.Core.Contracts;
 
 namespace SignBridge.Api.Hubs;
@@ -9,7 +10,7 @@ namespace SignBridge.Api.Hubs;
 /// 30 FPS holistic streaming (<see cref="BilingualRoomCoordinator"/>), zero-LLM LIBRAS ↔ ASL translation,
 /// live 52 facial blendshape relay, and clinical communication-support alerts.
 /// </summary>
-public sealed class BilingualSignRoomHub : Hub
+public sealed class BilingualSignRoomHub : SignReadingHub
 {
     // Hubs are transient. Bound the number of gates even when room names are user-supplied.
     private static readonly SemaphoreSlim[] ParticipantGates = Enumerable.Range(0, 128)
@@ -18,7 +19,8 @@ public sealed class BilingualSignRoomHub : Hub
 
     private readonly BilingualRoomCoordinator _coordinator;
 
-    public BilingualSignRoomHub(BilingualRoomCoordinator coordinator)
+    public BilingualSignRoomHub(BilingualRoomCoordinator coordinator, Via1SessionCoordinator reading)
+        : base(reading)
     {
         _coordinator = coordinator;
     }
@@ -110,6 +112,7 @@ public sealed class BilingualSignRoomHub : Hub
     /// <summary>
     /// Processes a 30 FPS holistic stream frame: relays live blendshapes, emits translated avatar commands per peer,
     /// and broadcasts clinical communication-support alerts when hand-to-body pain collision is detected.
+    /// What is read from Libras goes back to the person who signed, who sends it with <see cref="SendRoomMessage"/>.
     /// </summary>
     public async Task StreamRoomFrame(string roomId, HolisticFramePayload frame)
     {
@@ -137,6 +140,20 @@ public sealed class BilingualSignRoomHub : Hub
                 .ConfigureAwait(false);
         }
 
+        if (result.Status is not null)
+        {
+            await Clients.Caller
+                .SendAsync("CameraStatusUpdate", result.Status, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
+        if (result.Sentence is not null)
+        {
+            await Clients.Caller
+                .SendAsync("TranslationUpdate", result.Sentence, Context.ConnectionAborted)
+                .ConfigureAwait(false);
+        }
+
         if (result.TriageAlert is not null)
         {
             await Clients.Group(safeRoomId)
@@ -148,6 +165,7 @@ public sealed class BilingualSignRoomHub : Hub
     /// <summary>
     /// Broadcasts a text chat message or visual turn-taking shortcut cue (<c>"Pode repetir?"</c>, <c>"Mais devagar"</c>, <c>"Não entendi"</c>)
     /// with explicit speaker attribution so communication stays functional even when translation is degraded.
+    /// A <c>signed</c> message is what the camera read, and the other person is told so.
     /// </summary>
     public async Task SendRoomMessage(string roomId, string text, string? kind = "chat")
     {
@@ -161,9 +179,12 @@ public sealed class BilingualSignRoomHub : Hub
             safeText = safeText[..500];
         }
 
-        string normalizedKind = string.Equals(kind, "quick-cue", StringComparison.OrdinalIgnoreCase)
-            ? "quick-cue"
-            : "chat";
+        string normalizedKind = kind?.ToLowerInvariant() switch
+        {
+            "quick-cue" => "quick-cue",
+            "signed" => "signed",
+            _ => "chat",
+        };
         string senderName = _coordinator.GetParticipantDisplayName(safeRoomId, Context.ConnectionId);
         long nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
@@ -175,7 +196,7 @@ public sealed class BilingualSignRoomHub : Hub
             SenderName = senderName,
             Text = safeText,
             Kind = normalizedKind,
-            OriginLabel = "Original",
+            OriginLabel = normalizedKind == "signed" ? "Tradução automática" : "Original",
             TimestampMs = nowMs,
         };
 

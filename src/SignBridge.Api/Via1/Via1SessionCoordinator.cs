@@ -136,6 +136,9 @@ public sealed class Via1SessionCoordinator
         _librasSigns = librasSigns;
     }
 
+    /// <summary>Libras is read as it is signed, and not one sign per pause.</summary>
+    public bool ReadsLibras => _librasSequence is not null;
+
     public bool TryProcessFrame(
         string connectionId,
         HolisticFramePayload frame,
