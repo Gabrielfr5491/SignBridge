@@ -309,6 +309,7 @@
           [startInConversation]="startInConversation()"
           [liveUpdate]="latestVia1Update()"
           [cameraStatus]="effectiveCameraStatus()"
+          [recognizerStatus]="recognizerStatus()"
           (requestCameraFocus)="cameraAction.focus()"
           (subtitleEmitted)="onVia1Subtitle($event)"
           (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
