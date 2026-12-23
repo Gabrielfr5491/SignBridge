@@ -1,0 +1,309 @@
+:host {
+  display: block;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1:focus,
+h2:focus {
+  outline: none;
+}
+h2 {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+h3 {
+  font-size: 1.05rem;
+}
+.card {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+  min-width: 0;
+  padding: clamp(18px, 3vw, 32px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--sb-radius-md);
+}
+.entry {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sb-space-md);
+  align-items: start;
+}
+.steps,
+.terms {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 1.3em;
+  line-height: 1.5;
+}
+.kept {
+  display: grid;
+  grid-template-columns: minmax(110px, 170px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 16px;
+  background: var(--soft);
+  border-radius: var(--sb-radius-sm);
+  line-height: 1.5;
+
+  sb-motion-figure {
+    border-radius: 10px;
+  }
+  h3 {
+    margin-bottom: 6px;
+  }
+}
+form {
+  display: grid;
+  gap: 16px;
+}
+fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+legend,
+.field {
+  font-weight: 700;
+}
+fieldset label,
+.agree {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+input[type='radio'],
+input[type='checkbox'] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--sb-accent);
+}
+.field {
+  display: grid;
+  gap: 6px;
+}
+summary {
+  padding-block: 12px;
+  cursor: pointer;
+  font-weight: 700;
+}
+.note:empty {
+  display: none;
+}
+.note,
+.warn {
+  padding: 10px 14px;
+  background: var(--sb-warn-bg);
+  color: var(--sb-tutor-warn-text);
+  border-radius: var(--sb-radius-sm);
+  font-weight: 600;
+}
+
+.finish {
+  max-width: 640px;
+  margin: clamp(20px, 5vw, 48px) auto;
+  justify-items: start;
+
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.2rem);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  h2 {
+    margin-top: 12px;
+  }
+}
+.code {
+  padding: 12px 14px;
+  background: var(--soft);
+  border-radius: var(--sb-radius-sm);
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+// Tudo o que a pessoa precisa ver enquanto sinaliza cabe em uma tela, de longe.
+.studio {
+  display: grid;
+  gap: 14px;
+  max-width: 860px;
+  margin: 0 auto;
+  padding-block: clamp(12px, 3vw, 28px);
+
+  header {
+    display: grid;
+    gap: 6px;
+    text-align: center;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 6vw, 3.4rem);
+    letter-spacing: -0.04em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+}
+.place {
+  color: var(--sb-text-secondary);
+  font-weight: 700;
+}
+.stage[hidden] {
+  display: none;
+}
+.stage {
+  position: relative;
+  justify-self: center;
+  max-width: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  color: white;
+  background: #10234f;
+  border-radius: var(--sb-radius-md);
+  box-shadow: 0 0 0 6px var(--line);
+
+  // A cor da moldura avisa sem som quando começar.
+  &[data-phase='countdown'],
+  &[data-phase='problem'] {
+    box-shadow: 0 0 0 6px #f0b429;
+  }
+  &[data-phase='signing'] {
+    box-shadow: 0 0 0 10px #22a06b;
+  }
+
+  video {
+    display: block;
+    max-width: 100%;
+    width: auto;
+    height: min(54vh, 560px);
+    min-width: 260px;
+    transform: scaleX(-1);
+  }
+  figure {
+    position: absolute;
+    right: 10px;
+    top: 10px;
+    width: clamp(84px, 24%, 150px);
+    margin: 0;
+    border: 2px solid white;
+    border-radius: 12px;
+    background: #10234f;
+    overflow: hidden;
+  }
+  figcaption {
+    padding: 4px 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+  }
+}
+.cover,
+.count {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+.count {
+  font-size: clamp(7rem, 26vw, 12rem);
+  line-height: 1;
+  text-shadow: 0 2px 24px #10234f;
+}
+.cue {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 12px;
+  background: #10234f;
+  font-size: clamp(1.1rem, 3.4vw, 1.5rem);
+  font-weight: 800;
+  text-align: center;
+
+  &:empty {
+    display: none;
+  }
+  [data-phase='signing'] & {
+    background: #106649;
+  }
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+
+  > p,
+  > ul {
+    flex-basis: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+}
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 700;
+}
+.dots {
+  display: inline-flex;
+  gap: 6px;
+
+  i {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--sb-border-strong);
+    border-radius: 50%;
+
+    &.ok {
+      background: var(--green);
+      border-color: var(--green);
+    }
+  }
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+
+  li::before {
+    content: '○ ';
+  }
+  .ok {
+    color: var(--green);
+  }
+  .ok::before {
+    content: '✓ ';
+  }
+}
+@media (max-width: 860px) {
+  .entry {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .kept {
+    grid-template-columns: 96px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .stage video {
+    height: min(46vh, 420px);
+  }
+}

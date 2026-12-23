@@ -6,7 +6,8 @@ const { PGlite } = require('@electric-sql/pglite'),
   await db.exec(
     "create role anon;create role authenticated;create schema auth; create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql as 'select current_setting(''app.uid'')::uuid';",
   );
-  await db.exec(fs.readFileSync('supabase/migrations/202612180001_signbridge.sql', 'utf8'));
+  for (const file of fs.readdirSync('supabase/migrations').sort())
+    await db.exec(fs.readFileSync('supabase/migrations/' + file, 'utf8'));
   let [a, b, c] = (
     await db.query(
       "insert into auth.users select gen_random_uuid(),i||'@test.invalid',now() from generate_series(1,3) i returning id",
@@ -48,6 +49,90 @@ const { PGlite } = require('@electric-sql/pglite'),
   await call('remove', { org, id: b });
   await login(b);
   await assert.rejects(call('board', { org }));
+
+  const record = async (op, code = null, arg = {}) =>
+    (
+      await db.query('select public.sb_record($1,$2,$3::jsonb) r', [op, code, JSON.stringify(arg)])
+    ).rows[0].r;
+  const recordings = async (op, arg = {}) =>
+    (await db.query('select public.sb_recordings($1,$2::jsonb) r', [op, JSON.stringify(arg)]))
+      .rows[0].r;
+  const status = (code) => (error) => error.code === code;
+  const uuid = () => require('node:crypto').randomUUID();
+  const take = (phrase, frames = 20, id = uuid()) => ({
+    id,
+    phrase,
+    data: Buffer.alloc(456 * frames, 7).toString('base64'),
+  });
+  const person = { consent: true, adult: true, version: 't', use: 'daily', hand: 'right' };
+  await db.exec('reset role;set role anon');
+  await assert.rejects(db.query('select * from sb_private.takes'));
+  await assert.rejects(db.query('select * from sb_private.phrase_people'));
+  await assert.rejects(recordings('summary'));
+  await assert.rejects(record('join', null, { ...person, consent: false }), status('PT400'));
+  await assert.rejects(record('join', null, { ...person, adult: false }), status('PT400'));
+  await assert.rejects(record('next', uuid()), status('PT404'));
+  const one = await record('join', null, { ...person, region: 'BA' });
+  const two = await record('join', null, person);
+  const all = { limit: 40 };
+  let first = (await record('next', one)).phrases[0];
+  assert.equal((await record('next', one)).phrases.length, 8);
+  assert.equal((await record('next', one)).remaining, 46);
+  const skipping = await record('next', one, { skip: [first.id] });
+  assert.ok(!skipping.phrases.some((p) => p.id === first.id));
+  assert.equal(skipping.remaining, 46);
+  const saved = take(first.id);
+  await record('save', one, saved);
+  await record('save', one, saved); // A retry after a lost response is not a second take.
+  assert.equal((await record('next', one)).recorded, 1);
+  await assert.rejects(record('save', two, saved)); // Another person's take cannot be claimed.
+  await record('undo', two, { id: saved.id });
+  assert.equal((await record('next', one)).recorded, 1);
+  await assert.rejects(record('save', one, take(first.id, 3)));
+  await assert.rejects(record('save', one, take(first.id, 341)));
+  await assert.rejects(record('save', one, take('inexistente')), status('PT400'));
+  for (let i = 0; i < 4; i++) await record('save', one, take(first.id));
+  await assert.rejects(record('save', one, take(first.id)), status('PT409'));
+  assert.ok(!(await record('next', one, all)).phrases.some((p) => p.id === first.id));
+  const last = (await record('next', two, all)).phrases.at(-2).id;
+  for (let i = 0; i < 3; i++) await record('save', one, take(last));
+  assert.equal((await record('next', two)).phrases[1].id, last); // One person already recorded it.
+
+  await login(b);
+  await assert.rejects(recordings('summary'), status('PT403'));
+  await db.exec("reset role;insert into sb_private.admins values('" + b + "')");
+  await login(b);
+  let phrase = (await recordings('summary')).phrases[0];
+  assert.deepEqual([phrase.people, phrase.takes, phrase.pending], [1, 5, 5]);
+  assert.deepEqual(await recordings('export'), []);
+  const listed = await recordings('takes', { phrase: first.id });
+  assert.ok(!JSON.stringify(listed).includes(one)); // The deletion code is never shown.
+  assert.equal(await recordings('take', { id: saved.id }), saved.data);
+  await recordings('review', { id: saved.id, status: 'approved' });
+  await assert.rejects(recordings('review', { id: saved.id, status: 'other' }));
+  const [exported] = await recordings('export');
+  assert.equal(exported.data, saved.data);
+  assert.deepEqual(await recordings('export', { after: exported.id }), []);
+  const signs = [
+    { sign: 'AJUDAR', text: 'Ajudar' },
+    { sign: 'SAÍDA&PORTA', text: 'Saída (porta)' },
+  ];
+  await recordings('open', { signs });
+  await recordings('open', { signs }); // Opening the same signs again changes nothing.
+  const opened = (await recordings('summary')).phrases.slice(46);
+  assert.deepEqual(
+    opened.map((p) => p.sign),
+    ['AJUDAR', 'SAÍDA&PORTA'],
+  );
+
+  await db.exec('reset role;set role anon');
+  for (let i = 0; i < 3; i++) await record('save', two, take(opened[0].id));
+  await assert.rejects(record('save', two, take(opened[0].id)), status('PT409'));
+  await assert.rejects(recordings('open', { signs }));
+  await record('leave', one);
+  await assert.rejects(record('next', one), status('PT404'));
+  await login(b);
+  assert.deepEqual(await recordings('takes', { phrase: first.id }), []);
   await db.close();
   console.log('db ok');
 })().catch((e) => {

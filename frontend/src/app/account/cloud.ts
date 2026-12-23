@@ -143,6 +143,15 @@ export class Cloud {
     }
     return this.post<T>('/rest/v1/rpc/sb_account', { op, arg }, s.token);
   }
+  /** Review of contributed recordings. The database only answers platform administrators. */
+  async recordings<T>(op: string, arg: object = {}) {
+    const token = this.session()?.token;
+    if (!token) throw Error('401');
+    return this.post<T>('/rest/v1/rpc/sb_recordings', { op, arg }, token);
+  }
+  record<T>(op: string, code: string | null, arg: object = {}) {
+    return this.post<T>('/rest/v1/rpc/sb_record', { op, code, arg });
+  }
   visit<T>(op: string, code: string) {
     return this.post<T>('/rest/v1/rpc/sb_visit', { op, code });
   }

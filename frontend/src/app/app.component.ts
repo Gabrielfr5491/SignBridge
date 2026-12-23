@@ -35,7 +35,8 @@ type ShellRoute =
   | 'live'
   | 'account'
   | 'invite'
-  | 'queue';
+  | 'queue'
+  | 'record';
 
 @Component({
   selector: 'sb-root',
@@ -299,6 +300,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (url.startsWith('/conta')) return 'account';
     if (url.startsWith('/fila/')) return 'queue';
     if (url.startsWith('/convite')) return 'invite';
+    if (url.startsWith('/gravar')) return 'record';
     if (url.startsWith('/demonstracao/ao-vivo')) return 'live';
     if (url.startsWith('/demonstracao')) return 'demo';
     if (url.startsWith('/atendimento')) return 'atendimento';

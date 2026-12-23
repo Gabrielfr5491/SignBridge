@@ -1,0 +1,359 @@
+<main id="main-content" class="sb-workspace" tabindex="-1">
+  @let current = phrase();
+  @if (step() === 'start' || step() === 'deleted') {
+    <sb-workspace-heading
+      icon="frame"
+      title="Ensine Libras ao SignBridge"
+      description="Grave frases de atendimento com a câmera. Seus sinais ajudam o site a entender mais pessoas surdas."
+    />
+  }
+
+  @if (!cloud.configured) {
+    <p class="card">A gravação não está configurada neste ambiente.</p>
+  } @else {
+    @switch (step()) {
+      @case ('start') {
+        <div class="entry">
+          <section class="card">
+            <h2>Como funciona</h2>
+            <ol class="steps">
+              <li>
+                Você lê uma frase curta, como “Onde fica o banheiro?”, ou vê um sinal feito pelo
+                avatar.
+              </li>
+              <li>Você faz em Libras de 3 a 5 vezes. A câmera começa e para sozinha.</li>
+              <li>São 8 frases ou sinais por vez, em cerca de 6 minutos. Pare quando quiser.</li>
+            </ol>
+            <div class="kept">
+              <sb-motion-figure
+                [take]="example"
+                label="Exemplo: uma pessoa desenhada só com linhas"
+              />
+              <div>
+                <h3>Seu vídeo não sai do seu aparelho</h3>
+                <p>
+                  Guardamos só este desenho em números: posição do corpo e das mãos e expressão do
+                  rosto. Sem imagem, sem som e sem nome.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            @if (code()) {
+              <h2 #title tabindex="-1">Que bom ver você de novo</h2>
+              <p>
+                @if (recorded() === 1) {
+                  Você já fez 1 gravação neste aparelho.
+                } @else {
+                  Você já fez {{ recorded() }} gravações neste aparelho.
+                }
+              </p>
+              <button
+                type="button"
+                class="sb-btn sb-btn-primary"
+                [disabled]="busy()"
+                (click)="start()"
+              >
+                Continuar gravando
+              </button>
+              <button type="button" class="sb-btn" [disabled]="busy()" (click)="step.set('done')">
+                Ver meu código ou apagar
+              </button>
+            } @else {
+              <h2 #title tabindex="-1">Antes de começar</h2>
+              <form #form (submit)="$event.preventDefault(); join(form)">
+                <fieldset>
+                  <legend>Como você usa Libras?</legend>
+                  <label
+                    ><input type="radio" name="use" value="daily" required /> No dia a dia</label
+                  >
+                  <label><input type="radio" name="use" value="learning" /> Estou aprendendo</label>
+                </fieldset>
+                <fieldset>
+                  <legend>Com qual mão você sinaliza mais?</legend>
+                  <label><input type="radio" name="hand" value="right" required /> Direita</label>
+                  <label><input type="radio" name="hand" value="left" /> Esquerda</label>
+                </fieldset>
+                <label class="field"
+                  >Estado onde aprendeu Libras (opcional)
+                  <select name="region" class="sb-select">
+                    <option value="">Prefiro não dizer</option>
+                    @for (state of states; track state) {
+                      <option>{{ state }}</option>
+                    }
+                  </select>
+                </label>
+                <h3>Sua autorização</h3>
+                <ul class="terms">
+                  <li>
+                    <strong>O que guardamos:</strong> os números do seu movimento e da expressão do
+                    rosto, as respostas acima e a data.
+                  </li>
+                  <li>
+                    <strong>Para quê:</strong> ensinar o SignBridge a reconhecer Libras. O projeto
+                    não é comercial. O programa treinado é público, suas gravações não.
+                  </li>
+                  <li><strong>Quem vê:</strong> só a equipe do SignBridge.</li>
+                  <li>
+                    <strong>Como apagar:</strong> você recebe um código e apaga tudo quando quiser.
+                    Um treino que já terminou não muda, mas os próximos não usam mais suas
+                    gravações.
+                  </li>
+                  <li>
+                    <strong>Dúvidas ou perdeu o código:</strong> escreva para Gabriel, responsável
+                    pelo SignBridge, em
+                    <a href="mailto:gabrielfr3245@gmail.com">gabrielfr3245&#64;gmail.com</a>.
+                  </li>
+                </ul>
+                <label class="agree"
+                  ><input type="checkbox" name="consent" required /> Autorizo guardar meus
+                  movimentos e a expressão do meu rosto para treinar o SignBridge.</label
+                >
+                <label class="agree"
+                  ><input type="checkbox" name="adult" required /> Tenho 18 anos ou mais.</label
+                >
+                <button class="sb-btn sb-btn-primary" [disabled]="busy()">
+                  {{ busy() ? 'Aguarde…' : 'Autorizar e abrir a câmera' }}
+                </button>
+              </form>
+              <details>
+                <summary>Já tenho um código</summary>
+                <form (submit)="$event.preventDefault(); resume(typed.value)">
+                  <label class="field"
+                    >Código<input #typed class="sb-input" autocomplete="off" spellcheck="false"
+                  /></label>
+                  <button class="sb-btn" [disabled]="busy()">Usar este código</button>
+                </form>
+              </details>
+            }
+            <p class="note" role="status">{{ note() }}</p>
+          </section>
+        </div>
+      }
+
+      @case ('done') {
+        <section class="card finish">
+          <h1 #title tabindex="-1">
+            {{ recorded() ? 'Obrigado! Você já fez ' + recorded() : 'Você ainda não tem' }}
+            {{ recorded() === 1 ? 'gravação' : 'gravações' }}
+          </h1>
+          @if (jobs().length) {
+            <p role="status">
+              {{
+                sendFailed()
+                  ? 'Faltam enviar ' + jobs().length + '. Confira sua internet.'
+                  : 'Enviando suas últimas gravações…'
+              }}
+            </p>
+            @if (sendFailed()) {
+              <button type="button" class="sb-btn sb-btn-primary" (click)="send()">
+                Enviar de novo
+              </button>
+            }
+          } @else if (hasMore()) {
+            <button
+              type="button"
+              class="sb-btn sb-btn-primary"
+              [disabled]="busy()"
+              (click)="nextRound()"
+            >
+              Gravar mais
+            </button>
+          } @else {
+            <p>Você gravou tudo o que está na lista.</p>
+          }
+          <h2>Seu código</h2>
+          <p>Guarde este código. Com ele você continua em outro aparelho ou apaga tudo.</p>
+          <p class="code">{{ code() }}</p>
+          <button type="button" class="sb-btn" (click)="copyCode()">
+            {{ copied() ? 'Código copiado' : 'Copiar código' }}
+          </button>
+          <button type="button" class="sb-btn" [disabled]="jobs().length > 0" (click)="forget()">
+            Outra pessoa vai gravar
+          </button>
+          <h2>Apagar minhas gravações</h2>
+          @if (confirming()) {
+            <p>Isso apaga todas as suas gravações e respostas. Não dá para desfazer.</p>
+            <button
+              type="button"
+              class="sb-btn sb-btn-danger"
+              [disabled]="busy()"
+              (click)="leave()"
+            >
+              Sim, apagar tudo
+            </button>
+            <button type="button" class="sb-btn" (click)="confirming.set(false)">Não apagar</button>
+          } @else {
+            <button type="button" class="sb-btn" (click)="confirming.set(true)">Apagar tudo</button>
+          }
+          <p class="note" role="status">{{ note() }}</p>
+        </section>
+      }
+
+      @case ('deleted') {
+        <section class="card finish">
+          <h2 #title tabindex="-1">Suas gravações foram apagadas</h2>
+          <p>Obrigado por ter participado.</p>
+          <button type="button" class="sb-btn" (click)="step.set('start')">Voltar ao início</button>
+        </section>
+      }
+
+      @default {
+        <div class="studio">
+          <header>
+            @if (step() === 'camera') {
+              <h1 #title tabindex="-1">Ajuste a câmera</h1>
+              <p>Fique de frente e levante as mãos. Apoie o celular para deixar as mãos livres.</p>
+            } @else if (current) {
+              <p class="place">{{ current.subject }} · {{ index() + 1 }} de {{ round().length }}</p>
+              <h1 #title tabindex="-1">{{ current.text }}</h1>
+              <p>
+                {{
+                  current.sign
+                    ? 'Faça o mesmo sinal do avatar. Se você usa outro sinal, pule.'
+                    : isConversation()
+                      ? 'Faça tudo seguido. Só abaixe as mãos no fim da última frase.'
+                      : 'Faça do seu jeito, como no dia a dia. Não siga a ordem do português.'
+                }}
+              </p>
+            }
+          </header>
+
+          @if (step() === 'record' && showingSign() && current?.sign; as sign) {
+            @defer {
+              <sb-sign-demo [sign]="sign" [text]="current?.text ?? ''" />
+            } @placeholder {
+              <p>Abrindo o avatar…</p>
+            } @error {
+              <p class="warn">O avatar não abriu. Se você conhece o sinal, pode gravar.</p>
+            }
+          }
+
+          <div
+            class="stage"
+            [hidden]="step() === 'record' && showingSign()"
+            [attr.data-phase]="step() === 'record' ? phase() : 'idle'"
+          >
+            <video #video muted playsinline autoplay aria-label="Sua imagem na câmera"></video>
+            @if (!camera.workerReady()) {
+              <p class="cover">Preparando a câmera…</p>
+            }
+            @if (step() === 'record') {
+              @switch (phase()) {
+                @case ('countdown') {
+                  <p class="count" aria-hidden="true">{{ count() }}</p>
+                }
+                @case ('saved') {
+                  <p class="count" aria-hidden="true">✓</p>
+                }
+              }
+              <p class="cue" role="status">
+                @switch (phase()) {
+                  @case ('countdown') {
+                    Prepare-se
+                  }
+                  @case ('signing') {
+                    {{
+                      late()
+                        ? 'Se já terminou, espere um pouco…'
+                        : 'Sinalize agora. Abaixe as mãos no fim.'
+                    }}
+                  }
+                  @case ('saved') {
+                    Guardado. Faça de novo.
+                  }
+                  @case ('complete') {
+                    Completo
+                  }
+                  @case ('problem') {
+                    Vamos tentar de novo
+                  }
+                }
+              </p>
+            }
+            <figure>
+              <sb-motion-figure
+                [frame]="frame()"
+                [take]="phase() === 'complete' ? lastTake() : null"
+                [mirrored]="true"
+              />
+              <figcaption>O que fica guardado</figcaption>
+            </figure>
+          </div>
+
+          <div class="controls">
+            @if (step() === 'camera') {
+              <ul class="checks">
+                <li [class.ok]="bodySeen()">
+                  {{ bodySeen() ? 'Corpo encontrado' : 'Procurando seu corpo' }}
+                </li>
+                <li [class.ok]="handSeen()">
+                  {{ handSeen() ? 'Mãos encontradas' : 'Levante as mãos' }}
+                </li>
+              </ul>
+              <button
+                type="button"
+                class="sb-btn sb-btn-primary"
+                [disabled]="!bodySeen() || !handSeen()"
+                (click)="ready()"
+              >
+                Começar
+              </button>
+              <button type="button" class="sb-btn" (click)="finishRound()">Sair</button>
+            } @else if (current) {
+              <p class="progress">
+                <span class="dots" aria-hidden="true">
+                  @for (take of takes(); track take) {
+                    <i [class.ok]="take < current.mine"></i>
+                  }
+                </span>
+                {{ current.mine }} de {{ takes().length }} gravações
+              </p>
+              <p class="note" role="alert">{{ note() }}</p>
+              @switch (phase()) {
+                @case ('complete') {
+                  <button type="button" class="sb-btn sb-btn-primary" (click)="nextPhrase()">
+                    {{ index() + 1 < round().length ? 'Próxima' : 'Terminar' }}
+                  </button>
+                }
+                @case ('idle') {
+                  <button type="button" class="sb-btn sb-btn-primary" (click)="record()">
+                    {{
+                      current.mine ? 'Continuar' : showingSign() ? 'Agora é minha vez' : 'Gravar'
+                    }}
+                  </button>
+                  @if (current.sign && !showingSign()) {
+                    <button type="button" class="sb-btn" (click)="showingSign.set(true)">
+                      Ver o sinal
+                    </button>
+                  }
+                  <button type="button" class="sb-btn" (click)="nextPhrase()">Pular</button>
+                }
+                @case ('signing') {
+                  <button type="button" class="sb-btn sb-btn-primary" (click)="endTake()">
+                    Terminei
+                  </button>
+                }
+              }
+              @if (running()) {
+                <button type="button" class="sb-btn" (click)="pause()">Pausar</button>
+              } @else {
+                @if (canUndo()) {
+                  <button type="button" class="sb-btn" (click)="undo()">Apagar a última</button>
+                }
+                <button type="button" class="sb-btn" (click)="finishRound()">Parar por aqui</button>
+              }
+              @if (sendFailed()) {
+                <p class="warn" role="alert">
+                  Sem conexão. {{ jobs().length }} para enviar. Não feche a página.
+                  <button type="button" class="sb-btn" (click)="send()">Enviar de novo</button>
+                </p>
+              }
+            }
+          </div>
+        </div>
+      }
+    }
+  }
+</main>

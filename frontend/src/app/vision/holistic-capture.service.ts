@@ -15,6 +15,12 @@ export interface HolisticCaptureStartOptions {
   getSourceLanguage: () => string;
   getIsMirrored: () => boolean;
   includeHandImageLandmarks?: () => boolean;
+  /**
+   * live (default) reads the newest image and skips the ones a slow device has no time for.
+   * every keeps 15 images per second and reads them in order, even if the result comes later.
+   * paused reads nothing while the camera stays open.
+   */
+  captureMode?: () => 'live' | 'every' | 'paused';
   onFrame: (
     payload: HolisticFramePayload,
     capturedAtMs: number,
@@ -22,6 +28,11 @@ export interface HolisticCaptureStartOptions {
   ) => void;
   onStatusChange?: (status: string) => void;
 }
+
+/** 15 images per second, the rate of the recognition model. */
+const EVERY_INTERVAL_MS = 60;
+/** Six seconds of delay. More images than this could fill the memory of a phone. */
+const MAX_WAITING = 90;
 
 export class HolisticCaptureSession {
   readonly isStreaming = signal(false);
@@ -38,6 +49,8 @@ export class HolisticCaptureSession {
   private captureTimerId: number | null = null;
   private lastWorkerTickMs = 0;
   private lastDispatchedAtMs = 0;
+  private lastKeptAtMs = 0;
+  private readonly waiting: { bitmap: ImageBitmap; at: number }[] = [];
   private readonly workerIntervals: number[] = [];
   private activeOptions: HolisticCaptureStartOptions | null = null;
 
@@ -71,7 +84,12 @@ export class HolisticCaptureSession {
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+        video: {
+          facingMode: 'user',
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 30 },
+        },
         audio: options.audio ?? false,
       });
       if (this.activeOptions !== options) {
@@ -109,7 +127,17 @@ export class HolisticCaptureSession {
     }
   }
 
+  /** How long ago the image being read was taken. */
+  delayMs(): number {
+    return this.waiting.length ? performance.now() - this.waiting[0].at : 0;
+  }
+
+  private clearWaiting(): void {
+    for (const { bitmap } of this.waiting.splice(0)) bitmap.close();
+  }
+
   stop(stopOwnedMediaTracks = true): void {
+    this.clearWaiting();
     if (this.captureTimerId !== null) {
       window.clearInterval(this.captureTimerId);
       this.captureTimerId = null;
@@ -196,6 +224,7 @@ export class HolisticCaptureSession {
           this.workerBusy = false;
           this.recordWorkerFps();
           options.onFrame(msg.payload, this.lastDispatchedAtMs, msg.handImageLandmarks);
+          if (this.waiting.length) this.captureAndDispatchFrame();
         }
       });
     };
@@ -215,17 +244,38 @@ export class HolisticCaptureSession {
 
   private captureAndDispatchFrame(): void {
     const options = this.activeOptions;
-    if (!options || !this.worker || !this.workerReady() || this.workerBusy) {
+    if (!options || !this.worker || !this.workerReady()) {
       return;
     }
 
+    const mode = options.captureMode?.() ?? 'live';
+    if (mode !== 'every') this.clearWaiting();
+    if (mode === 'paused' || (mode === 'live' && this.workerBusy)) return;
+    const now = performance.now();
+    if (mode === 'live') {
+      const bitmap = this.takeImage(options);
+      if (bitmap) this.dispatch(bitmap, now, options);
+      return;
+    }
+    if (now - this.lastKeptAtMs >= EVERY_INTERVAL_MS && this.waiting.length < MAX_WAITING) {
+      const bitmap = this.takeImage(options);
+      if (bitmap) {
+        this.lastKeptAtMs = now;
+        this.waiting.push({ bitmap, at: now });
+      }
+    }
+    const next = this.workerBusy ? undefined : this.waiting.shift();
+    if (next) this.dispatch(next.bitmap, next.at, options);
+  }
+
+  private takeImage(options: HolisticCaptureStartOptions): ImageBitmap | null {
     const video = options.videoElement;
     if (!video || video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0) {
-      return;
+      return null;
     }
 
     if (typeof OffscreenCanvas === 'undefined') {
-      return;
+      return null;
     }
 
     if (
@@ -238,15 +288,17 @@ export class HolisticCaptureSession {
     }
 
     if (!this.captureCtx || !this.captureCanvas) {
-      return;
+      return null;
     }
 
     this.captureCtx.drawImage(video, 0, 0, this.captureCanvas.width, this.captureCanvas.height);
-    const bitmap = this.captureCanvas.transferToImageBitmap();
+    return this.captureCanvas.transferToImageBitmap();
+  }
 
+  private dispatch(bitmap: ImageBitmap, at: number, options: HolisticCaptureStartOptions): void {
     this.workerBusy = true;
-    this.lastDispatchedAtMs = performance.now();
-    this.worker.postMessage(
+    this.lastDispatchedAtMs = at;
+    this.worker?.postMessage(
       {
         type: 'FRAME',
         bitmap,
