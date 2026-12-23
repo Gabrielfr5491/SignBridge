@@ -12,7 +12,7 @@ O sistema integra reconhecimento de sinais por câmera, tradução assistida ent
 
 - **Tradutor:** captura das mãos, pose e expressões faciais pelo navegador, reconhecimento de sinais, revisão do texto sugerido e conversão de texto ou voz em animações do avatar, de acordo com o vocabulário disponível.
 - **Tutor e Estúdio:** consulta de sinais, referências visuais das mãos, prática com câmera, avaliação de postura, progresso e treino personalizado de sinais ou frases.
-- **Sala bilíngue:** comunicação por vídeo e mensagens entre participantes mediante convite, utilizando WebRTC e SignalR.
+- **Sala bilíngue:** comunicação por vídeo e mensagens entre participantes mediante convite, utilizando WebRTC e SignalR. A câmera de quem sinaliza em Libras vira texto, que essa pessoa vê antes de a outra receber, por escrito e em voz.
 - **Atendimento:** demonstrações de atendimento e fluxo experimental por unidade, com código ou QR Code. Há área de equipe para organizar unidades, disponibilidade, fila e convites.
 - **Conta:** cadastro, login e recuperação de senha. A conta pessoal permite sincronizar progresso, favoritos e preferências; a área de equipe depende de autorização da organização.
 - **Acessibilidade:** temas claro e escuro, alto contraste, ampliação de texto, espaçamento, navegação por teclado e redução de animações.

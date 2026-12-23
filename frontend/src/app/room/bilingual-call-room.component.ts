@@ -70,6 +70,7 @@ export class BilingualCallRoomComponent implements OnDestroy {
   private readonly lobbyVideoRef = viewChild<ElementRef<HTMLVideoElement>>('lobbyVideo');
   private readonly localVideoRef = viewChild<ElementRef<HTMLVideoElement>>('localVideo');
   private readonly remoteVideoRef = viewChild<ElementRef<HTMLVideoElement>>('remoteVideo');
+  private readonly captionRef = viewChild<ElementRef<HTMLElement>>('caption');
   private readonly avatarViewer = viewChild(AvatarViewerComponent);
   private readonly captureSession = this.captureService.createSession();
 
@@ -214,7 +215,13 @@ export class BilingualCallRoomComponent implements OnDestroy {
         latest.originLabel === 'Original' ? 'Original' : 'Tradução automática',
       );
       this.subtitleText.set(latest.text);
-      untracked(() => this.readAloud(messages.slice(known + 1)));
+      untracked(() => {
+        const received = messages
+          .slice(known + 1)
+          .filter((message) => message.senderId !== this.roomService.selfConnectionId());
+        if (received.length) this.showCaption();
+        this.readAloud(received);
+      });
     });
   }
 
@@ -437,6 +444,9 @@ export class BilingualCallRoomComponent implements OnDestroy {
       this.hasEntered.set(true);
       this.isTranslatorDown.set(false);
       this.statusMessage.set(`Conectado à sala ${joined.roomId}.`);
+      this.captionSpeaker.set('Sistema');
+      this.captionOrigin.set('Sistema');
+      this.subtitleText.set('O que cada pessoa escrever ou sinalizar aparece aqui.');
       this.scheduleAvatarResize();
       if (withVideo) await this.startWebRtcVideo();
     } catch (error) {
@@ -656,14 +666,16 @@ export class BilingualCallRoomComponent implements OnDestroy {
     return true;
   }
 
-  /** The voice is for this person, so it says only what the others wrote or signed. */
+  /** Nobody should have to look for what the other person said, but a page that moves disturbs whoever is writing. */
+  private showCaption(): void {
+    if (!document.activeElement?.matches('input:not([type=checkbox]), select, textarea')) {
+      this.captionRef()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
+    }
+  }
+
   private readAloud(messages: readonly RoomChatMessage[]): void {
     const language = this.selectedLocale().startsWith('ASL') ? 'en-US' : 'pt-BR';
-    for (const message of messages) {
-      if (message.senderId !== this.roomService.selfConnectionId()) {
-        this.speechSynthesis.speakNext(message.text, language);
-      }
-    }
+    for (const message of messages) this.speechSynthesis.speakNext(message.text, language);
   }
 
   private handleIncomingAvatarCommand(cmd: TargetAvatarCommand): void {

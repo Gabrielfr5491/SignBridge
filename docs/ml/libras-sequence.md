@@ -12,8 +12,7 @@ conversa livre** e não foi avaliada por pessoas surdas nem por intérpretes.
 
 Quando nenhuma frase é lida com confiança, o site lê sinal por sinal, numa lista de 4.794, e pergunta à pessoa quando tem
 dúvida. Veja [Conversa sinal por sinal](libras-signs.md). As 65 frases de um sinal só, como "Banco", também passam por
-essa lista, e este modelo só [dá uma pista](libras-signs.md#os-dois-modelos-juntos). Na sala de conversa elas continuam
-saindo direto, porque lá o site não faz perguntas.
+essa lista, e este modelo só [dá uma pista](libras-signs.md#os-dois-modelos-juntos).
 
 ## Dados
 
@@ -129,8 +128,8 @@ DIREITA e ESQUERDA, não estão na lista; quando entrarem, precisam de cuidado c
 
 ### Onde o modelo é usado
 
-No tradutor e na sala de conversa entre duas pessoas. Na sala, a frase chega à outra pessoa como legenda e voz, em
-português ou em inglês, sem o avatar. Quem sinaliza em ASL continua no classificador sinal por sinal.
+No tradutor e na [sala de conversa entre duas pessoas](libras-signs.md#na-sala-de-conversa), com as mesmas regras. Quem
+sinaliza em ASL continua no classificador sinal por sinal.
 
 ### Custo no servidor
 

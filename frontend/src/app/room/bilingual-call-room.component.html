@@ -1,11 +1,11 @@
 <main id="main-content" class="sb-workspace sb-room-layout" tabindex="-1">
-  <sb-workspace-heading
-    title="Sala bilíngue"
-    icon="chat"
-    [beta]="true"
-    description="Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera."
-  />
   @if (!hasEntered()) {
+    <sb-workspace-heading
+      title="Sala bilíngue"
+      icon="chat"
+      [beta]="true"
+      description="Conversem em Libras, ASL ou por texto. Você pode entrar sem ativar a câmera."
+    />
     <section class="sb-prejoin-lobby" aria-label="Prévia de chamada e entrada na sala">
       <div class="sb-card sb-prejoin-card">
         <h2 class="sb-section-title">Entrar na sala</h2>
@@ -445,6 +445,7 @@
       </div>
 
       <div
+        #caption
         class="sb-solid-caption-bar"
         [class.sb-caption-large]="captionLarge()"
         data-testid="room-subtitle"
@@ -469,37 +470,42 @@
         </p>
       </div>
 
-      <div
-        class="sb-self-view"
-        [hidden]="!isLocalVideoActive()"
-        data-testid="room-self-view"
-        role="region"
-        aria-label="Sua prévia de câmera"
-      >
-        <video
-          #localVideo
-          autoplay
-          playsinline
-          muted
-          class="sb-local-video"
-          [hidden]="localVideoHidden()"
-          aria-label="Prévia da sua câmera"
-        ></video>
-        <div>
-          <p class="sb-pip-badge">Sua prévia</p>
-          <p class="sb-section-hint">Ocultar a prévia não desliga a câmera.</p>
-        </div>
-        <button
-          type="button"
-          class="sb-outline-btn"
-          data-testid="room-toggle-self-view-btn"
-          (click)="localVideoHidden.set(!localVideoHidden())"
+      <div class="sb-my-side" [class.is-reading]="isReadingLibras()">
+        <div
+          class="sb-self-view"
+          [hidden]="!isLocalVideoActive()"
+          data-testid="room-self-view"
+          role="region"
+          aria-label="Sua prévia de câmera"
         >
-          {{ localVideoHidden() ? 'Mostrar minha prévia' : 'Ocultar minha prévia' }}
-        </button>
-      </div>
+          <video
+            #localVideo
+            autoplay
+            playsinline
+            muted
+            class="sb-local-video"
+            [hidden]="localVideoHidden()"
+            aria-label="Prévia da sua câmera"
+          ></video>
+          <div class="sb-self-view-side">
+            <p class="sb-pip-badge">Sua prévia</p>
+            <p class="sb-section-hint">Ocultar a prévia não desliga a câmera.</p>
+            <button
+              type="button"
+              class="sb-outline-btn"
+              data-testid="room-toggle-self-view-btn"
+              (click)="localVideoHidden.set(!localVideoHidden())"
+            >
+              {{ localVideoHidden() ? 'Mostrar minha prévia' : 'Ocultar minha prévia' }}
+            </button>
+          </div>
+        </div>
 
-      <sb-room-signing [live]="isReadingLibras()" [connected]="isJoined() && !isBrowserOffline()" />
+        <sb-room-signing
+          [live]="isReadingLibras()"
+          [connected]="isJoined() && !isBrowserOffline()"
+        />
+      </div>
 
       <div class="sb-call-shortcuts-chat">
         <div class="sb-room-chat" data-testid="room-chat-panel">

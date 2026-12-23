@@ -1,8 +1,8 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
-  effect,
   ElementRef,
   inject,
   input,
@@ -71,7 +71,7 @@ export class RoomSigningComponent {
 
   constructor() {
     // The person is far from the screen, looking at the other person, and has to see what is about to be sent.
-    effect(() => {
+    afterRenderEffect(() => {
       if (this.signed.text()) this.message()?.nativeElement.scrollIntoView?.({ block: 'nearest' });
     });
   }
