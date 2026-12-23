@@ -26,8 +26,8 @@ public static class SignFeatureLayout
 
     internal const int LeftWristFeatureOffset = (15 - PoseUpperStartIndex) * 3; // 12
     internal const int RightWristFeatureOffset = (16 - PoseUpperStartIndex) * 3; // 15
-    private const int LeftElbowFeatureOffset = (13 - PoseUpperStartIndex) * 3; // 6
-    private const int RightElbowFeatureOffset = (14 - PoseUpperStartIndex) * 3; // 9
+    internal const int LeftElbowFeatureOffset = (13 - PoseUpperStartIndex) * 3; // 6
+    internal const int RightElbowFeatureOffset = (14 - PoseUpperStartIndex) * 3; // 9
 
     /// <summary>
     /// Which hands the camera sees above their elbows in a normalized frame. Same rule as <c>raised_hands</c> in
@@ -68,7 +68,10 @@ public static class SignFeatureLayout
     }
 
     private static bool IsRaised(ReadOnlySpan<float> frame, int wrist, int elbow, int hand) =>
-        frame[wrist + 1] > frame[elbow + 1] && frame.Slice(hand, HandFloatCount).ContainsAnyExcept(0f);
+        frame[wrist + 1] > frame[elbow + 1] && IsSeen(frame, hand);
+
+    /// <summary>A hand the camera does not see is all zeros.</summary>
+    internal static bool IsSeen(ReadOnlySpan<float> frame, int hand) => frame.Slice(hand, HandFloatCount).ContainsAnyExcept(0f);
 
     /// <summary>
     /// Converts MediaPipe world landmarks in <paramref name="frame"/> to glTF 2.0 space, applies

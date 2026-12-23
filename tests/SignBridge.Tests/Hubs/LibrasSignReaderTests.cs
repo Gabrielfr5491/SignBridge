@@ -50,8 +50,28 @@ public sealed class LibrasSignReaderTests
         float[][] frames = JsonSerializer.Deserialize<Recording>(
             File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames;
 
-        reader.Read(frames).Should().ContainSingle().Which.Similarity.Should().HaveCount(matcher.Settings.Signs.Count);
-        reader.Read(frames[..2]).Should().BeEmpty();
+        reader.Read(new UnreadSigns(frames, Ended: true), out int used)
+            .Should().ContainSingle().Which.Similarity.Should().HaveCount(matcher.Settings.Signs.Count);
+        used.Should().Be(frames.Length);
+        reader.Read(new UnreadSigns(frames[..2], Ended: true), out _).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Read_LeavesTheLastSignOfAPersonWhoGoesOn()
+    {
+        using LibrasSignMatcher matcher = new(FixturePath("tiny-libras-signs.onnx"));
+        using LibrasSignSplitter splitter = new(FixturePath("tiny-libras-segments.onnx"))
+        {
+            Settings = new LibrasSplitSettings("t", Inside: 0.395f, Start: 0.28f, Shortest: 1, Margin: 1),
+        };
+        LibrasSignReader reader = new(matcher, splitter);
+        float[][] frames = JsonSerializer.Deserialize<Recording>(
+            File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames;
+        splitter.Split(frames).Should().Equal((0, 3), (31, 31));
+
+        reader.Read(new UnreadSigns(frames, Ended: false), out int used).Should().ContainSingle();
+
+        used.Should().Be(30, "the last sign and the frame before it are read when it is over");
     }
 
     private static string FixturePath(string name)

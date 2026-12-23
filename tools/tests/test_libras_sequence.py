@@ -246,6 +246,53 @@ def test_lowered_hands_end_the_turn_while_a_longer_sentence_is_still_possible():
     assert first_answer(pause=6) == 7 + 6
 
 
+def right_hand(height, count, seen=True, moves=False):
+    """Frames with the right wrist at this height above the elbow and the left arm down, out of view."""
+    frames = np.zeros((count, 162), np.float32)
+    frames[:, 13] = -0.5
+    frames[:, 15] = 0.4 * (np.arange(count) % 2) if moves else 0
+    frames[:, 16] = height
+    frames[:, 99:162] = 0.1 if seen else 0
+    return frames
+
+
+def test_a_turn_ends_when_the_hands_are_low_or_rest_where_the_camera_sees_them():
+    from libras_decoder import SigningTurn
+
+    sign = right_hand(0.5, 30, moves=True)
+
+    def ends(*after):
+        turn = SigningTurn(pause=4)
+        return [i - len(sign) for i, frame in enumerate(np.concatenate([sign, *after])) if turn.push(frame)]
+
+    assert ends(right_hand(-0.5, 30)) == [3]
+    assert ends(right_hand(-0.08, 10), sign) == []  # made low, like "rua"
+    assert ends(right_hand(0.4, 10, seen=False), sign) == []  # the camera lost the hand
+    assert ends(right_hand(0.4, 30, seen=False)) == [14]
+    assert ends(right_hand(0.1, 60)) == [19]  # on a table
+    assert ends(right_hand(0.5, 60)) == []  # a sign that is held still
+    assert ends(right_hand(0.1, 60, moves=True)) == []
+
+
+def test_a_sign_that_repeats_its_movement_comes_out_once():
+    from libras_decoder import SentenceDecoder, StreamingTranslator
+
+    def network(frames):  # sees the sign each time the hand goes up
+        sign = np.where(frames[:, 16] > 0.3, 0.96, 0.02)
+        return np.log(np.stack([0.98 - sign, sign, np.full(len(frames), 0.02)], axis=1))
+
+    def read(between, known=((1,),)):
+        up = right_hand(0.5, 6)
+        frames = np.concatenate([up, between, up, right_hand(-0.5, 10)])
+        stream = StreamingTranslator(network, SentenceDecoder(list(known), entry_penalty=1.0))
+        return [s.sentence for frame in frames for s in stream.push(frame)]
+
+    assert read(right_hand(0.2, 10)) == [0]
+    assert read(right_hand(-0.5, 10)) == [0]  # the hand came down for a moment
+    assert read(right_hand(-0.5, 30)) == [0, 0]  # signed again
+    assert read(right_hand(0.2, 10), known=[(1, 1)]) == [0]  # a sentence that has it twice
+
+
 def test_a_left_handed_person_is_read_in_a_mirror():
     from libras_decoder import SentenceDecoder, StreamingTranslator
     from libras_sequence import mirror, raised_hands

@@ -1,6 +1,6 @@
 # Leitura contínua de frases em Libras
 
-Data: 22/12/2026. Modelo: `models/libras-sequence.onnx`.
+Data: 23/12/2026. Modelo: `models/libras-sequence.onnx`.
 
 ## O que faz e o que não faz
 
@@ -46,7 +46,7 @@ avatar não funciona com pessoas reais (veja as tentativas abaixo).
 2. O decodificador procura o melhor caminho por uma sequência de frases conhecidas. O fim de uma frase e o
    começo da outra saem desse caminho, não de uma pausa.
 3. Uma frase é entregue quando nenhuma leitura concorrente resta ("Sim" ainda pode virar "Sim, confirmo") ou
-   quando a pessoa baixa as duas mãos por 0,4 s (`pause`, 6 quadros). Mãos baixas são mãos abaixo do cotovelo ou fora da câmera.
+   quando a pessoa [para de sinalizar](#quando-a-pessoa-para-de-sinalizar).
 
 Python (`tools/libras_decoder.py`) e .NET (`LibrasSentenceDecoder`) têm a mesma lógica, conferida por um
 modelo minúsculo de movimentos inventados em `tests/SignBridge.Tests/Fixtures`.
@@ -57,7 +57,8 @@ modelo minúsculo de movimentos inventados em `tests/SignBridge.Tests/Fixtures`.
 
 Até a versão 2026.12.2, só a primeira regra existia. Quem fazia "Sim" e parava ficava esperando: em 32% a 42% das
 frases certas, a tradução só saía mais de 10 s depois de a pessoa baixar as mãos. A versão 2026.12.3 tem os mesmos
-pesos, a regra das mãos baixas e uma leitura a cada 4 quadros em vez de 8.
+pesos, uma leitura a cada 4 quadros em vez de 8 e mais uma regra: 0,4 s sem nenhuma mão levantada, isto é, à vista da
+câmera e acima do cotovelo, também encerram a frase.
 
 Mesmos três modelos da seção seguinte, com as pessoas 3, 4 e 5 fora do treino. As conversas são 240 simulações com
 2 a 4 gravações reais; em metade das emendas a pessoa descansa as mãos de 0,5 a 2 s.
@@ -72,12 +73,43 @@ Mesmos três modelos da seção seguinte, com as pessoas 3, 4 e 5 fora do treino
 | Conversa: das mostradas, quantas estão certas | 84% | 82% |
 | Conversa: erro de frases, antes da recusa | 40% | 28% |
 
-O tempo conta do fim do último sinal até o servidor ter a frase, sem a rede e o navegador. O número de quadros foi
-escolhido com essas mesmas pessoas: 4, 6 e 9 quadros dão acertos parecidos.
+O tempo conta do fim do último sinal até o servidor ter a frase, sem a rede e o navegador.
 
-A regra tem um custo: quando a câmera perde as mãos por 0,4 s no meio do sinal, o leitor entende que a pessoa parou. Isso
-acontece em 3% das gravações do LIBRAS-EQT-UECE e em 11% das do MINDS-Libras. Contar só os braços baixados reduz os cortes à metade,
-mas em 150 conversas e 320 sinais isolados o acerto mudou pouco, para melhor e para pior, então a regra ficou como estava.
+### Quando a pessoa para de sinalizar
+
+A regra dos 0,4 s errava de três jeitos:
+
+- Cortava um sinal feito com as mãos baixas, ou em que a câmera perdia a mão. Um intervalo assim aparece em 3% das
+  gravações do LIBRAS-EQT-UECE e em 11% das do MINDS-Libras.
+- Não percebia que parou quem descansa as mãos em uma mesa ou na frente do corpo, onde a câmera ainda as vê. O site ficava
+  sem responder.
+- Um sinal que repete o movimento, como "banheiro", saía escrito duas vezes.
+
+A versão 2026.12.5 tem os mesmos pesos e três regras no lugar daquela (`SigningTurn`, igual em Python e em .NET). A
+vez da pessoa termina com o que vier primeiro:
+
+| O que a câmera vê | Por quanto tempo |
+| --- | ---: |
+| As duas mãos bem abaixo do cotovelo (0,12 da largura dos ombros) ou fora da imagem | 0,3 s (`pause`, 4 quadros) |
+| Nenhuma mão levantada, mas alguma pode estar em um sinal baixo ou ter se perdido | 1 s |
+| As mãos à vista, paradas e não muito altas | 1,3 s |
+
+E um sinal isolado que é lido de novo até 1,3 s depois ainda é o mesmo.
+
+Três modelos com as pessoas 3, 4 e 5 fora do treino, em 280 conversas simuladas novas:
+
+| Medida | 2026.12.4 | 2026.12.5 |
+| --- | ---: | ---: |
+| Frases do LIBRAS-EQT-UECE (501): o site mostra a certa | 63% | 63% |
+| Sinais do MINDS-Libras (328): o site mostra o certo | 61% | 60% |
+| Dos sinais do MINDS-Libras mostrados, quantos estão certos | 89% | 97% |
+| Sinais do MINDS-Libras escritos duas vezes | 17 | 0 |
+| Metade das frases sai em até | 0,3 s | 0,2 s |
+| 90% das frases saem em até | 0,3 s | 0,5 s |
+| Quem descansa as mãos à vista tem resposta em até 2 s | 17% | 78% |
+
+A última linha vem das gravações do SignEdu-LIBRAS, em que a pessoa começa e termina com as mãos paradas à vista. Os
+tempos e as alturas foram escolhidos com essas mesmas gravações, então os números podem estar um pouco otimistas.
 
 ### Pessoas canhotas
 
@@ -267,7 +299,7 @@ A partir de `tools/`, com `RGB.zip` baixado do Zenodo e `holistic_landmarker.tas
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 \
         --signers "INFORMANTE 3+MINDS 01+MINDS 02+MINDS 05"
     python train_libras_sequence.py data/uece/world.npz --extra data/minds/minds.npz --out data/run --epochs 22 --final
-    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.4
+    python export_libras_sequence.py data/run/final.pt ../models/libras-sequence.onnx --version 2026.12.5
 
 A leitura sinal por sinal tem os próprios dados e comandos, em [Conversa sinal por sinal](libras-signs.md#reprodução).
 

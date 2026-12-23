@@ -30,7 +30,7 @@ public sealed class LibrasSequenceModelTests : IDisposable
             found.AddRange(reader.Push(Frame(i), _fixture.Times[i]));
         }
 
-        found.Should().HaveCount(_fixture.Live, "sentences must come out while the person is still signing");
+        found.Should().HaveCount(_fixture.Live, "sentences must come out while the person is still signing, or when the hands rest");
         found.AddRange(reader.Finish());
 
         found.Select(static s => s.Portuguese).Should().Equal(_fixture.Expected.Select(static e => e.Text));
@@ -56,6 +56,25 @@ public sealed class LibrasSequenceModelTests : IDisposable
 
         found.AddRange(reader.Finish());
         found.Select(static s => s.Portuguese).Should().Equal(_fixture.Expected.Select(static e => e.Text));
+    }
+
+    [Theory]
+    [InlineData(4, 1)] // the hand came down for a moment, or the camera lost it: still the same sign
+    [InlineData(25, 2)]
+    public void SameSignAgain_CountsOnlyAfterAWhile(int restingFrames, int times)
+    {
+        // The recording starts with the hand going up to where it makes "três" and ends with it coming down from there.
+        int last = _fixture.Times.Length - 1;
+        int[] sign = [.. Enumerable.Range(0, 6), .. Enumerable.Range(last - 11, 12), .. Enumerable.Repeat(last, restingFrames)];
+        LibrasSentenceReader reader = _model.CreateReader();
+        List<RecognizedSentence> found = [];
+        long time = 0;
+        foreach (int frame in (int[])[.. sign, .. sign])
+        {
+            found.AddRange(reader.Push(Frame(frame), time += 67));
+        }
+
+        found.Select(static s => s.Portuguese).Should().Equal(Enumerable.Repeat("Três.", times));
     }
 
     [Fact]

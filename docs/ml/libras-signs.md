@@ -148,10 +148,19 @@ O que entra direto aparece marcado, e a pessoa pode trocar.
 
 Os 3% perdidos fazem pouca falta: neles, o sinal certo só estava entre as 4 opções uma vez em cada cinco.
 
+Quem só assiste ao que a outra pessoa sinaliza recebe cerca de uma pergunta a cada dois minutos. São 120 minutos de 9
+pessoas das conversas belgas que ficaram fora do treino, nos trechos de 10 segundos ou mais sem nenhum sinal anotado.
+
 ### Vários sinais seguidos
 
 - Nas conversas belgas que ficaram fora do treino, 74% dos começos de sinal são achados, e 67% dos achados estão certos.
 - Dos 1.237 sinais em Libras testados, 1.148 (93%) saem do corte e da junção como um sinal só.
+- O site pergunta quando a pessoa [para de sinalizar](libras-sequence.md#quando-a-pessoa-para-de-sinalizar). Quem segue
+  sem parar é lido em partes, a cada 16 segundos, e o último sinal de cada parte espera pela seguinte. Antes, o que passava
+  de 16 segundos se perdia.
+- **O que a pessoa sinaliza junto com uma frase conhecida, sem parar, se perde.** O site mostra só a frase. Ler também o
+  resto acharia o sinal feito antes da frase em 6% a 39% das vezes e o feito depois em 40% a 62%, mas faria uma pergunta
+  falsa em 13% a 30% das frases que vêm sozinhas. Por isso ficou de fora.
 
 Não há conversas em Libras marcadas sinal por sinal em dados abertos. Por isso o corte de uma conversa de verdade em
 Libras ainda não foi medido.

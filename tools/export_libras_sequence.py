@@ -32,7 +32,7 @@ ATTRIBUTION = (
 )
 DEFAULTS = {"entryPenalty": 6.0, "margin": 5.0, "temperature": 2.0, "minConfidence": MIN_CONFIDENCE,
             "weakestSign": WEAKEST_SIGN, "foreignSign": FOREIGN_SIGN,
-            "lookahead": 8, "stride": 4, "window": 240, "pause": 6}
+            "lookahead": 8, "stride": 4, "window": 240, "pause": 4}
 
 
 def write_onnx(model: SequenceRecognizer, metadata: dict, path: Path) -> float:
@@ -135,7 +135,7 @@ def write_fixture(folder: Path) -> None:
     data = metadata_for(vocabulary, [[vocabulary[g] for g in s] for s in known], texts, "fixture", window=60, entryPenalty=1.0)
     write_onnx(model, data, path)
 
-    order = [1, 0, 2, 0, 0, 1]
+    order = [1, 0, 2, 0, 0, 1, 1]  # the last sign goes on for so long that the network sees it twice
     frames = np.round(_toy_stream([g for p in order for g in known[p]], rng), 3)
     # A camera does not deliver frames at an even rate.
     times = np.round(np.cumsum(rng.uniform(25, 95, len(frames)))).astype(int)

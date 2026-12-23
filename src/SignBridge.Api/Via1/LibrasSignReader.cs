@@ -44,13 +44,31 @@ public sealed class LibrasSignReader
 
     public LibrasSignSettings Settings => _matcher.Settings;
 
-    /// <summary>Compares each sign in what was signed between raising and lowering the hands with the whole list.</summary>
-    public IReadOnlyList<SeenSign> Read(IReadOnlyList<float[]> frames)
+    /// <summary>Compares each sign the person made with the whole list.</summary>
+    /// <param name="used">Frames read: all of them, unless the person goes on and the last sign may not be over.</param>
+    public IReadOnlyList<SeenSign> Read(UnreadSigns unread, out int used)
     {
-        ArgumentNullException.ThrowIfNull(frames);
-        IReadOnlyList<SeenSign> signs = _splitter is null
-            ? _matcher.Compare(frames.Count >= Settings.Shortest && frames.Count <= Settings.Longest ? [frames] : [])
-            : ReadPieces(frames, _splitter);
+        ArgumentNullException.ThrowIfNull(unread);
+        IReadOnlyList<float[]> frames = unread.Frames;
+        used = frames.Count;
+        IReadOnlyList<SeenSign> signs;
+        if (_splitter is null)
+        {
+            signs = _matcher.Compare(frames.Count >= Settings.Shortest && frames.Count <= Settings.Longest ? [frames] : []);
+        }
+        else
+        {
+            IReadOnlyList<(int First, int Last)> pieces = _splitter.Split(frames);
+            if (!unread.Ended && pieces.Count > 0)
+            {
+                // Nobody makes one sign for half of a window, and always reading that much keeps the server from doing it often.
+                used = Math.Max(frames.Count / 2, pieces[^1].First - _splitter.Settings.Margin);
+                pieces = [.. pieces.Take(pieces.Count - 1)];
+            }
+
+            signs = ReadPieces(frames, pieces, _splitter);
+        }
+
         return [.. signs.Where(sign => sign.Similarity.Max() >= Settings.MinSimilarity)];
     }
 
@@ -95,9 +113,9 @@ public sealed class LibrasSignReader
         return signs;
     }
 
-    private List<SeenSign> ReadPieces(IReadOnlyList<float[]> frames, LibrasSignSplitter splitter)
+    private List<SeenSign> ReadPieces(
+        IReadOnlyList<float[]> frames, IReadOnlyList<(int First, int Last)> pieces, LibrasSignSplitter splitter)
     {
-        IReadOnlyList<(int First, int Last)> pieces = splitter.Split(frames);
         List<(int First, int Last)> spans = [.. Enumerable.Range(0, pieces.Count).SelectMany(first =>
             Enumerable.Range(first, Math.Min(MostJoined, pieces.Count - first)).Select(last => (first, last)))];
         IReadOnlyList<SeenSign> seen = _matcher.Compare(
