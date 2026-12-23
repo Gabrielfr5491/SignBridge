@@ -521,6 +521,11 @@ describe('signs read one by one', () => {
   const banco = { gloss: 'BANCO', text: 'Banco' };
   const pix = { gloss: 'PIX', text: 'Pix' };
   const doubt = (id: number) => ({ id, chosen: null, automatic: false, options: [banco, pix] });
+  const name = (id: number) => ({
+    ...doubt(id),
+    spelled: 'ANA',
+    options: [{ gloss: 'A-N-A', text: 'Ana', spelled: true }],
+  });
   const seen = (run: SignRun, state = 'UNRECOGNIZED_SIGN') => ({
     state,
     message: 'Não reconheci este sinal',
@@ -545,6 +550,7 @@ describe('signs read one by one', () => {
   async function open(conversation = true, cloud = { configured: false, record: jest.fn() }) {
     const hub = {
       chooseSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
+      chooseWord: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
       removeSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
       findSigns: jest.fn(async () => []),
       forgetSigns: jest.fn(async () => undefined),
@@ -639,6 +645,22 @@ describe('signs read one by one', () => {
     expect(panel.draftSentence()).toBe('Pix banco');
   });
 
+  it('puts a spelled word in the message as it is written', async () => {
+    const { panel, hub, set, group, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2), name(3)] }));
+    await press('Banco');
+    expect(group()?.textContent).toContain('Qual palavra você soletrou?');
+    await press('Ana');
+    expect(hub.chooseWord).toHaveBeenCalledWith(3, 'Ana', 'pt-BR');
+    expect(hub.chooseSign).toHaveBeenCalledTimes(1);
+    expect(panel.draftSentence()).toBe('Banco Ana');
+
+    panel.useQuickMessage('Eu sou');
+    set('recognizerStatus', seen({ id: 4, text: '', signs: [name(5)] }));
+    await press('Ana');
+    expect(panel.draftSentence()).toBe('Eu sou Ana');
+  });
+
   it('never changes what the person is writing', async () => {
     const { panel, set, press } = await open();
     panel.useQuickMessage('Eu quero ir ao');
@@ -719,6 +741,16 @@ describe('signs read one by one', () => {
       expect(teach.mock.calls).toEqual([[doubt(3), banco]]);
       await press('Não era um sinal');
       expect(unteach).toHaveBeenLastCalledWith(doubt(4));
+    });
+
+    it('does not teach a spelled word, which has no sign', async () => {
+      const { set, press, teaching } = await learn();
+      const teach = jest.spyOn(teaching, 'teach');
+      const unteach = jest.spyOn(teaching, 'unteach');
+      set('recognizerStatus', seen({ id: 1, text: '', signs: [name(2)] }));
+      await press('Ana');
+      expect(teach).not.toHaveBeenCalled();
+      expect(unteach).toHaveBeenCalledWith(name(2));
     });
 
     it('tells whose turn it is and forgets the signs with the message', async () => {

@@ -85,6 +85,10 @@ public sealed record Via1SignSuggestion
 
     [Key("text")]
     public required string Text { get; init; }
+
+    /// <summary>It is not a sign but a word made letter by letter. Then the gloss is its letters: <c>A-N-A</c>.</summary>
+    [Key("spelled")]
+    public bool Spelled { get; init; }
 }
 
 /// <summary>
@@ -351,7 +355,7 @@ public sealed class Via1SessionCoordinator
         Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
         if (SignFeatureLayout.TryExtractFrameFeatures(frame, features) && !state.IsQuiet(features, frame.TimestampMs))
         {
-            state.SentenceReader ??= model.CreateReader();
+            state.SentenceReader ??= model.CreateReader(signBySign: _librasSigns is not null);
             foreach (RecognizedSentence sentence in state.SentenceReader.Push(features, frame.TimestampMs))
             {
                 state.ReadySentences.Enqueue(sentence);
@@ -424,6 +428,10 @@ public sealed class Via1SessionCoordinator
     /// <summary>The person says which sign one of the last run was.</summary>
     public Via1SignRun? ChooseSign(string connectionId, long signId, string gloss, string targetLanguage) =>
         ChangeSigns(connectionId, signs => signs.Choose(signId, gloss, IsEnglish(targetLanguage)));
+
+    /// <summary>It was a word the person spelled.</summary>
+    public Via1SignRun? ChooseWord(string connectionId, long signId, string word, string targetLanguage) =>
+        ChangeSigns(connectionId, signs => signs.ChooseWord(signId, word, IsEnglish(targetLanguage)));
 
     /// <summary>What the camera took for a sign was not one.</summary>
     public Via1SignRun? RemoveSign(string connectionId, long signId, string targetLanguage) =>

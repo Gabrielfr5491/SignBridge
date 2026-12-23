@@ -10,6 +10,19 @@ const sign = (id: number, chosen: string | null = null, automatic = false): Read
   options: ['Banco', 'Pix', 'Conta', 'Carro', 'Casa', 'Senha'].map(option),
 });
 
+const word = (text: string): SignSuggestion => ({
+  gloss: [...text.toUpperCase()].join('-'),
+  text,
+  spelled: true,
+});
+const spelled = (id: number, chosen: string | null = null): ReadSign => ({
+  id,
+  chosen: chosen ? word(chosen) : null,
+  automatic: false,
+  spelled: 'GABRIL',
+  options: ['Gabriel', 'Gabriela', 'Gabril'].map(word),
+});
+
 describe('ReadSignsComponent', () => {
   async function open(signs: readonly ReadSign[]) {
     const findSigns = jest.fn(async () => [option('Boleto')] as readonly SignSuggestion[]);
@@ -38,7 +51,14 @@ describe('ReadSignsComponent', () => {
         .click();
       fixture.detectChanges();
     };
-    return { fixture, element, show, chosen, removed, options, press, findSigns };
+    const write = (text: string) => {
+      const input = element.querySelector<HTMLInputElement>('[data-testid="read-signs-search"]')!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      return input;
+    };
+    return { fixture, element, show, chosen, removed, options, press, write, findSigns };
   }
 
   it('asks the questions in the order the signs were made', async () => {
@@ -89,12 +109,62 @@ describe('ReadSignsComponent', () => {
       fixture.detectChanges();
       expect(findSigns).toHaveBeenCalledTimes(1);
       expect(findSigns).toHaveBeenCalledWith('bo', 'pt-BR');
-      expect(options()).toEqual(['Boleto']);
+      expect(options()).toEqual(['Boleto', 'Escrever “bo”']);
       press('Boleto');
       expect(chosen).toHaveBeenCalledWith(expect.objectContaining({ option: option('Boleto') }));
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('asks which word was spelled', async () => {
+    const { element, options, press, chosen, removed, show } = await open([spelled(1)]);
+    expect(element.textContent).toContain('Qual palavra você soletrou?');
+    expect(element.querySelector('.sb-read-sign')!.getAttribute('aria-label')).toBe(
+      'Palavra soletrada, sem resposta',
+    );
+    expect(options()).toEqual(['Gabriel', 'Gabriela', 'Gabril']);
+    press('Gabriel');
+    expect(chosen).toHaveBeenCalledWith({
+      sign: expect.objectContaining({ id: 1 }),
+      option: word('Gabriel'),
+    });
+
+    show([spelled(1, 'Gabriel')]);
+    press('Gabriel');
+    expect(options()).toEqual(['Gabriela', 'Gabril']);
+    press('Não soletrei');
+    expect(removed).toHaveBeenCalled();
+  });
+
+  it('takes the word the person writes, whether the camera saw a sign or a spelling', async () => {
+    const { chosen, options, press, write, show } = await open([spelled(1)]);
+    write('  Valdinéia ');
+    expect(options()[0]).toBe('Escrever “Valdinéia”');
+    press('Escrever “Valdinéia”');
+    const written = { text: 'Valdinéia', spelled: true };
+    expect(chosen).toHaveBeenCalledWith(
+      expect.objectContaining({ option: expect.objectContaining(written) }),
+    );
+
+    show([sign(2)]);
+    write('Valdinéia');
+    expect(options().at(-1)).toBe('Escrever “Valdinéia”');
+    write('?!');
+    expect(options()).not.toContain('Escrever “?!”');
+  });
+
+  it('takes the written word with Enter only when a word was spelled', async () => {
+    const { chosen, write, show } = await open([sign(1)]);
+    const enter = () => new KeyboardEvent('keydown', { key: 'Enter' });
+    write('Ana').dispatchEvent(enter());
+    expect(chosen).not.toHaveBeenCalled();
+
+    show([spelled(2)]);
+    write('Ana').dispatchEvent(enter());
+    expect(chosen).toHaveBeenCalledWith(
+      expect.objectContaining({ option: expect.objectContaining({ text: 'Ana', spelled: true }) }),
+    );
   });
 
   it('takes back what was not a sign', async () => {

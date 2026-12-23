@@ -15,27 +15,53 @@ public sealed class LibrasSignReader
     /// <summary>In the place of a sign: the start of a sentence.</summary>
     internal const int Start = -1;
 
+    /// <summary>In the place of a sign: a word that was spelled, which says nothing about the signs around it.</summary>
+    internal const int Word = -2;
+
     private const int MostFound = 12;
     private const int MostJoined = 3; // pieces that may be one sign
+    private const int Around = 4; // frames: a piece whose middle is this close to a spelled word is part of it
+
+    /// <summary>
+    /// How much more a movement looks like a sign that the sentence model also saw there. Measured with people that neither
+    /// model was trained with: see "Os dois modelos juntos" in docs/ml/libras-signs.md.
+    /// </summary>
+    private const float AlsoRead = 0.2f;
+
     private readonly LibrasSignMatcher _matcher;
     private readonly LibrasSignSplitter? _splitter;
     private readonly LibrasSignContext? _context;
+    private readonly LibrasLetterReader? _letters;
     private readonly Dictionary<string, int> _signs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _plainSigns = new(StringComparer.Ordinal); // by their names, without accents
+    private readonly Dictionary<string, int> _texts = new(StringComparer.Ordinal); // Portuguese, as written in a sentence
+    private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal); // by their letters, without accents
     private readonly int[] _contextIds;
     private readonly string[] _searchable; // Portuguese texts without accents
 
     /// <param name="splitter">Without it, everything between raising and lowering the hands is one sign.</param>
     /// <param name="context">Without it, only what a sign looks like counts.</param>
-    public LibrasSignReader(LibrasSignMatcher matcher, LibrasSignSplitter? splitter = null, LibrasSignContext? context = null)
+    /// <param name="letters">Without it, a word that is spelled is taken for signs. It needs the splitter.</param>
+    public LibrasSignReader(
+        LibrasSignMatcher matcher, LibrasSignSplitter? splitter = null, LibrasSignContext? context = null,
+        LibrasLetterReader? letters = null)
     {
         ArgumentNullException.ThrowIfNull(matcher);
         _matcher = matcher;
         _splitter = splitter;
         _context = context;
+        _letters = letters;
+        foreach (LibrasSpelledText word in letters?.Settings.Words ?? [])
+        {
+            _words.TryAdd(SpelledText.Letters(word.Text), word.Text);
+        }
+
         IReadOnlyList<LibrasKnownSign> signs = matcher.Settings.Signs;
         for (int i = 0; i < signs.Count; i++)
         {
             _signs[signs[i].Gloss] = i;
+            _plainSigns.TryAdd(WithoutAccents(signs[i].Gloss), i);
+            _texts.TryAdd(signs[i].Pt, i);
         }
 
         _contextIds = [.. signs.Select(s => context?.Find(s.Gloss) ?? LibrasSignContext.Unknown)];
@@ -59,25 +85,40 @@ public sealed class LibrasSignReader
         }
         else
         {
-            IReadOnlyList<(int First, int Last)> pieces = _splitter.Split(frames);
-            if (!unread.Ended && pieces.Count > 0)
+            List<Part> parts = Arrange(_splitter.Split(frames), _letters?.Read(frames) ?? []);
+            if (!unread.Ended && parts.Count > 0)
             {
                 // Nobody makes one sign for half of a window, and always reading that much keeps the server from doing it often.
-                used = Math.Max(frames.Count / 2, pieces[^1].First - _splitter.Settings.Margin);
-                pieces = [.. pieces.Take(pieces.Count - 1)];
+                used = Math.Max(frames.Count / 2, parts[^1].First - _splitter.Settings.Margin);
+                parts.RemoveAt(parts.Count - 1);
             }
 
-            signs = ReadPieces(unread, pieces, _splitter);
+            signs = ReadParts(unread, parts, _splitter);
         }
 
-        return [.. signs.Where(sign => sign.Similarity.Max() >= Settings.MinSimilarity)];
+        Listen(unread, used, signs);
+        return [.. signs.Where(sign => sign.Spelled is not null || sign.Similarity.Max() >= Settings.MinSimilarity)];
     }
+
+    /// <summary>
+    /// What was signed, in order: spelled words, and the pieces of the signs around them. The splitter also cuts the words,
+    /// and those pieces are left out.
+    /// </summary>
+    public static List<Part> Arrange(IReadOnlyList<(int First, int Last)> pieces, IReadOnlyList<SpelledWord> words) =>
+    [
+        .. pieces
+            .Where(piece => !words.Any(word => IsPartOf(piece, word)))
+            .Select(static piece => new Part(piece.First, piece.Last))
+            .Concat(words.Select(static word => new Part(word.First, word.Last, word)))
+            .OrderBy(static part => part.First),
+    ];
 
     /// <summary>The first answer takes five times longer than the next ones, so it is given before anyone signs.</summary>
     public void WarmUp()
     {
         float[][] frames = [.. Enumerable.Range(0, Settings.Moments).Select(static _ => new float[SignFeatureLayout.FeaturesPerFrame])];
         _splitter?.Split(frames);
+        _letters?.Read(frames);
         new LibrasSignConversation(this).Add(_matcher.Compare([frames]), english: false);
     }
 
@@ -114,8 +155,53 @@ public sealed class LibrasSignReader
         return signs;
     }
 
-    private List<SeenSign> ReadPieces(
-        UnreadSigns unread, IReadOnlyList<(int First, int Last)> pieces, LibrasSignSplitter splitter)
+    /// <summary>Each sign that the sentence model saw counts for the movement closest to where that sign ended.</summary>
+    private void Listen(UnreadSigns unread, int used, IReadOnlyList<SeenSign> signs)
+    {
+        foreach (RecognizedSentence hint in unread.OneSign)
+        {
+            long end = hint.EndTimestampMs;
+            if (signs.Count > 0 && (unread.Ended || end < unread.TimeOf(used))
+                && (_signs.TryGetValue(hint.Gloss, out int sign) || _plainSigns.TryGetValue(WithoutAccents(hint.Gloss), out sign)))
+            {
+                signs.MinBy(seen => Math.Max(seen.FromMs - end, end - seen.ToMs))!.Similarity[sign] += AlsoRead;
+            }
+        }
+    }
+
+    private static bool IsPartOf((int First, int Last) piece, SpelledWord word)
+    {
+        double middle = (piece.First + piece.Last) / 2.0;
+        return middle >= word.First - Around && middle <= word.Last + Around;
+    }
+
+    private List<SeenSign> ReadParts(UnreadSigns unread, List<Part> parts, LibrasSignSplitter splitter)
+    {
+        List<SeenSign> signs = [];
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i].Word is { } word)
+            {
+                // Also compared with the signs, because the person may say that it was one.
+                signs.Add(_matcher.Compare([splitter.Cut(unread.Frames, word.First, word.Last)])[0] with
+                {
+                    FromMs = unread.TimeOf(word.First),
+                    ToMs = unread.TimeOf(word.Last),
+                    Spelled = word,
+                });
+                continue;
+            }
+
+            int next = parts.FindIndex(i, static part => part.Word is not null);
+            List<Part> pieces = parts.GetRange(i, (next < 0 ? parts.Count : next) - i);
+            signs.AddRange(ReadPieces(unread, pieces, splitter));
+            i += pieces.Count - 1;
+        }
+
+        return signs;
+    }
+
+    private List<SeenSign> ReadPieces(UnreadSigns unread, List<Part> pieces, LibrasSignSplitter splitter)
     {
         List<(int First, int Last)> spans = [.. Enumerable.Range(0, pieces.Count).SelectMany(first =>
             Enumerable.Range(first, Math.Min(MostJoined, pieces.Count - first)).Select(last => (first, last)))];
@@ -152,6 +238,19 @@ public sealed class LibrasSignReader
 
     internal LibrasKnownSign Sign(int sign) => Settings.Signs[sign];
 
+    /// <summary>What a spelled word may be. A word with a sign of its own, as CPF has, is that sign.</summary>
+    internal IReadOnlyList<Via1SignSuggestion> Suggestions(SpelledWord word, bool english) =>
+        [.. SpelledText.Readings(word).Select(text =>
+            _texts.TryGetValue(text, out int sign) ? Suggestion(sign, english) : SpelledText.Of(text))];
+
+    /// <summary>
+    /// The word a person typed, or null when nobody can spell it. In a hurry "jose" is how people type "José", unless they
+    /// took the time for a capital letter.
+    /// </summary>
+    internal Via1SignSuggestion? WordTyped(string typed) => SpelledText.Read(typed) is { } text
+        ? SpelledText.Of(text.Any(char.IsUpper) ? text : _words.GetValueOrDefault(SpelledText.Letters(text), text))
+        : null;
+
     internal Via1SignSuggestion Suggestion(int sign, bool english)
     {
         LibrasKnownSign known = Settings.Signs[sign];
@@ -159,11 +258,17 @@ public sealed class LibrasSignReader
     }
 
     /// <summary>Probability of a sign right after another one or, for <see cref="Start"/>, at the start of a sentence.</summary>
-    internal double Follow(int sign, int next) =>
-        _context?.Follow(sign == Start ? _context.Edge : _contextIds[sign], _contextIds[next]) ?? 1;
+    internal double Follow(int sign, int next) => _context?.Follow(ContextId(sign), ContextId(next)) ?? 1;
 
     internal static string Capitalized(string text) =>
         text.Length == 0 ? text : char.ToUpper(text[0], CultureInfo.GetCultureInfo("pt-BR")) + text[1..];
+
+    private int ContextId(int sign) => sign switch
+    {
+        Start => _context!.Edge,
+        Word => LibrasSignContext.Unknown,
+        _ => _contextIds[sign],
+    };
 
     private double Common(int sign) => _context?.Follow(LibrasSignContext.Unknown, _contextIds[sign]) ?? 0;
 
@@ -187,3 +292,6 @@ public sealed class LibrasSignReader
         return plain.ToString();
     }
 }
+
+/// <summary>A piece of a sign, or a whole word that was spelled.</summary>
+public sealed record Part(int First, int Last, SpelledWord? Word = null);

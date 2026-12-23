@@ -207,6 +207,108 @@ public sealed class LibrasSignConversationTests : IDisposable
         run.Signs[2].Chosen!.Text.Should().Be("Water");
     }
 
+    [Fact]
+    public void Add_OffersTheWordsClosestToWhatWasSpelled()
+    {
+        Via1SignRun run = _conversation.Add([Seen((Eu, 0.9f)), Spelled("GABRIL", "Gabriel", "Gabriela")], english: false)!;
+
+        run.Signs[1].Spelled.Should().Be("GABRIL");
+        run.Signs[1].Chosen.Should().BeNull();
+        run.Signs[1].Options.Select(static o => (o.Gloss, o.Text, o.Spelled)).Should().Equal(
+            ("G-A-B-R-I-E-L", "Gabriel", true), ("G-A-B-R-I-E-L-A", "Gabriela", true), ("G-A-B-R-I-L", "Gabril", true));
+        run.Signs[0].Spelled.Should().BeNull();
+        run.Text.Should().Be("Eu.");
+    }
+
+    [Fact]
+    public void Add_ASpelledWordThatIsASignOfTheListIsThatSign()
+    {
+        Via1SignRun run = _conversation.Add([Spelled("PIX", "Pix", "Pio")], english: true)!;
+
+        run.Signs[0].Options.Select(static o => (o.Gloss, o.Spelled)).Should().Equal(("PIX", false), ("P-I-O", true));
+        run = _conversation.Choose(run.Signs[0].Id, "PIX", english: true)!;
+        run.Signs[0].Chosen!.Gloss.Should().Be("PIX");
+    }
+
+    [Fact]
+    public void ChooseWord_PutsTheWordInTheSentenceAsItWasWritten()
+    {
+        Via1SignRun run = _conversation.Add([Spelled("GABRIL", "Gabriel")], english: false)!;
+
+        run = _conversation.ChooseWord(run.Signs[0].Id, " Gabriel  da Silva ", english: false)!;
+
+        run.Signs[0].Chosen.Should().Be(
+            new Via1SignSuggestion { Gloss = "G-A-B-R-I-E-L D-A S-I-L-V-A", Text = "Gabriel da Silva", Spelled = true });
+        run.Signs[0].Automatic.Should().BeFalse();
+        run.Text.Should().Be("Gabriel da Silva.");
+    }
+
+    [Fact]
+    public void ChooseWord_AnswersForASignTheSiteDidNotRead()
+    {
+        Via1SignRun run = _conversation.Add([Seen((Eu, 0.9f)), Seen((Banco, 0.6f), (Pix, 0.6f))], english: false)!;
+
+        run = _conversation.ChooseWord(run.Signs[1].Id, "Ana", english: false)!;
+
+        run.Signs[1].Chosen!.Text.Should().Be("Ana");
+        run.Signs[1].Options.Should().NotBeEmpty("the person can still change it");
+        run = _conversation.Choose(run.Signs[1].Id, "BANCO", english: false)!;
+        run.Signs[1].Chosen!.Gloss.Should().Be("BANCO");
+    }
+
+    [Theory]
+    [InlineData("Jose\u0301", "José")] // as some keyboards write it
+    [InlineData("O'Hara", "O'Hara")]
+    [InlineData("Wi-Fi", "Wi-Fi")]
+    public void ChooseWord_KeepsAccentsAndMarks(string word, string text)
+    {
+        Via1SignRun run = _conversation.Add([Spelled("ANA", "Ana")], english: false)!;
+
+        _conversation.ChooseWord(run.Signs[0].Id, word, english: false)!.Signs[0].Chosen!.Text.Should().Be(text);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\uD800")]
+    [InlineData("   ")]
+    [InlineData("--")]
+    [InlineData("<b>Ana</b>")]
+    [InlineData("Ana\u202Eanhoj")]
+    [InlineData("Abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz")]
+    public void ChooseWord_TakesOnlySomethingThatCanBeSpelled(string word)
+    {
+        Via1SignRun run = _conversation.Add([Spelled("ANA", "Ana")], english: false)!;
+
+        _conversation.ChooseWord(run.Signs[0].Id, word, english: false).Should().BeNull();
+        _conversation.ChooseWord(run.Signs[0].Id + 1, "Ana", english: false).Should().BeNull();
+    }
+
+    [Fact]
+    public void ChooseWord_IsNotAnExampleOfASign()
+    {
+        float[] own = Direction(1);
+        Via1SignRun run = _conversation.Add([Seen(own, (Banco, 0.6f))], english: false)!;
+        _conversation.Choose(run.Signs[0].Id, "PIX", english: false);
+        _conversation.ChooseWord(run.Signs[0].Id, "Ana", english: false);
+        _conversation.EndMessage();
+
+        Via1SignRun again = _conversation.Add([Seen(own, (Banco, 0.6f))], english: false)!;
+
+        again.Signs[0].Chosen.Should().BeNull();
+        again.Signs[0].Options[0].Gloss.Should().NotBe("PIX");
+    }
+
+    [Fact]
+    public void Add_ASpelledWordSaysNothingAboutTheSignsAroundIt()
+    {
+        SeenSign unclear = Seen((Querer, 0.62f), (Banco, 0.6f));
+
+        Via1SignRun run = _conversation.Add([Seen((Eu, 0.9f)), Spelled("ANA", "Ana"), unclear], english: false)!;
+
+        run.Signs[2].Chosen.Should().BeNull("EU does not come right before it any more");
+        run.Signs[2].Options.Should().HaveCount(3);
+    }
+
     [Theory]
     [InlineData("agua", "ÁGUA")]
     [InlineData(" Ág", "ÁGUA")]
@@ -232,6 +334,9 @@ public sealed class LibrasSignConversationTests : IDisposable
     private int _others = 10;
 
     private SeenSign Seen(params (int Sign, float Similarity)[] close) => Seen(Direction(_others++), close);
+
+    private SeenSign Spelled(string letters, params string[] words) =>
+        Seen((Banco, 0.6f)) with { Spelled = new SpelledWord(letters, 0, 0, words) };
 
     private static SeenSign Seen(float[] direction, params (int Sign, float Similarity)[] close)
     {

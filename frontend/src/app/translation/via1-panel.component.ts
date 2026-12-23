@@ -445,7 +445,9 @@ export class Via1PanelComponent {
   async chooseSign(sign: ReadSign, option: SignSuggestion): Promise<void> {
     const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
     if (!run) return;
-    this.teaching.teach(sign, option);
+    // A spelled word has no sign to learn, and an earlier answer about it was wrong.
+    if (option.spelled) this.teaching.unteach(sign);
+    else this.teaching.teach(sign, option);
     // The answer shows at once; the sentence follows when the server puts the signs together.
     const answer = { ...sign, chosen: option, automatic: false };
     const signs = run.signs.map((other) => (other.id === sign.id ? answer : other));
@@ -457,9 +459,11 @@ export class Via1PanelComponent {
     if (this.manualDraft || this.draftReplacementId !== null) {
       this.answered.add(sign.id);
       this.pendingSegments.update((all) => all.filter((entry) => entry.key !== `sign:${sign.id}`));
-      this.appendSegment(this.asContinuation(option.text));
+      this.appendSegment(this.asContinuation(option));
     }
-    const updated = await this.signHub.chooseSign(sign.id, option.gloss, this.targetLanguage());
+    const updated = await (option.spelled
+      ? this.signHub.chooseWord(sign.id, option.text, this.targetLanguage())
+      : this.signHub.chooseSign(sign.id, option.gloss, this.targetLanguage()));
     if (!this.signRuns().some((known) => known.id === run.id)) return;
     this.takeRun(updated ?? { ...run, signs, text: this.joined(signs) });
   }
@@ -479,20 +483,21 @@ export class Via1PanelComponent {
   /** Only for when the server is away: the words side by side, "Quero" and "Banco" as "Quero banco". */
   private joined(signs: readonly ReadSign[]): string {
     return signs
-      .flatMap((sign) => (sign.chosen ? [sign.chosen.text] : []))
-      .map((text, index) => (index ? this.lowerFirst(text) : text))
+      .flatMap((sign) => (sign.chosen ? [sign.chosen] : []))
+      .map((chosen, index) => (index ? this.insideSentence(chosen) : chosen.text))
       .join(' ');
   }
 
-  private asContinuation(text: string): string {
+  private asContinuation(option: SignSuggestion): string {
     const draft = this.draftSentence().trim();
-    return draft !== '' && !/[.!?…]$/.test(draft) ? this.lowerFirst(text) : text;
+    return draft !== '' && !/[.!?…]$/.test(draft) ? this.insideSentence(option) : option.text;
   }
 
-  private lowerFirst(text: string): string {
-    return this.targetLanguage() === 'pt-BR'
-      ? text.charAt(0).toLocaleLowerCase('pt-BR') + text.slice(1)
-      : text;
+  /** "Banco" is written with a capital letter only on its button. Names and "CPF" always are. */
+  private insideSentence({ text, spelled }: SignSuggestion): string {
+    return this.targetLanguage() !== 'pt-BR' || spelled || /^\p{Lu}{2}/u.test(text)
+      ? text
+      : text.charAt(0).toLocaleLowerCase('pt-BR') + text.slice(1);
   }
 
   private closeSigns(): void {

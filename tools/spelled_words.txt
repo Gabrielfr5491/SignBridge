@@ -1,0 +1,130 @@
+# Words the letter reader compares with what was spelled, as they are written inside a sentence. Separated by spaces;
+# "_" is a space inside a name. Written by hand, not taken from any registry: add the ones that are missing.
+
+# First names
+Abel Abigail Abílio Abraão Acácio Ada Adailton Adalberto Adalgisa Adão Adauto Adeilson Adelaide Adélia Adelina Adelino
+Adelmo Ademar Ademilson Ademir Adenilson Adilson Admilson Adolfo Adonias Adriana Adriano Adriel Adriele Adriene Afonso
+Afrânio Ágata Agda Agenor Agnaldo Agnes Agostinho Aguinaldo Aidê Ailton Airton Alaíde Alan Alana Alba Albertina
+Alberto Alcides Alcione Alda Aldair Aldenir Aldo Alessandra Alessandro Alex Alexandra Alexandre Alexia Alexsandra
+Alexsandro Alfredo Alice Aline Alisson Allan Allana Almir Almira Aloísio Altair Altamir Aluísio Alvanir Álvaro Alzira
+Amábile Amadeu Amália Amanda Amarildo Amaro Amaury Amélia Américo Ana Analice Ananda Anastácia Anderson André Andrea
+Andreia Andressa Andrey Andreza Andriele Ane Anelise Ângela Angélica Angelina Angelita Ângelo Anísio Anita Anna
+Annelise Anselmo Anthony Antonella Antônia Antonieta Antônio Antony Aparecida Aparecido Apolo Araci Ari Ariadne Ariana
+Ariane Ariel Ariela Ariele Arielle Arlete Arlindo Armando Arnaldo Arnon Arthur Artur Aryane Asafe Átila Augusta
+Augusto Áurea Aurélia Aureliano Aurélio Aurora Ayla Ayrton Bárbara Bartolomeu Beatriz Bela Bella Belmira Benedita
+Benedito Beni Benício Benjamim Benjamin Bento Berenice Bernadete Bernardina Bernardo Betânia Beto Bia Bianca Bianka
+Brenda Brendo Breno Brian Bruna Brunna Bruno Bryan Cael Caetano Caio Caíque Camila Camilla Camille Camilo Camily
+Cândida Cândido Carina Carine Carla Carlito Carlos Carlota Carmélia Carmelita Carmem Carmen Carmo Carol Carolaine
+Carolina Caroline Cássia Cassiane Cassiano Cássio Catarina Cátia Cauã Cauê Cecília Celeste Célia Celina Célio Celso
+César Charlene Charles Christian Christiane Christina Christopher Cibele Cícera Cícero Cida Cilene Cíntia Clara
+Clarice Clarissa Clarisse Claudemir Claudenice Claudete Cláudia Claudiana Claudiane Claudinei Claudinéia Claudio
+Claudiomiro Clayton Cleber Cleberson Cleide Cleidiane Cleiton Clemente Clementina Cleonice Clésio Cleusa Clóvis
+Conceição Conrado Creusa Cristian Cristiana Cristiane Cristiano Cristina Cristóvão Cynthia Dafne Daiana Daiane Dalila
+Dalva Damião Dandara Daniel Daniela Daniele Danielle Danielly Danilo Dante Darci Darcy Dario Darlan Darlene Davi David
+Dayana Dayane Débora Deborah Deise Deivid Deividson Délcio Denílson Denis Denise Denner Diana Diane Diego Dilma Dilson
+Dimas Dina Dinorá Diogo Dirce Dirceu Diva Divina Divino Djair Djalma Dolores Domingas Domingos Donizete Dora Doralice
+Doris Dorival Douglas Dulce Dulcinéia Durval Eber Éder Ederson Edgar Edilaine Edilene Edileusa Edilson Edimar Edinaldo
+Edinho Edite Edith Edivaldo Edivan Edmar Edmilson Edmundo Edna Ednaldo Edson Eduarda Eduardo Edvaldo Efraim Elaine
+Elane Elba Elcio Elen Elena Elenice Elenir Eleonora Elessandra Eleusa Eliana Eliane Elias Eliel Eliete Eliezer Élio
+Elis Elisa Elisabete Elisabeth Elisângela Eliseu Eliza Elizabete Elizabeth Elizângela Elizeu Ellen Eloá Elói Eloisa
+Elsa Elson Elton Elvira Elza Emanoel Emanuel Emanuela Emanuele Emanuelle Emanuelly Emerson Emília Emílio Emilly Emily
+Enéas Enoque Enrico Enzo Erasmo Eric Érica Erick Érico Erik Erika Erivaldo Erivan Erivelton Ernani Ernesto Eron
+Esmeralda Estefani Estefânia Estela Ester Estevam Estevão Esther Etelvina Euclides Eugênia Eugênio Eulália Eunice
+Eurico Eurípedes Eva Evaldo Evandro Evangelista Evaristo Evelin Evelyn Everaldo Everson Everton Évora Expedito
+Ezequiel Fabiana Fabiane Fabiano Fábio Fabíola Fabrícia Fabrício Fátima Fausto Felícia Feliciano Felipe Félix Fernanda
+Fernando Filipe Filomena Flávia Flaviana Flaviano Flávio Flora Florência Floriano Florinda Franciele Francielle
+Francine Francisca Francisco Franco Frank Franklin Frederico Gabriel Gabriela Gabriele Gabrielle Gabrielli Gabrielly
+Gael Gal Geane Geisa Geise Geisiane Genésio Geni Genilda Genilson Genival George Geovana Geovane Geovani Geovanna
+Geralda Geraldo Germano Gérson Gertrudes Gervásio Getúlio Gian Gilberto Gilda Gildásio Gildo Gilmar Gilmara Gilson
+Gilvan Gilvânia Gina Giovana Giovane Giovani Giovanna Giovanni Gisela Gisele Giselle Gislaine Gislene Giulia Giuliana
+Glauber Glaucia Gláucio Glauco Gleice Gleide Gleison Glenda Glória Gonçalo Graça Graciela Graciele Graziela Graziele
+Gregório Greice Guilherme Guilhermina Guiomar Gustavo Hadassa Hamilton Haroldo Heber Hebert Heitor Helba Helder Helen
+Helena Helenice Hélio Heloísa Hemerson Henrique Henry Herbert Herculano Hérica Hermes Hermínia Hermínio Hiago Hilda
+Hildebrando Hilton Honório Horácio Hortência Hugo Humberto Iago Ian Iara Iasmim Iasmin Idalina Ieda Igor Ilda Ilma
+Ilson Ilza Inácia Inácio Inês Ingrid Iolanda Iracema Iraci Iracy Iraides Iran Irene Irineu Iris Isa Isaac Isabel
+Isabela Isabele Isabella Isabelle Isabelly Isadora Isaías Isaque Isaura Isis Ismael Israel Italo Itamar Ivair Ivan
+Ivana Ivanete Ivani Ivanilda Ivanildo Ivanir Ivete Ivo Ivone Ivonete Izabel Izabela Izabella Izadora Izaque Izaura
+Jaci Jacira Jackeline Jackson Jacó Jacqueline Jacy Jade Jader Jadir Jadson Jaílson Jailton Jaime Jair Jairo Jamile
+Jamilly Janaína Jandira Jane Janete Janice Jânio Jaqueline Jarbas Jason Jean Jeane Jeferson Jefferson Jenifer Jeniffer
+Jennifer Jeová Jeremias Jerônimo Jessé Jéssica Jhonatan Jhonny Jivago Joabe Joana Joanna João Joaquim Joaquina
+Jocelino Jocelyn Joel Joelma Joelson Joice Jonas Jonatan Jonatas Jonathan Jordana Jordânia Jorge José Joseane Josefa
+Josefina Josélia Joselito Josemar Josenilda Josenildo Josiane Josias Josilene Josimar Josivaldo Josué Joyce Jozélia
+Juan Juarez Jucélia Judite Júlia Juliana Juliane Juliano Julieta Julinho Júlio Junior Juraci Jurandir Jussara Justino
+Juvenal Kailane Kaio Kaíque Kamila Kamile Kamilly Karen Karina Karine Karla Karol Karolaine Karolina Karoline Kátia
+Kauã Kauan Kauane Kauê Keila Keity Keli Kelly Kelvin Kemilly Kenia Késia Kethelyn Ketlin Ketlyn Kevin Kiara Kimberly
+Klaus Kleber Laércio Laila Laís Lana Lara Larissa Laryssa Lauane Laudelina Laura Laureano Lauro Lavínia Lázaro Lea
+Leandra Leandro Leda Leidiane Leila Lenice Lenilda Lenir Lenita Leo Leonardo Leonel Leonice Leônidas Leonor Leopoldo
+Letícia Levi Lia Liam Liana Liane Lícia Lídia Lidiane Lígia Lili Lilia Lílian Liliana Liliane Lina Lindalva Lindomar
+Lineu Lino Lisandra Lisiane Lívia Liz Lizandra Lorena Lorenzo Loreta Lorrana Lorrane Lourdes Lourenço Lourival Luan
+Luana Luane Luara Luca Lucas Lucca Lúcia Luciana Luciane Luciano Lucicleide Lucidalva Luciene Lucila Lucilene Lucília
+Lucimar Lucimara Lucinda Lucineide Lúcio Lucy Ludmila Luigi Luís Luísa Luiz Luíza Luna Lurdes Luzia Lydia Madalena
+Mafalda Magali Magda Magna Magno Maiara Maicon Maísa Maitê Malu Malvina Manoel Manoela Manuel Manuela Manuella Mara
+Marcela Marcele Marcelino Marcella Marcelle Marcelo Márcia Marciano Márcio Marco Marcos Marcus Margarete Margareth
+Margarida Maria Mariah Mariana Mariane Mariângela Marianne Marielle Marilda Marilene Marília Marilu Marilúcia Marilza
+Marina Marinalva Marinete Marinho Mário Marisa Marise Mariza Marlene Marli Marlon Marlúcia Marly Marta Martha Martim
+Martina Mateus Matheus Matias Matilde Maura Maurício Maurílio Mauro Max Maximiliano Maya Mayara Maycon Mayra Mayron
+Meire Mel Melina Melissa Mercedes Messias Micael Michael Michel Michele Michelle Michelly Miguel Mikael Mikaela Mila
+Milena Milton Mirela Mirella Miriam Mírian Mirtes Misael Moacir Moacyr Moisés Mônica Monique Murilo Myrela Nádia Nadir
+Naiara Nair Nanci Nancy Naomi Napoleão Natália Natalie Natan Natanael Natasha Nathália Nathan Nayara Neide Neila Neiva
+Nélio Nelma Nelson Nestor Neusa Neuza Neymar Nice Nicolas Nicolau Nicole Nicoli Nicolly Nilda Nilo Nilson Nilton Nilza
+Nina Nivaldo Noah Noel Noemi Noêmia Norberto Norma Núbia Nuno Oberdan Octávio Odair Odete Odilon Olavo Olga Olímpia
+Olímpio Olinda Oliver Olívia Onofre Orlando Osmar Osório Osvaldo Oswaldo Otávia Otaviano Otávio Oto Otto Ozéias Pablo
+Paloma Pâmela Paola Patrícia Patrick Paula Paulina Paulo Pedro Penélope Pérola Pétala Peterson Petrônio Pietra Pietro
+Pio Plínio Poliana Pollyana Priscila Priscilla Prudêncio Quésia Quitéria Rafael Rafaela Rafaella Rafaelly Raí Raiane
+Railson Raimunda Raimundo Raíssa Ramon Raphael Raphaela Raquel Raul Ravi Rayane Rayssa Rebeca Regiane Regina Reginaldo
+Régis Reinaldo Renan Renata Renato Renê Renilda Ricardo Richard Richarlison Rilda Rita Rivaldo Roberta Roberto Robson
+Rodolfo Rodrigo Roger Rogéria Rogério Romário Romeu Romilda Romildo Ronald Ronaldo Ronan Ronei Roni Ronilson Rosa
+Rosália Rosalina Rosana Rosane Rosângela Rose Roseane Roseli Rosemary Rosemeire Rosilda Rosilene Rosimeire Rosineide
+Rosita Rozana Ruan Rubem Rubens Rubia Rui Rute Ruth Ruy Ryan Sabrina Salete Salomão Salvador Samanta Samantha Samara
+Samila Samir Samira Samuel Sandra Sandro Sara Sarah Sarita Saulo Sávio Sebastiana Sebastião Selma Serafim Sérgio
+Severina Severino Sheila Shirley Sidnei Sidney Silas Silene Silmara Silvana Silvane Silvano Sílvia Silvino Sílvio
+Simão Simone Simoni Sirlei Sirlene Sofia Solange Sônia Sophia Sophie Stefani Stefany Stela Stella Stephanie Stephany
+Suelen Sueli Suellen Suely Susana Suzana Suzane Suzi Taciana Tadeu Taila Tainá Tainara Taís Tália Talita Tamara
+Tamires Tânia Tarcísio Tarsila Tássia Tatiana Tatiane Tayná Téo Teobaldo Teodora Teodoro Teresa Teresinha Tereza
+Terezinha Thainá Thaís Thales Thalia Thalita Thaynara Theo Theodoro Thiago Thomas Thomaz Tiago Ticiana Tobias Tomás
+Tomaz Túlio Ubiratan Ulisses Uriel Úrsula Vagner Valdeci Valdemar Valdemir Valdete Valdir Valdirene Valdomiro Valentim
+Valentina Valéria Valério Valmir Valquíria Valter Vanda Vanderlei Vanderléia Vanderson Vanessa Vânia Vera Verônica
+Vicente Vicentina Victor Victória Vinícius Violeta Virgílio Virgínia Vítor Vitória Vitorino Vivian Viviane Vladimir
+Wagner Walace Waldemar Waldir Wallace Walter Wanda Wanderley Wanderson Wanessa Washington Welington Wellington Wendel
+Wendell Wesley Weslley Weverton William Willian Wilma Wilson Wolney Xavier Ximena Yago Yan Yara Yasmim Yasmin Yedda
+Yolanda Yuri Zacarias Zaqueu Zélia Zenaide Zeni Zenilda Zeno Zilá Zilda Zilma Zoé Zoraide Zuleica Zuleide Zulmira
+
+# Surnames
+Abrantes Abreu Aguiar Aires Albuquerque Alcântara Alencar Almeida Alvarenga Alves Amaral Amorim Andrade Andrades Anjos
+Antunes Aquino Aragão Aranha Arantes Araújo Arruda Assis Assunção Avelar Ávila Azevedo Bandeira Barbosa Barcelos
+Barreto Barros Barroso Bastos Batista Beltrão Bernardes Bessa Bezerra Bispo Bittencourt Bonfim Borba Borges Botelho
+Braga Brandão Brasil Brito Bueno Bulhões Cabral Caldas Caldeira Calixto Camacho Câmara Camargo Campos Canuto Cardoso
+Carneiro Carvalho Casagrande Castelo Castro Cavalcante Cavalcanti Cerqueira Chagas Chaves Cirino Coelho Coimbra
+Cordeiro Corrêa Correia Costa Coutinho Couto Cruz Cunha Damasceno Dantas Dias Diniz Domingues Dorneles Duarte Dutra
+Esteves Estrela Falcão Faria Farias Fernandes Ferraz Ferreira Figueira Figueiredo Fogaça Fonseca Fontenele Fontes
+França Freire Freitas Furtado Galvão Gama Garcia Gaspar Godoi Góes Gois Gomes Gonçalves Gonzaga Goulart Gouveia Guedes
+Guerra Guimarães Gusmão Henriques Holanda Jacinto Jardim Jesus Junqueira Lacerda Lage Leal Leão Leite Leme Lemos Lima
+Linhares Lins Lisboa Lobato Lobo Lopes Loureiro Lucena Luz Macedo Machado Maciel Madeira Magalhães Maia Malta Manso
+Marques Martins Mascarenhas Matos Mattos Medeiros Meira Meireles Mello Melo Mendes Mendonça Menezes Mesquita Miranda
+Monteiro Montenegro Moraes Morais Moreira Moreno Mota Motta Moura Mourão Munhoz Muniz Nascimento Naves Neri Neto Neves
+Nóbrega Nogueira Novaes Novais Nunes Oliveira Ortega Ortiz Pacheco Padilha Paiva Paixão Palmeira Pantoja Parente
+Passos Patrício Paz Peçanha Pedrosa Pedroso Peixoto Penha Penna Pereira Peres Pereyra Pessoa Pimenta Pimentel Pinheiro
+Pinho Pinto Pires Pontes Portela Porto Portugal Prado Prates Prestes Quadros Queirós Queiroz Quintana Rabelo Ramalho
+Ramos Rangel Rego Reis Resende Rezende Ribas Ribeiro Rios Rocha Rodrigues Rosário Ruas Sales Salgado Salles Sampaio
+Sanches Santana Santiago Santos Saraiva Sardinha Seabra Seixas Serra Severo Silva Silveira Simões Siqueira Soares
+Sobral Sobrinho Sousa Souto Souza Tavares Távora Teixeira Teles Telles Tenório Teófilo Toledo Torres Travassos
+Trindade Uchôa Valadares Vale Valença Valente Valle Varela Vargas Vasconcelos Vaz Veiga Velasco Velloso Veloso Ventura
+Vergara Viana Vianna Vidal Vieira Vilela Villela Zago Zanetti
+
+# Places
+Acre Alagoas Amapá Amazonas Ananindeua Anápolis Aracaju Arapiraca Bahia Barreiras Barueri Bauru Belém Belo_Horizonte
+Betim Blumenau Boa_Vista Brasília Camaçari Campinas Campo_Grande Canoas Cariacica Caruaru Caxias Ceará Contagem Cuiabá
+Curitiba Diadema Eunápolis Feira_de_Santana Florianópolis Fortaleza Foz_do_Iguaçu Garanhuns Goiânia Goiás Guarujá
+Guarulhos Ilhéus Imperatriz Ipatinga Itabuna Itajaí Itapevi Itaú Jequié João_Pessoa Joinville Juazeiro Jundiaí Limeira
+Londrina Macaé Macapá Maceió Manaus Marabá Maranhão Maringá Mauá Mossoró Natal Niterói Osasco Ourinhos Palmas Pará
+Paraíba Paraná Parnaíba Paulo_Afonso Pelotas Pernambuco Petrolina Piauí Piracicaba Ponta_Grossa Porto_Alegre
+Porto_Seguro Porto_Velho Recife Ribeirão_Preto Rio_Branco Rio_de_Janeiro Rondônia Roraima Santarém São_Luís São_Paulo
+Sergipe Sorocaba Suzano Taubaté Teixeira_de_Freitas Teresina Tocantins Ubatuba Uberaba Uberlândia Vitória_da_Conquista
+
+# Words and acronyms that people spell, because they have no sign or because the spelling became the sign
+aço aids alho alô andar Anvisa apartamento avenida babá bairro bar bloco blog BMW bobo boleto Bradesco cabo cadastro
+Caixa casa CEP chá chip CID Claro CNH CNPJ condomínio conta CPF CRAS CREAS crédito creme CRM CTPS débito Detran dia
+DNA DOC DVD edifício ELO ENEM esquina Facebook fatura FGTS fim gás Gmail Google HIV Hotmail INSS Instagram IPTU IPVA
+juros kit Libras link lixo login lote mãe maio mal mar MEI modem multa não Netflix NFE Nubank OAB Outlook pai PDF PIS
+Pix portão prazo Procon protocolo quadra recibo rio rua SAC sal sala saldo Samu Santander Sedex SENAC SENAI senha SESC
+show sim site SMS sol suco SUS taxa TED TIM travessa Uber UPA UTI vai VISA Vivo vou vovó WhatsApp Wi-Fi Yahoo

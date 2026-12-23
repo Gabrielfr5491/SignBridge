@@ -68,23 +68,8 @@ public sealed class LibrasSignSplitter : IDisposable
     /// <summary>For each frame, whether it is inside a sign and whether one starts there.</summary>
     public float[] Probabilities(IReadOnlyList<float[]> frames)
     {
-        const int Values = SignFeatureLayout.FeaturesPerFrame;
-        bool mirrored = SignFeatureLayout.LeadsWithLeftHand(frames);
-        float[] input = new float[frames.Count * Values];
-        for (int i = 0; i < frames.Count; i++)
-        {
-            Span<float> destination = input.AsSpan(i * Values, Values);
-            if (mirrored)
-            {
-                SignFeatureLayout.CopyMirrored(frames[i], destination);
-            }
-            else
-            {
-                frames[i].CopyTo(destination);
-            }
-        }
-
-        var tensor = new DenseTensor<float>(input, [1, frames.Count, Values]);
+        float[] input = SignFeatureLayout.WithLeadingHandRight(frames);
+        var tensor = new DenseTensor<float>(input, [1, frames.Count, SignFeatureLayout.FeaturesPerFrame]);
         using var outputs = _session.Run([NamedOnnxValue.CreateFromTensor(_inputName, tensor)]);
         return [.. outputs[0].AsEnumerable<float>()];
     }

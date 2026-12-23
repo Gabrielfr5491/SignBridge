@@ -51,7 +51,11 @@ public sealed class LibrasSequenceModel : IDisposable
 
     internal LibrasSentenceDecoder Decoder { get; }
 
-    public LibrasSentenceReader CreateReader() => new(this);
+    /// <param name="signBySign">
+    /// Someone also reads what no sentence covers, with <see cref="LibrasSentenceReader.TakeUnread"/>. Then a sentence of a
+    /// single sign is one of those signs, and comes with them in <see cref="UnreadSigns.OneSign"/>.
+    /// </param>
+    public LibrasSentenceReader CreateReader(bool signBySign = false) => new(this, signBySign);
 
     /// <summary>Log-probabilities, <c>count × Settings.Classes</c>, for consecutive 162-value frames.</summary>
     internal float[] Run(float[] frames, int count)
@@ -89,6 +93,12 @@ public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt,
 /// <param name="FrameMs">Time from one frame to the next.</param>
 public sealed record UnreadSigns(IReadOnlyList<float[]> Frames, bool Ended, double StartMs = 0, double FrameMs = 0)
 {
+    /// <summary>
+    /// Sentences of a single sign, such as "Banco", that seem to be in it. They are a hint and not an answer: this model
+    /// knows few signs, and takes many of the others for one of them.
+    /// </summary>
+    public IReadOnlyList<RecognizedSentence> OneSign { get; init; } = [];
+
     public long TimeOf(int frame) => (long)Math.Round(StartMs + (frame * FrameMs));
 }
 
@@ -121,11 +131,18 @@ public sealed class LibrasSentenceReader
     private double _signedMs; // when the last frame of it was seen
     private int _raised; // how much of it goes up to the last raised hand
     private bool _understood; // part of it was given back with enough confidence
+    private bool _used; // the signs made before it were read one by one
+    private readonly bool _signBySign;
+    private readonly List<RecognizedSentence> _oneSign = []; // found in _signed, and not given back yet
     private UnreadSigns? _unread;
 
-    internal LibrasSentenceReader(LibrasSequenceModel model)
+    /// <summary>When the first frame of <see cref="_signed"/> was seen.</summary>
+    private double SignedFromMs => _signedMs - ((_signed.Count - 1) * _frameMs);
+
+    internal LibrasSentenceReader(LibrasSequenceModel model, bool signBySign)
     {
         _model = model;
+        _signBySign = signBySign;
         _frameMs = 1000.0 / model.Settings.Fps;
         _turn = new SigningTurn(model.Settings.Pause);
     }
@@ -201,13 +218,18 @@ public sealed class LibrasSentenceReader
     }
 
     /// <summary>The other frames, of a sign that may not be over, come back with what the person signs next.</summary>
-    public void Used(int frames) => ForgetSigned(Math.Min(frames, _signed.Count));
+    public void Used(int frames)
+    {
+        ForgetSigned(Math.Min(frames, _signed.Count));
+        _used = true;
+    }
 
     /// <summary>Reads what is left when the person stops, and gets ready for a new stream.</summary>
     public IReadOnlyList<RecognizedSentence> Finish()
     {
         List<RecognizedSentence> found = [];
         Advance(ended: true, found);
+        found.AddRange(_oneSign);
         Drop();
         _leading = 0;
         return found;
@@ -225,6 +247,7 @@ public sealed class LibrasSentenceReader
         _turn = new SigningTurn(_model.Settings.Pause);
         _previous = null;
         ForgetSigned(_signed.Count);
+        _used = false;
         _unread = null;
     }
 
@@ -233,11 +256,22 @@ public sealed class LibrasSentenceReader
         int window = _model.Settings.Window;
         if (stopped || (_signed.Count >= window && _unread is null))
         {
-            double start = _signedMs - ((_signed.Count - 1) * _frameMs);
-            _unread = _understood
-                ? null
-                : new UnreadSigns(AsRightHanded(_signed.GetRange(0, _raised)), stopped, start, _frameMs);
-            ForgetSigned(stopped || _understood ? _signed.Count : 0);
+            if (_understood)
+            {
+                _unread = null;
+                ForgetSigned(_signed.Count);
+                _used = false;
+                return;
+            }
+
+            _unread = new UnreadSigns(AsRightHanded(_signed.GetRange(0, _raised)), stopped, SignedFromMs, _frameMs)
+            {
+                OneSign = [.. _oneSign],
+            };
+            if (stopped)
+            {
+                Used(_signed.Count);
+            }
         }
         else if (_signed.Count >= 2 * window)
         {
@@ -250,6 +284,7 @@ public sealed class LibrasSentenceReader
         _signed.RemoveRange(0, frames);
         _raised = Math.Max(0, _raised - frames);
         _understood = false;
+        _oneSign.RemoveAll(sentence => _signed.Count == 0 || sentence.EndTimestampMs < SignedFromMs);
     }
 
     private List<float[]> AsRightHanded(List<float[]> frames) => _leading >= LeftHanded
@@ -310,10 +345,29 @@ public sealed class LibrasSentenceReader
                 _shown = (known.Glosses[^1], end);
             }
 
-            _understood |= sure;
+            RecognizedSentence read = new(known.Pt, known.En, known.Gloss, (float)sentence.Confidence, end);
+            // It may belong to what the person signed before. The hand going up, just before it counts as raised, does not.
+            bool late = _signed.Count == 0 || end < SignedFromMs - (2 * _frameMs);
+            if (_signBySign && sure && !_understood && known.Glosses.Length == 1 && (_used || !late))
+            {
+                if (!goesOn && !late)
+                {
+                    _oneSign.Add(read);
+                }
+
+                continue;
+            }
+
+            if (sure && !late)
+            {
+                _understood = true;
+                found.AddRange(_oneSign);
+                _oneSign.Clear();
+            }
+
             if (!goesOn)
             {
-                found.Add(new RecognizedSentence(known.Pt, known.En, known.Gloss, (float)sentence.Confidence, end));
+                found.Add(read);
             }
         }
 

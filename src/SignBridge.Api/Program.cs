@@ -147,10 +147,18 @@ if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SIGNS"], "off", Stri
         builder.Services.AddSingleton(_ => LibrasSignContext.Load(librasContextPath));
     }
 
+    // SIGNBRIDGE_LIBRAS_LETTERS=off stops reading the words that people spell.
+    if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_LETTERS"], "off", StringComparison.OrdinalIgnoreCase)
+        && Via1ClassifierRegistry.ResolveModelPath(LibrasLetterReader.FileName) is string librasLettersPath)
+    {
+        builder.Services.AddSingleton(_ => new LibrasLetterReader(librasLettersPath));
+    }
+
     builder.Services.AddSingleton(static sp => new LibrasSignReader(
         sp.GetRequiredService<LibrasSignMatcher>(),
         sp.GetService<LibrasSignSplitter>(),
-        sp.GetService<LibrasSignContext>()));
+        sp.GetService<LibrasSignContext>(),
+        sp.GetService<LibrasLetterReader>()));
     builder.Services.AddHostedService<LibrasSignWarmUp>();
 }
 
@@ -207,6 +215,7 @@ app.MapGet("/health", async (
     TrainingStudioService studio,
     [FromServices] LibrasSequenceModel? librasSequence,
     [FromServices] LibrasSignReader? librasSigns,
+    [FromServices] LibrasLetterReader? librasLetters,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
@@ -225,6 +234,7 @@ app.MapGet("/health", async (
             aslLoaded = classifierRegistry.IsAslModelLoaded,
             librasSequence = librasSequence?.Settings.Version,
             librasSigns = librasSigns?.Settings.Version,
+            librasLetters = librasLetters?.Settings.Version,
             usingFallback = classifierRegistry.IsUsingFallback,
         },
         clips = new

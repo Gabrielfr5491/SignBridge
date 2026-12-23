@@ -61,9 +61,25 @@ const LICENCES = [
         url: 'https://doi.org/10.5281/zenodo.13691887',
       },
       {
+        name: 'LSE-FS-UVigo',
+        authors: 'Ruanova Lea et al., 2025, Universidade de Vigo',
+        url: 'https://doi.org/10.5281/zenodo.15797079',
+      },
+      {
         name: 'USL',
         authors: 'Jabeen et al., 2026',
         url: 'https://doi.org/10.5281/zenodo.24916763',
+      },
+    ],
+  },
+  {
+    name: 'MIT',
+    url: 'https://opensource.org/license/mit',
+    sources: [
+      {
+        name: 'ASLNow!',
+        authors: 'sid220, 2023',
+        url: 'https://huggingface.co/datasets/sid220/asl-now-fingerspelling',
       },
     ],
   },

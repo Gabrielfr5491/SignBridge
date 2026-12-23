@@ -82,7 +82,8 @@
     overflow-wrap: anywhere;
   }
 
-  p {
+  p,
+  .is-written {
     grid-column: 1 / -1;
   }
 }

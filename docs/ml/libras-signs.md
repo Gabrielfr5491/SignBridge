@@ -20,6 +20,7 @@ câmera toma por mãos em descanso, e 13 palavrões e ofensas.
   conversa" os apaga.
 - Quem quiser pode ligar **Ajudar o site a aprender**: os sinais que essa pessoa confirma vão para a equipe conferir e
   entram no próximo treino. Começa desligado. Veja [GRAVACOES.md](../GRAVACOES.md).
+- Nomes e outras palavras podem ser [soletrados com a mão](libras-letters.md) no meio dos sinais.
 - Os sinais confirmados viram uma frase simples em português: `EU QUERER ÁGUA` vira "Eu quero água."
 
 **Não é tradução livre.** Na primeira vez que alguém faz um sinal, o certo é a primeira opção em cerca de 3 de cada 10
@@ -34,11 +35,13 @@ testou ainda.
    juntos se parecem mais com um sinal da lista do que cada um sozinho, em média.
 3. **Com o que se parece** (`libras-signs.onnx`): duas redes de 446 mil parâmetros comparam o sinal com os exemplos da
    lista. Metade da semelhança vem do sinal inteiro e metade do começo e do fim, em ordem.
-4. **O que costuma vir junto** (`libras-context.json.gz`): quantas vezes um sinal segue outro em 113 mil frases. Metade
+4. **O que o leitor de frases também viu**: 65 das frases conhecidas têm um sinal só, como "Banco" ou "Sim". Quando ele vê
+   uma delas, o movimento mais próximo fica 0,2 mais parecido com esse sinal. É uma pista, e não uma resposta.
+5. **O que costuma vir junto** (`libras-context.json.gz`): quantas vezes um sinal segue outro em 113 mil frases. Metade
    do peso vai para os sinais das listas de atendimento do projeto. A conta usa a sequência inteira: um sinal confirmado
    muda as opções dos vizinhos.
-5. **Como esta pessoa sinaliza**: o que ela confirmou vale como exemplo, com 0,05 de vantagem na semelhança.
-6. **Frase em português** (`LibrasSentenceComposer`): só regras. O que elas não cobrem fica na ordem dos sinais, e a
+6. **Como esta pessoa sinaliza**: o que ela confirmou vale como exemplo, com 0,05 de vantagem na semelhança.
+7. **Frase em português** (`LibrasSentenceComposer`): só regras. O que elas não cobrem fica na ordem dos sinais, e a
    frase nunca diz mais do que os sinais.
 
 O código do servidor está em `LibrasSignReader` e `LibrasSignConversation`. O de treino, em `tools/`, tem a mesma
@@ -139,7 +142,29 @@ de 1 a 3 estavam errados.
 | Gravado por várias pessoas | 36% a 46% | 0,2% a 0,4% |
 | Já confirmado por esta pessoa | 77% | 0,5% |
 
-O que entra direto aparece marcado, e a pessoa pode trocar.
+O que entra direto aparece marcado, e a pessoa pode trocar. A tabela não conta a pista do leitor de frases, que vem a
+seguir.
+
+### Os dois modelos juntos
+
+O leitor de frases conhece poucos sinais, com muitas gravações de cada um. Nesses ele acerta mais do que a lista, mas toma
+muitos dos outros por um deles: PRIMA virava "Ainda", e CONTA BANCÁRIA, "Banco". Antes, uma frase de um sinal só ia direto
+para a mensagem, e os sinais feitos antes e depois dela se perdiam. Agora ela é uma pista na escolha do sinal.
+
+| O que a pessoa fez | | Direto e certo | Direto e errado | Pergunta, com o certo entre 4 | Pergunta, sem ele | Nada |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| De 2 a 5 sinais seguidos: os que o leitor de frases conhece (1.280) | antes | 59% | 5% | 13% | 4% | 19% |
+| | agora | 55% | 4% | 32% | 8% | 1% |
+| De 2 a 5 sinais seguidos: os outros (1.227) | antes | 2% | 14% | 23% | 21% | 40% |
+| | agora | 2% | 5% | 45% | 41% | 8% |
+| Um sinal sozinho que ele conhece (997) | antes | 67% | 4% | 25% | 3% | 0% |
+| | agora | 63% | 3% | 31% | 3% | 0% |
+| Um sinal sozinho que ele não conhece (1.305) | antes | 3% | 12% | 47% | 29% | 9% |
+| | agora | 3% | 4% | 53% | 32% | 9% |
+
+São 720 sequências, montadas com gravações de um sinal só, e 2.302 sinais sozinhos. Nenhum dos dois modelos foi treinado
+com a pessoa que sinaliza. O corte e a contagem de sinais vizinhos são os publicados. A vantagem de 0,2 foi escolhida com
+essas mesmas gravações, mas entre 0,15 e 0,2 o resultado quase não muda.
 
 ### Nem todo movimento é um sinal
 
@@ -160,9 +185,9 @@ pessoas das conversas belgas que ficaram fora do treino, nos trechos de 10 segun
 - O site pergunta quando a pessoa [para de sinalizar](libras-sequence.md#quando-a-pessoa-para-de-sinalizar). Quem segue
   sem parar é lido em partes, a cada 16 segundos, e o último sinal de cada parte espera pela seguinte. Antes, o que passava
   de 16 segundos se perdia.
-- **O que a pessoa sinaliza junto com uma frase conhecida, sem parar, se perde.** O site mostra só a frase. Ler também o
-  resto acharia o sinal feito antes da frase em 6% a 39% das vezes e o feito depois em 40% a 62%, mas faria uma pergunta
-  falsa em 13% a 30% das frases que vêm sozinhas. Por isso ficou de fora.
+- **O que a pessoa sinaliza junto com uma frase conhecida de dois sinais ou mais, sem parar, se perde.** O site mostra só
+  a frase. Ler também o resto acharia o sinal feito antes da frase em 6% a 39% das vezes e o feito depois em 40% a 62%,
+  mas faria uma pergunta falsa em 13% a 30% das frases que vêm sozinhas. Por isso ficou de fora.
 
 Não há conversas em Libras marcadas sinal por sinal em dados abertos. Por isso o corte de uma conversa de verdade em
 Libras ainda não foi medido.

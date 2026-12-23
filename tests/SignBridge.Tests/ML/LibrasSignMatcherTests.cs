@@ -290,6 +290,10 @@ public sealed class LibrasSignMatcherTests : IDisposable
         run.Text.Should().Be("Três.");
         run.Signs[0].Automatic.Should().BeFalse();
 
+        run = await connection.InvokeAsync<Via1SignRun>("ChooseWord", sign.Id, "Ana", "pt-BR");
+        run.Text.Should().Be("Ana.");
+        run.Signs[0].Chosen.Should().Be(new Via1SignSuggestion { Gloss = "A-N-A", Text = "Ana", Spelled = true });
+
         run = await connection.InvokeAsync<Via1SignRun>("RemoveSign", sign.Id, "pt-BR");
         run.Signs.Should().BeEmpty();
 

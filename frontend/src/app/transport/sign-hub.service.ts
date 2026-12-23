@@ -19,6 +19,8 @@ export type SignConnectionStatus =
 export interface SignSuggestion {
   gloss: string;
   text: string;
+  /** Not a sign but a word made letter by letter, as names are. */
+  spelled?: boolean;
 }
 
 /** One sign the camera read by itself, outside the sentences it knows. */
@@ -28,6 +30,8 @@ export interface ReadSign {
   chosen: SignSuggestion | null;
   /** There was so little doubt that nobody was asked. */
   automatic: boolean;
+  /** The letters that were read, when the person spelled a word. */
+  spelled?: string | null;
   options: readonly SignSuggestion[];
   /** When it was made, in the time of the camera frames. */
   from?: number;
@@ -180,6 +184,11 @@ export class SignHubService {
   /** Says which sign it was. Null when the server does not have that sign any more. */
   chooseSign(signId: number, gloss: string, targetLanguage: string): Promise<SignRun | null> {
     return this.ask<SignRun | null>(null, 'ChooseSign', signId, gloss, targetLanguage);
+  }
+
+  /** Says which word the person spelled. */
+  chooseWord(signId: number, word: string, targetLanguage: string): Promise<SignRun | null> {
+    return this.ask<SignRun | null>(null, 'ChooseWord', signId, word, targetLanguage);
   }
 
   /** Says that what the camera saw was not a sign. */
