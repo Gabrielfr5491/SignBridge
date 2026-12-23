@@ -417,9 +417,13 @@ describe('TranslatorPageComponent', () => {
       );
       fixture.detectChanges();
     };
-    const hubEvent = (hub: typeof first, state: CameraRecognitionStatusUpdate['state']) => {
+    const hubEvent = (
+      hub: typeof first,
+      state: CameraRecognitionStatusUpdate['state'],
+      suggestions?: CameraRecognitionStatusUpdate['suggestions'],
+    ) => {
       const handler = hub.on.mock.calls.find(([name]) => name === 'CameraStatusUpdate')![1];
-      handler({ state, message: state, confidence: 0 });
+      handler({ state, message: state, confidence: 0, suggestions });
       fixture.detectChanges();
     };
     const instruction = () => el.querySelector('.sb-camera-instruction')?.textContent;
@@ -438,6 +442,14 @@ describe('TranslatorPageComponent', () => {
       hubEvent(first, 'HANDS_OUT_OF_FRAME');
       expect(instruction()).toContain('Câmera ativa');
     }
+    // The person lowers the hands to look at the options, and raises one to touch the right one.
+    for (let i = 0; i < 3; i++) frame();
+    hubEvent(first, 'UNRECOGNIZED_SIGN', [{ gloss: 'BANCO', text: 'Banco' }]);
+    const options = () => el.querySelector('[data-testid="via1-sign-options"]')?.textContent;
+    expect(options()).toContain('Banco');
+    frame('right');
+    hubEvent(first, 'DETECTING_SIGN');
+    expect(options()).toContain('Banco');
     hubEvent(first, 'UNRECOGNIZED_SIGN');
     hubEvent(first, 'HANDS_OUT_OF_FRAME');
     expect(instruction()).toContain('Não reconhecemos esse sinal');

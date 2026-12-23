@@ -513,3 +513,104 @@ it('keeps the last suggestion readable until the next sign starts', async () => 
   expect(fixture.componentInstance.previewOrigin()).toBeNull();
   expect(fixture.componentInstance.draftSentence()).toBe('Quero água.');
 });
+
+describe('signs that look like the one not recognized', () => {
+  const offer = (sessionId = 'turn') => ({
+    state: 'UNRECOGNIZED_SIGN',
+    message: 'Não reconheci este sinal',
+    confidence: 0,
+    sessionId,
+    suggestions: [
+      { gloss: 'BANCO', text: 'Banco' },
+      { gloss: 'PIX', text: 'Pix' },
+    ],
+  });
+
+  async function open(conversation = false) {
+    await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(Via1PanelComponent);
+    fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
+    fixture.componentRef.setInput('isRealCapture', true);
+    fixture.componentRef.setInput('startInConversation', conversation);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const report = (status: unknown) => {
+      fixture.componentRef.setInput('recognizerStatus', status);
+      fixture.detectChanges();
+    };
+    const group = () => element.querySelector('[data-testid="via1-sign-options"]');
+    const press = (text: string) => {
+      const button = [...group()!.querySelectorAll('button')].find(
+        (candidate) => candidate.textContent?.trim() === text,
+      );
+      button!.click();
+      fixture.detectChanges();
+    };
+    return { fixture, panel: fixture.componentInstance, report, group, press };
+  }
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('adds only the sign the person touches, then waits for the hand to come down', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
+    const { panel, report, group, press } = await open();
+    const reset = jest.fn();
+    panel.recognitionTurnEnded.subscribe(reset);
+    panel.useQuickMessage('Eu quero ir ao');
+
+    report(offer());
+    expect(panel.draftSentence()).toBe('Eu quero ir ao');
+    press('Banco');
+    expect(panel.draftSentence()).toBe('Eu quero ir ao banco');
+    expect(panel.confirmedMessages()).toHaveLength(0);
+    expect(reset).toHaveBeenCalledTimes(1);
+    expect(group()).toBeNull();
+
+    report(offer('next'));
+    expect(group()).toBeNull();
+    now.mockReturnValue(13_000);
+    report(offer('next'));
+    expect(group()).not.toBeNull();
+  });
+
+  it('keeps the options while the hands are away and drops them when a sentence is read', async () => {
+    const { report, group } = await open();
+    report(offer());
+    report({ state: 'DETECTING_SIGN', message: 'Lendo os sinais', confidence: 0 });
+    expect(group()?.textContent).toContain('Pix');
+    report({ state: 'RECOGNIZED', message: 'Frase reconhecida', confidence: 0.9 });
+    expect(group()).toBeNull();
+  });
+
+  it('leaves the message alone when none of them is right', async () => {
+    const { panel, report, group, press } = await open();
+    report(offer());
+    press('Nenhum destes');
+    expect(group()).toBeNull();
+    expect(panel.draftSentence()).toBe('');
+    expect(panel.confirmationStatus()).toContain('Repita o sinal');
+  });
+
+  it('goes on collecting the conversation after a choice', async () => {
+    const { fixture, panel, report, press } = await open(true);
+    report(offer());
+    press('Banco');
+    fixture.componentRef.setInput('liveUpdate', {
+      sessionId: 'next',
+      sequenceId: 1,
+      tokenCount: 1,
+      timestampMs: 100,
+      conceptId: 'libras-sentence',
+      provisionalGloss: 'QUERER PAGAR',
+      refinedSentence: 'Quero pagar.',
+      sourceLanguage: 'LIBRAS-BR',
+      targetLanguage: 'pt-BR',
+      directionalVector: 'NONE',
+      confidence: 0.95,
+      isFinal: true,
+    });
+    fixture.detectChanges();
+    expect(panel.draftSentence()).toBe('Banco Quero pagar.');
+    expect(panel.pendingSegments()).toHaveLength(0);
+  });
+});

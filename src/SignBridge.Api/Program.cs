@@ -132,9 +132,17 @@ if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SEQUENCE"], "off", S
     builder.Services.AddSingleton(_ => new LibrasSequenceModel(librasSequencePath));
 }
 
+// SIGNBRIDGE_LIBRAS_SIGNS=off stops offering similar signs when no sentence is recognized.
+if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SIGNS"], "off", StringComparison.OrdinalIgnoreCase)
+    && Via1ClassifierRegistry.ResolveModelPath(LibrasSignMatcher.FileName) is string librasSignsPath)
+{
+    builder.Services.AddSingleton(_ => new LibrasSignMatcher(librasSignsPath));
+}
+
 builder.Services.AddSingleton(static sp => new Via1SessionCoordinator(
     sp.GetRequiredService<Via1ClassifierRegistry>(),
-    librasSequence: sp.GetService<LibrasSequenceModel>()));
+    librasSequence: sp.GetService<LibrasSequenceModel>(),
+    librasSigns: sp.GetService<LibrasSignMatcher>()));
 builder.Services.AddSingleton<Via1RefinementBackgroundService>();
 builder.Services.AddHostedService(static sp => sp.GetRequiredService<Via1RefinementBackgroundService>());
 
@@ -183,6 +191,7 @@ app.MapGet("/health", async (
     ValidatedClipStore clipStore,
     TrainingStudioService studio,
     [FromServices] LibrasSequenceModel? librasSequence,
+    [FromServices] LibrasSignMatcher? librasSigns,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
@@ -200,6 +209,7 @@ app.MapGet("/health", async (
             librasLoaded = classifierRegistry.IsLibrasModelLoaded,
             aslLoaded = classifierRegistry.IsAslModelLoaded,
             librasSequence = librasSequence?.Settings.Version,
+            librasSigns = librasSigns?.Settings.Version,
             usingFallback = classifierRegistry.IsUsingFallback,
         },
         clips = new
