@@ -26,7 +26,7 @@
   @if (conversationMode()) {
     <div class="sb-turn-now" [class.is-b]="conversationTurn() === 2">
       <p role="status">
-        {{ conversationTurn() === 1 ? 'Vez da pessoa surda.' : 'Vez de quem atende.' }}
+        {{ conversationTurn() === 1 ? 'Vez de quem usa Libras.' : 'Vez de quem atende.' }}
         As mensagens ficam nesta sessão.
       </p>
       <button

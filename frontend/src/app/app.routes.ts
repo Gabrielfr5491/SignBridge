@@ -21,7 +21,7 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    title: 'SignBridge | Apoio em Libras no atendimento a pessoas surdas',
+    title: 'SignBridge | Libras e português na mesma conversa',
     loadComponent: () =>
       import('./landing/landing-page.component').then((m) => m.LandingPageComponent),
   },

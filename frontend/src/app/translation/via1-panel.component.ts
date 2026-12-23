@@ -633,7 +633,7 @@ export class Via1PanelComponent {
   readonly quickPhraseGroups = computed(() =>
     this.conversationTurn() === 2 ? SERVICE_PHRASE_GROUPS : this.deafPersonPhrases,
   );
-  readonly turnNames = { 1: 'Pessoa surda', 2: 'Quem atende' } as const;
+  readonly turnNames = { 1: 'Pessoa que usa Libras', 2: 'Quem atende' } as const;
 
   passTurn(): void {
     this.conversationTurn.update((turn) => (turn === 1 ? 2 : 1));

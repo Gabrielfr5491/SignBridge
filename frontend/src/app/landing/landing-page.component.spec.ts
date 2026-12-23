@@ -25,7 +25,7 @@ describe('LandingPageComponent', () => {
 
   it('presents the site as support for serving deaf people, with its limits and credits', async () => {
     const { el, byId } = await render();
-    expect(el.querySelector('h1')?.textContent).toBe('Apoio em Libras para atender pessoas surdas');
+    expect(el.querySelector('h1')?.textContent).toBe('Libras e português na mesma conversa');
     expect(byId('landing-start-conversation').getAttribute('href')).toBe(
       '/translator?mode=sign-to-text&conversation=1',
     );
