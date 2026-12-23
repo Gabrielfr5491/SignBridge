@@ -1,15 +1,24 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Cloud } from '../account/cloud';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { MotionFrame, unpack } from './motion';
 import { MotionFigureComponent } from './motion-figure';
+import { SignDemoComponent } from './sign-demo';
 
-interface PhraseSummary {
-  id: string;
+interface Item {
+  /** Phrases of the list of /gravar have one. A sign confirmed in the translator is only known by its name. */
+  id?: string;
   text: string;
-  subject: string;
+  /** Name of the avatar sign, or null for a sentence. */
   sign: string | null;
   people: number;
   takes: number;
@@ -18,7 +27,8 @@ interface PhraseSummary {
 }
 interface Summary {
   signers: number;
-  phrases: PhraseSummary[];
+  phrases: Item[];
+  signs: Item[];
 }
 interface Take {
   id: string;
@@ -36,7 +46,13 @@ const PEOPLE_GOAL = 7;
 
 @Component({
   selector: 'sb-review-page',
-  imports: [DatePipe, RouterLink, WorkspaceHeadingComponent, MotionFigureComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    WorkspaceHeadingComponent,
+    MotionFigureComponent,
+    SignDemoComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './review-page.html',
   styleUrl: './review-page.scss',
@@ -45,11 +61,20 @@ export class ReviewPageComponent implements OnInit {
   readonly cloud = inject(Cloud);
   readonly goal = PEOPLE_GOAL;
   readonly summary = signal<Summary | null>(null);
-  readonly phrase = signal<PhraseSummary | null>(null);
+  readonly lists = computed(() => {
+    const data = this.summary();
+    return [
+      { title: 'Frase ou sinal', items: data?.phrases ?? [] },
+      { title: 'Sinal confirmado no tradutor', items: data?.signs ?? [] },
+    ].filter((list) => list.items.length);
+  });
+  readonly item = signal<Item | null>(null);
   readonly takes = signal<Take[]>([]);
   readonly current = signal<Take | null>(null);
   readonly frames = signal<MotionFrame[] | null>(null);
   readonly removing = signal(false);
+  /** The avatar shows how the sign should be. */
+  readonly comparing = signal(false);
   readonly busy = signal(false);
   readonly note = signal('');
   readonly statuses = { pending: 'Falta conferir', approved: 'Aprovada', rejected: 'Recusada' };
@@ -65,19 +90,22 @@ export class ReviewPageComponent implements OnInit {
     return this.summary()?.phrases.filter((phrase) => phrase.people >= PEOPLE_GOAL).length ?? 0;
   }
   approved() {
-    return this.summary()?.phrases.reduce((sum, phrase) => sum + phrase.approved, 0) ?? 0;
+    return this.lists()
+      .flatMap((list) => list.items)
+      .reduce((sum, item) => sum + item.approved, 0);
   }
 
-  open(phrase: PhraseSummary) {
+  open(item: Item) {
     return this.run(async () => {
-      this.phrase.set(phrase);
-      await this.loadTakes(phrase);
+      this.item.set(item);
+      this.comparing.set(false);
+      await this.loadTakes(item);
       await this.showNext();
     });
   }
 
   close() {
-    this.phrase.set(null);
+    this.item.set(null);
     this.current.set(null);
     this.frames.set(null);
     return this.run(() => this.loadSummary());
@@ -102,11 +130,11 @@ export class ReviewPageComponent implements OnInit {
   /** For recordings that were not made in good faith: everything from that person goes away. */
   removePerson() {
     const take = this.current();
-    const phrase = this.phrase();
-    if (!take || !phrase) return Promise.resolve();
+    const item = this.item();
+    if (!take || !item) return Promise.resolve();
     return this.run(async () => {
       await this.cloud.recordings('remove', { signer: take.signer });
-      await this.loadTakes(phrase);
+      await this.loadTakes(item);
       await this.showNext();
     });
   }
@@ -166,8 +194,8 @@ export class ReviewPageComponent implements OnInit {
   private async loadSummary() {
     this.summary.set(await this.cloud.recordings<Summary>('summary'));
   }
-  private async loadTakes(phrase: PhraseSummary) {
-    this.takes.set(await this.cloud.recordings<Take[]>('takes', { phrase: phrase.id }));
+  private async loadTakes({ id, sign }: Item) {
+    this.takes.set(await this.cloud.recordings<Take[]>('takes', id ? { phrase: id } : { sign }));
   }
   private async showNext() {
     const takes = this.takes();

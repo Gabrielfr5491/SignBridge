@@ -6,7 +6,7 @@
   />
   <p class="note" role="status">{{ note() }}</p>
 
-  @let current = phrase();
+  @let current = item();
   @let data = summary();
   @if (!cloud.session()) {
     <p>
@@ -41,7 +41,7 @@
             Recusar
           </button>
           @if (removing()) {
-            <p>Isso apaga todas as gravações desta pessoa, em todas as frases.</p>
+            <p>Isso apaga todas as gravações desta pessoa, em todas as frases e sinais.</p>
             <button
               type="button"
               class="sb-btn sb-btn-danger"
@@ -57,6 +57,27 @@
             </button>
           }
         }
+        @if (current.sign; as sign) {
+          <button
+            type="button"
+            class="sb-btn"
+            [attr.aria-expanded]="comparing()"
+            (click)="comparing.set(!comparing())"
+          >
+            {{ comparing() ? 'Fechar o avatar' : 'Comparar com o avatar' }}
+          </button>
+          @if (comparing()) {
+            @defer {
+              <sb-sign-demo
+                [sign]="sign"
+                [text]="current.text"
+                ifFailed="Ele pode não ter este sinal."
+              />
+            } @placeholder {
+              <p>Abrindo o avatar…</p>
+            }
+          }
+        }
       </div>
       <ul>
         @for (take of takes(); track take.id) {
@@ -68,7 +89,12 @@
               [disabled]="busy()"
               (click)="show(take)"
             >
-              Pessoa {{ person(take) }} · {{ take.created | date: 'dd/MM HH:mm' }}
+              Pessoa {{ person(take) }} ·
+              {{
+                current.id
+                  ? (take.created | date: 'dd/MM HH:mm')
+                  : (take.created | date: 'dd/MM' : 'UTC')
+              }}
               <span>{{ statuses[take.status] }}</span>
             </button>
           </li>
@@ -101,32 +127,34 @@
         Pedir mais 100 sinais do avatar
       </button>
     </div>
-    <div class="table">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Frase ou sinal</th>
-            <th scope="col">Pessoas</th>
-            <th scope="col">Falta conferir</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (item of data.phrases; track item.id) {
+    @for (list of lists(); track list.title) {
+      <div class="table">
+        <table>
+          <thead>
             <tr>
-              <td>
-                <button type="button" [disabled]="busy() || !item.takes" (click)="open(item)">
-                  {{ item.text }}
-                </button>
-              </td>
-              <td>
-                <meter min="0" [max]="goal" [value]="item.people" aria-hidden="true"></meter>
-                {{ item.people }} de {{ goal }}
-              </td>
-              <td>{{ item.pending }}</td>
+              <th scope="col">{{ list.title }}</th>
+              <th scope="col">Pessoas</th>
+              <th scope="col">Falta conferir</th>
             </tr>
-          }
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            @for (item of list.items; track item.id ?? item.sign) {
+              <tr>
+                <td>
+                  <button type="button" [disabled]="busy() || !item.takes" (click)="open(item)">
+                    {{ item.text }}
+                  </button>
+                </td>
+                <td>
+                  <meter min="0" [max]="goal" [value]="item.people" aria-hidden="true"></meter>
+                  {{ item.people }} de {{ goal }}
+                </td>
+                <td>{{ item.pending }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
   }
 </main>

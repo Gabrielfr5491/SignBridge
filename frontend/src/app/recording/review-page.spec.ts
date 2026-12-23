@@ -31,6 +31,9 @@ const phrases = [
     approved: 0,
   },
 ];
+const signs = [
+  { sign: 'BANCO&DINHEIRO', text: 'Banco', people: 1, takes: 2, pending: 1, approved: 1 },
+];
 const take = (id: string, signer: string, status = 'pending') => ({
   id,
   signer,
@@ -81,7 +84,7 @@ describe('Review page', () => {
     recordings.mockClear();
     takes = [take('t1', 'ana'), take('t2', 'bia'), take('t3', 'ana', 'approved')];
     answers = {
-      summary: () => ({ signers: 2, phrases }),
+      summary: () => ({ signers: 2, phrases, signs }),
       takes: () => takes,
       take: () => data,
     };
@@ -119,6 +122,23 @@ describe('Review page', () => {
     ]);
     expect(page.current()).toBeNull();
     expect(page.note()).toBe('Tudo conferido aqui.');
+  });
+
+  it('reviews the signs that people confirmed in the translator, without the time of the conversation', async () => {
+    takes = [{ ...take('t1', 'ana'), created: '2026-12-22T00:00:00+00:00' }];
+    await setup();
+    const tables = [...(fixture.nativeElement as HTMLElement).querySelectorAll('table')];
+    expect(tables).toHaveLength(2);
+    expect(tables[1].textContent).toContain('Sinal confirmado no tradutor');
+    expect(text()).toContain('2 gravações aprovadas');
+    tables[1].querySelector('button')!.click();
+    await render();
+    expect(calls('takes')).toEqual([{ sign: 'BANCO&DINHEIRO' }]);
+    expect(page.current()?.id).toBe('t1');
+    // In Bahia it was still the day before.
+    expect(text()).toContain('Pessoa 1 · 22/12 Falta conferir');
+    await page.review('approved');
+    expect(calls('review')).toEqual([{ id: 't1', status: 'approved' }]);
   });
 
   it('deletes everything from one person', async () => {

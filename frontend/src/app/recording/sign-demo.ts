@@ -35,7 +35,7 @@ import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
       </button>
     </div>
     @if (failed()) {
-      <p role="alert">O avatar não abriu. Se você conhece o sinal, pode gravar.</p>
+      <p role="alert">O avatar não abriu. {{ ifFailed() }}</p>
     }
   `,
   styles: `
@@ -72,6 +72,7 @@ import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 export class SignDemoComponent {
   readonly sign = input.required<string>();
   readonly text = input.required<string>();
+  readonly ifFailed = input('Se você conhece o sinal, pode gravar.');
   readonly viewer = viewChild.required(AvatarViewerComponent);
   readonly failed = computed(
     () => this.viewer().stageState() === 'unavailable' || !!this.viewer().playbackError(),
