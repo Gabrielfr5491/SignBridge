@@ -1,0 +1,73 @@
+@if (visible()) {
+  <section
+    class="sb-room-signing"
+    aria-labelledby="room-signing-title"
+    data-testid="room-signing"
+    (pointerdown)="signed.hold()"
+    (focusin)="signed.hold()"
+  >
+    <h3 id="room-signing-title" class="sb-section-title">Sua mensagem em Libras</h3>
+
+    @if (signed.signs().length) {
+      <sb-read-signs
+        [signs]="signed.signs()"
+        [reading]="room"
+        [language]="room.readingLanguage()"
+        (chosen)="signed.choose($event.sign, $event.option)"
+        (removed)="signed.remove($event)"
+      />
+    }
+
+    <div #message class="sb-signing-message">
+      @if (signed.text(); as text) {
+        <p class="sb-signing-text" data-testid="room-signing-text">{{ text }}</p>
+      }
+      <p class="sb-signing-status" role="status" data-testid="room-signing-status">
+        {{ status() }}
+      </p>
+      @if (signed.countdown(); as count) {
+        @for (turn of [count]; track turn) {
+          <span
+            class="sb-signing-time"
+            [style.animation-duration]="delay"
+            aria-hidden="true"
+          ></span>
+        }
+      }
+      @if (started()) {
+        <div class="sb-signing-actions">
+          <button
+            type="button"
+            class="sb-btn sb-btn-primary"
+            data-testid="room-signing-send"
+            [disabled]="!canSend()"
+            (click)="signed.send()"
+          >
+            {{
+              signed.failed() ? 'Enviar de novo' : signed.leavesAlone() ? 'Enviar agora' : 'Enviar'
+            }}
+          </button>
+          <button
+            type="button"
+            class="sb-btn"
+            data-testid="room-signing-erase"
+            [disabled]="signed.sending()"
+            (click)="signed.erase()"
+          >
+            Apagar
+          </button>
+        </div>
+      }
+    </div>
+
+    <label class="sb-checkbox">
+      <input
+        type="checkbox"
+        data-testid="room-signing-alone"
+        [checked]="signed.sendsAlone()"
+        (change)="signed.sendAlone(!signed.sendsAlone())"
+      />
+      <span>Enviar sozinho quando não houver dúvida</span>
+    </label>
+  </section>
+}

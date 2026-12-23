@@ -44,7 +44,12 @@ export class SpeechSynthesisService {
     return this.speakNow(text, language);
   }
 
-  speakNow(text: string, language: Via1TargetSpokenLanguage): boolean {
+  /** Waits for what is being said, so that two messages in a row are both heard. */
+  speakNext(text: string, language: Via1TargetSpokenLanguage): boolean {
+    return this.enabledSignal() && this.speakNow(text, language, false);
+  }
+
+  speakNow(text: string, language: Via1TargetSpokenLanguage, interrupt = true): boolean {
     const trimmed = text.trim();
     if (!trimmed) {
       return false;
@@ -57,7 +62,7 @@ export class SpeechSynthesisService {
 
     try {
       const synth = window.speechSynthesis;
-      synth.cancel();
+      if (interrupt) synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(trimmed);
       utterance.lang = language;

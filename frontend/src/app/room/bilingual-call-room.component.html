@@ -68,8 +68,8 @@
               <span>Solicitar câmera e microfone depois de entrar</span>
             </label>
             <p class="sb-section-hint">
-              Ao iniciar vídeo, a outra pessoa pode receber sua imagem e voz; o tradutor também pode
-              enviar dados derivados dos movimentos para gerar legendas e animação.
+              Ao iniciar vídeo, a outra pessoa pode receber sua imagem e voz. O que você sinalizar
+              em Libras vira texto, que você vê antes de ir para ela.
             </p>
           </div>
 
@@ -498,6 +498,8 @@
           {{ localVideoHidden() ? 'Mostrar minha prévia' : 'Ocultar minha prévia' }}
         </button>
       </div>
+
+      <sb-room-signing [live]="isReadingLibras()" [connected]="isJoined() && !isBrowserOffline()" />
 
       <div class="sb-call-shortcuts-chat">
         <div class="sb-room-chat" data-testid="room-chat-panel">

@@ -1,16 +1,21 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ShellStatusService } from '../config/shell-status.service';
+import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
+import { SignReading } from '../transport/sign-reading';
+import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { BilingualCallRoomComponent } from './bilingual-call-room.component';
 import { BilingualRoomService } from './bilingual-room.service';
 import {
   buildLiveFacialBlendshapes,
   LiveBlendshapesRelay,
+  RoomChatMessage,
   RoomJoined,
   RoomParticipant,
   RoomTriageAlert,
   TargetAvatarCommand,
 } from './room.contracts';
+import { SignedMessage } from './signed-message';
 
 function createMockRoomService() {
   const connectionStatus = signal<'disconnected' | 'connected'>('disconnected');
@@ -26,7 +31,7 @@ function createMockRoomService() {
   const latestTriageAlert = signal<RoomTriageAlert | null>(null);
   const lastPivotLatencyMs = signal(0);
   const degradationReason = signal<string | null>(null);
-  const chatMessages = signal<readonly import('./room.contracts').RoomChatMessage[]>([]);
+  const chatMessages = signal<readonly RoomChatMessage[]>([]);
 
   return {
     connectionStatus: connectionStatus.asReadonly(),
@@ -42,6 +47,15 @@ function createMockRoomService() {
     lastPivotLatencyMs: lastPivotLatencyMs.asReadonly(),
     degradationReason: degradationReason.asReadonly(),
     chatMessages: chatMessages.asReadonly(),
+    readingState: signal('IDLE').asReadonly(),
+    readingLanguage: signal('pt-BR').asReadonly(),
+    signed: new SignedMessage(
+      {} as SignReading,
+      () => 'pt-BR',
+      async () => undefined,
+    ),
+    stopWebRtcVideo: jest.fn(),
+    sendRoomFrame: jest.fn(),
     joinRoom: jest.fn(async (): Promise<RoomJoined> => {
       connectionStatus.set('connected');
       roomId.set('sala-1');
@@ -86,6 +100,21 @@ function createMockRoomService() {
     disconnect: jest.fn(async () => {
       connectionStatus.set('disconnected');
     }),
+    receiveForTest(...texts: string[]) {
+      chatMessages.update((prev) => [
+        ...prev,
+        ...texts.map((text, index) => ({
+          messageId: `other-${prev.length + index}`,
+          roomId: 'sala-1',
+          senderId: 'conn-b',
+          senderName: 'Bia',
+          text,
+          kind: 'signed',
+          originLabel: 'Tradução automática',
+          timestampMs: Date.now(),
+        })),
+      ]);
+    },
     emitCommandForTest(cmd: TargetAvatarCommand) {
       latestAvatarCommand.set(cmd);
       lastPivotLatencyMs.set(28);
@@ -188,6 +217,92 @@ describe('BilingualCallRoomComponent', () => {
       expect(room.allChatMessages()).toHaveLength(1);
     } finally {
       fixture.destroy();
+    }
+  });
+
+  it('shows and says what the other person signed, but does not say what this person wrote', async () => {
+    const service = createMockRoomService();
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const say = jest
+      .spyOn(TestBed.inject(SpeechSynthesisService), 'speakNext')
+      .mockReturnValue(true);
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      service.receiveForTest('Boa tarde.', 'Quero abrir uma conta.');
+      fixture.detectChanges();
+      expect(room.captionSpeaker()).toBe('Bia');
+      expect(room.captionOrigin()).toBe('Tradução automática');
+      expect(room.subtitleText()).toBe('Quero abrir uma conta.');
+      expect(say.mock.calls).toEqual([
+        ['Boa tarde.', 'pt-BR'],
+        ['Quero abrir uma conta.', 'pt-BR'],
+      ]);
+
+      await room.sendVisualShortcut('Pode repetir?');
+      fixture.detectChanges();
+      expect(room.captionOrigin()).toBe('Original');
+      expect(say).toHaveBeenCalledTimes(2);
+    } finally {
+      fixture.destroy();
+    }
+  });
+
+  it('reads Libras each time the camera starts, and only while it is on', async () => {
+    const service = createMockRoomService();
+    const start = jest.fn<Promise<void>, [{ sessionId: string }]>(async () => undefined);
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [
+        { provide: BilingualRoomService, useValue: service },
+        {
+          provide: HolisticCaptureService,
+          useValue: {
+            createSession: () => ({
+              isStreaming: signal(false),
+              workerFps: signal(0),
+              start,
+              stop: jest.fn(),
+            }),
+          },
+        },
+      ],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices');
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [], getVideoTracks: () => [] }) },
+    });
+    const play = jest.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const panel = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('[data-testid="room-signing"]');
+    };
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      expect(panel()).toBeNull();
+      await room.startWebRtcVideo();
+      expect(panel()).not.toBeNull();
+      await room.startWebRtcVideo();
+      expect(panel()).toBeNull();
+      await room.startWebRtcVideo();
+      const [first, second] = start.mock.calls.map(([options]) => options.sessionId);
+      expect(first).toContain('conn-a');
+      expect(second).not.toBe(first);
+
+      room.selectedLocale.set('ASL-US');
+      expect(panel()).toBeNull();
+    } finally {
+      play.mockRestore();
+      fixture.destroy();
+      if (descriptor) Object.defineProperty(navigator, 'mediaDevices', descriptor);
+      else Reflect.deleteProperty(navigator, 'mediaDevices');
     }
   });
 

@@ -20,13 +20,17 @@ interface MockPeerConnectionStub {
 
 function createFakeHubConnection(initialSelfId = 'conn-a') {
   const handlers = new Map<string, (...args: unknown[]) => void>();
+  let reconnecting: () => void = () => undefined;
   return {
     state: 'Connected',
     handlers,
     on: jest.fn((event: string, cb: (...args: unknown[]) => void) => {
       handlers.set(event, cb);
     }),
-    onreconnecting: jest.fn(),
+    onreconnecting: jest.fn((cb: () => void) => {
+      reconnecting = cb;
+    }),
+    drop: () => reconnecting(),
     onreconnected: jest.fn(),
     onclose: jest.fn(),
     start: jest.fn(async () => undefined),
@@ -165,6 +169,84 @@ describe('BilingualRoomService', () => {
     expect(service.latestAvatarCommand()?.subtitleText).toBe('HELP');
     expect(service.liveBlendshapePeak()).toBeCloseTo(0.85, 2);
     expect(service.lastPivotLatencyMs()).toBeLessThan(250);
+  });
+
+  describe('what the person signs', () => {
+    const banco = { gloss: 'BANCO', text: 'Banco' };
+    const signs = {
+      state: 'UNRECOGNIZED_SIGN',
+      message: '',
+      confidence: 0,
+      run: {
+        id: 1,
+        text: '',
+        signs: [{ id: 1, chosen: null, automatic: false, options: [banco] }],
+      },
+    };
+
+    function enterRoom(locale: string) {
+      TestBed.configureTestingModule({});
+      const service = TestBed.inject(BilingualRoomService);
+      const hub = createFakeHubConnection();
+      const internal = service as unknown as {
+        connection: unknown;
+        roomIdSignal: { set: (v: string) => void };
+        selfConnectionIdSignal: { set: (v: string) => void };
+        connectionStatusSignal: { set: (v: string) => void };
+        bindHubHandlers: (conn: unknown, roomId: string) => void;
+      };
+      internal.connection = hub;
+      internal.roomIdSignal.set('room-1');
+      internal.selfConnectionIdSignal.set('conn-a');
+      internal.connectionStatusSignal.set('connected');
+      internal.bindHubHandlers(hub, 'room-1');
+      hub.handlers.get('RoomParticipantsChanged')?.([
+        { connectionId: 'conn-a', displayName: 'Ana', locale: 'LIBRAS-BR' },
+        { connectionId: 'conn-b', displayName: 'Bia', locale },
+      ]);
+      return { service, hub };
+    }
+
+    it('comes back to that person, who answers the doubt before it goes to the room', async () => {
+      const { service, hub } = enterRoom('LIBRAS-BR');
+      hub.handlers.get('TranslationUpdate')?.({ sequenceId: 1, refinedSentence: 'Boa tarde.' });
+      hub.handlers.get('CameraStatusUpdate')?.(signs);
+      expect(service.readingState()).toBe('UNRECOGNIZED_SIGN');
+      expect(service.signed.text()).toBe('Boa tarde.');
+      expect(service.signed.unanswered()).toBe(1);
+
+      await service.signed.choose(service.signed.signs()[0], banco);
+      expect(hub.invoke).toHaveBeenCalledWith('ChooseSign', 1, 'BANCO', 'pt-BR');
+      await service.signed.send();
+      expect(hub.invoke).toHaveBeenCalledWith('EndMessage', true);
+      expect(hub.invoke).toHaveBeenCalledWith(
+        'SendRoomMessage',
+        'room-1',
+        'Boa tarde. Banco',
+        'signed',
+      );
+      expect(service.signed.text()).toBe('');
+    });
+
+    it('is written in the language of the other person', () => {
+      expect(enterRoom('LIBRAS-SP').service.readingLanguage()).toBe('pt-BR');
+      TestBed.resetTestingModule();
+      expect(enterRoom('ASL-US').service.readingLanguage()).toBe('en-US');
+    });
+
+    it('waits for the connection to come back, and ends when the person leaves', async () => {
+      const { service, hub } = enterRoom('LIBRAS-BR');
+      hub.handlers.get('TranslationUpdate')?.({ sequenceId: 1, refinedSentence: 'Boa tarde.' });
+      hub.handlers.get('CameraStatusUpdate')?.(signs);
+      hub.drop();
+      expect(service.signed.text()).toBe('Boa tarde.');
+      expect(service.signed.signs()).toEqual([]);
+      expect(service.signed.leavesAlone()).toBe(false);
+      expect(service.readingState()).toBe('IDLE');
+
+      await service.disconnect();
+      expect(service.signed.text()).toBe('');
+    });
   });
 
   it('waits for explicit video start before applying an incoming media offer', async () => {
