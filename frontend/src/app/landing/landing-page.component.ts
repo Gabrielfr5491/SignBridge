@@ -13,11 +13,12 @@ import { IconComponent } from '../atendimento/shared';
 import { RouterLink } from '@angular/router';
 import { ShellStatusService } from '../config/shell-status.service';
 import { findLocalLibrasDemo, SERVICE_DEMO_PHRASES } from '../translation/libras-demo-catalog';
+import { ReadingCreditsComponent } from '../translation/reading-credits.component';
 
 @Component({
   selector: 'sb-landing-page',
   standalone: true,
-  imports: [IconComponent, RouterLink],
+  imports: [IconComponent, ReadingCreditsComponent, RouterLink],
   templateUrl: './landing-page.component.html',
   styleUrl: './landing-page.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
