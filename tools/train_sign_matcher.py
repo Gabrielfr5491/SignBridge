@@ -48,7 +48,7 @@ ATTRIBUTION = (
     "CC BY-NC 4.0: non-commercial use only."
 )
 # When to suggest signs: see "Sugestões" in docs/ml/libras-sequence.md.
-DEFAULTS = {"options": 4, "minSimilarity": 0.6, "shortest": 7, "longest": 60}
+DEFAULTS = {"options": 4, "minSimilarity": 0.5, "shortest": 7, "longest": 60}
 
 
 @dataclass(frozen=True)
