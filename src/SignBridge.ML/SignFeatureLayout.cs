@@ -37,6 +37,21 @@ public static class SignFeatureLayout
         IsRaised(frame, LeftWristFeatureOffset, LeftElbowFeatureOffset, LeftHandFeatureOffset),
         IsRaised(frame, RightWristFeatureOffset, RightElbowFeatureOffset, RightHandFeatureOffset));
 
+    /// <summary>
+    /// Whether it was signed by a left-handed person. Same rule as <c>leading_hand_right</c> in <c>tools/sign_matcher.py</c>.
+    /// </summary>
+    public static bool LeadsWithLeftHand(IReadOnlyList<float[]> frames)
+    {
+        int leading = 0; // frames only the left hand was up, minus those of the right hand
+        foreach (float[] frame in frames)
+        {
+            (bool left, bool right) = RaisedHands(frame);
+            leading += left == right ? 0 : left ? 1 : -1;
+        }
+
+        return leading > 3;
+    }
+
     /// <summary>Copies a normalized frame as a left-handed person would sign it: sides swapped and X reversed.</summary>
     public static void CopyMirrored(ReadOnlySpan<float> frame, Span<float> destination)
     {
