@@ -12,12 +12,12 @@ sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).res
 
 from libras_sequence import mirror
 from libras_vocabulary import avatar_signs, one_name
-from sign_clips import SignClips, pack
+from sign_clips import SignClips, libras_signs, pack
 from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
 from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
 from train_sign_matcher import (
-    TEXTS, Batches, directions, example_directions, example_rows, fold_of_person, fold_of_sign, left_out, look,
-    metadata_for, names_of_signs, restore, save, train, write_fixture,
+    LISTED, RECORDED, TEXTS, Batches, directions, example_directions, example_rows, fold_of_person, fold_of_sign, left_out,
+    look, metadata_for, names_of_signs, restore, save, sources_in, train, write_fixture,
 )
 
 torch.set_num_threads(1)  # faster for networks this small
@@ -170,6 +170,26 @@ def test_an_example_is_the_same_in_every_export_and_close_to_its_recording(clips
     assert example.reshape(len(index), 2, -1).norm(dim=2).numpy() == pytest.approx(0.5**0.5, abs=1e-5)  # networks count the same
     closest = (example @ directions(both, clips, index).T).argmax(1).numpy()
     assert (clips.signs[closest] == clips.signs).mean() > 0.9
+
+
+def test_a_sign_of_the_list_keeps_its_name(tmp_path):
+    names = ["ABRIR_MENTE", "Obrigado", "Preciso de ajuda", "ALMOÇAR"]
+    np.savez(tmp_path / "contributed.npz", frames=np.zeros((4, 162), np.float32), ends=np.arange(1, 5),
+             sentences=np.array(names), signers=np.array(["SITE a"] * 4))
+    assert [sign for _, sign, _ in libras_signs(tmp_path / "contributed.npz")] == ["ABRIR_MENTE", "OBRIGADO", "ALMOÇAR"]
+
+
+def test_people_of_the_site_are_examples_but_may_know_another_sign_for_the_word(folder, trained, tmp_path):
+    for file in folder.iterdir():
+        (tmp_path / file.name).write_bytes(file.read_bytes())
+    people = [("SITE a", 1), ("SITE b", 1), ("SITE c", 7)]
+    pack("contributed", ((movement(kind), "S1", person) for person, kind in people), small_splitter(), tmp_path)
+    clips = SignClips.load(tmp_path, sources_in(tmp_path, LISTED + RECORDED))
+    names, owner, _, who = example_rows(clips, [trained])
+    assert {"SITE a", "SITE b", "SITE c"} <= set(who[owner == names.index("S1")])
+    same = [{clips.people[i] for i in group if clips.sources[i] == "contributed"} for group in look(clips, [trained])["same"]]
+    assert {"SITE a", "SITE b"} in same
+    assert not any("SITE c" in group and len(group) > 1 for group in same)
 
 
 def test_a_sign_without_a_text_is_never_offered(tmp_path):

@@ -5,7 +5,7 @@
       class="sb-stage-badge"
       [class.sb-stage-badge-warn]="
         recognitionState() === 'HANDS_OUT_OF_FRAME' ||
-        recognitionState() === 'UNRECOGNIZED_SIGN' ||
+        (recognitionState() === 'UNRECOGNIZED_SIGN' && !signsRead()) ||
         recognitionState() === 'PARTIAL_RESULT'
       "
       [hidden]="recognitionState() === 'IDLE'"
@@ -103,6 +103,9 @@
         (chosen)="chooseSign($event.sign, $event.option)"
         (removed)="removeSign($event)"
       />
+    }
+    @if (teaching.available && sourceLocale() === 'LIBRAS-BR') {
+      <sb-teach-signs [offered]="readSigns().length > 0" [live]="isRealCapture()" />
     }
     <div class="sb-result-preview" [hidden]="previewOrigin() === null">
       <div class="sb-result-top">

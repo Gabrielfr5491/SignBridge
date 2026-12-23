@@ -54,7 +54,8 @@ public sealed class LibrasSignReader
         IReadOnlyList<SeenSign> signs;
         if (_splitter is null)
         {
-            signs = _matcher.Compare(frames.Count >= Settings.Shortest && frames.Count <= Settings.Longest ? [frames] : []);
+            signs = [.. _matcher.Compare(frames.Count >= Settings.Shortest && frames.Count <= Settings.Longest ? [frames] : [])
+                .Select(sign => sign with { FromMs = unread.TimeOf(0), ToMs = unread.TimeOf(frames.Count - 1) })];
         }
         else
         {
@@ -66,7 +67,7 @@ public sealed class LibrasSignReader
                 pieces = [.. pieces.Take(pieces.Count - 1)];
             }
 
-            signs = ReadPieces(frames, pieces, _splitter);
+            signs = ReadPieces(unread, pieces, _splitter);
         }
 
         return [.. signs.Where(sign => sign.Similarity.Max() >= Settings.MinSimilarity)];
@@ -114,14 +115,18 @@ public sealed class LibrasSignReader
     }
 
     private List<SeenSign> ReadPieces(
-        IReadOnlyList<float[]> frames, IReadOnlyList<(int First, int Last)> pieces, LibrasSignSplitter splitter)
+        UnreadSigns unread, IReadOnlyList<(int First, int Last)> pieces, LibrasSignSplitter splitter)
     {
         List<(int First, int Last)> spans = [.. Enumerable.Range(0, pieces.Count).SelectMany(first =>
             Enumerable.Range(first, Math.Min(MostJoined, pieces.Count - first)).Select(last => (first, last)))];
         IReadOnlyList<SeenSign> seen = _matcher.Compare(
-            [.. spans.Select(span => splitter.Cut(frames, pieces[span.First].First, pieces[span.Last].Last))]);
+            [.. spans.Select(span => splitter.Cut(unread.Frames, pieces[span.First].First, pieces[span.Last].Last))]);
         Dictionary<(int First, int Last), SeenSign> of = spans.Zip(seen).ToDictionary(static s => s.First, static s => s.Second);
-        return [.. Join(pieces.Count, (first, last) => of[(first, last)].Similarity.Max()).Select(sign => of[sign])];
+        return [.. Join(pieces.Count, (first, last) => of[(first, last)].Similarity.Max()).Select(sign => of[sign] with
+        {
+            FromMs = unread.TimeOf(pieces[sign.First].First),
+            ToMs = unread.TimeOf(pieces[sign.Last].Last),
+        })];
     }
 
     /// <summary>Signs whose Portuguese text starts with what was typed, then those with a word that does.</summary>

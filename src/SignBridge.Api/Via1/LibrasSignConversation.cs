@@ -37,6 +37,16 @@ public sealed record Via1ReadSign
     /// <summary>What it may be, the most likely first.</summary>
     [Key("options")]
     public required IReadOnlyList<Via1SignSuggestion> Options { get; init; }
+
+    /// <summary>
+    /// When it was made, in the clock of the camera. The browser finds the movement with it when the person wants to teach
+    /// the sign to the site. The server does not keep the movement.
+    /// </summary>
+    [Key("from")]
+    public long From { get; init; }
+
+    [Key("to")]
+    public long To { get; init; }
 }
 
 /// <summary>
@@ -78,7 +88,7 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         Run run = _runs[^1];
         foreach (SeenSign sign in signs)
         {
-            Place place = new(++_nextId, [.. sign.Similarity], sign.Direction);
+            Place place = new(++_nextId, sign);
             foreach (Example example in _examples)
             {
                 Remember(example, place);
@@ -205,6 +215,8 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
                 Chosen = place.Chosen is int chosen ? reader.Suggestion(chosen, english) : null,
                 Automatic = place.Chosen is not null && !place.Confirmed,
                 Options = [.. place.Ranked.Select(s => reader.Suggestion(s, english))],
+                From = place.Seen.FromMs,
+                To = place.Seen.ToMs,
             })],
         };
     }
@@ -277,11 +289,14 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         public List<Place> Signs { get; } = [];
     }
 
-    private sealed class Place(long id, float[] similarity, float[] direction)
+    private sealed class Place(long id, SeenSign seen)
     {
         public long Id { get; } = id;
-        public float[] Similarity { get; } = similarity;
-        public float[] Direction { get; } = direction;
+        public SeenSign Seen { get; } = seen;
+
+        /// <summary>Goes up when the person confirms a sign like this one.</summary>
+        public float[] Similarity { get; } = [.. seen.Similarity];
+        public float[] Direction => Seen.Direction;
         public IReadOnlyList<int> Ranked { get; set; } = [];
         public int? Chosen { get; set; }
         public bool Confirmed { get; set; }

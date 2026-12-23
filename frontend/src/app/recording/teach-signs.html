@@ -1,0 +1,91 @@
+<div class="row">
+  @if (teaching.code()) {
+    <p role="status" [class.on]="teaching.learning()">{{ status() }}</p>
+  }
+  @if (teaching.paused() && live()) {
+    <button type="button" class="sb-outline-btn" (click)="teaching.resume()">Sim, continuar</button>
+  }
+  <button type="button" class="sb-outline-btn" (click)="open()">
+    {{ teaching.code() ? 'Ver ou desligar' : 'Ajudar o site a aprender' }}
+  </button>
+</div>
+<p class="note" role="status">{{ warning() }}</p>
+
+<dialog #dialog aria-labelledby="teach-title" (close)="step.set(null)">
+  @switch (step()) {
+    @case ('known') {
+      <h2 #title id="teach-title" tabindex="-1">É você?</h2>
+      <p>Este aparelho lembra de uma pessoa que já ajuda o site a aprender.</p>
+      <div class="actions">
+        <button
+          type="button"
+          class="sb-btn sb-btn-primary"
+          [disabled]="busy()"
+          (click)="recognize()"
+        >
+          Sou eu
+        </button>
+        <button type="button" class="sb-btn" (click)="show('authorize')">Sou outra pessoa</button>
+      </div>
+    }
+    @case ('erased') {
+      <h2 #title id="teach-title" tabindex="-1">Tudo foi apagado</h2>
+      <p>O site não guarda mais nenhum sinal seu. Obrigado por ter ajudado.</p>
+    }
+    @case ('code') {
+      <h2 #title id="teach-title" tabindex="-1">
+        {{ teaching.paused() ? 'O site parou de aprender' : 'O site está aprendendo com você' }}
+      </h2>
+      <p>
+        Escolha na lista cada sinal que você fez. O movimento dele vai para a equipe conferir e
+        ensinar o site.
+      </p>
+      <h3>Seu código</h3>
+      <p>Guarde este código. Com ele você apaga tudo, aqui ou na página Gravar sinais.</p>
+      <p class="code">{{ teaching.code() }}</p>
+      <div class="actions">
+        <button type="button" class="sb-btn" (click)="copy()">
+          {{ copied() ? 'Código copiado' : 'Copiar código' }}
+        </button>
+        <button type="button" class="sb-btn" (click)="turnOff()">Desligar</button>
+        @if (!confirming()) {
+          <button type="button" class="sb-btn" (click)="confirming.set(true)">
+            Apagar o que enviei
+          </button>
+        }
+      </div>
+      @if (confirming()) {
+        <p>
+          Isso apaga todos os sinais que você enviou e também o que gravou na página Gravar sinais.
+          Não dá para desfazer.
+        </p>
+        <div class="actions">
+          <button type="button" class="sb-btn sb-btn-danger" [disabled]="busy()" (click)="erase()">
+            Sim, apagar tudo
+          </button>
+          <button type="button" class="sb-btn" (click)="confirming.set(false)">Não apagar</button>
+        </div>
+      }
+    }
+    @case (null) {}
+    @default {
+      <h2 #title id="teach-title" tabindex="-1">Ajudar o site a aprender?</h2>
+      <p>
+        Cada sinal que você escolher na lista ensina o site a reconhecer mais pessoas. Só quem está
+        sinalizando pode autorizar, e desliga quando quiser.
+      </p>
+      <sb-authorization
+        action="Autorizar e ligar"
+        [translator]="true"
+        [known]="step() === 'agree'"
+        [canRemember]="canRemember()"
+        [busy]="busy()"
+        (authorized)="authorize($event)"
+      />
+    }
+  }
+  <p class="note" role="alert">{{ note() }}</p>
+  <button type="button" class="sb-btn close" (click)="dialog.close()">
+    {{ step() === 'code' || step() === 'erased' ? 'Voltar à conversa' : 'Agora não' }}
+  </button>
+</dialog>

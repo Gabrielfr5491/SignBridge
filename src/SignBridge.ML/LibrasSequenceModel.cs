@@ -85,7 +85,12 @@ public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt,
 
 /// <param name="Frames">The signs of a left-handed person come in a mirror.</param>
 /// <param name="Ended">The person stopped. If not, the last sign may not be over.</param>
-public sealed record UnreadSigns(IReadOnlyList<float[]> Frames, bool Ended);
+/// <param name="StartMs">When the camera saw the first frame, in its own clock.</param>
+/// <param name="FrameMs">Time from one frame to the next.</param>
+public sealed record UnreadSigns(IReadOnlyList<float[]> Frames, bool Ended, double StartMs = 0, double FrameMs = 0)
+{
+    public long TimeOf(int frame) => (long)Math.Round(StartMs + (frame * FrameMs));
+}
 
 /// <summary>
 /// One person's camera stream. Frames go in at any rate; each sentence comes out once, as soon as no competing
@@ -113,6 +118,7 @@ public sealed class LibrasSentenceReader
     private float[]? _previous;
     private long _previousMs;
     private readonly List<float[]> _signed = []; // everything since the person started, or since what was already read
+    private double _signedMs; // when the last frame of it was seen
     private int _raised; // how much of it goes up to the last raised hand
     private bool _understood; // part of it was given back with enough confidence
     private UnreadSigns? _unread;
@@ -166,6 +172,7 @@ public sealed class LibrasSentenceReader
             if (_turn.Signing)
             {
                 _signed.Add(nearest);
+                _signedMs = _nextGridMs;
                 _raised = left || right ? _signed.Count : _raised;
             }
 
@@ -226,7 +233,10 @@ public sealed class LibrasSentenceReader
         int window = _model.Settings.Window;
         if (stopped || (_signed.Count >= window && _unread is null))
         {
-            _unread = _understood ? null : new UnreadSigns(AsRightHanded(_signed.GetRange(0, _raised)), stopped);
+            double start = _signedMs - ((_signed.Count - 1) * _frameMs);
+            _unread = _understood
+                ? null
+                : new UnreadSigns(AsRightHanded(_signed.GetRange(0, _raised)), stopped, start, _frameMs);
             ForgetSigned(stopped || _understood ? _signed.Count : 0);
         }
         else if (_signed.Count >= 2 * window)

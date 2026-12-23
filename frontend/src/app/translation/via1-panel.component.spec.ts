@@ -1,6 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
+import { Cloud } from '../account/cloud';
+import { Teaching } from '../recording/teaching.service';
 import { SignHubService, SignRun } from '../transport/sign-hub.service';
 import { GlossToSentenceResponse } from './gloss-to-sentence.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
@@ -540,7 +542,7 @@ describe('signs read one by one', () => {
     isFinal: true,
   });
 
-  async function open(conversation = true) {
+  async function open(conversation = true, cloud = { configured: false, record: jest.fn() }) {
     const hub = {
       chooseSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
       removeSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
@@ -549,7 +551,10 @@ describe('signs read one by one', () => {
     };
     await TestBed.configureTestingModule({
       imports: [Via1PanelComponent],
-      providers: [{ provide: SignHubService, useValue: hub }],
+      providers: [
+        { provide: SignHubService, useValue: hub },
+        { provide: Cloud, useValue: cloud },
+      ],
     }).compileComponents();
     const fixture = TestBed.createComponent(Via1PanelComponent);
     fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
@@ -589,6 +594,22 @@ describe('signs read one by one', () => {
     expect(panel.draftSentence()).toBe('Pix?');
     expect(panel.confirmedMessages()).toHaveLength(0);
     expect(group()).toBeNull();
+  });
+
+  it('does not say that it failed after the person answers', async () => {
+    const { element, set, press } = await open();
+    const badge = element.querySelector('[data-testid="via1-recognition-state"]')!;
+    const status = seen({ id: 1, text: '', signs: [doubt(2)] });
+    set('cameraStatus', status);
+    set('recognizerStatus', status);
+    expect(badge.textContent).toContain('Qual sinal foi?');
+    await press('Pix');
+    expect(badge.textContent).toContain('Sinais lidos');
+    expect(badge.classList).not.toContain('sb-stage-badge-warn');
+
+    set('cameraStatus', { ...status, run: null });
+    expect(badge.textContent).toContain('Não reconheci este sinal');
+    expect(badge.classList).toContain('sb-stage-badge-warn');
   });
 
   it('keeps the question open while the person signs more', async () => {
@@ -659,5 +680,68 @@ describe('signs read one by one', () => {
     expect(panel.draftSentence()).toBe('Quero pagar. Pix');
     set('liveUpdate', sentence('Obrigado.', 2));
     expect(panel.draftSentence()).toBe('Quero pagar. Pix Obrigado.');
+  });
+
+  describe('while the site learns from the person', () => {
+    const code = 'cafed000-0000-4000-8000-00000000000a';
+
+    async function learn() {
+      const opened = await open(true, { configured: true, record: jest.fn(async () => true) });
+      const teaching = TestBed.inject(Teaching);
+      const row = () => opened.element.querySelector<HTMLElement>('sb-teach-signs')!;
+      return { ...opened, teaching, row };
+    }
+
+    it('offers it next to the signs, and never where recordings cannot be stored', async () => {
+      const { set, row } = await learn();
+      expect(row().hidden).toBe(true);
+      set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+      expect(row().hidden).toBe(false);
+      expect(row().textContent).toContain('Ajudar o site a aprender');
+
+      TestBed.resetTestingModule();
+      const without = await open();
+      without.set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+      expect(without.element.querySelector('sb-teach-signs')).toBeNull();
+    });
+
+    it('teaches what the person answers, and nothing the camera decided alone', async () => {
+      const { set, press, teaching } = await learn();
+      const teach = jest.spyOn(teaching, 'teach');
+      const unteach = jest.spyOn(teaching, 'unteach');
+      const hold = jest.spyOn(teaching, 'hold');
+      const sure = { ...doubt(2), chosen: pix, automatic: true };
+      const signs = [sure, doubt(3), doubt(4)];
+      set('recognizerStatus', seen({ id: 1, text: 'Pix', signs }));
+      expect(hold).toHaveBeenCalledWith(signs);
+      expect(teach).not.toHaveBeenCalled();
+      await press('Banco');
+      expect(teach.mock.calls).toEqual([[doubt(3), banco]]);
+      await press('Não era um sinal');
+      expect(unteach).toHaveBeenLastCalledWith(doubt(4));
+    });
+
+    it('tells whose turn it is and forgets the signs with the message', async () => {
+      const { panel, set, press, teaching } = await learn();
+      teaching.start(code);
+      set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+      await press('Pix');
+      const release = jest.spyOn(teaching, 'release');
+      panel.confirmDraft(false);
+      set('recognizerStatus', null);
+      expect(release).toHaveBeenCalled();
+      expect(panel.conversationTurn()).toBe(2);
+      expect(teaching.learning()).toBe(false);
+      panel.passTurn();
+      set('recognizerStatus', null);
+      expect(teaching.learning()).toBe(true);
+    });
+
+    it('turns off with the end of the conversation', async () => {
+      const { panel, teaching } = await learn();
+      teaching.start(code);
+      panel.clearConversation();
+      expect(teaching.code()).toBeNull();
+    });
   });
 });

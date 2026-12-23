@@ -1,6 +1,9 @@
-"""Turn the recordings made on the site (/gravar) into a corpus for train_libras_sequence.py --extra.
+"""Turn the recordings made on the site into a corpus for training.
 
-    python contributed_recordings.py gravacoes-signbridge.json data/contributed/contributed.npz
+    # What people recorded in /gravar, for train_libras_sequence.py --extra:
+    python contributed_recordings.py gravacoes-signbridge.json data/contributed/sentences.npz
+    # Every recording of one sign, also the ones confirmed in the translator, for sign_clips.py:
+    python contributed_recordings.py gravacoes-signbridge.json data/contributed/contributed.npz --signs
 
 The file comes from the "Baixar para o treino" button of /gravar/revisar and only has approved takes. Download it
 again before every training: whoever deleted their recordings on the site is then left out. It has movement
@@ -56,13 +59,16 @@ def model_frames(take: np.ndarray) -> np.ndarray:
     return resample_to_fps(np.asarray(frames), np.asarray(times))
 
 
-def pack(export: Path, corpus: Path) -> None:
+def pack(export: Path, corpus: Path, signs: bool = False) -> None:
     content = json.loads(export.read_text(encoding="utf-8"))
     if content.get("format") != "signbridge-recordings" or content.get("version") != 1:
         raise ValueError("This file was not downloaded from /gravar/revisar.")
     clips, sentences, signers = [], [], []
     people: dict[str, set[str]] = defaultdict(set)
     for take in content["takes"]:
+        # A sign confirmed in the translator has no phrase: it was cut out of a conversation, so it is no sentence.
+        if not take["sign" if signs else "phrase"]:
+            continue
         try:
             if take["layout"] != 1:
                 raise ValueError(f"unknown layout {take['layout']}")
@@ -83,9 +89,9 @@ def pack(export: Path, corpus: Path) -> None:
         corpus, frames=np.concatenate(clips), ends=np.cumsum([len(c) for c in clips]),
         sentences=np.array(sentences), signers=np.array(signers),
     )
-    print(f"{len(clips)} recordings, {len(people)} sentences, {len(set(signers))} people")
+    print(f"{len(clips)} recordings, {len(people)} {'signs' if signs else 'sentences'}, {len(set(signers))} people")
     for sentence, who in sorted(people.items(), key=lambda item: len(item[1])):
-        if len(who) < 5:
+        if len(who) < 5 and not signs:
             print(f"  only {len(who)} people: {sentence}")
 
 
@@ -93,8 +99,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("export", type=Path)
     parser.add_argument("corpus", type=Path)
+    parser.add_argument("--signs", action="store_true", help="Only recordings of one sign, for sign_clips.py.")
     args = parser.parse_args()
-    pack(args.export, args.corpus)
+    pack(args.export, args.corpus, args.signs)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { handsDown as down, handsUp as up, payload } from './camera-frames.fixture';
-import { FRAME_BYTES, pack, TakeRecorder, TakeResult, toFrame, unpack } from './motion';
+import { cutSign, FRAME_BYTES, pack, TakeRecorder, TakeResult, toFrame, unpack } from './motion';
 
 function run(
   parts: [milliseconds: number, frame: HolisticFramePayload][],
@@ -112,4 +112,31 @@ describe('one take', () => {
     'explains when %s',
     (_, problem, parts, step) => expect(run(parts, step)).toEqual({ problem }),
   );
+});
+
+describe('one sign of a conversation', () => {
+  const signing = (step: number, frame = up) =>
+    Array.from({ length: Math.ceil(5000 / step) }, (_, i) => toFrame(frame, 10000 + i * step)!);
+  const times = (result: TakeResult | null) =>
+    (result as { frames: { time: number }[] }).frames.map((frame) => frame.time);
+
+  it('keeps the sign with a little of what is around it', () => {
+    const cut = times(cutSign(signing(50), 11000, 12000));
+    expect([cut[0], cut.at(-1)]).toEqual([10800, 12200]);
+  });
+
+  it('keeps more around a quick sign, because eight moments are the least the training reads', () => {
+    const cut = times(cutSign(signing(100), 11000, 11200));
+    expect([cut[0], cut.at(-1)]).toEqual([10700, 11500]);
+  });
+
+  it('refuses what a slow device or a lost hand spoiled', () => {
+    expect(cutSign(signing(250), 11000, 13000)).toEqual({ problem: 'slow' });
+    expect(cutSign(signing(50, payload(-0.4, false)), 11000, 12000)).toEqual({ problem: 'hands' });
+  });
+
+  it('gives nothing when the camera did not see the sign begin', () => {
+    expect(cutSign(signing(50), 9500, 11000)).toBeNull();
+    expect(cutSign([], 9500, 11000)).toBeNull();
+  });
 });

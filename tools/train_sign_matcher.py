@@ -33,16 +33,17 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from libras_vocabulary import one_name
+from libras_vocabulary import TEXTS, names_of_signs, one_name
 from sign_clips import SignClips
 from sign_matcher import HAND_POINTS, MOMENTS, SIDES, SignEncoder, SignMatcher, _lowered, as_seen, embed, vary
 
 FOLDS = 2
 LISTED = ("avatar", "signbank")  # one recording of each sign: they are the list
-RECORDED = ("synae", "minds", "signedu", "world")  # people signing Libras
+COPIED = ("minds", "signedu", "world")  # everyone in the set repeats the same movement
+OPEN = ("synae", *COPIED)  # open sets of people signing Libras
+RECORDED = (*OPEN, "contributed")  # and what people recorded on the site
 FOREIGN, WEBCAMS = "lsfb", ("bim", "usl", "swl")  # other sign languages
 SEVERAL_PEOPLE = ("MINDS", "INFORMANTE")
-TEXTS = Path(__file__).with_name("sign_names.tsv")
 SHARES = {"foreign": 0.3, "webcams": 0.2, "libras": 0.3}  # of a batch; the rest is the list against itself
 SAME_MOVEMENT = 0.04  # a recording is among this share of the list closest to another one
 VARIATIONS = 8  # of each example, which is mostly a single recording
@@ -112,9 +113,9 @@ class Batches:
                             | {s for signs in self.abroad.values() for s in signs})
 
     def _same_name(self) -> list[list[int]]:
-        """Before any network can say which movements are the same: people of one set follow the same video."""
+        """Before any network can say which movements are the same."""
         movements = defaultdict(list)
-        for i in np.flatnonzero(np.isin(self.clips.sources, RECORDED)):
+        for i in np.flatnonzero(np.isin(self.clips.sources, COPIED)):
             movements[self.clips.signs[i], self.clips.sources[i]].append(i)
         return list(movements.values())
 
@@ -275,8 +276,8 @@ def example_directions(encoders: Sequence[nn.Module], clips: SignClips, index: n
 def look(clips: SignClips, encoders: Sequence[nn.Module], neighbours: int = 20) -> dict:
     """What later runs need: recordings under one name that are the same movement, and signs that look like each other.
 
-    Two recordings are the same movement when each one is among the closest to the other. People of one set copied
-    the same video, so theirs always are.
+    Two recordings are the same movement when each one is among the closest to the other. In the sets where everyone
+    copied one movement, they always are.
     """
     libras = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED))
     where = directions(encoders, clips, libras)
@@ -290,7 +291,7 @@ def look(clips: SignClips, encoders: Sequence[nn.Module], neighbours: int = 20) 
         closer = np.array([[1 - np.searchsorted(everyone[a], between[a, b]) / len(listed) for b in range(len(rows))]
                            for a in range(len(rows))])
         source = clips.sources[libras[rows]]
-        copied = np.isin(source, RECORDED) & (source != "synae")
+        copied = np.isin(source, COPIED)
         linked = (np.maximum(closer, closer.T) < SAME_MOVEMENT) | (copied[:, None] & (source[:, None] == source[None]))
         left = set(range(len(rows)))
         while left:  # from the best connected recording
@@ -330,12 +331,6 @@ def example_rows(clips: SignClips, encoders: Sequence[nn.Module]) -> tuple[list[
     examples = F.normalize(torch.stack([where[own].mean(0) for own in rows.values()]), dim=-1)
     people = np.array(["" if person.isdigit() else person for _, person in rows])
     return names, np.array([column[name] for name, _ in rows]), examples, people
-
-
-def names_of_signs() -> dict[str, tuple[str, str]]:
-    """Portuguese, as written inside a sentence, and English text of every sign."""
-    lines = TEXTS.read_text(encoding="utf-8").splitlines()
-    return {gloss: (pt, en) for gloss, pt, en in (line.split("\t") for line in lines)}
 
 
 def metadata_for(signs: Sequence[str], texts: dict[str, tuple[str, str]], version: str, people: dict[str, int] | None = None,

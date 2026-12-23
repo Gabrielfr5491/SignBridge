@@ -18,6 +18,8 @@ câmera toma por mãos em descanso, e 13 palavrões e ofensas.
 - Quando a pessoa confirma um sinal, o servidor lembra como **ela** faz esse sinal. Da segunda vez em diante ele acerta
   quase sempre sozinho. São só números sobre o movimento, guardados na memória e só enquanto ela está conectada. "Apagar
   conversa" os apaga.
+- Quem quiser pode ligar **Ajudar o site a aprender**: os sinais que essa pessoa confirma vão para a equipe conferir e
+  entram no próximo treino. Começa desligado. Veja [GRAVACOES.md](../GRAVACOES.md).
 - Os sinais confirmados viram uma frase simples em português: `EU QUERER ÁGUA` vira "Eu quero água."
 
 **Não é tradução livre.** Na primeira vez que alguém faz um sinal, o certo é a primeira opção em cerca de 3 de cada 10
@@ -256,6 +258,11 @@ a pasta que `sign_clips.py` monta e `gloss.csv` é o VLibrasBD.
     python train_sign_matcher.py export ../models/libras-signs.onnx sinais --runs run/a.pt run/b.pt --version 2026.12.6
     # O que costuma vir junto
     python count_sign_pairs.py gloss.csv ../models/libras-signs.onnx ../models/libras-context.json.gz --version 2026.12.1
+
+**Gravações feitas no site** entram com `contributed_recordings.py --signs`, que monta o `contributed.npz` para
+`sign_clips.py` ([GRAVACOES.md](../GRAVACOES.md#do-site-para-o-treino)). Depois basta o comando `export` acima. Elas não
+entram nas tabelas de resultados: um sinal confirmado no Tradutor é um que o site já tinha achado, então o acerto
+pareceria maior do que é.
 
 **Para acrescentar um sinal** não é preciso treinar. Basta a gravação de uma pessoa em um dos conjuntos, o texto do
 sinal em `sign_names.tsv` e os dois últimos comandos. Gravações de mais pessoas são o que mais melhora um sinal: veja a

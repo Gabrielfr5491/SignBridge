@@ -25,8 +25,8 @@ def signing(count=30, interval=66):
 
 def export(path, *takes, **changes):
     rows = [
-        {"id": f"t{i}", "signer": signer, "hand": "left" if signer == "b" else "right", "text": text, "layout": 1,
-         "data": base64.b64encode(data.tobytes()).decode()}
+        {"id": f"t{i}", "signer": signer, "hand": "left" if signer == "b" else "right", "phrase": "p1", "text": text,
+         "sign": None, "layout": 1, "data": base64.b64encode(data.tobytes()).decode()}
         for i, (signer, text, data) in enumerate(takes)
     ]
     path.write_text(json.dumps({"format": "signbridge-recordings", "version": 1, "takes": rows} | changes))
@@ -81,6 +81,22 @@ def test_an_avatar_sign_keeps_its_name(tmp_path):
     pack(source, tmp_path / "out.npz")
     with np.load(tmp_path / "out.npz") as corpus:
         assert corpus["sentences"].tolist() == ["BANCO&DINHEIRO"]
+
+
+def test_a_sign_cut_out_of_a_conversation_teaches_signs_and_never_sentences(tmp_path):
+    source = export(
+        tmp_path / "in.json", ("a", "Preciso de ajuda.", signing()), ("a", "Banco (dinheiro)", signing()),
+        ("a", "Abrir a mente", signing()),
+    )
+    content = json.loads(source.read_text())
+    content["takes"][1]["sign"] = "BANCO&DINHEIRO"
+    content["takes"][2] |= {"phrase": None, "sign": "ABRIR_MENTE"}  # confirmed in the translator
+    source.write_text(json.dumps(content))
+    pack(source, tmp_path / "sentences.npz")
+    pack(source, tmp_path / "signs.npz", signs=True)
+    with np.load(tmp_path / "sentences.npz") as sentences, np.load(tmp_path / "signs.npz") as signs:
+        assert sentences["sentences"].tolist() == ["Preciso de ajuda", "BANCO&DINHEIRO"]
+        assert signs["sentences"].tolist() == ["BANCO&DINHEIRO", "ABRIR_MENTE"]
 
 
 def test_refuses_another_file(tmp_path):

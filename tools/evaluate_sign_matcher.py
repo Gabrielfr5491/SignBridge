@@ -27,7 +27,9 @@ from libras_vocabulary import one_name
 from sign_clips import SignClips, restore_splitter
 from sign_matcher import MOMENTS, embed, moments
 from sign_splitter import MOST_JOINED, SignSplitter, cut, cuts, join
-from train_sign_matcher import DEFAULTS, LISTED, RECORDED, example_rows, fold_of_person, fold_of_sign, restore, sources_in
+from train_sign_matcher import (
+    DEFAULTS, LISTED, OPEN, RECORDED, example_rows, fold_of_person, fold_of_sign, restore, sources_in,
+)
 
 CANDIDATES = 120  # of each place, as on the server
 UNSEEN = 0.3  # what a sign that never appears in the sentences counts as
@@ -148,7 +150,8 @@ def takes_of(clips: SignClips, encoders: Sequence[torch.nn.Module], fold: int, s
     examples, column = examples.numpy(), {name: k for k, name in enumerate(names)}
     listed = {names[k] for k in owner[people == ""]}
     tested, found, bad = [], [], 0
-    for i in np.flatnonzero(np.isin(clips.sources, RECORDED)):
+    # Not the recordings of the site: the ones from the translator are of signs that it had already found.
+    for i in np.flatnonzero(np.isin(clips.sources, OPEN)):
         name, person = one_name(clips.signs[i]), fold_of_person(clips.people[i])
         if fold_of_sign(clips.signs[i]) != fold or person not in (None, fold) or name not in listed:
             continue

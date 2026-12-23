@@ -152,7 +152,7 @@ Estes endpoints pertencem ao projeto Supabase, não à API ASP.NET Core. A auten
 | PUT | `/auth/v1/user` | Atualização de senha mediante sessão autorizada. |
 | POST | `/rest/v1/rpc/sb_account` | Operações de conta, preferências e área da equipe. |
 | POST | `/rest/v1/rpc/sb_visit` | Fluxo de visita e fila por unidade. |
-| POST | `/rest/v1/rpc/sb_record` | Gravação de frases e sinais em `/gravar`, sem conta. |
+| POST | `/rest/v1/rpc/sb_record` | Gravação de frases e sinais em `/gravar` e de sinais confirmados no Tradutor por quem autoriza, sem conta. |
 | POST | `/rest/v1/rpc/sb_recordings` | Conferência e exportação das gravações, só para administradores. |
 
 O tradutor e o Tutor básico podem ser usados sem login. As operações de treinamento no back-end usam controles de acesso por participante ou chave administrativa, não o JWT do portal.
@@ -180,7 +180,7 @@ A resposta inclui as glosas, os itens de reprodução e informações de cobertu
 
 - **RN01 — Acesso:** visitantes podem iniciar os fluxos públicos sem cadastro; funções privadas de conta e equipe dependem de autenticação e permissões.
 - **RN02 — Isolamento:** as operações de conta e organização seguem as autorizações do serviço; registro, listagem e exclusão de amostras utilizam controles de acesso por participante ou administração.
-- **RN03 — Consentimento:** a contribuição de dados de treinamento exige aceite explícito; o back-end recebe coordenadas numéricas, não gravações brutas da câmera nesse fluxo. Em `/gravar`, a pessoa recebe um código para apagar tudo.
+- **RN03 — Consentimento:** a contribuição de dados de treinamento exige aceite explícito; o back-end recebe coordenadas numéricas, não gravações brutas da câmera nesse fluxo. Em `/gravar` e no Tradutor, a pessoa recebe um código para apagar tudo.
 - **RN04 — Revisão das traduções:** resultados incertos ou com cobertura incompleta devem ser revisados; sugestões não equivalem a mensagens confirmadas.
 - **RN05 — Treino pessoal:** os exemplos e a conferência independente permitem reconhecer um pequeno conjunto de sinais/frases ensinados pelo próprio usuário. O treino pessoal não substitui automaticamente o modelo geral.
 - **RN06 — Atendimento:** o fluxo por unidade depende de configuração, disponibilidade e permissões; as demonstrações fictícias não equivalem a atendimento real validado.
