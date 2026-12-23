@@ -79,20 +79,24 @@ public sealed record LibrasSequenceSettings(
     IReadOnlyList<LibrasKnownSentence> Sentences,
     double WeakestSign = 0,
     double ForeignSign = 1,
-    int Pause = 0);
+    int Pause = 4);
 
 public sealed record LibrasKnownSentence(int[] Glosses, string Gloss, string Pt, string En);
 
+/// <param name="Frames">The signs of a left-handed person come in a mirror.</param>
+/// <param name="Ended">The person stopped. If not, the last sign may not be over.</param>
+public sealed record UnreadSigns(IReadOnlyList<float[]> Frames, bool Ended);
+
 /// <summary>
 /// One person's camera stream. Frames go in at any rate; each sentence comes out once, as soon as no competing
-/// reading is left or the person lowers both hands for <see cref="LibrasSequenceSettings.Pause"/> frames.
-/// Not thread-safe: the caller holds the session lock.
+/// reading is left or the person stops signing. Not thread-safe: the caller holds the session lock.
 /// </summary>
 public sealed class LibrasSentenceReader
 {
     private const long MaximumGapMs = 1000;
 
     // Same values as StreamingTranslator in tools/libras_decoder.py.
+    private const int Repeat = 20; // frames: a sign that comes back sooner than this is still the same one
     private const double HandMemory = 0.995;
     private const double LeftHanded = -5;
     private readonly LibrasSequenceModel _model;
@@ -101,21 +105,23 @@ public sealed class LibrasSentenceReader
     private readonly List<long> _times = [];
     private int _begin; // first buffered frame that does not belong to a sentence already given back
     private int? _fading; // last gloss given back, which may still be visible for a few frames
+    private (int Gloss, long EndMs)? _shown; // last gloss given back with enough confidence, and when it ended
     private int _pending;
-    private int _lowered; // latest frames in a row with both hands lowered
-    private bool _signing; // a hand was up since the last pause
+    private SigningTurn _turn;
     private double _leading; // frames the right hand signed alone minus those of the left hand, the latest counting more
     private double _nextGridMs;
     private float[]? _previous;
     private long _previousMs;
-    private readonly List<float[]> _signed = []; // everything since a hand went up
+    private readonly List<float[]> _signed = []; // everything since the person started, or since what was already read
+    private int _raised; // how much of it goes up to the last raised hand
     private bool _understood; // part of it was given back with enough confidence
-    private IReadOnlyList<float[]>? _unread;
+    private UnreadSigns? _unread;
 
     internal LibrasSentenceReader(LibrasSequenceModel model)
     {
         _model = model;
         _frameMs = 1000.0 / model.Settings.Fps;
+        _turn = new SigningTurn(model.Settings.Pause);
     }
 
     public IReadOnlyList<RecognizedSentence> Push(ReadOnlySpan<float> frame, long timestampMs)
@@ -150,31 +156,25 @@ public sealed class LibrasSentenceReader
             _frames.Add(nearest);
             _times.Add((long)_nextGridMs);
             _pending++;
-            (bool left, bool right) = SignFeatureLayout.RaisedHands(nearest);
+            bool stopped = _turn.Push(nearest);
+            (bool left, bool right) = _turn.Raised;
             if (left != right)
             {
                 _leading = (_leading * HandMemory) + (right ? 1 : -1);
             }
 
-            _lowered = left || right ? 0 : _lowered + 1;
-            _signing |= _lowered == 0;
-            if (_signing && _signed.Count <= _model.Settings.Window)
+            if (_turn.Signing)
             {
-                _signed.Add(nearest); // longer than the window is already too long to be one sign
+                _signed.Add(nearest);
+                _raised = left || right ? _signed.Count : _raised;
             }
 
-            if (_signing && _model.Settings.Pause > 0 && _lowered >= _model.Settings.Pause)
+            if (stopped || _pending >= _model.Settings.Stride)
             {
-                _signing = false;
-                Advance(ended: true, found);
-                _unread = _understood ? null : AsRightHanded(_signed.GetRange(0, _signed.Count - _lowered));
-                _signed.Clear();
-                _understood = false;
+                Advance(stopped, found);
             }
-            else if (_pending >= _model.Settings.Stride)
-            {
-                Advance(ended: false, found);
-            }
+
+            KeepUnread(stopped);
         }
 
         _previous = current;
@@ -183,15 +183,18 @@ public sealed class LibrasSentenceReader
     }
 
     /// <summary>
-    /// What the person signed before lowering the hands, once, if no sentence was read in it with enough confidence.
-    /// The signs of a left-handed person come in a mirror.
+    /// What the person signed until stopping, once, if no sentence was read in it with enough confidence. A person who
+    /// goes on for a whole window is not waited for: then <see cref="Used"/> has to say how much was read.
     /// </summary>
-    public IReadOnlyList<float[]>? TakeUnread()
+    public UnreadSigns? TakeUnread()
     {
-        IReadOnlyList<float[]>? unread = _unread;
+        UnreadSigns? unread = _understood ? null : _unread;
         _unread = null;
         return unread;
     }
+
+    /// <summary>The other frames, of a sign that may not be over, come back with what the person signs next.</summary>
+    public void Used(int frames) => ForgetSigned(Math.Min(frames, _signed.Count));
 
     /// <summary>Reads what is left when the person stops, and gets ready for a new stream.</summary>
     public IReadOnlyList<RecognizedSentence> Finish()
@@ -210,13 +213,33 @@ public sealed class LibrasSentenceReader
         _times.Clear();
         _begin = 0;
         _fading = null;
+        _shown = null;
         _pending = 0;
-        _lowered = 0;
-        _signing = false;
+        _turn = new SigningTurn(_model.Settings.Pause);
         _previous = null;
-        _signed.Clear();
-        _understood = false;
+        ForgetSigned(_signed.Count);
         _unread = null;
+    }
+
+    private void KeepUnread(bool stopped)
+    {
+        int window = _model.Settings.Window;
+        if (stopped || (_signed.Count >= window && _unread is null))
+        {
+            _unread = _understood ? null : new UnreadSigns(AsRightHanded(_signed.GetRange(0, _raised)), stopped);
+            ForgetSigned(stopped || _understood ? _signed.Count : 0);
+        }
+        else if (_signed.Count >= 2 * window)
+        {
+            ForgetSigned(window); // nobody wants the signs
+        }
+    }
+
+    private void ForgetSigned(int frames)
+    {
+        _signed.RemoveRange(0, frames);
+        _raised = Math.Max(0, _raised - frames);
+        _understood = false;
     }
 
     private List<float[]> AsRightHanded(List<float[]> frames) => _leading >= LeftHanded
@@ -267,9 +290,21 @@ public sealed class LibrasSentenceReader
         foreach (DecodedSentence sentence in ready)
         {
             LibrasKnownSentence known = settings.Sentences[sentence.Sentence];
-            _understood |= sentence.Confidence >= settings.MinConfidence;
-            found.Add(new RecognizedSentence(
-                known.Pt, known.En, known.Gloss, (float)sentence.Confidence, _times[_begin + sentence.End - 1]));
+            bool sure = sentence.Confidence >= settings.MinConfidence;
+            long end = _times[_begin + sentence.End - 1];
+            // A sign that repeats its movement, or that the camera lost for a moment, is read again before it is over.
+            bool goesOn = _shown is (int gloss, long before) && known.Glosses.SequenceEqual([gloss])
+                && _times[_begin + sentence.Start] - before < (Repeat + 1.5) * _frameMs;
+            if (sure || goesOn)
+            {
+                _shown = (known.Glosses[^1], end);
+            }
+
+            _understood |= sure;
+            if (!goesOn)
+            {
+                found.Add(new RecognizedSentence(known.Pt, known.En, known.Gloss, (float)sentence.Confidence, end));
+            }
         }
 
         if (ready.Count > 0)

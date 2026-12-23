@@ -360,7 +360,11 @@ public sealed class Via1SessionCoordinator
             if (_librasSigns is not null && state.SentenceReader.TakeUnread() is { } unread)
             {
                 state.Signs ??= new LibrasSignConversation(_librasSigns);
-                run = state.Signs.Add(_librasSigns.Read(unread), english);
+                run = state.Signs.Add(_librasSigns.Read(unread, out int used), english);
+                if (!unread.Ended)
+                {
+                    state.SentenceReader.Used(used);
+                }
             }
         }
 

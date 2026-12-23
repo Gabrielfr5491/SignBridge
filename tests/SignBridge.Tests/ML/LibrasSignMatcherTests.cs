@@ -86,17 +86,77 @@ public sealed class LibrasSignMatcherTests : IDisposable
         reader.TakeUnread().Should().BeNull();
         long time = 0;
         Push(reader, Resting, 10, ref time);
-        foreach (float[] frame in _sign)
-        {
-            Push(reader, frame, 1, ref time);
-        }
+        Push(reader, _sign, ref time);
 
         reader.TakeUnread().Should().BeNull("the hands are still up");
         Push(reader, Resting, 10, ref time);
 
         int raised = _sign.Count(static f => SignFeatureLayout.RaisedHands(f).Right);
-        reader.TakeUnread()!.Count.Should().BeInRange(raised - 1, _sign.Length + 1);
+        UnreadSigns unread = reader.TakeUnread()!;
+        unread.Frames.Count.Should().BeInRange(raised - 1, _sign.Length + 1);
+        unread.Ended.Should().BeTrue();
         reader.TakeUnread().Should().BeNull("it is given only once");
+    }
+
+    [Theory]
+    [InlineData(0.4f, false)] // the camera lost the hand
+    [InlineData(-0.08f, true)] // a sign made as low as "rua"
+    public void Reader_DoesNotCutASignWhoseHandWasNotUpForAMoment(float height, bool seen)
+    {
+        LibrasSentenceReader reader = _sentences.CreateReader();
+        long time = 0;
+        Push(reader, _sign[..20], ref time);
+        Push(reader, With(height, seen), 10, ref time);
+        Push(reader, _sign[..20], ref time);
+        reader.TakeUnread().Should().BeNull();
+
+        Push(reader, With(height, seen), 16, ref time);
+        reader.TakeUnread()!.Frames.Count.Should().BeInRange(49, 51);
+    }
+
+    [Fact]
+    public void Reader_KnowsWhenHandsRestWhereTheCameraSeesThem()
+    {
+        float[] onTheTable = With(0.1f, seen: true);
+        LibrasSentenceReader reader = _sentences.CreateReader();
+        long time = 0;
+        for (int i = 0; i < 2; i++)
+        {
+            Push(reader, onTheTable, 60, ref time);
+            reader.TakeUnread();
+            reader.TakeUnread().Should().BeNull("nobody is signing");
+            Push(reader, _sign, ref time);
+            reader.TakeUnread().Should().BeNull("it may go on");
+            Push(reader, onTheTable, 24, ref time);
+            reader.TakeUnread()!.Ended.Should().BeTrue();
+            Push(reader, onTheTable, 60, ref time);
+            reader.TakeUnread().Should().BeNull("nobody is signing");
+        }
+    }
+
+    [Fact]
+    public void Reader_DoesNotWaitForAPersonWhoGoesOn()
+    {
+        int window = _sentences.Settings.Window;
+        LibrasSentenceReader reader = _sentences.CreateReader();
+        long time = 0;
+        int signed = 0;
+        for (; signed < window; signed += _sign.Length)
+        {
+            reader.TakeUnread().Should().BeNull();
+            Push(reader, _sign, ref time);
+        }
+
+        UnreadSigns part = reader.TakeUnread()!;
+        part.Ended.Should().BeFalse();
+        part.Frames.Should().HaveCount(window);
+        reader.Used(window - 5);
+        Push(reader, Resting, 10, ref time);
+
+        UnreadSigns rest = reader.TakeUnread()!;
+        rest.Ended.Should().BeTrue();
+        rest.Frames.Count.Should().BeInRange(signed - window + 4, signed - window + 6);
+        rest.Frames[0].Should().Equal(part.Frames[window - 5]);
     }
 
     [Fact]
@@ -124,7 +184,7 @@ public sealed class LibrasSignMatcherTests : IDisposable
         {
             Push(reader, frame, 12, ref time);
             Push(reader, Resting, 10, ref time);
-            return reader.TakeUnread()![5];
+            return reader.TakeUnread()!.Frames[5];
         }
     }
 
@@ -237,16 +297,33 @@ public sealed class LibrasSignMatcherTests : IDisposable
         {
             float[] frame = [.. _sign[0]];
             frame.AsSpan(99, 63).Clear();
-            frame[16] = -1.2f; // right wrist below the elbow
+            frame[13] = frame[16] = -1.2f; // both wrists below the elbows
             return frame;
         }
     }
 
-    private static void Push(LibrasSentenceReader reader, float[] frame, int count, ref long time)
+    /// <summary>The right hand at this height above the elbow, with or without the camera seeing it.</summary>
+    private float[] With(float height, bool seen)
     {
-        for (int i = 0; i < count; i++, time += 67)
+        float[] frame = Resting;
+        frame[16] = frame[10] + height;
+        if (seen)
+        {
+            _sign[0].AsSpan(99, 63).CopyTo(frame.AsSpan(99));
+        }
+
+        return frame;
+    }
+
+    private static void Push(LibrasSentenceReader reader, float[] frame, int count, ref long time) =>
+        Push(reader, Enumerable.Repeat(frame, count), ref time);
+
+    private static void Push(LibrasSentenceReader reader, IEnumerable<float[]> frames, ref long time)
+    {
+        foreach (float[] frame in frames)
         {
             reader.Push(frame, time);
+            time += 67;
         }
     }
 
