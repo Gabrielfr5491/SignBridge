@@ -13,6 +13,8 @@ import { Cloud } from '../account/cloud';
 import { HolisticFramePayload } from '../contracts/holistic.contracts';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
+import { AuthorizationComponent } from './authorization';
+import { isCode, isStatus, serviceProblem, storeCode, storedCode } from './contributor';
 import {
   MAX_CONVERSATION_MS,
   MAX_MS,
@@ -25,13 +27,10 @@ import {
 } from './motion';
 import { exampleTake } from './example-take';
 import { MotionFigureComponent } from './motion-figure';
+import { Outbox } from './outbox';
 import { SignDemoComponent } from './sign-demo';
 
-/** Change it whenever the consent text changes: every contributor is stored with the text they accepted. */
-export const CONSENT_VERSION = '2026-12-23';
 export const PHRASES_PER_ROUND = 8;
-const codeKey = 'signbridge.recorder.v1';
-const codePattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 interface Phrase {
   id: string;
@@ -47,9 +46,6 @@ interface Progress {
   remaining: number;
   phrases: Phrase[];
 }
-type Job =
-  | { op: 'save'; arg: { id: string; phrase: string; data: string } }
-  | { op: 'undo'; arg: { id: string } };
 type Phase = 'idle' | 'countdown' | 'signing' | 'saved' | 'problem' | 'complete';
 
 const problems: Record<TakeProblem, string> = {
@@ -61,26 +57,14 @@ const problems: Record<TakeProblem, string> = {
   long: 'Não vi o fim da frase. Abaixe as mãos quando terminar.',
 };
 
-function storedCode(): string | null {
-  try {
-    const code = localStorage.getItem(codeKey);
-    return code && codePattern.test(code) ? code : null;
-  } catch {
-    return null;
-  }
-}
-function storeCode(code: string | null) {
-  try {
-    if (code) localStorage.setItem(codeKey, code);
-    else localStorage.removeItem(codeKey);
-  } catch {
-    /* The code still works while the page is open, and the page shows it. */
-  }
-}
-
 @Component({
   selector: 'sb-record-page',
-  imports: [WorkspaceHeadingComponent, MotionFigureComponent, SignDemoComponent],
+  imports: [
+    AuthorizationComponent,
+    WorkspaceHeadingComponent,
+    MotionFigureComponent,
+    SignDemoComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
@@ -94,9 +78,6 @@ export class RecordPageComponent implements OnInit, OnDestroy {
 
   readonly example = exampleTake();
   readonly takes = computed(() => Array.from({ length: this.phrase()?.takes ?? 0 }, (_, i) => i));
-  readonly states = [
-    'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO',
-  ].flatMap((list) => list.split(' '));
 
   readonly step = signal<'start' | 'camera' | 'record' | 'done' | 'deleted'>('start');
   readonly code = signal(storedCode());
@@ -129,9 +110,16 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   /** The avatar is showing how to do the sign. */
   readonly showingSign = signal(false);
 
-  readonly jobs = signal<Job[]>([]);
-  readonly sendFailed = signal(false);
-  private sending = false;
+  readonly outbox = new Outbox(this.cloud, {
+    closed: (reason) => {
+      this.finishRound();
+      this.note.set(
+        reason === 'full'
+          ? 'O espaço para gravações acabou por agora. As últimas não foram guardadas. Obrigado pela ajuda!'
+          : 'Este código foi apagado, então as últimas gravações não foram guardadas.',
+      );
+    },
+  });
 
   private recorder: TakeRecorder | null = null;
   /** When the person said that the take is over. */
@@ -150,20 +138,12 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   }
 
   warnUnsent(event: Event) {
-    if (this.jobs().length) event.preventDefault();
+    if (this.outbox.jobs().length) event.preventDefault();
   }
 
-  async join(form: HTMLFormElement) {
-    const values = new FormData(form);
+  async join(answers: object) {
     await this.run(async () => {
-      const code = await this.cloud.record<string>('join', null, {
-        consent: values.has('consent'),
-        adult: values.has('adult'),
-        version: CONSENT_VERSION,
-        use: values.get('use'),
-        hand: values.get('hand'),
-        region: values.get('region'),
-      });
+      const code = await this.cloud.record<string>('join', null, answers);
       this.code.set(code);
       storeCode(code);
       await this.loadRound();
@@ -174,7 +154,7 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   /** Reads the progress of a code typed by the person or kept on this device. */
   async resume(typed: string, open = true) {
     const code = typed.trim().toLowerCase();
-    if (!codePattern.test(code)) {
+    if (!isCode(code)) {
       this.note.set('Confira o código. Ele tem 36 letras, números e traços.');
       return;
     }
@@ -301,12 +281,14 @@ export class RecordPageComponent implements OnInit, OnDestroy {
       return;
     }
     const phrase = this.phrase();
-    if (!phrase) return;
+    const code = this.code();
+    if (!phrase || !code) return;
     this.misses = 0;
     const id = crypto.randomUUID();
     this.history.push(id);
     this.lastTake.set(result.frames);
-    this.enqueue({ op: 'save', arg: { id, phrase: phrase.id, data: pack(result.frames) } });
+    const data = pack(result.frames);
+    this.outbox.add({ op: 'save', code, arg: { id, phrase: phrase.id, data } });
     this.setMine(phrase.mine + 1);
     this.recorded.update((value) => value + 1);
     if (phrase.mine + 1 >= phrase.takes) {
@@ -327,15 +309,13 @@ export class RecordPageComponent implements OnInit, OnDestroy {
   undo() {
     const id = this.history.pop();
     const phrase = this.phrase();
-    if (!id || !phrase) return;
+    const code = this.code();
+    if (!id || !phrase || !code) return;
     this.pause();
     this.lastTake.set(null);
     this.setMine(phrase.mine - 1);
     this.recorded.update((value) => value - 1);
-    // The first job may already have arrived, even without an answer, so it is undone on the server.
-    const waiting = this.jobs().findIndex((job, i) => i > 0 && job.arg.id === id);
-    if (waiting >= 0) this.jobs.update((jobs) => jobs.filter((_, i) => i !== waiting));
-    else this.enqueue({ op: 'undo', arg: { id } });
+    this.outbox.undo(code, id);
     this.note.set('Última gravação apagada.');
   }
   canUndo() {
@@ -373,44 +353,6 @@ export class RecordPageComponent implements OnInit, OnDestroy {
     );
   }
 
-  private enqueue(job: Job) {
-    this.jobs.update((jobs) => [...jobs, job]);
-    void this.send();
-  }
-
-  async send() {
-    if (this.sending) return;
-    this.sending = true;
-    this.sendFailed.set(false);
-    try {
-      for (let job = this.jobs().at(0); job; job = this.jobs().at(0)) {
-        try {
-          await this.cloud.record(job.op, this.code(), job.arg);
-        } catch (error) {
-          const full = isStatus(error, 507);
-          if (full || isStatus(error, 404)) {
-            this.jobs.set([]);
-            this.finishRound();
-            this.note.set(
-              full
-                ? 'O espaço para gravações acabou por agora. As últimas não foram guardadas. Obrigado pela ajuda!'
-                : 'Este código foi apagado, então as últimas gravações não foram guardadas.',
-            );
-            return;
-          }
-          // Refused for good, so sending again would only block the next ones.
-          // 409 means that there are already enough takes, for example from another tab.
-          if (![400, 409, 413].some((status) => isStatus(error, status))) throw error;
-        }
-        this.jobs.update((jobs) => jobs.slice(1));
-      }
-    } catch {
-      this.sendFailed.set(true);
-    } finally {
-      this.sending = false;
-    }
-  }
-
   async copyCode() {
     try {
       await navigator.clipboard.writeText(this.code() ?? '');
@@ -436,7 +378,7 @@ export class RecordPageComponent implements OnInit, OnDestroy {
     await this.run(async () => {
       this.pause();
       this.camera.stop(true);
-      this.jobs.set([]);
+      this.outbox.drop(() => true);
       try {
         await this.cloud.record('leave', this.code());
       } catch (error) {
@@ -466,17 +408,9 @@ export class RecordPageComponent implements OnInit, OnDestroy {
     try {
       await work();
     } catch (error) {
-      this.note.set(
-        isStatus(error, 429)
-          ? 'Muitas pessoas estão entrando agora. Tente de novo em alguns minutos.'
-          : 'Não foi possível falar com o serviço. Confira sua internet e tente de novo.',
-      );
+      this.note.set(serviceProblem(error));
     } finally {
       this.busy.set(false);
     }
   }
-}
-
-function isStatus(error: unknown, status: number): boolean {
-  return error instanceof Error && error.message === String(status);
 }

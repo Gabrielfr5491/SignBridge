@@ -141,8 +141,11 @@ const { PGlite } = require('@electric-sql/pglite'),
   await assert.rejects(record('save', three, confirmed('DOR')), status('PT403'));
   await assert.rejects(record('agree', three, { ...person, consent: false }), status('PT400'));
   await assert.rejects(record('save', three, confirmed('DOR')), status('PT403'));
+  await assert.rejects(record('agree', three, { consent: true, adult: true }), status('PT400'));
   await assert.rejects(record('agree', uuid(), person), status('PT404'));
+  assert.equal((await record('next', three)).translator, null);
   await record('agree', three, { ...person, version: 't2' });
+  assert.equal((await record('next', three)).translator, 't2'); // The page asks again when its text changes.
   const pain = confirmed('DOR', 'Dor');
   await record('save', three, pain);
   await record('save', three, pain);
@@ -152,6 +155,7 @@ const { PGlite } = require('@electric-sql/pglite'),
   for (let i = 0; i < 4; i++) await record('save', three, confirmed('DOR', 'Dor'));
   await assert.rejects(record('save', three, confirmed('DOR', 'Dor')), status('PT409'));
   const four = await record('join', null, { ...person, translator: true });
+  assert.equal((await record('next', four)).translator, 't');
   await record('save', four, confirmed('DOR', 'Dor'));
   const wrong = confirmed('ADIANTAR_NÃO', 'não adiantar');
   await record('save', four, wrong);

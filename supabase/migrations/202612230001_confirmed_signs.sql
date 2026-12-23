@@ -2,8 +2,8 @@
 -- Additive: /gravar works before and after this file. See docs/GRAVACOES.md.
 begin;
 set local lock_timeout='5s';
--- Whether the person also authorised the translator, and not only what they record at /gravar.
-alter table sb_private.signers add column translator boolean not null default false;
+-- The text of the translator that the person accepted. Null for who only authorised what they record at /gravar.
+alter table sb_private.signers add column translator text check(length(translator) between 1 and 20);
 -- A take from the translator has no phrase of the list. It has the sign the person chose and the text they read.
 alter table sb_private.takes alter column phrase drop not null,
  add column sign text check(sign ~ '^\S{1,80}$'),
@@ -23,7 +23,7 @@ declare
  said text:=arg->>'sign';
 begin
  if op in ('join','agree') and ((arg->'consent') is distinct from 'true'::jsonb
-   or (arg->'adult') is distinct from 'true'::jsonb) then
+   or (arg->'adult') is distinct from 'true'::jsonb or arg->>'version' is null) then
   raise sqlstate 'PT400' using message='consent required';
  end if;
  if op='join' then
@@ -32,7 +32,7 @@ begin
   end if;
   insert into sb_private.signers(consent_version,use,hand,region,translator)
    values(arg->>'version',arg->>'use',arg->>'hand',nullif(arg->>'region',''),
-    coalesce((arg->>'translator')::boolean,false)) returning secret into receipt;
+    case when (arg->>'translator')::boolean then arg->>'version' end) returning secret into receipt;
   return to_jsonb(receipt);
  end if;
 
@@ -41,7 +41,7 @@ begin
  if not found then raise sqlstate 'PT404' using message='unknown code'; end if;
 
  if op='agree' then
-  update sb_private.signers set consent_version=arg->>'version',translator=true where id=me;
+  update sb_private.signers set translator=arg->>'version' where id=me;
  elsif op='next' then
   -- Phrases closest to seven people come first: a complete phrase is worth more than many started ones.
   return (with mine as (
@@ -53,6 +53,7 @@ begin
     from sb_private.phrases p left join mine m on m.phrase=p.id left join sb_private.phrase_people c on c.phrase=p.id
     where p.enabled and coalesce(m.takes,0)<p.takes
    ) select jsonb_build_object(
+    'translator',(select translator from sb_private.signers where id=me),
     'recorded',(select coalesce(sum(takes),0) from mine),
     'remaining',(select count(*) from open),
     'phrases',coalesce((select jsonb_agg(to_jsonb(o)-'rank' order by o.rank) from open o
@@ -66,7 +67,7 @@ begin
    if not found then
     raise sqlstate 'PT400' using message='unknown phrase';
    end if;
-  elsif not (select translator from sb_private.signers where id=me) then
+  elsif (select translator from sb_private.signers where id=me) is null then
    raise sqlstate 'PT403' using message='not authorised in the translator';
   elsif (select count(*) from sb_private.takes where signer=me and sign is not null)>=500 then
    raise sqlstate 'PT409' using message='enough takes';

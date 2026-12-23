@@ -27,6 +27,7 @@ import {
   HolisticFramePayload,
   UnifiedTranslationResult,
 } from '../contracts/holistic.contracts';
+import { Teaching } from '../recording/teaching.service';
 import { StudioPersonalModel } from '../training/studio-personal-model';
 import { TurnDetector, atRest } from '../atendimento/turn-detector';
 import { phraseFrame } from '../atendimento/personal-model';
@@ -80,6 +81,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
 export class TranslatorPageComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router, { optional: true });
   private readonly signHub = inject(SignHubService);
+  private readonly teaching = inject(Teaching);
   private readonly captureService = inject(HolisticCaptureService);
   private readonly textToSign = inject(TextToSignService);
   private readonly fetchFn = inject(SIGNBRIDGE_FETCH_FN);
@@ -155,7 +157,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.personalTurns.reset();
     this.personalUpdate.set(null);
     this.localCameraStatus.set(null);
-    if (enabled) this.startInConversation.set(true);
+    if (!enabled) return;
+    this.startInConversation.set(true);
+    this.teaching.stop();
   }
 
   private processPersonalFrame(payload: HolisticFramePayload, time: number): void {
@@ -457,6 +461,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     this.cancelTextRequest();
     this.speechRecognition.stop();
     this.stopPipeline();
+    this.teaching.stop();
   }
 
   setTranslatorMode(mode: TranslatorMode): void {
@@ -1201,6 +1206,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.captureSession.stop(true);
+    this.teaching.pause();
     this.personalTurns.reset();
     this.personalUpdate.set(null);
     clearHandOverlay(this.handOverlay()?.nativeElement);
@@ -1255,6 +1261,8 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (this.totalWorkerResults > 1) {
       this.recordE2eLatency(e2eMs);
     }
+
+    if (!this.personalMode()) this.teaching.see(payload);
 
     // Stream fire-and-forget at 30 FPS without blocking MediaPipe or echoing payloads back.
     if (this.conversationReplyText() === null) {

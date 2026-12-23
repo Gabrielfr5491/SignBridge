@@ -5,9 +5,10 @@ import {
   HolisticCaptureService,
   HolisticCaptureStartOptions,
 } from '../vision/holistic-capture.service';
+import { CONSENT_VERSION } from './authorization';
 import { handsDown, handsUp } from './camera-frames.fixture';
 import { unpack } from './motion';
-import { CONSENT_VERSION, RecordPageComponent } from './record-page';
+import { RecordPageComponent } from './record-page';
 
 const code = 'cafed000-0000-4000-8000-00000000000a';
 const codeKey = 'signbridge.recorder.v1';
@@ -106,7 +107,9 @@ describe('Record page', () => {
     expect(form.checkValidity()).toBe(true);
     expect(record).not.toHaveBeenCalled();
 
-    await page.join(form);
+    form.dispatchEvent(new Event('submit'));
+    await settle();
+    await new Promise((resolve) => setTimeout(resolve));
     expect(calls('join')).toEqual([
       [
         'join',
@@ -141,7 +144,7 @@ describe('Record page', () => {
     expect(Object.keys(saves[0][2]!)).toEqual(['id', 'phrase', 'data']);
     expect(saves[0][2]!['phrase']).toBe('ajuda');
     expect(unpack(saves[0][2]!['data'] as string).length).toBeGreaterThan(15);
-    expect(page.jobs()).toEqual([]);
+    expect(page.outbox.jobs()).toEqual([]);
 
     page.nextPhrase();
     fixture.detectChanges();
@@ -190,8 +193,8 @@ describe('Record page', () => {
     expect(leaving.defaultPrevented).toBe(true);
 
     fail = {};
-    await page.send();
-    expect(page.jobs()).toEqual([]);
+    await page.outbox.send();
+    expect(page.outbox.jobs()).toEqual([]);
     const [first, second] = calls('save');
     expect(second[2]).toEqual(first[2]);
   });
@@ -205,7 +208,7 @@ describe('Record page', () => {
     await settle();
     expect(calls('undo')).toEqual([['undo', code, { id: calls('save')[0][2]!['id'] }]]);
     expect(page.phrase()!.mine).toBe(0);
-    expect(page.jobs()).toEqual([]);
+    expect(page.outbox.jobs()).toEqual([]);
   });
 
   it.each([
@@ -216,7 +219,7 @@ describe('Record page', () => {
     fail = { save: status };
     await sign();
     expect(page.step()).toBe('done');
-    expect(page.jobs()).toEqual([]);
+    expect(page.outbox.jobs()).toEqual([]);
     expect(text()).toContain(message);
   });
 
@@ -224,8 +227,8 @@ describe('Record page', () => {
     await open();
     fail = { save: '409' };
     await sign();
-    expect(page.jobs()).toEqual([]);
-    expect(page.sendFailed()).toBe(false);
+    expect(page.outbox.jobs()).toEqual([]);
+    expect(page.outbox.failed()).toBe(false);
   });
 
   it('asks for skipped phrases only after the others', async () => {

@@ -104,6 +104,9 @@
         (removed)="removeSign($event)"
       />
     }
+    @if (teaching.available && sourceLocale() === 'LIBRAS-BR') {
+      <sb-teach-signs [offered]="readSigns().length > 0" [live]="isRealCapture()" />
+    }
     <div class="sb-result-preview" [hidden]="previewOrigin() === null">
       <div class="sb-result-top">
         <span class="sb-result-label">

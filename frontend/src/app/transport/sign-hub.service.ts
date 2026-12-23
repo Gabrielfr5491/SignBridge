@@ -29,6 +29,9 @@ export interface ReadSign {
   /** There was so little doubt that nobody was asked. */
   automatic: boolean;
   options: readonly SignSuggestion[];
+  /** When it was made, in the time of the camera frames. */
+  from?: number;
+  to?: number;
 }
 
 /** Signs made in a row, and the ones already decided as a sentence. */

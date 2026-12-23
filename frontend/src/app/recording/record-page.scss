@@ -34,8 +34,7 @@ h3 {
   gap: var(--sb-space-md);
   align-items: start;
 }
-.steps,
-.terms {
+.steps {
   display: grid;
   gap: 10px;
   margin: 0;
@@ -63,37 +62,10 @@ form {
   display: grid;
   gap: 16px;
 }
-fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-legend,
-.field {
-  font-weight: 700;
-}
-fieldset label,
-.agree {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  cursor: pointer;
-}
-input[type='radio'],
-input[type='checkbox'] {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  margin: 0;
-  accent-color: var(--sb-accent);
-}
 .field {
   display: grid;
   gap: 6px;
+  font-weight: 700;
 }
 summary {
   padding-block: 12px;

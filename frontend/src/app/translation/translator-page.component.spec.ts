@@ -1,5 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
+import { Cloud } from '../account/cloud';
+import { handsUp } from '../recording/camera-frames.fixture';
+import { Teaching } from '../recording/teaching.service';
 import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
 import {
   HolisticCaptureSession,
@@ -302,7 +306,11 @@ describe('TranslatorPageComponent', () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
     page.setTranslatorMode('sign-to-text');
+    const teaching = TestBed.inject(Teaching);
+    const taught = jest.spyOn(teaching, 'see');
+    teaching.start('cafed000-0000-4000-8000-00000000000a');
     page.selectPersonalMode(true);
+    expect(teaching.code()).toBeNull();
     fixture.detectChanges();
     await page.startPipeline();
     fixture.detectChanges();
@@ -355,10 +363,84 @@ describe('TranslatorPageComponent', () => {
     );
     expect(personal.recognize).toHaveBeenCalledTimes(2);
     expect(hub.sendHolisticFrame).not.toHaveBeenCalled();
+    expect(taught).not.toHaveBeenCalled();
     expect(el.querySelector('[data-testid="via1-confirmed-list"]')?.textContent).toContain(
       'Nenhuma mensagem confirmada',
     );
     page.stopPipeline();
+  });
+
+  it('sends the movement of a sign the person chose only after they authorise it, and pauses with the camera', async () => {
+    const pix = { gloss: 'PIX', text: 'Pix' };
+    const status = signal<CameraRecognitionStatusUpdate | null>(null);
+    const hub = {
+      connectionStatus: jest.fn(() => 'connected'),
+      latestTranslation: jest.fn(() => null),
+      latestCameraStatus: status,
+      clearRecognitionStatus: jest.fn(() => status.set(null)),
+      connect: jest.fn(async () => undefined),
+      disconnect: jest.fn(async () => undefined),
+      sendHolisticFrame: jest.fn(),
+      ping: jest.fn(async () => 12),
+      chooseSign: jest.fn(async () => null),
+    };
+    const record = jest.fn<Promise<boolean>, unknown[]>(async () => true);
+    let capture!: HolisticCaptureStartOptions;
+    jest.spyOn(HolisticCaptureSession.prototype, 'start').mockImplementation(async function (
+      this: HolisticCaptureSession,
+      options,
+    ) {
+      capture = options;
+      this.isStreaming.set(true);
+      return true;
+    });
+    jest.spyOn(HolisticCaptureSession.prototype, 'stop').mockImplementation(function (
+      this: HolisticCaptureSession,
+    ) {
+      this.isStreaming.set(false);
+    });
+    Object.assign(crypto, { randomUUID: () => 'take' });
+    await TestBed.configureTestingModule({
+      imports: [TranslatorPageComponent],
+      providers: [
+        { provide: SignHubService, useValue: hub },
+        { provide: Cloud, useValue: { configured: true, record } },
+      ],
+    }).compileComponents();
+    const teaching = TestBed.inject(Teaching);
+    const fixture = TestBed.createComponent(TranslatorPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setTranslatorMode('sign-to-text');
+    fixture.detectChanges();
+    await page.startPipeline();
+    let time = 0;
+    const signNow = () => {
+      for (const end = time + 3000; time < end; time += 50)
+        capture.onFrame({ ...handsUp, timestampMs: time }, performance.now());
+      const sign = { id: time, chosen: null, automatic: false, options: [pix] };
+      status.set({
+        state: 'UNRECOGNIZED_SIGN',
+        message: 'Qual sinal foi?',
+        confidence: 0,
+        run: { id: time, text: '', signs: [{ ...sign, from: time - 2000, to: time - 1000 }] },
+      });
+      fixture.detectChanges();
+      const options = fixture.nativeElement.querySelector('[data-testid="via1-sign-options"]');
+      (options as HTMLElement).querySelector('button')!.click();
+    };
+    signNow();
+    expect(record).not.toHaveBeenCalled();
+
+    teaching.start('cafed000-0000-4000-8000-00000000000a');
+    signNow();
+    expect(record.mock.calls.map(([op, , arg]) => [op, (arg as { sign: string }).sign])).toEqual([
+      ['save', 'PIX'],
+    ]);
+    page.stopPipeline();
+    expect(teaching.paused()).toBe(true);
+    fixture.destroy();
+    expect(teaching.code()).toBeNull();
   });
 
   it('clears framing feedback on either hand, including late hub events and a camera restart', async () => {

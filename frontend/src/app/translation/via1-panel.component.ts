@@ -12,6 +12,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
+import { TeachSignsComponent } from '../recording/teach-signs';
+import { Teaching } from '../recording/teaching.service';
 import {
   CameraRecognitionStatusUpdate,
   ReadSign,
@@ -135,7 +137,7 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
 @Component({
   selector: 'sb-via1-panel',
   standalone: true,
-  imports: [ReadSignsComponent],
+  imports: [ReadSignsComponent, TeachSignsComponent],
   templateUrl: './via1-panel.component.html',
   styleUrl: './via1-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -144,6 +146,7 @@ export class Via1PanelComponent {
   private readonly glossToSentence = inject(GlossToSentenceService);
   private readonly signHub = inject(SignHubService);
   readonly speechSynthesis = inject(SpeechSynthesisService);
+  readonly teaching = inject(Teaching);
 
   readonly apiBaseUrl = input.required<string>();
   readonly liveUpdate = input<UnifiedTranslationResult | null>(null);
@@ -385,6 +388,7 @@ export class Via1PanelComponent {
     this.clearConversationDraft();
     this.confirmedMessages.set([]);
     void this.signHub.forgetSigns();
+    this.teaching.stop();
     this.conversationTurn.set(1);
     this.confirmationStatus.set('Conversa apagada deste dispositivo.');
   }
@@ -413,6 +417,7 @@ export class Via1PanelComponent {
 
   /** The camera read more signs, or the server decided some of them again after an answer. */
   private takeRun(run: SignRun): void {
+    this.teaching.hold(run.signs);
     this.signRuns.update((runs) =>
       runs.some((known) => known.id === run.id)
         ? runs.map((known) => (known.id === run.id ? run : known))
@@ -440,6 +445,7 @@ export class Via1PanelComponent {
   async chooseSign(sign: ReadSign, option: SignSuggestion): Promise<void> {
     const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
     if (!run) return;
+    this.teaching.teach(sign, option);
     // The answer shows at once; the sentence follows when the server puts the signs together.
     const answer = { ...sign, chosen: option, automatic: false };
     const signs = run.signs.map((other) => (other.id === sign.id ? answer : other));
@@ -461,6 +467,7 @@ export class Via1PanelComponent {
   async removeSign(sign: ReadSign): Promise<void> {
     const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
     if (!run) return;
+    this.teaching.unteach(sign);
     const signs = run.signs.filter((other) => other.id !== sign.id);
     this.confirmationStatus.set('Sinal retirado. Repita ou digite a mensagem.');
     this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
@@ -491,6 +498,7 @@ export class Via1PanelComponent {
   private closeSigns(): void {
     this.signRuns.set([]);
     this.answered.clear();
+    this.teaching.release();
   }
 
   useCurrentCameraSuggestion(): void {
@@ -762,6 +770,8 @@ export class Via1PanelComponent {
     effect(() => {
       if (!this.isRealCapture()) untracked(() => this.closeSigns());
     });
+
+    effect(() => this.teaching.turn.set(this.conversationTurn()));
 
     effect(() => {
       if (this.startInConversation()) untracked(() => this.conversationMode.set(true));

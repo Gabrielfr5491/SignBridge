@@ -16,7 +16,7 @@ const COORDINATES = (POSE_POINTS + 2 * HAND_POINTS) * 3;
 const UNITS_PER_METER = 10000;
 
 /** The recognition model reads 15 frames per second. */
-const FRAME_INTERVAL_MS = 60;
+export const FRAME_INTERVAL_MS = 60;
 const MIN_FPS = 8;
 const LEAD_MS = 500;
 const REST_MS = 900;
@@ -28,6 +28,10 @@ export const MAX_CONVERSATION_MS = 20000;
 const MIN_MS = 500;
 const MIN_FRAMES = 8;
 const MIN_HAND_SHARE = 0.5;
+/** A sign cut out of a conversation keeps a little of what comes before and after it, and a quick one keeps more. */
+const AROUND_MS = 200;
+const MOST_AROUND_MS = 500;
+const MIN_SIGN_FPS = 5;
 
 export interface MotionFrame {
   /** Milliseconds since the first frame. */
@@ -100,7 +104,7 @@ export function unpack(data: string): MotionFrame[] {
   return frames;
 }
 
-const hasHand = (frame: MotionFrame) => frame.left.length > 0 || frame.right.length > 0;
+export const hasHand = (frame: MotionFrame) => frame.left.length > 0 || frame.right.length > 0;
 
 /** Wrists at the waist, or below the elbows with no hand in view. A blurred raised hand is not a rest. */
 function resting(frame: MotionFrame): boolean {
@@ -172,4 +176,21 @@ export class TakeRecorder {
       frames: this.frames.filter((f) => f.time >= start - LEAD_MS && f.time <= end + TAIL_MS),
     };
   }
+}
+
+/** One sign out of a conversation. Null when the camera stream does not have its beginning. */
+export function cutSign(
+  frames: readonly MotionFrame[],
+  from: number,
+  to: number,
+): TakeResult | null {
+  if (!frames.length || frames[0].time > from) return null;
+  let cut: MotionFrame[] = [];
+  for (let around = AROUND_MS; around <= MOST_AROUND_MS && cut.length < MIN_FRAMES; around += 100)
+    cut = frames.filter((frame) => frame.time >= from - around && frame.time <= to + around);
+  const seconds = cut.length ? (cut[cut.length - 1].time - cut[0].time) / 1000 : 0;
+  if (cut.length < MIN_FRAMES || (cut.length - 1) / seconds < MIN_SIGN_FPS)
+    return { problem: 'slow' };
+  if (cut.filter(hasHand).length < cut.length * MIN_HAND_SHARE) return { problem: 'hands' };
+  return { frames: cut };
 }
