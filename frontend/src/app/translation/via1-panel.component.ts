@@ -576,6 +576,7 @@ export class Via1PanelComponent {
     this.conversationTurn.update((turn) => (turn === 1 ? 2 : 1));
   }
 
+  private readonly optionsBox = viewChild<ElementRef<HTMLElement>>('optionsBox');
   private readonly choiceStatus = viewChild<ElementRef<HTMLElement>>('choiceStatus');
   private readonly draftField = viewChild<ElementRef<HTMLTextAreaElement>>('conversationDraft');
   private readonly messageDialog = viewChild<ElementRef<HTMLDialogElement>>('messageDialog');
@@ -711,6 +712,8 @@ export class Via1PanelComponent {
     effect(() => {
       if (!this.isRealCapture()) this.signOptions.set([]);
     });
+    // On a phone the camera fills the screen, and the person is not touching it when the question appears.
+    effect(() => this.optionsBox()?.nativeElement.scrollIntoView?.({ block: 'nearest' }));
 
     effect(() => {
       if (this.startInConversation()) untracked(() => this.conversationMode.set(true));
