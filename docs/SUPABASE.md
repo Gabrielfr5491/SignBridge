@@ -9,7 +9,7 @@
 
 ## Gravações de Libras
 
-`supabase/migrations/202612220001_recordings.sql` cria as tabelas de `/gravar` e as funções públicas sb_record e sb_recordings. Os passos, os limites e o que é guardado estão em [GRAVACOES.md](GRAVACOES.md).
+`supabase/migrations/202612220001_recordings.sql` cria as tabelas de `/gravar` e as funções públicas sb_record e sb_recordings. `202612230001_confirmed_signs.sql` deixa as mesmas tabelas guardarem os sinais confirmados no Tradutor por quem autorizou. Os passos, os limites e o que é guardado estão em [GRAVACOES.md](GRAVACOES.md).
 
 ## Verificação
 

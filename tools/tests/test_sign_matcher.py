@@ -124,7 +124,6 @@ def test_half_of_the_signs_and_half_of_the_people_are_left_out(clips):
             if person != AVATAR:
                 assert gone == (fold_of_sign(sign) == fold or fold_of_person(person) == fold)
     assert fold_of_person("SYNAE 1") is None  # one person made the whole set
-    assert {fold_of_person(f"SITE {person}") for person in range(9)} == {0, 1}
 
 
 def test_training_never_touches_the_part_left_out(clips):

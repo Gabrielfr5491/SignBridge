@@ -40,7 +40,8 @@ from sign_matcher import HAND_POINTS, MOMENTS, SIDES, SignEncoder, SignMatcher, 
 FOLDS = 2
 LISTED = ("avatar", "signbank")  # one recording of each sign: they are the list
 COPIED = ("minds", "signedu", "world")  # everyone in the set repeats the same movement
-RECORDED = ("synae", *COPIED, "contributed")  # people signing Libras; the last ones come from the site
+OPEN = ("synae", *COPIED)  # open sets of people signing Libras
+RECORDED = (*OPEN, "contributed")  # and what people recorded on the site
 FOREIGN, WEBCAMS = "lsfb", ("bim", "usl", "swl")  # other sign languages
 SEVERAL_PEOPLE = ("MINDS", "INFORMANTE")
 SHARES = {"foreign": 0.3, "webcams": 0.2, "libras": 0.3}  # of a batch; the rest is the list against itself
@@ -63,8 +64,6 @@ def fold_of_sign(sign: str) -> int:
 
 def fold_of_person(person: str) -> int | None:
     """People of the sets with several of them take turns out of the training. The other sets have one person each."""
-    if person.startswith("SITE "):
-        return zlib.crc32(person.encode()) % FOLDS
     return int(person[-2:].strip("_ ")) % FOLDS if person.startswith(SEVERAL_PEOPLE) else None
 
 
