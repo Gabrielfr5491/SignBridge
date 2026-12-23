@@ -120,6 +120,10 @@ public sealed class SignHub : Hub
     public Task<Via1SignRun?> ChooseSign(long signId, string gloss, string? targetLanguage = "pt-BR") =>
         Task.FromResult(_via1Coordinator.ChooseSign(Context.ConnectionId, signId, gloss ?? "", targetLanguage ?? "pt-BR"));
 
+    /// <summary>It was a word the person spelled with the hand. Gives back the signs in a row with that one decided.</summary>
+    public Task<Via1SignRun?> ChooseWord(long signId, string word, string? targetLanguage = "pt-BR") =>
+        Task.FromResult(_via1Coordinator.ChooseWord(Context.ConnectionId, signId, word ?? "", targetLanguage ?? "pt-BR"));
+
     /// <summary>What the camera took for a sign was not one.</summary>
     public Task<Via1SignRun?> RemoveSign(long signId, string? targetLanguage = "pt-BR") =>
         Task.FromResult(_via1Coordinator.RemoveSign(Context.ConnectionId, signId, targetLanguage ?? "pt-BR"));

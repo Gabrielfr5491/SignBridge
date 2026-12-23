@@ -34,6 +34,10 @@ public sealed record Via1ReadSign
     [Key("automatic")]
     public bool Automatic { get; init; }
 
+    /// <summary>The letters that were read, with mistakes, when it is not a sign but a word the person spelled.</summary>
+    [Key("spelled")]
+    public string? Spelled { get; init; }
+
     /// <summary>What it may be, the most likely first.</summary>
     [Key("options")]
     public required IReadOnlyList<Via1SignSuggestion> Options { get; init; }
@@ -109,6 +113,7 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         }
 
         place.Chosen = sign;
+        place.Word = null;
         place.Confirmed = place.Changed = true;
         _examples.RemoveAll(e => e.Place == signId);
         Example example = new(signId, sign, place.Direction);
@@ -123,6 +128,21 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
             Remember(example, other);
         }
 
+        return Decide(run, english);
+    }
+
+    /// <summary>It was a word the person spelled. Null when the sign is not there any more or nobody could spell that.</summary>
+    public Via1SignRun? ChooseWord(long signId, string word, bool english)
+    {
+        if (Find(signId) is not (Run run, Place place) || SpelledText.Read(word) is not { } spelled)
+        {
+            return null;
+        }
+
+        place.Chosen = null;
+        place.Word = spelled;
+        place.Confirmed = place.Changed = true;
+        _examples.RemoveAll(e => e.Place == signId);
         return Decide(run, english);
     }
 
@@ -212,9 +232,12 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
             Signs = [.. places.Select(place => new Via1ReadSign
             {
                 Id = place.Id,
-                Chosen = place.Chosen is int chosen ? reader.Suggestion(chosen, english) : null,
+                Chosen = place.Word ?? (place.Chosen is int chosen ? reader.Suggestion(chosen, english) : null),
                 Automatic = place.Chosen is not null && !place.Confirmed,
-                Options = [.. place.Ranked.Select(s => reader.Suggestion(s, english))],
+                Spelled = place.Seen.Spelled?.Letters,
+                Options = place.Seen.Spelled is { } spelled
+                    ? reader.Suggestions(spelled, english)
+                    : [.. place.Ranked.Select(s => reader.Suggestion(s, english))],
                 From = place.Seen.FromMs,
                 To = place.Seen.ToMs,
             })],
@@ -223,7 +246,7 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
 
     private void Choose(Place place, double[] likely)
     {
-        if (place.Confirmed)
+        if (place.Confirmed || place.IsWord)
         {
             return;
         }
@@ -248,12 +271,11 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         if (place.Changed)
         {
             place.Changed = false;
-            int[] candidates = place.Confirmed
-                ? [place.Chosen!.Value]
+            int[] candidates = place.IsWord ? [LibrasSignReader.Word]
+                : place.Confirmed ? [place.Chosen!.Value]
                 : [.. Enumerable.Range(0, place.Similarity.Length)
                     .OrderByDescending(s => place.Similarity[s]).Take(Candidates).Order()];
-            float most = candidates.Max(s => place.Similarity[s]);
-            place.Looks = [.. candidates.Select(s => Math.Exp(reader.Settings.Scale * (place.Similarity[s] - most)))];
+            place.Looks = candidates is [_] ? [1] : LooksOf(place, candidates);
             if (!candidates.SequenceEqual(place.Candidates))
             {
                 place.Candidates = candidates;
@@ -268,6 +290,12 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         }
     }
 
+    private double[] LooksOf(Place place, int[] candidates)
+    {
+        float most = candidates.Max(s => place.Similarity[s]);
+        return [.. candidates.Select(s => Math.Exp(reader.Settings.Scale * (place.Similarity[s] - most)))];
+    }
+
     private static double[] OutOfOne(double[] values)
     {
         TensorPrimitives.Divide(values, TensorPrimitives.Sum<double>(values), values);
@@ -276,10 +304,23 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
 
     private string Compose(List<Place> places, bool english)
     {
-        LibrasKnownSign[] signs = [.. places.Where(static p => p.Chosen is not null).Select(p => reader.Sign(p.Chosen!.Value))];
+        List<LibrasWord> words = [];
+        foreach (Place place in places)
+        {
+            if (place.Word is { } word)
+            {
+                words.Add(new LibrasWord(word.Gloss, word.Text, Spelled: true));
+            }
+            else if (place.Chosen is int chosen)
+            {
+                LibrasKnownSign sign = reader.Sign(chosen);
+                words.Add(new LibrasWord(sign.Gloss, english ? sign.En : sign.Pt));
+            }
+        }
+
         return english
-            ? LibrasSignReader.Capitalized(string.Join(' ', signs.Select(static s => s.En)))
-            : LibrasSentenceComposer.Compose([.. signs.Select(static s => new LibrasWord(s.Gloss, s.Pt))]);
+            ? LibrasSignReader.Capitalized(string.Join(' ', words.Select(static w => w.Text)))
+            : LibrasSentenceComposer.Compose(words);
     }
 
     private sealed record Example(long Place, int Sign, float[] Direction);
@@ -299,7 +340,13 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         public float[] Direction => Seen.Direction;
         public IReadOnlyList<int> Ranked { get; set; } = [];
         public int? Chosen { get; set; }
+
+        /// <summary>Chosen instead of a sign: what the person says that was spelled.</summary>
+        public Via1SignSuggestion? Word { get; set; }
         public bool Confirmed { get; set; }
+
+        /// <summary>It was spelled, unless the person says that it was a sign.</summary>
+        public bool IsWord => Word is not null || (Chosen is null && Seen.Spelled is not null);
 
         /// <summary>The next three have to be computed again.</summary>
         public bool Changed { get; set; } = true;

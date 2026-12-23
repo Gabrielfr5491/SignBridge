@@ -80,6 +80,18 @@ public sealed class LibrasSentenceComposerTests
     public void Compose_Courtesies_ShouldBeSetApart(string signs, string expected) =>
         Compose(signs).Should().Be(expected);
 
+    [Theory]
+    [InlineData("MEU NOME *Gabriel", "Meu nome é Gabriel.")]
+    [InlineData("EU NOME *Ana *Silva", "Meu nome é Ana Silva.")]
+    [InlineData("MEU NOME *valdir", "Meu nome é valdir.")] // it only looks like a verb
+    [InlineData("*Ana COMPRAR CARRO", "Ana compra carro.")]
+    [InlineData("EU MORAR *Salvador", "Eu moro em Salvador.")]
+    [InlineData("EU IR *Salvador", "Eu vou para Salvador.")]
+    [InlineData("EU QUERER FALAR *Ana", "Eu quero falar com Ana.")]
+    [InlineData("ONDE *Salvador", "Onde fica Salvador?")]
+    public void Compose_WordsSpelledWithTheHand_ShouldBeTakenAsNames(string signs, string expected) =>
+        Compose(signs).Should().Be(expected);
+
     [Fact]
     public void Compose_SignsNoRuleCovers_ShouldStayAsSigned()
     {
@@ -129,7 +141,9 @@ public sealed class LibrasSentenceComposerTests
         PortugueseVerb.IsInfinitive(noun).Should().BeFalse();
 
     private static string Compose(string signs) => LibrasSentenceComposer.Compose(
-        [.. signs.Split(' ').Select(static gloss => new LibrasWord(
-            gloss.ToUpperInvariant(),
-            gloss.Any(char.IsLower) ? gloss : gloss.Replace('_', ' ').ToLowerInvariant()))]);
+        [.. signs.Split(' ').Select(static gloss => gloss[0] == '*'
+            ? new LibrasWord(string.Join('-', gloss[1..].ToUpperInvariant().ToCharArray()), gloss[1..], Spelled: true)
+            : new LibrasWord(
+                gloss.ToUpperInvariant(),
+                gloss.Any(char.IsLower) ? gloss : gloss.Replace('_', ' ').ToLowerInvariant()))]);
 }

@@ -8,7 +8,9 @@ namespace SignBridge.ML;
 /// <param name="Direction">The sign itself. Its product with the direction of another take is their similarity.</param>
 /// <param name="FromMs">When it was made, in the clock of the camera.</param>
 /// <param name="ToMs">When it was over.</param>
-public sealed record SeenSign(float[] Similarity, float[] Direction, long FromMs = 0, long ToMs = 0);
+/// <param name="Spelled">It is not a sign: the person spelled a word.</param>
+public sealed record SeenSign(
+    float[] Similarity, float[] Direction, long FromMs = 0, long ToMs = 0, SpelledWord? Spelled = null);
 
 /// <summary>
 /// Compares a sign with examples of thousands of others (<c>tools/train_sign_matcher.py</c>). It helps when

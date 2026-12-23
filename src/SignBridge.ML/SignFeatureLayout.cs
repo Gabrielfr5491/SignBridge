@@ -67,6 +67,27 @@ public static class SignFeatureLayout
         }
     }
 
+    /// <summary>Frames one after the other, as the networks read them: the signs of a left-handed person in a mirror.</summary>
+    internal static float[] WithLeadingHandRight(IReadOnlyList<float[]> frames)
+    {
+        bool mirrored = LeadsWithLeftHand(frames);
+        float[] values = new float[frames.Count * FeaturesPerFrame];
+        for (int i = 0; i < frames.Count; i++)
+        {
+            Span<float> destination = values.AsSpan(i * FeaturesPerFrame, FeaturesPerFrame);
+            if (mirrored)
+            {
+                CopyMirrored(frames[i], destination);
+            }
+            else
+            {
+                frames[i].CopyTo(destination);
+            }
+        }
+
+        return values;
+    }
+
     private static bool IsRaised(ReadOnlySpan<float> frame, int wrist, int elbow, int hand) =>
         frame[wrist + 1] > frame[elbow + 1] && IsSeen(frame, hand);
 

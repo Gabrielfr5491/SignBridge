@@ -147,10 +147,18 @@ if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SIGNS"], "off", Stri
         builder.Services.AddSingleton(_ => LibrasSignContext.Load(librasContextPath));
     }
 
+    // SIGNBRIDGE_LIBRAS_LETTERS=off stops reading the words that people spell.
+    if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_LETTERS"], "off", StringComparison.OrdinalIgnoreCase)
+        && Via1ClassifierRegistry.ResolveModelPath(LibrasLetterReader.FileName) is string librasLettersPath)
+    {
+        builder.Services.AddSingleton(_ => new LibrasLetterReader(librasLettersPath));
+    }
+
     builder.Services.AddSingleton(static sp => new LibrasSignReader(
         sp.GetRequiredService<LibrasSignMatcher>(),
         sp.GetService<LibrasSignSplitter>(),
-        sp.GetService<LibrasSignContext>()));
+        sp.GetService<LibrasSignContext>(),
+        sp.GetService<LibrasLetterReader>()));
     builder.Services.AddHostedService<LibrasSignWarmUp>();
 }
 

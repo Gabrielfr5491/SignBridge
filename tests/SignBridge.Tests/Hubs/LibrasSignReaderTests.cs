@@ -4,7 +4,10 @@ using SignBridge.ML;
 
 namespace SignBridge.Tests.Hubs;
 
-/// <summary>Uses the small untrained networks of <c>tools/train_sign_matcher.py</c> and <c>train_sign_splitter.py</c>.</summary>
+/// <summary>
+/// Uses the small untrained networks of <c>tools/train_sign_matcher.py</c>, <c>train_sign_splitter.py</c> and
+/// <c>train_letter_reader.py</c>.
+/// </summary>
 public sealed class LibrasSignReaderTests
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -77,6 +80,45 @@ public sealed class LibrasSignReaderTests
         (first.FromMs, first.ToMs).Should().Be((0, 3 * 50));
 
         used.Should().Be(30, "the last sign and the frame before it are read when it is over");
+    }
+
+    [Fact]
+    public void Arrange_LeavesOutThePiecesOfASpelledWord()
+    {
+        SpelledWord ana = new("ANA", 20, 40, []);
+
+        // Two signs before it, the hand shapes the splitter took for signs, and a sign after it.
+        LibrasSignReader.Arrange([(0, 6), (8, 14), (16, 21), (23, 30), (33, 41), (39, 44), (46, 60)], [ana])
+            .Should().Equal(new Part(0, 6), new Part(8, 14), new Part(20, 40, ana), new Part(46, 60));
+        LibrasSignReader.Arrange([], []).Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Read_GivesASpelledWordInsteadOfItsPieces()
+    {
+        using LibrasSignMatcher matcher = new(FixturePath("tiny-libras-signs.onnx"));
+        using LibrasSignSplitter splitter = new(FixturePath("tiny-libras-segments.onnx"))
+        {
+            Settings = new LibrasSplitSettings("t", Inside: 0.395f, Start: 0.28f, Shortest: 1, Margin: 1),
+        };
+        using LibrasLetterReader letters = new(FixturePath("tiny-libras-letters.onnx"));
+        using LibrasLetterReader anything = new(FixturePath("tiny-libras-letters.onnx"))
+        {
+            Settings = letters.Settings with { Quiet = 100, Fewest = 1, Evidence = 0 }, // it sees letters everywhere
+        };
+        LibrasSignReader reader = new(matcher, splitter, letters: anything);
+        float[][] frames = JsonSerializer.Deserialize<Recording>(
+            File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames;
+
+        SeenSign word = reader.Read(new UnreadSigns(frames, Ended: true, StartMs: 3000, FrameMs: 50), out int used)
+            .Should().ContainSingle().Subject;
+        word.Spelled!.Letters.Should().NotBeEmpty();
+        word.Similarity.Should().HaveCount(matcher.Settings.Signs.Count, "the person may say that it was a sign");
+        (word.FromMs, word.ToMs).Should().Be((3000, 3000 + ((frames.Length - 1) * 50)));
+        used.Should().Be(frames.Length);
+
+        reader.Read(new UnreadSigns(frames, Ended: false), out used).Should().BeEmpty("the word may go on");
+        used.Should().Be(frames.Length / 2);
     }
 
     private static string FixturePath(string name)

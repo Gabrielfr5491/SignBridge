@@ -5,7 +5,8 @@ namespace SignBridge.Nlp;
 
 /// <param name="Gloss">Name in the sign list, such as <c>QUERER</c>.</param>
 /// <param name="Text">How it is written inside a Portuguese sentence, such as "querer", "água" or "Brasil".</param>
-public sealed record LibrasWord(string Gloss, string Text);
+/// <param name="Spelled">It has no sign and was spelled with the hand, as names are.</param>
+public sealed record LibrasWord(string Gloss, string Text, bool Spelled = false);
 
 /// <summary>
 /// Writes the signs of a sentence, in the order they were made, as simple Portuguese: <c>EU QUERER ÁGUA</c> becomes
@@ -259,7 +260,7 @@ public static class LibrasSentenceComposer
     /// <summary>"CONTA PAGAR" is about paying the bill, not about what the bill does.</summary>
     private static void PutTheThingAfterTheVerb(List<LibrasWord> signs)
     {
-        if (signs is [var thing, var verb, ..] && IsNoun(thing) && !Lasting.Contains(thing.Gloss)
+        if (signs is [var thing, var verb, ..] && IsNoun(thing) && !thing.Spelled && !Lasting.Contains(thing.Gloss)
             && DoneToThings.Contains(verb.Text))
         {
             (signs[0], signs[1]) = (verb, thing);
@@ -288,7 +289,7 @@ public static class LibrasSentenceComposer
         string thing = string.Join(' ', signs.Select(static sign => sign.Text));
         bool owned = Owners.ContainsKey(signs[0].Gloss);
         bool feminine = IsFeminine(signs[owned && signs.Count > 1 ? 1 : 0].Text);
-        string article = Pointing.Contains(signs[0].Gloss) ? "" : feminine ? "a " : "o ";
+        string article = TakesNoArticle(signs[0]) ? "" : feminine ? "a " : "o ";
         return question switch
         {
             "onde" => owned ? $"onde está {thing}" : $"onde fica {article}{thing}",
@@ -493,11 +494,11 @@ public static class LibrasSentenceComposer
     /// <summary>What goes between a verb and the noun after it.</summary>
     private static string Between(string verb, LibrasWord noun)
     {
-        string article = Pointing.Contains(noun.Gloss) ? "" : IsFeminine(noun.Text) ? " a" : " o";
+        string article = TakesNoArticle(noun) ? "" : IsFeminine(noun.Text) ? " a" : " o";
         return verb switch
         {
             "ir" or "voltar" => noun.Gloss == "CASA" ? "para" : "para" + article,
-            "falar" or "conversar" when Lasting.Contains(noun.Gloss) => "com" + article,
+            "falar" or "conversar" when noun.Spelled || Lasting.Contains(noun.Gloss) => "com" + article,
             "esquecer" or "perder" or "quebrar" => article.TrimStart(),
             _ => BeforeANoun.GetValueOrDefault(verb, ""),
         };
@@ -533,7 +534,9 @@ public static class LibrasSentenceComposer
     };
 
     /// <summary>The list writes TRABALHO as "trabalhar": it is one sign for the work and for working.</summary>
-    private static bool IsVerb(LibrasWord sign) => PortugueseVerb.IsInfinitive(sign.Text);
+    private static bool IsVerb(LibrasWord sign) => !sign.Spelled && PortugueseVerb.IsInfinitive(sign.Text);
+
+    private static bool TakesNoArticle(LibrasWord noun) => noun.Spelled || Pointing.Contains(noun.Gloss);
 
     private static bool IsNoun(LibrasWord sign) =>
         !IsVerb(sign) && !Subjects.ContainsKey(sign.Gloss) && !Questions.ContainsKey(sign.Gloss)
