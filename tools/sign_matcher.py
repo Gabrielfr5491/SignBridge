@@ -204,15 +204,17 @@ class SignMatcher(nn.Module):
     def __init__(self, encoders: Sequence[SignEncoder], examples: Sequence[torch.Tensor]) -> None:
         super().__init__()
         self.encoders = nn.ModuleList(encoders)
-        # Every sign gets the same number of rows, repeating its own examples, so the maximum is one operation.
-        most = max(len(e) for e in examples)
-        rows = [e[torch.arange(most) % len(e)] for e in examples]
-        self.register_buffer("examples", torch.stack(rows).flatten(0, 1))
-        self.signs = len(rows)
+        self.register_buffer("examples", torch.cat(list(examples)))
+        # Which examples each sign has. Signs with fewer repeat their own, so the maximum is one operation.
+        most, first, places = max(len(e) for e in examples), 0, []
+        for own in examples:
+            places.append(first + torch.arange(most) % len(own))
+            first += len(own)
+        self.register_buffer("places", torch.stack(places))
 
     def forward(self, frames: torch.Tensor) -> torch.Tensor:
         directions = embed(self.encoders, frames.reshape(-1, MOMENTS, 54, 3))
-        return (directions @ self.examples.T).reshape(-1, self.signs, len(self.examples) // self.signs).amax(-1)
+        return (directions @ self.examples.T)[:, self.places].amax(-1)
 
 
 def embed(encoders: Sequence[nn.Module], points: torch.Tensor) -> torch.Tensor:

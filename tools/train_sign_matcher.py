@@ -48,7 +48,7 @@ ATTRIBUTION = (
     "CC BY-NC 4.0: non-commercial use only."
 )
 # When to suggest signs: see "Sugestões" in docs/ml/libras-sequence.md.
-DEFAULTS = {"options": 4, "minSimilarity": 0.45, "shortest": 8, "longest": 90}
+DEFAULTS = {"options": 4, "minSimilarity": 0.6, "shortest": 7, "longest": 60}
 
 
 @dataclass(frozen=True)
@@ -397,7 +397,7 @@ def main() -> None:
         same, names = json.loads(args.same.read_text(encoding="utf-8")), texts()
         matcher, signs = build(data, [restore(Path(run)) for run in args.runs], same)
         worst = write_onnx(matcher, metadata_for(signs, names, args.version, attribution=ATTRIBUTION), args.output)
-        print(f"{len(signs)} signs, {len(matcher.examples)} rows, ONNX differs by {worst:.1e}")
+        print(f"{len(signs)} signs, {len(matcher.examples)} examples, ONNX differs by {worst:.1e}")
 
 
 if __name__ == "__main__":
