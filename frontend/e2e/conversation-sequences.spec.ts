@@ -166,11 +166,13 @@ test('continuously reviews simulated camera fragments and prepares a full reply 
     'Sequência experimental',
   );
   await expect(page.getByTestId('stop-btn')).toBeVisible();
+  // Com a resposta aberta nenhum quadro é enviado, então esta é a última sessão antes de fechar.
+  const sessionBeforeClose = sentSession;
   await page.getByTestId('conversation-reply-close').click();
   await expect(page.getByTestId('conversation-reply-text')).toBeHidden();
   await expect(page.getByTestId('via1-confirmed-list').locator('li')).toHaveCount(2);
   await expect(page.getByTestId('stop-btn')).toBeVisible();
-  await expect.poll(() => sentSession).not.toBe(secondSession);
+  await expect.poll(() => sentSession).not.toBe(sessionBeforeClose);
   await push(4, 'Resposta atrasada.', 0.95, true, firstSession);
   await expect(draft).toHaveValue('');
   await push(1, 'Novo turno.', 0.95, true, sentSession);
