@@ -20,6 +20,7 @@ câmera toma por mãos em descanso, e 13 palavrões e ofensas.
   conversa" os apaga.
 - Quem quiser pode ligar **Ajudar o site a aprender**: os sinais que essa pessoa confirma vão para a equipe conferir e
   entram no próximo treino. Começa desligado. Veja [GRAVACOES.md](../GRAVACOES.md).
+- Nomes e outras palavras podem ser [soletrados com a mão](libras-letters.md) no meio dos sinais.
 - Os sinais confirmados viram uma frase simples em português: `EU QUERER ÁGUA` vira "Eu quero água."
 
 **Não é tradução livre.** Na primeira vez que alguém faz um sinal, o certo é a primeira opção em cerca de 3 de cada 10
