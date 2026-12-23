@@ -133,6 +133,50 @@ const { PGlite } = require('@electric-sql/pglite'),
   await assert.rejects(record('next', one), status('PT404'));
   await login(b);
   assert.deepEqual(await recordings('takes', { phrase: first.id }), []);
+
+  // Signs confirmed in the translator come only from who authorised it there, without a phrase of the list.
+  const confirmed = (sign, text = sign, frames = 20) => ({ ...take(null, frames), sign, text });
+  await db.exec('reset role;set role anon');
+  const three = await record('join', null, person);
+  await assert.rejects(record('save', three, confirmed('DOR')), status('PT403'));
+  await assert.rejects(record('agree', three, { ...person, consent: false }), status('PT400'));
+  await assert.rejects(record('save', three, confirmed('DOR')), status('PT403'));
+  await assert.rejects(record('agree', uuid(), person), status('PT404'));
+  await record('agree', three, { ...person, version: 't2' });
+  const pain = confirmed('DOR', 'Dor');
+  await record('save', three, pain);
+  await record('save', three, pain);
+  await assert.rejects(record('save', three, confirmed('ABRA ESTE LINK')));
+  await assert.rejects(record('save', three, confirmed('DOR', '')));
+  await assert.rejects(record('save', three, confirmed('DOR', 'Dor', 3)));
+  for (let i = 0; i < 4; i++) await record('save', three, confirmed('DOR', 'Dor'));
+  await assert.rejects(record('save', three, confirmed('DOR', 'Dor')), status('PT409'));
+  const four = await record('join', null, { ...person, translator: true });
+  await record('save', four, confirmed('DOR', 'Dor'));
+  const wrong = confirmed('ADIANTAR_NÃO', 'não adiantar');
+  await record('save', four, wrong);
+  assert.equal((await record('next', four)).recorded, 2);
+  assert.equal((await record('next', four)).remaining, 48); // Nobody is asked to record them at /gravar.
+  await record('undo', four, { id: wrong.id });
+
+  await login(b);
+  const { signs: said } = await recordings('summary');
+  assert.deepEqual(said, [
+    { sign: 'DOR', text: 'Dor', people: 2, takes: 6, pending: 6, approved: 0 },
+  ]);
+  const heard = await recordings('takes', { sign: 'DOR' });
+  assert.equal(heard.length, 6);
+  // The day is enough. The time could tell which visit it was.
+  assert.ok(heard.every((t) => new Date(t.created) % 86400000 === 0));
+  await recordings('review', { id: pain.id, status: 'approved' });
+  assert.deepEqual(
+    (await recordings('export')).map((t) => [t.sign, t.text, t.phrase, t.hand, t.data]),
+    [['DOR', 'Dor', null, 'right', pain.data]],
+  );
+  await db.exec('reset role;set role anon');
+  await record('leave', three);
+  await login(b);
+  assert.deepEqual(await recordings('export'), []);
   await db.close();
   console.log('db ok');
 })().catch((e) => {
