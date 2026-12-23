@@ -420,10 +420,10 @@ describe('TranslatorPageComponent', () => {
     const hubEvent = (
       hub: typeof first,
       state: CameraRecognitionStatusUpdate['state'],
-      suggestions?: CameraRecognitionStatusUpdate['suggestions'],
+      run?: CameraRecognitionStatusUpdate['run'],
     ) => {
       const handler = hub.on.mock.calls.find(([name]) => name === 'CameraStatusUpdate')![1];
-      handler({ state, message: state, confidence: 0, suggestions });
+      handler({ state, message: state, confidence: 0, run });
       fixture.detectChanges();
     };
     const instruction = () => el.querySelector('.sb-camera-instruction')?.textContent;
@@ -444,7 +444,14 @@ describe('TranslatorPageComponent', () => {
     }
     // The person lowers the hands to look at the options, and raises one to touch the right one.
     for (let i = 0; i < 3; i++) frame();
-    hubEvent(first, 'UNRECOGNIZED_SIGN', [{ gloss: 'BANCO', text: 'Banco' }]);
+    hubEvent(first, 'UNRECOGNIZED_SIGN', {
+      id: 1,
+      text: '',
+      signs: [
+        { id: 2, chosen: null, automatic: false, options: [{ gloss: 'BANCO', text: 'Banco' }] },
+      ],
+    });
+    expect(instruction()).toContain('Pode continuar sinalizando');
     const options = () => el.querySelector('[data-testid="via1-sign-options"]')?.textContent;
     expect(options()).toContain('Banco');
     frame('right');

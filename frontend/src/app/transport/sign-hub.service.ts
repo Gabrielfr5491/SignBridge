@@ -21,12 +21,30 @@ export interface SignSuggestion {
   text: string;
 }
 
+/** One sign the camera read by itself, outside the sentences it knows. */
+export interface ReadSign {
+  id: number;
+  /** Null while it is a question to the person. */
+  chosen: SignSuggestion | null;
+  /** There was so little doubt that nobody was asked. */
+  automatic: boolean;
+  options: readonly SignSuggestion[];
+}
+
+/** Signs made in a row, and the ones already decided as a sentence. */
+export interface SignRun {
+  id: number;
+  text: string;
+  signs: readonly ReadSign[];
+}
+
 export interface CameraRecognitionStatusUpdate {
   state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED' | string;
   message: string;
   confidence: number;
   sessionId?: string;
   suggestions?: readonly SignSuggestion[];
+  run?: SignRun | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -154,6 +172,34 @@ export class SignHubService {
       payload,
       targetLanguage,
     );
+  }
+
+  /** Says which sign it was. Null when the server does not have that sign any more. */
+  chooseSign(signId: number, gloss: string, targetLanguage: string): Promise<SignRun | null> {
+    return this.ask<SignRun | null>(null, 'ChooseSign', signId, gloss, targetLanguage);
+  }
+
+  /** Says that what the camera saw was not a sign. */
+  removeSign(signId: number, targetLanguage: string): Promise<SignRun | null> {
+    return this.ask<SignRun | null>(null, 'RemoveSign', signId, targetLanguage);
+  }
+
+  findSigns(typed: string, targetLanguage: string): Promise<readonly SignSuggestion[]> {
+    return this.ask<readonly SignSuggestion[]>([], 'FindSigns', typed, targetLanguage);
+  }
+
+  /** Another person is going to sign: the server stops comparing with how the last one signs. */
+  async forgetSigns(): Promise<void> {
+    await this.ask<void>(undefined, 'ForgetSigns');
+  }
+
+  private async ask<T>(otherwise: T, method: string, ...values: unknown[]): Promise<T> {
+    if (this.connection?.state !== HubConnectionState.Connected) return otherwise;
+    try {
+      return await this.connection.invoke<T>(method, ...values);
+    } catch {
+      return otherwise; // the person can still write the message by hand
+    }
   }
 
   clearRecognitionStatus(): void {

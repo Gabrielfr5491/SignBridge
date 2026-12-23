@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
+import { SignHubService, SignRun } from '../transport/sign-hub.service';
 import { GlossToSentenceResponse } from './gloss-to-sentence.contracts';
 import { SIGNBRIDGE_FETCH_FN } from './text-to-sign.service';
 import { Via1PanelComponent } from './via1-panel.component';
@@ -514,103 +515,149 @@ it('keeps the last suggestion readable until the next sign starts', async () => 
   expect(fixture.componentInstance.draftSentence()).toBe('Quero água.');
 });
 
-describe('signs that look like the one not recognized', () => {
-  const offer = (sessionId = 'turn') => ({
-    state: 'UNRECOGNIZED_SIGN',
+describe('signs read one by one', () => {
+  const banco = { gloss: 'BANCO', text: 'Banco' };
+  const pix = { gloss: 'PIX', text: 'Pix' };
+  const doubt = (id: number) => ({ id, chosen: null, automatic: false, options: [banco, pix] });
+  const seen = (run: SignRun, state = 'UNRECOGNIZED_SIGN') => ({
+    state,
     message: 'Não reconheci este sinal',
     confidence: 0,
-    sessionId,
-    suggestions: [
-      { gloss: 'BANCO', text: 'Banco' },
-      { gloss: 'PIX', text: 'Pix' },
-    ],
+    run,
+  });
+  const sentence = (text: string, sequenceId: number) => ({
+    sessionId: 'turn',
+    sequenceId,
+    tokenCount: 1,
+    timestampMs: 100 * sequenceId,
+    conceptId: 'libras-sentence',
+    provisionalGloss: text.toUpperCase(),
+    refinedSentence: text,
+    sourceLanguage: 'LIBRAS-BR',
+    targetLanguage: 'pt-BR',
+    directionalVector: 'NONE',
+    confidence: 0.95,
+    isFinal: true,
   });
 
-  async function open(conversation = false) {
-    await TestBed.configureTestingModule({ imports: [Via1PanelComponent] }).compileComponents();
+  async function open(conversation = true) {
+    const hub = {
+      chooseSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
+      removeSign: jest.fn<Promise<SignRun | null>, unknown[]>(async () => null),
+      findSigns: jest.fn(async () => []),
+      forgetSigns: jest.fn(async () => undefined),
+    };
+    await TestBed.configureTestingModule({
+      imports: [Via1PanelComponent],
+      providers: [{ provide: SignHubService, useValue: hub }],
+    }).compileComponents();
     const fixture = TestBed.createComponent(Via1PanelComponent);
     fixture.componentRef.setInput('apiBaseUrl', 'http://127.0.0.1:5050');
     fixture.componentRef.setInput('isRealCapture', true);
     fixture.componentRef.setInput('startInConversation', conversation);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    const report = (status: unknown) => {
-      fixture.componentRef.setInput('recognizerStatus', status);
+    const set = (name: string, value: unknown) => {
+      fixture.componentRef.setInput(name, value);
       fixture.detectChanges();
     };
     const group = () => element.querySelector('[data-testid="via1-sign-options"]');
-    const press = (text: string) => {
+    const press = async (text: string) => {
       const button = [...group()!.querySelectorAll('button')].find(
         (candidate) => candidate.textContent?.trim() === text,
       );
       button!.click();
+      await fixture.whenStable();
       fixture.detectChanges();
     };
-    return { fixture, panel: fixture.componentInstance, report, group, press };
+    return { panel: fixture.componentInstance, hub, element, set, group, press };
   }
 
-  afterEach(() => jest.restoreAllMocks());
+  it('asks about a sign without touching the message, and uses the sentence the server makes', async () => {
+    const { panel, hub, set, group, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+    expect(group()?.textContent).toContain('Qual sinal você fez?');
+    expect(panel.draftSentence()).toBe('');
 
-  it('adds only the sign the person touches, then waits for the hand to come down', async () => {
-    const now = jest.spyOn(Date, 'now').mockReturnValue(10_000);
-    const { panel, report, group, press } = await open();
-    const reset = jest.fn();
-    panel.recognitionTurnEnded.subscribe(reset);
-    panel.useQuickMessage('Eu quero ir ao');
-
-    report(offer());
-    expect(panel.draftSentence()).toBe('Eu quero ir ao');
-    press('Banco');
-    expect(panel.draftSentence()).toBe('Eu quero ir ao banco');
+    hub.chooseSign.mockResolvedValue({
+      id: 1,
+      text: 'Pix?',
+      signs: [{ ...doubt(2), chosen: pix }],
+    });
+    await press('Pix');
+    expect(hub.chooseSign).toHaveBeenCalledWith(2, 'PIX', 'pt-BR');
+    expect(panel.draftSentence()).toBe('Pix?');
     expect(panel.confirmedMessages()).toHaveLength(0);
-    expect(reset).toHaveBeenCalledTimes(1);
     expect(group()).toBeNull();
-
-    report(offer('next'));
-    expect(group()).toBeNull();
-    now.mockReturnValue(13_000);
-    report(offer('next'));
-    expect(group()).not.toBeNull();
   });
 
-  it('keeps the options while the hands are away and drops them when a sentence is read', async () => {
-    const { report, group } = await open();
-    report(offer());
-    report({ state: 'DETECTING_SIGN', message: 'Lendo os sinais', confidence: 0 });
+  it('keeps the question open while the person signs more', async () => {
+    const { panel, set, group } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+    set('recognizerStatus', { state: 'DETECTING_SIGN', message: 'Lendo os sinais', confidence: 0 });
+    set('liveUpdate', sentence('Quero pagar.', 1));
     expect(group()?.textContent).toContain('Pix');
-    report({ state: 'RECOGNIZED', message: 'Frase reconhecida', confidence: 0.9 });
-    expect(group()).toBeNull();
+    set('recognizerStatus', seen({ id: 3, text: '', signs: [doubt(4)] }));
+    expect(panel.readSigns().map((sign) => sign.id)).toEqual([2, 4]);
+    expect(panel.draftSentence()).toBe('Quero pagar.');
   });
 
-  it('leaves the message alone when none of them is right', async () => {
-    const { panel, report, group, press } = await open();
-    report(offer());
-    press('Nenhum destes');
+  it('puts signs and sentences in the order they were made, whenever the answer comes', async () => {
+    const { panel, set, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+    set('liveUpdate', sentence('Quero pagar.', 1));
+    await press('Banco');
+    expect(panel.draftSentence()).toBe('Banco Quero pagar.');
+  });
+
+  it('joins the words by itself when the server does not answer', async () => {
+    const { panel, set, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2), doubt(3)] }));
+    await press('Pix');
+    await press('Banco');
+    expect(panel.draftSentence()).toBe('Pix banco');
+  });
+
+  it('never changes what the person is writing', async () => {
+    const { panel, set, press } = await open();
+    panel.useQuickMessage('Eu quero ir ao');
+    const sure = { ...doubt(2), chosen: pix, automatic: true };
+    set('recognizerStatus', seen({ id: 1, text: 'Pix', signs: [sure, doubt(3)] }));
+    expect(panel.draftSentence()).toBe('Eu quero ir ao');
+    expect(panel.pendingSegments().map((entry) => entry.text)).toEqual(['Pix']);
+    await press('Banco');
+    expect(panel.draftSentence()).toBe('Eu quero ir ao banco');
+  });
+
+  it('takes out what was not a sign', async () => {
+    const { panel, hub, set, group, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+    await press('Não era um sinal');
+    expect(hub.removeSign).toHaveBeenCalledWith(2, 'pt-BR');
     expect(group()).toBeNull();
     expect(panel.draftSentence()).toBe('');
-    expect(panel.confirmationStatus()).toContain('Repita o sinal');
   });
 
-  it('goes on collecting the conversation after a choice', async () => {
-    const { fixture, panel, report, press } = await open(true);
-    report(offer());
-    press('Banco');
-    fixture.componentRef.setInput('liveUpdate', {
-      sessionId: 'next',
-      sequenceId: 1,
-      tokenCount: 1,
-      timestampMs: 100,
-      conceptId: 'libras-sentence',
-      provisionalGloss: 'QUERER PAGAR',
-      refinedSentence: 'Quero pagar.',
-      sourceLanguage: 'LIBRAS-BR',
-      targetLanguage: 'pt-BR',
-      directionalVector: 'NONE',
-      confidence: 0.95,
-      isFinal: true,
-    });
-    fixture.detectChanges();
-    expect(panel.draftSentence()).toBe('Banco Quero pagar.');
-    expect(panel.pendingSegments()).toHaveLength(0);
+  it('starts clean after the message is confirmed, and forgets the person with the conversation', async () => {
+    const { panel, hub, set, group, press } = await open();
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2), doubt(3)] }));
+    await press('Pix');
+    panel.confirmDraft(false);
+    set('recognizerStatus', null);
+    expect(group()).toBeNull();
+    expect(panel.confirmedMessages()[0].text).toBe('Pix');
+    expect(hub.forgetSigns).not.toHaveBeenCalled();
+    panel.clearConversation();
+    expect(hub.forgetSigns).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds signs to a sentence outside the conversation mode too', async () => {
+    const { panel, set, press } = await open(false);
+    set('liveUpdate', sentence('Quero pagar.', 1));
+    set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
+    await press('Pix');
+    expect(panel.draftSentence()).toBe('Quero pagar. Pix');
+    set('liveUpdate', sentence('Obrigado.', 2));
+    expect(panel.draftSentence()).toBe('Quero pagar. Pix Obrigado.');
   });
 });

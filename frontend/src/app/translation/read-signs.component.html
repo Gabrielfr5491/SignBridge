@@ -1,0 +1,65 @@
+<section class="sb-read-signs" aria-labelledby="read-signs-title" data-testid="read-signs">
+  <h3 id="read-signs-title" class="sb-label">Sinais que a câmera viu</h3>
+  <ol class="sb-read-row">
+    @for (sign of signs(); track sign.id) {
+      <li>
+        <button
+          type="button"
+          class="sb-read-sign"
+          [class.is-doubt]="!sign.chosen"
+          [class.is-automatic]="sign.automatic"
+          [attr.aria-expanded]="current()?.id === sign.id"
+          [attr.aria-label]="
+            sign.chosen
+              ? sign.chosen.text + (sign.automatic ? ', escolhido pela câmera' : '') + '. Trocar'
+              : 'Sinal ' + ($index + 1) + ', sem resposta'
+          "
+          (click)="touch(sign)"
+        >
+          {{ sign.chosen?.text ?? '?' }}
+        </button>
+      </li>
+    }
+  </ol>
+
+  @if (current(); as sign) {
+    <div
+      #question
+      class="sb-sign-options"
+      role="group"
+      aria-labelledby="via1-sign-options-title"
+      data-testid="via1-sign-options"
+    >
+      <p id="via1-sign-options-title" class="sb-sign-options-title" role="status">
+        {{ sign.chosen ? 'Trocar “' + sign.chosen.text + '” por:' : 'Qual sinal você fez?' }}
+      </p>
+      <div class="sb-sign-options-list">
+        @for (option of options(); track option.gloss) {
+          <button type="button" class="sb-btn" (click)="choose(option)">{{ option.text }}</button>
+        } @empty {
+          <p class="sb-read-none">Nenhum sinal com esse nome. Escreva a palavra na mensagem.</p>
+        }
+      </div>
+      <div class="sb-read-help">
+        @if (hasMore()) {
+          <button type="button" class="sb-outline-btn" (click)="showMore()">Ver mais</button>
+        }
+        <input
+          type="search"
+          class="sb-input"
+          aria-label="Procurar o sinal pelo nome"
+          placeholder="Procurar pelo nome"
+          autocomplete="off"
+          maxlength="60"
+          data-testid="read-signs-search"
+          [value]="typed()"
+          (input)="search($event)"
+        />
+        <button type="button" class="sb-outline-btn" (click)="remove()">Não era um sinal</button>
+      </div>
+    </div>
+  }
+  @if (waiting() > 0) {
+    <p class="sb-read-hint">Pode continuar sinalizando e responder depois.</p>
+  }
+</section>

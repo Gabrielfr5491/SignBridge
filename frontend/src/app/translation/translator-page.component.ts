@@ -48,6 +48,7 @@ import {
   SITUATION_PHRASE_GROUPS,
   SituationId,
 } from './libras-demo-catalog';
+import { ReadingCreditsComponent } from './reading-credits.component';
 import { SpeechRecognitionService } from './speech-recognition.service';
 import {
   AmbiguityPrompt,
@@ -69,6 +70,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
     WorkspaceHeadingComponent,
     FeatureGuideComponent,
     AvatarViewerComponent,
+    ReadingCreditsComponent,
     Via1PanelComponent,
   ],
   templateUrl: './translator-page.component.html',
@@ -333,6 +335,10 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   readonly isStartingCamera = signal(false);
   readonly cameraNotice = signal<string | null>(null);
   readonly cameraInstruction = computed(() => {
+    // After signing, the hands go down on purpose.
+    const read = this.recognizerStatus();
+    if (read?.state === 'UNRECOGNIZED_SIGN' && read.run)
+      return 'Confira os sinais que a câmera viu. Pode continuar sinalizando.';
     switch (this.effectiveCameraStatus()?.state) {
       case 'HANDS_OUT_OF_FRAME':
         return 'Mãos fora do quadro. Mantenha rosto, tronco e mãos visíveis.';
