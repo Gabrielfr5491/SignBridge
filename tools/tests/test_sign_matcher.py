@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import pickle
 import sys
 from pathlib import Path
 
@@ -9,34 +8,44 @@ import numpy as np
 import pytest
 import torch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
-from extract_open_signs import PlainPickle, label, signedu_clip
 from libras_sequence import mirror
-from sign_matcher import AVATAR, MOMENTS, STORED, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
-from train_sign_matcher import OTHER_TEXTS, TEXTS, Examples, build, compare, evaluate, metadata_for, person_fold, sign_folds, left_out_folds, train
+from libras_vocabulary import avatar_signs, one_name
+from sign_clips import SignClips, pack
+from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
+from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
+from train_sign_matcher import (
+    TEXTS, Batches, example_rows, fold_of_person, fold_of_sign, left_out, look, metadata_for, names_of_signs, restore, save,
+    train, write_fixture,
+)
 
-SIZE = {"width": 16, "size": 8, "layers": 1}
-
-
-def movement(kind: float, seed: int = 0, count: int = 40) -> np.ndarray:
-    """The right hand goes up, to a place that depends on the sign, and comes down."""
-    rng = np.random.default_rng(seed)
-    path = np.sin(np.linspace(0, np.pi, count))[:, None]
-    frames = np.zeros((count, 162), np.float32)
-    frames[:, 0], frames[:, 3], frames[:, 7], frames[:, 10] = 0.5, -0.5, -0.7, -0.7
-    frames[:, 12:15], frames[:, 36:99] = (0.6, -1.2, 0.0), rng.normal(0, 0.1, 63) + np.tile((0.6, -1.2, 0.0), 21)
-    frames[:, 15:18] = np.array([-0.6, -0.5, 0.2]) + path * np.array([np.cos(kind), 1.0, np.sin(kind)])
-    fingers = np.stack([np.linspace(0, 0.4, 21), np.linspace(0, 0.1 * kind, 21), np.sin(np.arange(21) * kind) * 0.1], 1)
-    frames[:, 99:162] = (frames[:, None, 15:18] + fingers).reshape(count, -1)
-    return frames
+torch.set_num_threads(1)  # faster for networks this small
+SIZE = {"width": 16, "size": 8, "layers": 1, "parts": 2, "part_size": 4}
+# Made below the elbows, where the site takes a hand for a resting one.
+TOO_LOW = {"ATO_SEXUAL", "BARRIGA", "BOLSO", "CINTURA", "FÍGADO", "JOELHO", "MOVIMENTO", "PERNA", "SERVIDOR", "SOFRER",
+           "SOFRIMENTO"}
+FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "SignBridge.Tests" / "Fixtures"
 
 
-def corpus() -> Examples:
-    clips = [(movement(k), f"S{k}", AVATAR) for k in range(12)]
-    clips += [(movement(k, take), f"S{k}", f"MINDS {p:02d}") for k in range(8) for p in range(1, 5) for take in range(2)]
-    points = np.stack([moments(f, STORED).reshape(STORED, 54, 3) for f, _, _ in clips])
-    return Examples(torch.from_numpy(points), np.array([s for _, s, _ in clips]), np.array([p for *_, p in clips]))
+@pytest.fixture(scope="module")
+def folder(tmp_path_factory) -> Path:
+    return signs_folder(tmp_path_factory.mktemp("signs"))
+
+
+@pytest.fixture
+def clips(folder) -> SignClips:
+    return load(folder)
+
+
+@pytest.fixture(scope="module")
+def trained(folder) -> SignEncoder:
+    return train(load(folder), 80, batch=12, **SIZE)
+
+
+def encoders(count: int) -> list[SignEncoder]:
+    torch.manual_seed(0)
+    return [SignEncoder(**SIZE).eval() for _ in range(count)]
 
 
 def test_left_handed_signing_becomes_right_handed():
@@ -51,16 +60,16 @@ def test_moments_repeat_or_skip_but_never_blend():
     assert np.array_equal(moments(clip)[[0, -1]], clip[[0, -1]])
 
 
-def test_only_the_avatar_loses_its_resting_hand():
-    points = corpus().points[[0, 12]]
+def test_only_the_avatar_loses_its_resting_hand(clips):
+    points = clips.whole(np.array([0, 20]))
     seen = as_seen(points, torch.tensor([True, False]))
     assert seen.shape == (2, MOMENTS, 54, 3)
     assert not seen[0, :, 12:33].any() and seen[1, :, 12:33].any()
 
 
-def test_variations_change_the_body_and_keep_lost_hands_lost():
+def test_variations_change_the_body_and_keep_lost_hands_lost(clips):
     torch.manual_seed(0)
-    points = corpus().points[12:20].clone()
+    points = clips.whole(np.arange(12, 20))
     points[:, :, 12:33] = 0
     varied = vary(points, torch.zeros(8, dtype=torch.bool))
     assert not varied[:, :, 12:33].any()
@@ -68,92 +77,117 @@ def test_variations_change_the_body_and_keep_lost_hands_lost():
     assert (varied[:, :, 5] - points[:, ::2, 5]).abs().mean() > 0.01
 
 
+def test_half_of_the_similarity_comes_from_the_whole_sign_and_half_from_its_parts(clips):
+    [encoder] = encoders(1)
+    points = as_seen(clips.whole(np.array([0, 5])), torch.tensor([True, True]))
+    with torch.no_grad():
+        whole, parts = encoder.whole_and_parts(points)
+        both = encoder(points)
+    expected = 0.5 * whole[0] @ whole[1] + 0.5 * (parts[0] * parts[1]).sum(-1).mean()
+    assert float(both[0] @ both[1]) == pytest.approx(float(expected), abs=1e-5)
+    assert both.norm(dim=1).tolist() == pytest.approx([1, 1], abs=1e-5)
+
+
 def test_a_sign_is_as_close_as_its_closest_example():
-    torch.manual_seed(0)
-    encoders = [SignEncoder(**SIZE).eval() for _ in range(2)]
+    both = encoders(2)
     clips = torch.from_numpy(np.stack([moments(movement(k)) for k in range(3)])).float()
     with torch.no_grad():
-        examples = embed(encoders, clips.reshape(3, MOMENTS, 54, 3))
-        similarity = SignMatcher(encoders, [examples[[2]], examples[[0, 1]]])(clips[[1]])
-    assert similarity.shape == (1, 2)
-    assert similarity[0, 1] == pytest.approx(1, abs=1e-5)
-    assert similarity[0, 0] == pytest.approx(float(examples[1] @ examples[2]), abs=1e-5)
+        examples = embed(both, clips.reshape(3, MOMENTS, 54, 3))
+        similarity, direction = SignMatcher(both, [examples[[2]], examples[[0, 1]]])(clips[[1]])
+    assert similarity.shape == (1, 2) and torch.allclose(direction, examples[[1]])
+    assert similarity[0, 1] == pytest.approx(1, abs=0.01)  # the examples are kept in 8 bits
+    assert similarity[0, 0] == pytest.approx(float(examples[1] @ examples[2]), abs=0.01)
 
 
-def test_training_never_touches_the_part_left_out():
-    data = corpus()
-    folds = sign_folds(data)
-    out = [i for i, (s, p) in enumerate(zip(data.signs, data.people))
-           if p != AVATAR and (folds[s] == 1 or person_fold(p) == 1)]
-    assert 0 < len(out) < len(data.signs) - 12
-    data.points[out] = float("nan")
-    encoder = train(data, 3, 0, fold=1, batch=10, **SIZE)
+def test_a_recording_is_cut_around_the_sign(clips):
+    index = np.arange(len(clips.signs))
+    (low, high), (first, last) = clips.raised.T, clips.itself.T
+    assert ((low <= first) & (first < last) & (last <= high)).all()
+    for points in (clips.whole(index), clips.tight(index), clips.anywhere(index, np.random.default_rng(0))):
+        assert points.shape == (len(index), 64, 54, 3) and torch.isfinite(points).all()
+    assert np.array_equal(clips.frames(3)[0], clips.whole(np.array([3]))[0, 0].flatten().numpy())
+
+
+def test_a_recording_without_a_raised_hand_is_left_out(tmp_path):
+    resting = np.repeat(movement(1)[:1], 30, 0)
+    resting[:, 15:18], resting[:, 99:162] = (-0.6, -1.2, 0.0), np.tile((-0.6, -1.2, 0.0), 21)
+    pack("minds", [(resting, "S1", "MINDS 01"), (movement(1), "S1", "MINDS 01")], small_splitter(), tmp_path)
+    assert len(json.loads((tmp_path / "minds.json").read_text(encoding="utf-8"))["clips"]) == 1
+
+
+def test_half_of_the_signs_and_half_of_the_people_are_left_out(clips):
+    for fold in (0, 1):
+        out = left_out(clips, fold)
+        assert not out[clips.sources == "avatar"].any()
+        assert out[clips.sources == "minds"].any() and not out[clips.sources == "minds"].all()
+        for sign, person, gone in zip(clips.signs, clips.people, out):
+            if person != AVATAR:
+                assert gone == (fold_of_sign(sign) == fold or fold_of_person(person) == fold)
+    assert fold_of_person("SYNAE 1") is None  # one person made the whole set
+
+
+def test_training_never_touches_the_part_left_out(clips):
+    frames = {name: np.array(stream) for name, stream in clips.streams.items()}
+    for i in np.flatnonzero(left_out(clips, 1)):
+        first, last = clips.raised[i].astype(int)
+        frames[clips.sources[i]][first : last + 1] = np.nan
+    damaged = SignClips(frames, clips.sources, clips.raised, clips.itself, clips.signs, clips.people)
+    encoder = train(damaged, 3, fold=1, batch=10, **SIZE)
     assert all(torch.isfinite(p).all() for p in encoder.parameters())
 
 
-def test_a_larger_test_corpus_does_not_change_what_was_left_out(tmp_path):
-    data = corpus()
-    for fold in range(4):
-        left_out = [str(sign) for sign, f in sign_folds(data).items() if f == fold]
-        torch.save({"left_out": left_out}, tmp_path / f"run-{fold}.pt")
-    more = Examples(data.points, np.char.replace(data.signs, "S1", "A NEW SIGN"), data.people)
-    folds = left_out_folds(more, [str(tmp_path / "run")])
-    assert set(folds) == set(more.signs[more.people != AVATAR])
-    assert all(folds[sign] == fold for sign, fold in sign_folds(data).items() if sign != "S1")
+def test_a_batch_has_each_sign_once(clips):
+    batches = Batches(clips, None, {"signs": {f"S{k}": [f"S{j}" for j in range(12) if j != k] for k in range(12)}},
+                      np.random.default_rng(0), size=10)
+    for _ in range(20):
+        pairs = batches.next()
+        assert len({clips.signs[a] for a, _ in pairs}) == len(pairs) == 10
+        assert all(clips.signs[a] == clips.signs[b] for a, b in pairs)
 
 
-def test_learns_to_match_people_with_the_avatar(tmp_path):
-    data = corpus()
-    for fold in range(4):
-        encoder = train(data, 60, fold, fold=fold, batch=10, **SIZE)
-        left_out = [str(sign) for sign, f in sign_folds(data).items() if f == fold]
-        torch.save({"state": encoder.state_dict(), "size": SIZE, "left_out": left_out}, tmp_path / f"run-{fold}.pt")
-    runs = [str(tmp_path / "run")]
-    found = evaluate(data, runs, draws=1)
-    assert {sign for _, sign, *_ in found} == {f"S{k}" for k in range(8)}
-    assert np.mean([place < 3 for _, _, place, _, _ in found]) > 0.6  # 3 of 8 by chance
-    same = compare(data, runs)
-    assert set(same) == {f"S{k}" for k in range(8)}
-    matcher, signs = build(data, [encoder], same)
-    assert signs == sorted(same)
-    assert len(matcher.examples) == 8 * 4 + sum(same.values())  # four people, and the avatar where it moves like them
+def test_learns_which_recordings_are_the_same_sign(clips, trained, tmp_path):
+    save(trained, tmp_path / "run.pt", None)
+    encoder = restore(tmp_path / "run.pt")
+    names, owner, examples, people = example_rows(clips, [encoder])
+    assert names == sorted(f"S{k}" for k in range(12))
+    assert len(owner) == 12 + 8 * (PEOPLE + 1) and (people == "").sum() == 12  # one of each person and of the avatar
+    alike = (examples @ examples.T).numpy()
+    np.fill_diagonal(alike, -1)
+    several = np.isin(owner, np.unique(owner[people != ""]))
+    assert (owner[alike.argmax(1)] == owner)[several].mean() > 0.8
+
+    found = look(clips, [encoder])
+    assert all(len({clips.signs[i] for i in same}) == 1 for same in found["same"])
+    assert {clips.signs[same[0]] for same in found["same"]} == {f"S{k}" for k in range(8)}
+    assert all(sign not in others for sign, others in found["signs"].items())
 
 
-def test_metadata_refuses_a_sign_without_text():
-    assert metadata_for(["A"], {"A": ("Olá.", "Hello.")}, "1")["signs"] == [{"gloss": "A", "pt": "Olá", "en": "Hello"}]
+def test_a_sign_without_a_text_is_never_offered(tmp_path):
+    names = names_of_signs()
+    rude = next(sign for sign, texts in names.items() if texts == ("", ""))
+    pack("avatar", [(movement(k), sign, AVATAR) for k, sign in enumerate((rude, "PIX", "BANCO"))], small_splitter(), tmp_path)
+    offered, *_ = example_rows(SignClips.load(tmp_path, ["avatar"]), encoders(1))
+    assert offered == ["BANCO", "PIX"]
+
+
+def test_metadata_refuses_a_sign_nobody_wrote():
+    assert metadata_for(["A"], {"A": ("olá", "hello")}, "1")["signs"] == [{"gloss": "A", "pt": "olá", "en": "hello"}]
     with pytest.raises(ValueError, match="'B'"):
-        metadata_for(["A", "B"], {"A": ("Olá", "Hello")}, "1")
+        metadata_for(["A", "B"], {"A": ("olá", "hello")}, "1")
 
 
-def test_texts_are_written_once():
-    known = json.loads(TEXTS.read_text(encoding="utf-8"))
-    for file in OTHER_TEXTS:
-        assert not set(known) & set(json.loads(file.read_text(encoding="utf-8")))
-    portuguese = [text for text, _ in known.values()]
-    assert len(set(portuguese)) == len(portuguese) and all(english for _, english in known.values())
+def test_every_sign_of_the_avatar_has_its_texts():
+    names = names_of_signs()
+    assert len(names) == len(TEXTS.read_text(encoding="utf-8").splitlines())
+    assert {one_name(sign) for sign in avatar_signs().values()} - set(names) == TOO_LOW
+    for sign, (portuguese, english) in names.items():
+        assert bool(portuguese) == bool(english), sign
+        assert portuguese == portuguese.strip() and english == english.strip() and "  " not in portuguese + english, sign
 
 
-@pytest.mark.parametrize(("title", "name"), [
-    ("Pagar", "PAGAR"), ("Bom dia", "BOM_DIA"), ("Pix", "PIX"), ("Se cuida!", "SE_CUIDA"),
-    ("Em breve", "BREVE"), ("4º (quarto)", "QUARTO_LUGAR"), ("Cartão de débito", "CARTÃO_DE_DÉBITO"),
-])
-def test_titles_become_the_names_of_the_avatar(title, name):
-    from libras_vocabulary import avatar_signs
-
-    assert label(title) == avatar_signs().get(name, name)
-
-
-def test_downloaded_pickle_cannot_run_code(tmp_path):
-    file = tmp_path / "bad.pkl"
-    file.write_bytes(pickle.dumps(Path("x")))
-    with file.open("rb") as stream, pytest.raises(pickle.UnpicklingError, match="Refused"):
-        PlainPickle(stream).load()
-
-
-def test_signedu_hand_goes_to_the_closest_wrist():
-    body = [[0.5, 0.2], [0.4, 0.4], [0.6, 0.4], [0.35, 0.6], [0.65, 0.6], [0.35, 0.8], [0.6, 0.3]]
-    hand = [{"x": 0.6 + 0.001 * i, "y": 0.3, "z": 0.0} for i in range(21)]
-    clip = signedu_clip({"quadros": [{"corpo": body, "pontos": hand, "proporcao": 1.0}] * 20, "quadros_por_segundo": 15})
-    assert clip.shape == (20, 162)
-    assert clip[:, 99:].any() and not clip[:, 36:99].any()
-    assert clip[0, 15:18] == pytest.approx(clip[0, 99:102], abs=1e-5)
+def test_the_servers_fixture_is_what_this_program_writes(tmp_path):
+    write_fixture(tmp_path)
+    ours, theirs = (json.loads((place / "tiny-libras-signs.json").read_text(encoding="utf-8")) for place in (tmp_path, FIXTURES))
+    assert ours["columns"] == theirs["columns"] and ours["frames"] == theirs["frames"]
+    for name, values in ours["expected"].items():
+        assert values == pytest.approx(theirs["expected"][name], abs=1e-4)
