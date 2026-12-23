@@ -121,6 +121,23 @@ public sealed class LibrasSignReaderTests
         used.Should().Be(frames.Length / 2);
     }
 
+    [Theory]
+    [InlineData("sao paulo", "São Paulo")]
+    [InlineData("josé", "José")]
+    [InlineData("conceicao", "Conceição")]
+    [InlineData("Jose", "Jose")] // somebody who writes a capital letter knows how the name is written
+    [InlineData("valdinéia", "valdinéia")] // not on the list
+    public void ChooseWord_WritesAKnownWordTypedInAHurryAsTheListDoes(string typed, string text)
+    {
+        using LibrasSignMatcher matcher = new(FixturePath("tiny-libras-signs.onnx"));
+        using LibrasLetterReader letters = new(FixturePath("tiny-libras-letters.onnx"));
+        LibrasSignConversation conversation = new(new LibrasSignReader(matcher, letters: letters));
+        Via1SignRun run = conversation.Add(
+            [new SeenSign(new float[3], [1]) { Spelled = new SpelledWord("ANA", 0, 0, []) }], english: false)!;
+
+        conversation.ChooseWord(run.Signs[0].Id, typed, english: false)!.Signs[0].Chosen!.Text.Should().Be(text);
+    }
+
     private static string FixturePath(string name)
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

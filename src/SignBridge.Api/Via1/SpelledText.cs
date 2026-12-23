@@ -18,7 +18,7 @@ internal static class SpelledText
     };
 
     /// <summary>What the person typed, or null when it is not something that can be spelled.</summary>
-    public static Via1SignSuggestion? Read(string typed)
+    public static string? Read(string typed)
     {
         if (typed.Any(char.IsSurrogate))
         {
@@ -27,7 +27,7 @@ internal static class SpelledText
 
         string text = string.Join(' ', typed.Normalize().Split(' ', StringSplitOptions.RemoveEmptyEntries));
         return text.Length <= Longest && text.Any(IsMade) && text.All(static c => IsMade(c) || c is ' ' or '-' or '\'' or '.')
-            ? Of(text)
+            ? text
             : null;
     }
 
@@ -38,7 +38,7 @@ internal static class SpelledText
             : word.Words.Append(LibrasSignReader.Capitalized(word.Letters.ToLowerInvariant()));
 
     /// <summary>Without accents and spaces, which nobody makes with the hand.</summary>
-    private static string Letters(string text) => string.Concat(text.Normalize(NormalizationForm.FormD)
+    public static string Letters(string text) => string.Concat(text.Normalize(NormalizationForm.FormD)
         .Where(static c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark && IsMade(c))
         .Select(char.ToUpperInvariant));
 

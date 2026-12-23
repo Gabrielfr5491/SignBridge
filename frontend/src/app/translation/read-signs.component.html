@@ -12,7 +12,9 @@
           [attr.aria-label]="
             sign.chosen
               ? sign.chosen.text + (sign.automatic ? ', escolhido pela câmera' : '') + '. Trocar'
-              : 'Sinal ' + ($index + 1) + ', sem resposta'
+              : sign.spelled
+                ? 'Palavra soletrada, sem resposta'
+                : 'Sinal ' + ($index + 1) + ', sem resposta'
           "
           (click)="touch(sign)"
         >
@@ -31,11 +33,24 @@
       data-testid="via1-sign-options"
     >
       <p id="via1-sign-options-title" class="sb-sign-options-title" role="status">
-        {{ sign.chosen ? 'Trocar “' + sign.chosen.text + '” por:' : 'Qual sinal você fez?' }}
+        {{
+          sign.chosen
+            ? 'Trocar “' + sign.chosen.text + '” por:'
+            : sign.spelled
+              ? 'Qual palavra você soletrou?'
+              : 'Qual sinal você fez?'
+        }}
       </p>
       <div class="sb-sign-options-list">
         @for (option of options(); track option.gloss) {
-          <button type="button" class="sb-btn" (click)="choose(option)">{{ option.text }}</button>
+          <button
+            type="button"
+            class="sb-btn"
+            [class.is-written]="option === written()"
+            (click)="choose(option)"
+          >
+            {{ option === written() ? 'Escrever “' + option.text + '”' : option.text }}
+          </button>
         } @empty {
           <p class="sb-read-none">Nenhum sinal com esse nome. Escreva a palavra na mensagem.</p>
         }
@@ -47,15 +62,20 @@
         <input
           type="search"
           class="sb-input"
-          aria-label="Procurar o sinal pelo nome"
-          placeholder="Procurar pelo nome"
+          [attr.aria-label]="
+            sign.spelled ? 'Escrever a palavra que você soletrou' : 'Procurar o sinal pelo nome'
+          "
+          [placeholder]="sign.spelled ? 'Escrever a palavra' : 'Procurar pelo nome'"
           autocomplete="off"
           maxlength="60"
           data-testid="read-signs-search"
           [value]="typed()"
           (input)="search($event)"
+          (keydown.enter)="enter()"
         />
-        <button type="button" class="sb-outline-btn" (click)="remove()">Não era um sinal</button>
+        <button type="button" class="sb-outline-btn" (click)="remove()">
+          {{ sign.spelled ? 'Não soletrei' : 'Não era um sinal' }}
+        </button>
       </div>
     </div>
   }

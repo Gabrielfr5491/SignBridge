@@ -27,6 +27,7 @@ public sealed class LibrasSignReader
     private readonly LibrasLetterReader? _letters;
     private readonly Dictionary<string, int> _signs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _texts = new(StringComparer.Ordinal); // Portuguese, as written in a sentence
+    private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal); // by their letters, without accents
     private readonly int[] _contextIds;
     private readonly string[] _searchable; // Portuguese texts without accents
 
@@ -42,6 +43,11 @@ public sealed class LibrasSignReader
         _splitter = splitter;
         _context = context;
         _letters = letters;
+        foreach (LibrasSpelledText word in letters?.Settings.Words ?? [])
+        {
+            _words.TryAdd(SpelledText.Letters(word.Text), word.Text);
+        }
+
         IReadOnlyList<LibrasKnownSign> signs = matcher.Settings.Signs;
         for (int i = 0; i < signs.Count; i++)
         {
@@ -212,6 +218,14 @@ public sealed class LibrasSignReader
     internal IReadOnlyList<Via1SignSuggestion> Suggestions(SpelledWord word, bool english) =>
         [.. SpelledText.Readings(word).Select(text =>
             _texts.TryGetValue(text, out int sign) ? Suggestion(sign, english) : SpelledText.Of(text))];
+
+    /// <summary>
+    /// The word a person typed, or null when nobody can spell it. In a hurry "jose" is how people type "José", unless they
+    /// took the time for a capital letter.
+    /// </summary>
+    internal Via1SignSuggestion? WordTyped(string typed) => SpelledText.Read(typed) is { } text
+        ? SpelledText.Of(text.Any(char.IsUpper) ? text : _words.GetValueOrDefault(SpelledText.Letters(text), text))
+        : null;
 
     internal Via1SignSuggestion Suggestion(int sign, bool english)
     {

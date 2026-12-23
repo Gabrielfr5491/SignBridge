@@ -70,7 +70,8 @@ def write_fixture(folder: Path) -> None:
     """A small untrained network and what it answers, to check that the server prepares its input the same way."""
     torch.manual_seed(5)
     reader = LetterReader(width=8, layers=1).eval()
-    write_onnx(reader, ["Ana", "Bia", "Gabriel", "José", "São Paulo", "conta"], "test", folder / "tiny-libras-letters.onnx")
+    write_onnx(reader, ["Ana", "Bia", "Conceição", "Gabriel", "José", "São Paulo", "conta"], "test",
+               folder / "tiny-libras-letters.onnx")
     count = 24
     wave = np.sin(np.linspace(0, 6, count))[:, None]
     frames = np.zeros((count, 162), np.float32)

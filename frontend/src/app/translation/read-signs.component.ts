@@ -15,6 +15,8 @@ import { ReadSign, SignHubService, SignSuggestion } from '../transport/sign-hub.
 const FEW_OPTIONS = 4;
 /** Searching at every letter would only make the list jump. */
 const TYPING_PAUSE_MS = 250;
+/** What somebody can spell, as the server checks it. */
+const SPELLED = /^[\p{L}\d][\p{L}\d .'-]{0,39}$/u;
 
 /**
  * The signs the camera read one by one, in the order they were made. Each doubt is a question that waits: the person
@@ -49,13 +51,20 @@ export class ReadSignsComponent {
   private readonly expanded = signal<number | null>(null);
   readonly typed = signal('');
   private readonly found = signal<readonly SignSuggestion[] | null>(null);
+  /** The typed word itself, for a name or another word that has no sign. */
+  readonly written = computed((): SignSuggestion | null => {
+    const text = this.typed().trim().replace(/\s+/g, ' ');
+    return SPELLED.test(text) ? { gloss: `“${text}”`, text, spelled: true } : null;
+  });
   readonly options = computed(() => {
     const sign = this.current();
     if (!sign) return [];
-    const found = this.found();
-    if (found) return found;
     const others = sign.options.filter((option) => option.gloss !== sign.chosen?.gloss);
-    return this.expanded() === sign.id ? others : others.slice(0, FEW_OPTIONS);
+    const signs =
+      this.found() ?? (this.expanded() === sign.id ? others : others.slice(0, FEW_OPTIONS));
+    const written = this.written();
+    if (!written) return signs;
+    return sign.spelled ? [written, ...signs] : [...signs, written];
   });
   readonly hasMore = computed(() => {
     const sign = this.current();
@@ -88,6 +97,12 @@ export class ReadSignsComponent {
     if (!sign) return;
     this.close();
     this.chosen.emit({ sign, option });
+  }
+
+  /** Whoever writes the word they spelled expects Enter to take it. */
+  enter(): void {
+    const written = this.written();
+    if (this.current()?.spelled && written) this.choose(written);
   }
 
   remove(): void {

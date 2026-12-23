@@ -134,7 +134,7 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
     /// <summary>It was a word the person spelled. Null when the sign is not there any more or nobody could spell that.</summary>
     public Via1SignRun? ChooseWord(long signId, string word, bool english)
     {
-        if (Find(signId) is not (Run run, Place place) || SpelledText.Read(word) is not { } spelled)
+        if (Find(signId) is not (Run run, Place place) || reader.WordTyped(word) is not { } spelled)
         {
             return null;
         }
