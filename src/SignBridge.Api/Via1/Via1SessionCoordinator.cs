@@ -355,7 +355,7 @@ public sealed class Via1SessionCoordinator
         Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
         if (SignFeatureLayout.TryExtractFrameFeatures(frame, features) && !state.IsQuiet(features, frame.TimestampMs))
         {
-            state.SentenceReader ??= model.CreateReader();
+            state.SentenceReader ??= model.CreateReader(signBySign: _librasSigns is not null);
             foreach (RecognizedSentence sentence in state.SentenceReader.Push(features, frame.TimestampMs))
             {
                 state.ReadySentences.Enqueue(sentence);

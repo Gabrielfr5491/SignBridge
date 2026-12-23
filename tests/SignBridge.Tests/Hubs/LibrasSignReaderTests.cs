@@ -83,6 +83,35 @@ public sealed class LibrasSignReaderTests
     }
 
     [Fact]
+    public void Read_ASentenceOfOneSignIsAHintAboutTheMovementClosestToIt()
+    {
+        using LibrasSignMatcher matcher = new(FixturePath("tiny-libras-signs.onnx"));
+        using LibrasSignSplitter splitter = new(FixturePath("tiny-libras-segments.onnx"))
+        {
+            Settings = new LibrasSplitSettings("t", Inside: 0.395f, Start: 0.28f, Shortest: 1, Margin: 1), // two signs
+        };
+        LibrasSignReader reader = new(matcher, splitter);
+        UnreadSigns unread = new(
+            JsonSerializer.Deserialize<Recording>(File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames,
+            Ended: true, StartMs: 3000, FrameMs: 50);
+        RecognizedSentence three = new("Três.", "Three.", "TRES", 0.9f, unread.TimeOf(33)); // two frames after the second sign
+        matcher.Settings.Signs[2].Gloss.Should().Be("TRÊS");
+
+        IReadOnlyList<SeenSign> alone = reader.Read(unread, out _);
+        IReadOnlyList<SeenSign> hinted = reader.Read(unread with { OneSign = [three] }, out _);
+        hinted[0].Similarity.Should().Equal(alone[0].Similarity);
+        hinted[1].Similarity[..2].Should().Equal(alone[1].Similarity[..2]);
+        hinted[1].Similarity[2].Should().BeGreaterThan(alone[1].Similarity[2] + 0.1f);
+
+        // The person goes on, so the second sign is read later, and the hint about it too.
+        reader.Read(unread with { OneSign = [three], Ended = false }, out _)
+            .Should().ContainSingle().Which.Similarity.Should().Equal(alone[0].Similarity);
+
+        reader.Read(unread with { OneSign = [three with { Gloss = "QUATRO" }] }, out _)[1].Similarity
+            .Should().Equal(alone[1].Similarity, "it is not on the list");
+    }
+
+    [Fact]
     public void Arrange_LeavesOutThePiecesOfASpelledWord()
     {
         SpelledWord ana = new("ANA", 20, 40, []);

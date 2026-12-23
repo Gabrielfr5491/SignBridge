@@ -63,9 +63,7 @@ public sealed class LibrasSequenceModelTests : IDisposable
     [InlineData(25, 2)]
     public void SameSignAgain_CountsOnlyAfterAWhile(int restingFrames, int times)
     {
-        // The recording starts with the hand going up to where it makes "três" and ends with it coming down from there.
-        int last = _fixture.Times.Length - 1;
-        int[] sign = [.. Enumerable.Range(0, 6), .. Enumerable.Range(last - 11, 12), .. Enumerable.Repeat(last, restingFrames)];
+        int[] sign = [.. Three, .. Resting(restingFrames)];
         LibrasSentenceReader reader = _model.CreateReader();
         List<RecognizedSentence> found = [];
         long time = 0;
@@ -103,6 +101,75 @@ public sealed class LibrasSequenceModelTests : IDisposable
         }
 
         reader.Finish().Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SignBySign_ASentenceOfOneSignIsOnlyAHint()
+    {
+        LibrasSentenceReader reader = _model.CreateReader(signBySign: true);
+        long time = 0;
+        Push(reader, [.. Three, .. Resting(25)], ref time).Should().BeEmpty();
+
+        UnreadSigns unread = reader.TakeUnread()!;
+        RecognizedSentence hint = unread.OneSign.Should().ContainSingle().Subject;
+        hint.Portuguese.Should().Be("Três.");
+        hint.EndTimestampMs.Should().BeInRange(unread.TimeOf(0), unread.TimeOf(unread.Frames.Count));
+
+        Push(reader, [.. Three, .. Resting(25)], ref time);
+        reader.TakeUnread()!.OneSign.Should().ContainSingle("the first one was about the signs before the pause")
+            .Which.EndTimestampMs.Should().BeGreaterThan(hint.EndTimestampMs);
+    }
+
+    [Fact]
+    public void SignBySign_SentencesOfSeveralSignsComeOutAsEver()
+    {
+        LibrasSentenceReader reader = _model.CreateReader(signBySign: true);
+        List<RecognizedSentence> found = [];
+        for (int i = 0; i < _fixture.Times.Length; i++)
+        {
+            found.AddRange(reader.Push(Frame(i), _fixture.Times[i]));
+        }
+
+        found.Select(static s => s.Portuguese).Should().Equal(
+            _fixture.Expected.Select(static e => e.Text), "the first and the last one have one sign, but come with the others");
+    }
+
+    [Theory]
+    [InlineData(6, 2, true)] // whoever read the first part left the sign for later
+    [InlineData(6, 40, false)]
+    [InlineData(18, 40, false)] // the sentence came out after the first part was read
+    public void SignBySign_AHintStaysWithItsSignWhenThePersonGoesOn(int pose, int used, bool comesBack)
+    {
+        LibrasSentenceReader reader = _model.CreateReader(signBySign: true);
+        long time = 0;
+        Push(reader, [.. Three[..^5], .. Enumerable.Repeat(pose, 50)], ref time);
+        reader.TakeUnread()!.Ended.Should().BeFalse();
+        reader.Used(used);
+
+        Push(reader, [.. Enumerable.Repeat(pose, used - 1), .. Resting(25)], ref time);
+        reader.TakeUnread()!.OneSign.Should().HaveCount(comesBack ? 1 : 0);
+    }
+
+    [Fact]
+    public void Coordinator_AsksAboutASentenceOfOneSignWhenItAlsoReadsSigns()
+    {
+        using var registry = new Via1ClassifierRegistry();
+        using LibrasSignMatcher matcher = new(FixturePath("tiny-libras-signs.onnx"));
+        var coordinator = new Via1SessionCoordinator(
+            registry, librasSequence: _model, librasSigns: new LibrasSignReader(matcher));
+        List<Via1SignRun> runs = [];
+        long time = 0;
+        foreach (int frame in (int[])[.. Three, .. Resting(25)])
+        {
+            coordinator.TryProcessFrame("c", Payload(frame, time += 67), "pt-BR", out _, out var status).Should().BeFalse();
+            if (status?.Run is { } run)
+            {
+                runs.Add(run);
+            }
+        }
+
+        Via1ReadSign sign = runs.Should().ContainSingle().Subject.Signs.Should().ContainSingle().Subject;
+        sign.Options.Select(static option => option.Text).Should().Equal(["Um", "Três", "Dois"], "it looks less like three than like two");
     }
 
     [Theory]
@@ -176,6 +243,22 @@ public sealed class LibrasSequenceModelTests : IDisposable
         IReadOnlyList<DecodedSentence> found = decoder.Decode(logProbs, Classes);
 
         found.Any(static s => s.Confidence >= 0.65).Should().Be(trusted);
+    }
+
+    /// <summary>The recording starts with the hand going up to where it makes "três" and ends with it coming down from there.</summary>
+    private int[] Three => [.. Enumerable.Range(0, 6), .. Enumerable.Range(_fixture.Times.Length - 12, 12)];
+
+    private IEnumerable<int> Resting(int frames) => Enumerable.Repeat(_fixture.Times.Length - 1, frames);
+
+    private List<RecognizedSentence> Push(LibrasSentenceReader reader, IEnumerable<int> frames, ref long time)
+    {
+        List<RecognizedSentence> found = [];
+        foreach (int frame in frames)
+        {
+            found.AddRange(reader.Push(Frame(frame), time += 67));
+        }
+
+        return found;
     }
 
     private float[] Frame(int index)

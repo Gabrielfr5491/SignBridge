@@ -21,11 +21,19 @@ public sealed class LibrasSignReader
     private const int MostFound = 12;
     private const int MostJoined = 3; // pieces that may be one sign
     private const int Around = 4; // frames: a piece whose middle is this close to a spelled word is part of it
+
+    /// <summary>
+    /// How much more a movement looks like a sign that the sentence model also saw there. Measured with people that neither
+    /// model was trained with: see "Os dois modelos juntos" in docs/ml/libras-signs.md.
+    /// </summary>
+    private const float AlsoRead = 0.2f;
+
     private readonly LibrasSignMatcher _matcher;
     private readonly LibrasSignSplitter? _splitter;
     private readonly LibrasSignContext? _context;
     private readonly LibrasLetterReader? _letters;
     private readonly Dictionary<string, int> _signs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _plainSigns = new(StringComparer.Ordinal); // by their names, without accents
     private readonly Dictionary<string, int> _texts = new(StringComparer.Ordinal); // Portuguese, as written in a sentence
     private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal); // by their letters, without accents
     private readonly int[] _contextIds;
@@ -52,6 +60,7 @@ public sealed class LibrasSignReader
         for (int i = 0; i < signs.Count; i++)
         {
             _signs[signs[i].Gloss] = i;
+            _plainSigns.TryAdd(WithoutAccents(signs[i].Gloss), i);
             _texts.TryAdd(signs[i].Pt, i);
         }
 
@@ -87,6 +96,7 @@ public sealed class LibrasSignReader
             signs = ReadParts(unread, parts, _splitter);
         }
 
+        Listen(unread, used, signs);
         return [.. signs.Where(sign => sign.Spelled is not null || sign.Similarity.Max() >= Settings.MinSimilarity)];
     }
 
@@ -143,6 +153,20 @@ public sealed class LibrasSignReader
         }
 
         return signs;
+    }
+
+    /// <summary>Each sign that the sentence model saw counts for the movement closest to where that sign ended.</summary>
+    private void Listen(UnreadSigns unread, int used, IReadOnlyList<SeenSign> signs)
+    {
+        foreach (RecognizedSentence hint in unread.OneSign)
+        {
+            long end = hint.EndTimestampMs;
+            if (signs.Count > 0 && (unread.Ended || end < unread.TimeOf(used))
+                && (_signs.TryGetValue(hint.Gloss, out int sign) || _plainSigns.TryGetValue(WithoutAccents(hint.Gloss), out sign)))
+            {
+                signs.MinBy(seen => Math.Max(seen.FromMs - end, end - seen.ToMs))!.Similarity[sign] += AlsoRead;
+            }
+        }
     }
 
     private static bool IsPartOf((int First, int Last) piece, SpelledWord word)
