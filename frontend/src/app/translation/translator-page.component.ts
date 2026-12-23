@@ -33,7 +33,8 @@ import { TurnDetector, atRest } from '../atendimento/turn-detector';
 import { phraseFrame } from '../atendimento/personal-model';
 import { computePercentile } from '../telemetry/telemetry.utils';
 import { findTutorLesson, TUTOR_REVIEWED_LESSONS } from '../training/tutor-lessons.catalog';
-import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
+import { SignHubService } from '../transport/sign-hub.service';
+import { CameraRecognitionStatusUpdate } from '../transport/sign-reading';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { clearHandOverlay, drawHandOverlay } from '../vision/hand-preview';
 import {

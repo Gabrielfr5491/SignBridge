@@ -4,7 +4,8 @@ import { HubConnection, HubConnectionBuilder } from '@microsoft/signalr';
 import { Cloud } from '../account/cloud';
 import { handsUp } from '../recording/camera-frames.fixture';
 import { Teaching } from '../recording/teaching.service';
-import { CameraRecognitionStatusUpdate, SignHubService } from '../transport/sign-hub.service';
+import { SignHubService } from '../transport/sign-hub.service';
+import { CameraRecognitionStatusUpdate } from '../transport/sign-reading';
 import {
   HolisticCaptureSession,
   HolisticCaptureStartOptions,

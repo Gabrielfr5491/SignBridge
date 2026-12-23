@@ -99,6 +99,7 @@
     @if (readSigns().length) {
       <sb-read-signs
         [signs]="readSigns()"
+        [reading]="signHub"
         [language]="targetLanguage()"
         (chosen)="chooseSign($event.sign, $event.option)"
         (removed)="removeSign($event)"

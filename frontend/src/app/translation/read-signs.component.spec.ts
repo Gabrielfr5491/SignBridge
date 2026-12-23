@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { ReadSign, SignHubService, SignSuggestion } from '../transport/sign-hub.service';
+import { ReadSign, SignSuggestion } from '../transport/sign-reading';
 import { ReadSignsComponent } from './read-signs.component';
 
 const option = (text: string): SignSuggestion => ({ gloss: text.toUpperCase(), text });
@@ -26,11 +26,9 @@ const spelled = (id: number, chosen: string | null = null): ReadSign => ({
 describe('ReadSignsComponent', () => {
   async function open(signs: readonly ReadSign[]) {
     const findSigns = jest.fn(async () => [option('Boleto')] as readonly SignSuggestion[]);
-    await TestBed.configureTestingModule({
-      imports: [ReadSignsComponent],
-      providers: [{ provide: SignHubService, useValue: { findSigns } }],
-    }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [ReadSignsComponent] }).compileComponents();
     const fixture = TestBed.createComponent(ReadSignsComponent);
+    fixture.componentRef.setInput('reading', { findSigns });
     const element = fixture.nativeElement as HTMLElement;
     const show = (next: readonly ReadSign[]) => {
       fixture.componentRef.setInput('signs', next);

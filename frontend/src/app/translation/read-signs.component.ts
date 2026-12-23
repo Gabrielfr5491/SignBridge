@@ -4,13 +4,12 @@ import {
   computed,
   effect,
   ElementRef,
-  inject,
   input,
   output,
   signal,
   viewChild,
 } from '@angular/core';
-import { ReadSign, SignHubService, SignSuggestion } from '../transport/sign-hub.service';
+import { ReadSign, SignReading, SignSuggestion } from '../transport/sign-reading';
 
 const FEW_OPTIONS = 4;
 /** Searching at every letter would only make the list jump. */
@@ -30,9 +29,9 @@ const SPELLED = /^[\p{L}\d][\p{L}\d .'-]{0,39}$/u;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReadSignsComponent {
-  private readonly signHub = inject(SignHubService);
-
   readonly signs = input.required<readonly ReadSign[]>();
+  /** Where to look for a sign by its name. */
+  readonly reading = input.required<SignReading>();
   readonly language = input('pt-BR');
 
   readonly chosen = output<{ sign: ReadSign; option: SignSuggestion }>();
@@ -126,7 +125,7 @@ export class ReadSignsComponent {
       return;
     }
     this.searchTimer = setTimeout(async () => {
-      const found = await this.signHub.findSigns(typed, this.language());
+      const found = await this.reading().findSigns(typed, this.language());
       if (search === this.searches) this.found.set(found);
     }, TYPING_PAUSE_MS);
   }
