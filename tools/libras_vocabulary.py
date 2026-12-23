@@ -15,6 +15,7 @@ from uece_sentences import pseudo_glosses
 
 AVATAR = Path(__file__).resolve().parents[1] / "models" / "avatar-signs"
 JOINED = Path(__file__).with_name("joined_sign_names.json")
+TEXTS = Path(__file__).with_name("sign_names.tsv")
 PRIORITY = Path(__file__).with_name("sign_priority.txt")  # signs to record, the most useful in customer service first
 # Words of the first corpus that are not the avatar's sign for that word: "não sei" is a sign of its own, and
 # "crédito", only seen in "cartão de crédito", is the avatar's DINHEIRO.
@@ -56,6 +57,12 @@ def one_name(sign: str) -> str:
     ``joined_sign_names.json`` has forms of one word whose movements a network found alike, reviewed by hand.
     """
     return _joined_names().get(sign, sign)
+
+
+def names_of_signs() -> dict[str, tuple[str, str]]:
+    """Portuguese, as written inside a sentence, and English text of every sign."""
+    lines = TEXTS.read_text(encoding="utf-8").splitlines()
+    return {gloss: (pt, en) for gloss, pt, en in (line.split("\t") for line in lines)}
 
 
 def label_glosses(label: str) -> tuple[str, ...]:

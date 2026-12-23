@@ -22,7 +22,7 @@ import numpy as np
 import torch
 
 from libras_sequence import resting
-from libras_vocabulary import avatar_signs, label_glosses
+from libras_vocabulary import avatar_signs, label_glosses, names_of_signs, one_name
 from sign_matcher import AVATAR, SIDES, STORED, HAND_POINTS, LOWERED, leading_hand_right
 from sign_splitter import SignSplitter, pieces, probabilities
 
@@ -30,7 +30,6 @@ AVATAR_SIZE = 0.85  # its arms are longer, relative to the shoulders, than peopl
 SIGNBANK = "SIGNBANK"
 FOREIGN = "LSFB"
 AROUND = 6  # frames of a conversation kept before and after each of its signs
-TEXTS = Path(__file__).with_name("example_sign_texts.json")
 HALF_SPEED = frozenset({"signbank"})  # corpora with 7 or 8 frames per second instead of 15
 
 
@@ -114,9 +113,9 @@ def corpus(path: Path, names: str = "sentences", people: str | None = "signers")
 
 def libras_signs(path: Path) -> Iterable[tuple[np.ndarray, str, str]]:
     """The recordings of one sign in a corpus, under the avatar's name for it."""
-    known = json.loads(TEXTS.read_text(encoding="utf-8"))
+    known = names_of_signs()
     for frames, label, signer in corpus(path):
-        glosses = (label,) if label in known or signer.startswith(SIGNBANK) else label_glosses(label)
+        glosses = (label,) if one_name(label) in known or signer.startswith(SIGNBANK) else label_glosses(label)
         if len(glosses) == 1:
             yield frames, glosses[0], signer
 
