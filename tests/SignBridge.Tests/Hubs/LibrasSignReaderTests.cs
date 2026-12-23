@@ -50,8 +50,11 @@ public sealed class LibrasSignReaderTests
         float[][] frames = JsonSerializer.Deserialize<Recording>(
             File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames;
 
-        reader.Read(new UnreadSigns(frames, Ended: true), out int used)
-            .Should().ContainSingle().Which.Similarity.Should().HaveCount(matcher.Settings.Signs.Count);
+        SeenSign sign = reader.Read(new UnreadSigns(frames, Ended: true, StartMs: 3000, FrameMs: 50), out int used)
+            .Should().ContainSingle().Subject;
+        sign.Similarity.Should().HaveCount(matcher.Settings.Signs.Count);
+        sign.FromMs.Should().Be(3000);
+        sign.ToMs.Should().Be(3000 + ((frames.Length - 1) * 50));
         used.Should().Be(frames.Length);
         reader.Read(new UnreadSigns(frames[..2], Ended: true), out _).Should().BeEmpty();
     }
@@ -69,7 +72,9 @@ public sealed class LibrasSignReaderTests
             File.ReadAllText(FixturePath("tiny-libras-segments.json")), JsonOptions)!.Frames;
         splitter.Split(frames).Should().Equal((0, 3), (31, 31));
 
-        reader.Read(new UnreadSigns(frames, Ended: false), out int used).Should().ContainSingle();
+        SeenSign first = reader.Read(new UnreadSigns(frames, Ended: false, FrameMs: 50), out int used)
+            .Should().ContainSingle().Subject;
+        (first.FromMs, first.ToMs).Should().Be((0, 3 * 50));
 
         used.Should().Be(30, "the last sign and the frame before it are read when it is over");
     }

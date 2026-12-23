@@ -98,6 +98,22 @@ public sealed class LibrasSignMatcherTests : IDisposable
         reader.TakeUnread().Should().BeNull("it is given only once");
     }
 
+    [Fact]
+    public void Reader_SaysWhenEachFrameWasSeen()
+    {
+        LibrasSentenceReader reader = _sentences.CreateReader();
+        long time = 5000;
+        Push(reader, Resting, 10, ref time);
+        long begin = time;
+        Push(reader, _sign, ref time);
+        long end = time;
+        Push(reader, Resting, 10, ref time);
+
+        UnreadSigns unread = reader.TakeUnread()!;
+        unread.TimeOf(0).Should().BeCloseTo(begin, 100);
+        unread.TimeOf(unread.Frames.Count - 1).Should().BeCloseTo(end, 200);
+    }
+
     [Theory]
     [InlineData(0.4f, false)] // the camera lost the hand
     [InlineData(-0.08f, true)] // a sign made as low as "rua"
@@ -157,6 +173,7 @@ public sealed class LibrasSignMatcherTests : IDisposable
         rest.Ended.Should().BeTrue();
         rest.Frames.Count.Should().BeInRange(signed - window + 4, signed - window + 6);
         rest.Frames[0].Should().Equal(part.Frames[window - 5]);
+        rest.TimeOf(0).Should().Be(part.TimeOf(window - 5));
     }
 
     [Fact]
@@ -263,6 +280,8 @@ public sealed class LibrasSignMatcherTests : IDisposable
         Via1SignRun run = await read.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Via1ReadSign sign = run.Signs.Should().ContainSingle().Subject;
         sign.Options[0].Gloss.Should().Be("DOIS");
+        sign.From.Should().BeCloseTo(10 * 1000 / 15, 100, "the hands were down in the first ten frames");
+        sign.To.Should().BeCloseTo((10 + _sign.Length) * 1000 / 15, 200);
 
         Via1SignSuggestion[] found = await connection.InvokeAsync<Via1SignSuggestion[]>("FindSigns", "tres", "pt-BR");
         found.Should().Equal(new Via1SignSuggestion { Gloss = "TRÊS", Text = "Três" });

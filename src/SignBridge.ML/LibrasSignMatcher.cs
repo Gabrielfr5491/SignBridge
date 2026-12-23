@@ -6,7 +6,9 @@ namespace SignBridge.ML;
 
 /// <param name="Similarity">With every sign of <see cref="LibrasSignSettings.Signs"/>, up to 1.</param>
 /// <param name="Direction">The sign itself. Its product with the direction of another take is their similarity.</param>
-public sealed record SeenSign(float[] Similarity, float[] Direction);
+/// <param name="FromMs">When it was made, in the clock of the camera.</param>
+/// <param name="ToMs">When it was over.</param>
+public sealed record SeenSign(float[] Similarity, float[] Direction, long FromMs = 0, long ToMs = 0);
 
 /// <summary>
 /// Compares a sign with examples of thousands of others (<c>tools/train_sign_matcher.py</c>). It helps when
