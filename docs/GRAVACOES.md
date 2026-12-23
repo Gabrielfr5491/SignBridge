@@ -2,6 +2,8 @@
 
 Em `/gravar`, uma pessoa autoriza o uso, abre a câmera e repete frases e sinais. A equipe confere em `/gravar/revisar` e baixa um arquivo para o treino. As páginas usam o projeto Supabase das contas ([SUPABASE.md](SUPABASE.md)) e não passam pela API .NET.
 
+Este é o único lugar do site que grava sinais para o treino. A aba **Treinar meu reconhecedor**, em `/training`, ensina só o navegador da própria pessoa e não envia nada.
+
 ## O que é guardado
 
 - **O movimento em números:** 25 pontos do corpo, 21 de cada mão e 52 valores da expressão do rosto, cerca de 15 vezes por segundo. O formato está em `frontend/src/app/recording/motion.ts`.

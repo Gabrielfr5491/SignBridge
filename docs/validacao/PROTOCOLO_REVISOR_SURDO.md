@@ -9,7 +9,7 @@ Este roteiro estrutura as sessões presenciais ou remotas com **1 a 2 pessoas su
 
 ## 1. Preparação da Sessão
 
-- **Ambiente:** SignBridge 3D em GPU física + câmera 30 FPS (`/` Tradutor, `/training` Estúdio/Tutor e `/room` Sala Bilíngue).
+- **Ambiente:** SignBridge 3D em GPU física + câmera 30 FPS (`/` Tradutor, `/training` Tutor, `/gravar` Gravar sinais e `/room` Sala Bilíngue).
 - **Duração estimada:** 45–60 minutos por participante.
 - **Privacidade:** Vídeo bruto não é armazenado pela plataforma; caso o encontro seja gravado externamente para pesquisa acadêmica, requer consentimento adicional específico.
 
@@ -21,7 +21,7 @@ Para cada bloco temático de [`PENDENTE_VALIDACAO.md`](../PENDENTE_VALIDACAO.md)
 2. **Pares mínimos de sentido e ordem gramatical:** testar explicitamente pares como *"Quero água"* vs *"Não quero água"*, perguntas (*"Onde fica o banheiro?"*), palavras ambíguas (*"Vou ao banco"* — financeiro vs assento), números/horários (*"A reunião é às 14h"* vs *"às 15h"*) e troca de papéis em 3ª pessoa (*"Minha irmã ajuda meu irmão"* vs *"Meu irmão ajuda minha irmã"*).
 3. **Expressões faciais, movimento e transições:** revisar não só a configuração final da mão, mas também marcação facial/não-manual (sobrancelhas, negação com a cabeça), trajetória de movimento e coarticulação nas transições entre sinais.
 4. **Piloto regional `LIBRAS-BA`:** validar regionalismos com pessoas surdas da Bahia aceitando **mais de uma forma revisada** quando aplicável; registrar a procedência de cada variação antes de exigir convergência no Tutor.
-5. Caso o sinal precise de ajuste, gravar a execução de referência em **`/training`** (3 s, apenas pontos de articulação / landmarks) com consentimento explícito para gravação de contribuição (separado do uso transitório em tempo real na tradução).
+5. Caso o sinal precise de ajuste, gravar a execução de referência em **`/gravar`** (apenas pontos de articulação / landmarks; o sinal precisa estar aberto na lista) com consentimento explícito para gravação de contribuição (separado do uso transitório em tempo real na tradução).
 
 ### Eixo B — ASL como Língua Independente (Orientação WFD & WASLI)
 Seguindo a declaração conjunta da **World Federation of the Deaf (WFD)** e da **World Association of Sign Languages Interpreters (WASLI)** sobre avatares de sinalização ([WFD/WASLI Issue Statement on Signing Avatars](https://wfdeaf.org/wfd-wasli-issue-statement-signing-avatars/)):
@@ -45,7 +45,7 @@ Seguindo a declaração conjunta da **World Federation of the Deaf (WFD)** e da 
 
 ## 4. Registro Obrigatório de Correções Pós-Validação
 
-| ID | Achado do Revisor Surdo | Artefato Afetado | Correção Aplicada / Clipe Regravado em `/training` | Reavaliado? |
+| ID | Achado do Revisor Surdo | Artefato Afetado | Correção Aplicada / Sinal Regravado em `/gravar` | Reavaliado? |
 |---|---|---|---|---|
 | `RS-01` | *A preencher após sessão* | — | — | `[ ]` |
 

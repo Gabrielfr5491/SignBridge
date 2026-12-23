@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { SIGNBRIDGE_FETCH_FN } from '../translation/text-to-sign.service';
 import {
   buildSyntheticStudioFrames,
-  DeleteParticipantDataResponse,
   displaceIndexFinger,
   TrainingCatalogResponse,
   TutorEvaluateResponse,
@@ -10,7 +9,7 @@ import {
 import { TrainingStudioService } from './training-studio.service';
 
 describe('TrainingStudioService', () => {
-  it('loads catalog, evaluates tutor pose, and deletes participant data via configured fetch', async () => {
+  it('loads the catalog and evaluates a tutor pose via configured fetch', async () => {
     const mockCatalog: TrainingCatalogResponse = {
       concepts: [
         {
@@ -36,12 +35,6 @@ describe('TrainingStudioService', () => {
       redHints: ["Ajuste a articulação 'RightHandIndex1': desvio de 52.1° (acima de 25°)."],
     };
 
-    const mockDelete: DeleteParticipantDataResponse = {
-      participantId: 'user-1',
-      deletedSamples: 1,
-      deletedClips: 1,
-    };
-
     const fetchMock = jest.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       const targetUrl = String(url);
       if (targetUrl.endsWith('/api/training/catalog')) {
@@ -59,15 +52,6 @@ describe('TrainingStudioService', () => {
           status: 200,
           json: async () => mockEval,
           text: async () => JSON.stringify(mockEval),
-        } as Response;
-      }
-
-      if (targetUrl.includes('/api/training/participants/user-1') && init?.method === 'DELETE') {
-        return {
-          ok: true,
-          status: 200,
-          json: async () => mockDelete,
-          text: async () => JSON.stringify(mockDelete),
         } as Response;
       }
 
@@ -99,15 +83,6 @@ describe('TrainingStudioService', () => {
     });
     expect(evaluated.overallBand).toBe('Red');
     expect(evaluated.overallColorHex).toBe('#EF4444');
-
-    const deleted = await service.deleteParticipantData('http://127.0.0.1:5050', 'user-1');
-    expect(deleted.deletedSamples).toBe(1);
-
-    const deleteCall = fetchMock.mock.calls.find((c) =>
-      String(c[0]).includes('/api/training/participants/user-1'),
-    );
-    const deleteHeaders = (deleteCall?.[1]?.headers ?? {}) as Record<string, string>;
-    expect(deleteHeaders['X-SignBridge-Participant-Token']?.length).toBeGreaterThanOrEqual(16);
   });
 
   it('surfaces Retry-After hint when API returns 429 Too Many Requests', async () => {
@@ -128,31 +103,5 @@ describe('TrainingStudioService', () => {
 
     const service = TestBed.inject(TrainingStudioService);
     await expect(service.getCatalog('http://127.0.0.1:5050')).rejects.toThrow('Aguarde 15s');
-  });
-
-  it('throws clear HTTP error when upload fails privacy check', async () => {
-    const fetchMock = jest.fn(async () => {
-      return {
-        ok: false,
-        status: 400,
-        text: async () => 'LGPD consent required',
-      } as Response;
-    });
-
-    TestBed.configureTestingModule({
-      providers: [{ provide: SIGNBRIDGE_FETCH_FN, useValue: fetchMock }],
-    });
-
-    const service = TestBed.inject(TrainingStudioService);
-    await expect(
-      service.uploadSample('http://127.0.0.1:5050', {
-        participantId: 'u1',
-        conceptId: 'VERB_HELP',
-        locale: 'LIBRAS-BR',
-        consentAccepted: false,
-        consentVersion: 'lgpd-v1',
-        frames: [],
-      }),
-    ).rejects.toThrow('HTTP 400');
   });
 });
