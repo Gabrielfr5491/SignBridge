@@ -1,11 +1,9 @@
-import { expect, Page, test, WebSocketRoute } from '@playwright/test';
+import { expect, Page, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { MessageType, NullLogger } from '@microsoft/signalr';
-import { MessagePackHubProtocol } from '@microsoft/signalr-protocol-msgpack';
+import { fakeTranslator } from './support/fake-translator';
 
 const base = process.env['E2E_FRONTEND_URL'] ?? 'http://127.0.0.1:4200';
 const code = 'cafed000-0000-4000-8000-00000000000a';
-const option = (text: string) => ({ gloss: text.toUpperCase(), text });
 
 interface Call {
   op: string;
@@ -13,7 +11,6 @@ interface Call {
   arg: Record<string, string>;
 }
 
-/** The camera sees raised hands all the time, and the server says that a sign was made when the test asks for it. */
 async function prepare(page: Page) {
   const calls: Call[] = [];
   await page.addInitScript((url) => {
@@ -27,118 +24,7 @@ async function prepare(page: Page) {
       return route.fulfill({ json: { translator: calls[0].arg['version'], phrases: [] } });
     return route.fulfill({ json: null });
   });
-  await page.route(/\/worker-[A-Z0-9]+\.js$/, (route) =>
-    route.fulfill({
-      contentType: 'application/javascript',
-      body: `
-      self.onmessage = ({data}) => {
-        if (data.type === 'INIT') {
-          self.postMessage({type:'READY',delegate:'CPU',initTimeMs:1,warmUpMs:0}); return;
-        }
-        data.bitmap.close();
-        const pose = Array(99).fill(0);
-        pose[33] = .2; pose[36] = -.2; pose[34] = pose[37] = -.5; pose[40] = pose[43] = -.25;
-        pose[46] = pose[49] = -.4;
-        self.postMessage({type:'RESULT',detectMs:1,payload:{
-          sessionId:data.sessionId,timestampMs:data.timestampMs,sourceLanguage:data.sourceLanguage,isMirrored:true,
-          poseWorldLandmarks:pose,leftHandWorldLandmarks:[],
-          rightHandWorldLandmarks:Array.from({length:63},(_,i) => .01 + i / 1000),faceBlendshapes:Array(52).fill(.2)
-        }});
-      };`,
-    }),
-  );
-  await page.route('**/health', (route) =>
-    route.fulfill({ json: { status: 'ok', onnx: { librasLoaded: true } } }),
-  );
-  await page.route('**/hubs/sign/negotiate?*', (route) =>
-    route.fulfill({
-      json: {
-        negotiateVersion: 1,
-        connectionId: 'teaching-test',
-        connectionToken: 'teaching-test',
-        availableTransports: [{ transport: 'WebSockets', transferFormats: ['Binary'] }],
-      },
-    }),
-  );
-  const protocol = new MessagePackHubProtocol();
-  const seen = { sessionId: '', timestampMs: 0 };
-  let socket: WebSocketRoute | undefined;
-  let signs: { id: number; chosen: ReturnType<typeof option> | null; from: number }[] = [];
-  const run = () => ({
-    id: 1,
-    text: signs.flatMap(({ chosen }) => (chosen ? [chosen.text] : [])).join(' '),
-    signs: signs.map((sign) => ({
-      ...sign,
-      to: sign.from + 900,
-      automatic: false,
-      options: ['Banco', 'Pix', 'Conta', 'Senha'].map(option),
-    })),
-  });
-  await page.routeWebSocket('**/hubs/sign?*', (ws) => {
-    socket = ws;
-    ws.onMessage((data) => {
-      if (ws !== socket) return; // the last images of the visit before
-      if (typeof data === 'string') return ws.send('{}\u001e');
-      const bytes = new Uint8Array(data).slice().buffer;
-      for (const message of protocol.parseMessages(bytes, NullLogger.instance)) {
-        if (message.type !== MessageType.Invocation) continue;
-        const [first, second] = message.arguments as [unknown, string];
-        if (message.target === 'StreamHolisticFrame') Object.assign(seen, first);
-        if (message.target === 'ChooseSign')
-          signs = signs.map((s) =>
-            s.id === first
-              ? { ...s, chosen: option(second.charAt(0) + second.slice(1).toLowerCase()) }
-              : s,
-          );
-        if (message.target === 'RemoveSign') signs = signs.filter((s) => s.id !== first);
-        if (message.invocationId)
-          ws.send(
-            Buffer.from(
-              protocol.writeMessage({
-                type: MessageType.Completion,
-                invocationId: message.invocationId,
-                result: /Sign$/.test(message.target) ? run() : null,
-              }),
-            ),
-          );
-      }
-    });
-  });
-  const visit = async () => {
-    socket = undefined;
-    signs = [];
-    seen.timestampMs = 0;
-    await page.goto(
-      base + '/translator?mode=sign-to-text&conversation=1&webgl=0&api=' + encodeURIComponent(base),
-    );
-    await page.getByTestId('start-btn').click();
-    await expect.poll(() => seen.timestampMs).toBeGreaterThan(0);
-  };
-  const sign = async () => {
-    const from = seen.timestampMs + 300;
-    await expect.poll(() => seen.timestampMs).toBeGreaterThan(from + 1300);
-    signs = [...signs, { id: signs.length + 1, chosen: null, from }];
-    socket!.send(
-      Buffer.from(
-        protocol.writeMessage({
-          type: MessageType.Invocation,
-          target: 'CameraStatusUpdate',
-          arguments: [
-            {
-              state: 'UNRECOGNIZED_SIGN',
-              message: 'Escolha o sinal.',
-              confidence: 0,
-              sessionId: seen.sessionId,
-              suggestions: [],
-              run: run(),
-            },
-          ],
-        }),
-      ),
-    );
-    await expect(page.getByText('Qual sinal você fez?')).toBeVisible();
-  };
-  return { calls, visit, sign };
+  return { calls, ...(await fakeTranslator(page)) };
 }
 
 async function checkAccessibility(page: Page) {
