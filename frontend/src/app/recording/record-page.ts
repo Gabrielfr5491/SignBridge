@@ -28,7 +28,7 @@ import { MotionFigureComponent } from './motion-figure';
 import { SignDemoComponent } from './sign-demo';
 
 /** Change it whenever the consent text changes: every contributor is stored with the text they accepted. */
-export const CONSENT_VERSION = '2026-12-22';
+export const CONSENT_VERSION = '2026-12-23';
 export const PHRASES_PER_ROUND = 8;
 const codeKey = 'signbridge.recorder.v1';
 const codePattern = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;

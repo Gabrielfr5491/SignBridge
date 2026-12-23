@@ -16,7 +16,7 @@ O movimento de uma pessoa ainda é um dado pessoal: trate o arquivo baixado como
 
 O texto está em `record-page.html`. Quando ele mudar, mude também `CONSENT_VERSION` em `record-page.ts`. O banco recusa quem não marca a autorização e a maioridade.
 
-Falta um contato da equipe no texto. A pessoa consegue apagar tudo sozinha com o código que recebe, mas quem perde o código precisa de alguém a quem escrever.
+O texto mostra um e-mail de contato. A pessoa apaga tudo sozinha com o código que recebe, mas quem perde o código precisa de alguém a quem escrever. Nesse caso, a gravação é encontrada em `/gravar/revisar` pela data, pelo item e pelas respostas, e **Apagar esta pessoa** remove tudo.
 
 ## Colocar no ar
 
