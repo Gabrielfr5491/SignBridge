@@ -318,6 +318,7 @@ def main() -> None:
         train({"spelling": args.spelling, "signs": SignFolder(args.signs), "avatar": args.avatar, "uece": args.uece,
                "words": WORDS, "left_out": args.leave_out, "everything": args.everything}, args.reader, args.epochs, args.seed)
     elif args.command == "cut":
+        torch.set_num_threads(1)  # one recording at a time: more threads only wait for each other
         cut(restore(args.reader), args.spelling, SignFolder(args.signs), args.uece)
     elif args.command == "export":
         write_onnx(restore(args.reader), spelled_words(WORDS), args.version, args.output)

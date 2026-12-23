@@ -16,9 +16,11 @@ import torch
 
 from letter_reader import (
     LEFT_HAND, MARGIN, OPTIONS, QUIET, RIGHT_HAND, LetterReader, Spelling, likelihoods, log_probabilities, spellings)
-from spelled_clips import SPELLED_SENTENCE, SignFolder, SpelledInLibras, letters_of, person_of, spelling_hand_right
+from spelled_clips import (
+    SPELLED_SENTENCE, SignFolder, SpelledInBelgium, SpelledInLibras, SpelledInSpain, letters_of, other_hand, person_of,
+    spelling_hand_right)
 from spelled_samples import gather, sentences_in_libras, signs_without_letters
-from train_letter_reader import WORDS, restore, spelled_words
+from train_letter_reader import BELGIUM, SPAIN, WORDS, answers_among, read, restore, spelled_words
 
 SPEEDS = ((2.0, 4.0), (4.0, 6.0))  # letters per second
 ALPHABET = "SYNAE"  # the person who made each letter alone
@@ -30,10 +32,10 @@ def closest(answers: np.ndarray, word: Spelling, words: Sequence[str], quiet: fl
     return [words[place] for place in np.argsort(-likely, kind="stable")[:OPTIONS] if likely[place] > 0]
 
 
-def mistakes(read: str, made: str) -> int:
+def mistakes(seen: Sequence, made: Sequence) -> int:
     """How many letters are wrong, missing or too many."""
     row = list(range(len(made) + 1))
-    for i, letter in enumerate(read, 1):
+    for i, letter in enumerate(seen, 1):
         before, row[0] = row[0], i
         for j, other in enumerate(made, 1):
             before, row[j] = row[j], min(row[j] + 1, row[j - 1] + 1, before + (letter != other))
@@ -72,6 +74,24 @@ def score(reader: LetterReader, recordings: Iterable[tuple[np.ndarray, str]], wo
             f"letters wrong {wrong / max(letters, 1):.0%}")
 
 
+def abroad(reader: LetterReader, spain: SpelledInSpain, belgium: SpelledInBelgium) -> str:
+    """Letters wrong in the words of the people kept for tests, who spelled them for real with the alphabet of their country."""
+    wrong, letters = {"Spain": 0, "Belgium": 0}, {"Spain": 0, "Belgium": 0}
+    words = [("Spain", SPAIN, spain.points(place), spain.tokens(place))
+             for place, part in enumerate(spain.sets) if part != "train"]
+    for country, tokens, points, made in words:
+        found = read(answers_among(reader, points[:, RIGHT_HAND:], other_hand(points), tokens))
+        wrong[country] += mistakes([tokens[answer] for answer in found], made)
+        letters[country] += len(made)
+    for word in belgium.words:
+        if belgium.person(word) in belgium.tested:
+            hand, other, made = belgium.sample(word)
+            found = read(answers_among(reader, hand, other, BELGIUM))
+            wrong["Belgium"] += mistakes([BELGIUM[answer] for answer in found], made)
+            letters["Belgium"] += len(made)
+    return ", ".join(f"{country} {wrong[country] / letters[country]:.0%} of {letters[country]}" for country in wrong)
+
+
 def false_words(reader: LetterReader, recordings: Sequence[np.ndarray], quiet: float) -> str:
     seen = sum(bool(spellings(log_probabilities(reader, points), quiet)) for points in recordings)
     return f"{seen} of {len(recordings)}"
@@ -96,6 +116,8 @@ def main() -> None:
             samples = gather(args.spelling, folder, args.avatar, args.uece, WORDS, np.random.default_rng(11))
             names = names_spelled(samples, words, args.names, speeds)
             print(f"names, {speeds[0]:.0f} to {speeds[1]:.0f} letters per second:", score(reader, names, words, args.quiet))
+    print("letters wrong in words of other countries:",
+          abroad(reader, SpelledInSpain(args.spelling / "spanish.npz"), SpelledInBelgium(folder)))
     new = sorted(person for person in left_out if person.startswith("UECE"))
     spelled = [(spelling_hand_right(points), word) for points, word, person in libras.words if person in new]
     print("CONTA and CPF really spelled:", score(reader, spelled, words, args.quiet))
