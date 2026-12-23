@@ -96,6 +96,28 @@
   </div>
 
   <div class="sb-via1-result-card">
+    @if (signOptions().length) {
+      <div
+        class="sb-sign-options"
+        role="group"
+        aria-labelledby="via1-sign-options-title"
+        data-testid="via1-sign-options"
+      >
+        <p id="via1-sign-options-title" class="sb-sign-options-title" role="status">
+          Não tenho certeza. Qual destes sinais você fez?
+        </p>
+        <div class="sb-sign-options-list">
+          @for (option of signOptions(); track option.gloss) {
+            <button type="button" class="sb-btn" (click)="chooseSign(option)">
+              {{ option.text }}
+            </button>
+          }
+        </div>
+        <button type="button" class="sb-outline-btn" (click)="rejectSignOptions()">
+          Nenhum destes
+        </button>
+      </div>
+    }
     <div class="sb-result-preview" [hidden]="previewOrigin() === null">
       <div class="sb-result-top">
         <span class="sb-result-label">
@@ -183,7 +205,9 @@
         }
       </p>
     }
-    <p class="sb-action-status" role="status" aria-live="polite">{{ confirmationStatus() }}</p>
+    <p #choiceStatus class="sb-action-status" role="status" aria-live="polite" tabindex="-1">
+      {{ confirmationStatus() }}
+    </p>
     @if (directionalVector() === '1S_TO_2S' || directionalVector() === '2S_TO_1S') {
       <p>
         {{ directionalVector() === '1S_TO_2S' ? 'Eu ajudo você' : 'Você me ajuda' }} (direção do
