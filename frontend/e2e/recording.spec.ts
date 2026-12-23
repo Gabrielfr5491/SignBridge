@@ -69,6 +69,7 @@ async function prepare(page: Page, phrases: object[]) {
             approved: 0,
           },
         ],
+        signs: [{ sign: 'PIX', text: 'Pix', people: 2, takes: 3, pending: 3, approved: 0 }],
       });
     if (body.op === 'takes')
       return respond([
@@ -160,6 +161,7 @@ test('uma pessoa autoriza, grava pelo celular sem tocar na tela, a equipe confer
   );
   await page.goto(base + '/gravar/revisar');
   await expect(page.getByText('1 de 7')).toBeVisible();
+  await expect(page.getByRole('row', { name: 'Pix 2 de 7 3' })).toBeVisible();
   await checkAccessibility(page);
   await page.getByRole('button', { name: 'Preciso de ajuda.' }).click();
   await expect(page.getByRole('img', { name: /Movimento gravado/ })).toBeVisible();

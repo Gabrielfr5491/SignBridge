@@ -698,6 +698,13 @@ export class Via1PanelComponent {
     }
   }
 
+  /** It was no sentence that the site knows, but every sign of it has an answer. */
+  readonly signsRead = computed(
+    () =>
+      this.recognitionState() === 'UNRECOGNIZED_SIGN' &&
+      !!this.cameraStatus()?.run &&
+      !this.unanswered(),
+  );
   readonly recognitionStateLabel = computed(() => {
     switch (this.recognitionState()) {
       case 'DETECTING_SIGN':
@@ -705,6 +712,7 @@ export class Via1PanelComponent {
       case 'HANDS_OUT_OF_FRAME':
         return 'Mãos fora do quadro';
       case 'UNRECOGNIZED_SIGN':
+        if (this.signsRead()) return 'Sinais lidos';
         return this.unanswered() ? 'Qual sinal foi?' : 'Não reconheci este sinal';
       case 'PARTIAL_RESULT':
         return 'Resultado parcial';

@@ -5,7 +5,7 @@
       class="sb-stage-badge"
       [class.sb-stage-badge-warn]="
         recognitionState() === 'HANDS_OUT_OF_FRAME' ||
-        recognitionState() === 'UNRECOGNIZED_SIGN' ||
+        (recognitionState() === 'UNRECOGNIZED_SIGN' && !signsRead()) ||
         recognitionState() === 'PARTIAL_RESULT'
       "
       [hidden]="recognitionState() === 'IDLE'"

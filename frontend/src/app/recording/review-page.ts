@@ -65,7 +65,7 @@ export class ReviewPageComponent implements OnInit {
     const data = this.summary();
     return [
       { title: 'Frase ou sinal', items: data?.phrases ?? [] },
-      { title: 'Sinal confirmado no tradutor', items: data?.signs ?? [] },
+      { title: 'Sinal do Tradutor', items: data?.signs ?? [] },
     ].filter((list) => list.items.length);
   });
   readonly item = signal<Item | null>(null);

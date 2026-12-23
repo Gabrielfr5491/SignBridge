@@ -129,7 +129,7 @@ describe('Review page', () => {
     await setup();
     const tables = [...(fixture.nativeElement as HTMLElement).querySelectorAll('table')];
     expect(tables).toHaveLength(2);
-    expect(tables[1].textContent).toContain('Sinal confirmado no tradutor');
+    expect(tables[1].textContent).toContain('Sinal do Tradutor');
     expect(text()).toContain('2 gravações aprovadas');
     tables[1].querySelector('button')!.click();
     await render();

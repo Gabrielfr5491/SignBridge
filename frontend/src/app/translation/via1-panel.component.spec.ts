@@ -596,6 +596,22 @@ describe('signs read one by one', () => {
     expect(group()).toBeNull();
   });
 
+  it('does not say that it failed after the person answers', async () => {
+    const { element, set, press } = await open();
+    const badge = element.querySelector('[data-testid="via1-recognition-state"]')!;
+    const status = seen({ id: 1, text: '', signs: [doubt(2)] });
+    set('cameraStatus', status);
+    set('recognizerStatus', status);
+    expect(badge.textContent).toContain('Qual sinal foi?');
+    await press('Pix');
+    expect(badge.textContent).toContain('Sinais lidos');
+    expect(badge.classList).not.toContain('sb-stage-badge-warn');
+
+    set('cameraStatus', { ...status, run: null });
+    expect(badge.textContent).toContain('Não reconheci este sinal');
+    expect(badge.classList).toContain('sb-stage-badge-warn');
+  });
+
   it('keeps the question open while the person signs more', async () => {
     const { panel, set, group } = await open();
     set('recognizerStatus', seen({ id: 1, text: '', signs: [doubt(2)] }));
