@@ -10,9 +10,10 @@ import torch
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
 import train_letter_reader
-from evaluate_letter_reader import closest, mistakes
-from letter_reader import ANSWERS, LETTERS, NONE, spellings
+from evaluate_letter_reader import closest, mistakes, numbers_made
+from letter_reader import ANSWERS, DIGITS, LETTERS, NONE, spellings
 from spelled_clips import NUMBER_OF, TOKENS, Sample, SignFolder, load_letters
+from spelled_samples import gather
 from spelling_folder import hand_of, write_folder
 from test_letter_reader import answers
 from train_letter_reader import WORDS, align, cut, pad, read, restore, train, vary
@@ -90,3 +91,13 @@ def test_the_words_offered_are_the_closest_ones():
     assert word.letters == "GAPRIEL"
     assert closest(found, word, ["ANA", "GABRIELA", "GABRIEL", "RAFAEL"])[0] == "GABRIEL"
     assert NUMBER_OF["G"] == ANSWERS.index("G") + 1
+
+
+def test_numbers_are_put_together_from_the_digits_of_people_left_out(tmp_path):
+    folder = write_folder(tmp_path)
+    samples = gather(folder.spelling, SignFolder(folder.signs), folder.avatar, folder.uece, WORDS, np.random.default_rng(0))
+    recordings = numbers_made(samples, {"SYNAE", "SIGNBANK"}, 5)
+    assert len(recordings) == 5
+    assert all(points.shape[1:] == (54, 3) and points.any((1, 2)).all() for points in recordings)
+    assert samples.pool.keys() <= set(DIGITS)
+    assert {person.split()[0] for people in samples.pool.values() for person in people} == {"SYNAE", "SIGNBANK"}

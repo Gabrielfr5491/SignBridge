@@ -9,17 +9,17 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Collection, Iterable, Sequence
 
 import numpy as np
 import torch
 
 from letter_reader import (
-    LEFT_HAND, MARGIN, OPTIONS, QUIET, RIGHT_HAND, LetterReader, Spelling, likelihoods, log_probabilities, spellings)
+    DIGITS, LEFT_HAND, MARGIN, OPTIONS, QUIET, RIGHT_HAND, LetterReader, Spelling, likelihoods, log_probabilities, spellings)
 from spelled_clips import (
-    SPELLED_SENTENCE, SignFolder, SpelledInBelgium, SpelledInLibras, SpelledInSpain, letters_of, other_hand, person_of,
+    SPELLED_SENTENCE, Sample, SignFolder, SpelledInBelgium, SpelledInLibras, SpelledInSpain, letters_of, other_hand, person_of,
     spelling_hand_right)
-from spelled_samples import gather, sentences_in_libras, signs_without_letters
+from spelled_samples import Samples, gather, sentences_in_libras, signs_without_letters
 from train_letter_reader import BELGIUM, SPAIN, WORDS, answers_among, read, restore, spelled_words
 
 SPEEDS = ((2.0, 4.0), (4.0, 6.0))  # letters per second
@@ -42,20 +42,32 @@ def mistakes(seen: Sequence, made: Sequence) -> int:
     return row[-1]
 
 
-def names_spelled(samples, words: Sequence[str], count: int, speeds: tuple[float, float]) -> list[tuple[np.ndarray, str]]:
+def names_spelled(samples: Samples, words: Sequence[str], count: int, speeds: tuple[float, float]
+                  ) -> list[tuple[np.ndarray, str]]:
     """Words of the list put together from the letters of one person, with bits of signs before and after."""
     samples.pool = {letter: {ALPHABET: people[ALPHABET]} for letter, people in samples.pool.items() if ALPHABET in people}
     samples.speeds = speeds
     possible = [word for word in words if len(word) <= 10 and set(word) <= samples.pool.keys()]
-    recordings = []
-    for place in samples.rng.permutation(len(possible))[:count]:
-        made = samples.composed(possible[place], ALPHABET)
-        points = np.zeros((len(made.hand), 54, 3), np.float32)
-        points[:, RIGHT_HAND:] = made.hand
-        seen = made.other[:, 0] > 0
-        points[seen, LEFT_HAND:RIGHT_HAND, 1] = made.other[seen, 1:2]
-        recordings.append((points, possible[place]))
-    return recordings
+    chosen = [possible[place] for place in samples.rng.permutation(len(possible))[:count]]
+    return [(_points(samples.composed(word, ALPHABET)), word) for word in chosen]
+
+
+def numbers_made(samples: Samples, left_out: Collection[str], count: int) -> list[np.ndarray]:
+    """The same with 3 to 11 digits, those that people of these collections made."""
+    makers = {digit: {person: made for person, made in samples.pool[digit].items() if person.split()[0] in left_out}
+              for digit in DIGITS}
+    samples.pool = {digit: people for digit, people in makers.items() if people}
+    samples.speeds = SPEEDS[0]
+    texts = ["".join(samples.rng.choice(sorted(samples.pool), samples.rng.integers(3, 12))) for _ in range(count)]
+    return [_points(samples.composed(text, ALPHABET)) for text in texts]
+
+
+def _points(made: Sample) -> np.ndarray:
+    points = np.zeros((len(made.hand), 54, 3), np.float32)
+    points[:, RIGHT_HAND:] = made.hand
+    seen = made.other[:, 0] > 0
+    points[seen, LEFT_HAND:RIGHT_HAND, 1] = made.other[seen, 1:2]
+    return points
 
 
 def score(reader: LetterReader, recordings: Iterable[tuple[np.ndarray, str]], words: Sequence[str], quiet: float) -> str:
@@ -112,10 +124,14 @@ def main() -> None:
     folder, words = SignFolder(args.signs), sorted({letters_of(word) for word in spelled_words(WORDS)})
     libras = SpelledInLibras(folder, args.uece)
     if ALPHABET in left_out:
+        def samples() -> Samples:
+            return gather(args.spelling, folder, args.avatar, args.uece, WORDS, np.random.default_rng(11))
+
         for speeds in SPEEDS:
-            samples = gather(args.spelling, folder, args.avatar, args.uece, WORDS, np.random.default_rng(11))
-            names = names_spelled(samples, words, args.names, speeds)
+            names = names_spelled(samples(), words, args.names, speeds)
             print(f"names, {speeds[0]:.0f} to {speeds[1]:.0f} letters per second:", score(reader, names, words, args.quiet))
+        numbers = numbers_made(samples(), left_out, args.names)
+        print("numbers taken for a word:", false_words(reader, numbers, args.quiet))
     print("letters wrong in words of other countries:",
           abroad(reader, SpelledInSpain(args.spelling / "spanish.npz"), SpelledInBelgium(folder)))
     new = sorted(person for person in left_out if person.startswith("UECE"))

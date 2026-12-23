@@ -26,7 +26,8 @@ import torch
 from torch import nn
 
 from letter_reader import (
-    DIGITS, EVIDENCE, FEWEST, GAP, LETTERS, MARGIN, NONE, OPTIONS, QUIET, RIGHT_HAND, LetterReader, LetterReaderFile, log_probabilities)
+    DIGITS, EVIDENCE, FEWEST, GAP, LETTERS, MARGIN, NONE, NUMBER, OPTIONS, QUIET, RIGHT_HAND, LetterReader, LetterReaderFile,
+    log_probabilities)
 from sign_matcher import DEGREES, _drift, _rotations
 from spelled_clips import (
     BELGIAN, MOVING, NUMBER_OF, SAME_IN_BELGIUM, SAME_IN_SPAIN, SPANISH, TOKENS, Pool, Sample, SignFolder, SpelledInBelgium,
@@ -251,7 +252,7 @@ def write_onnx(reader: LetterReader, words: list[str], version: str, path: Path)
     graph = onnx.load(path)
     settings = {
         "version": version, "letters": LETTERS, "digits": DIGITS, "quiet": QUIET, "gap": GAP, "fewest": FEWEST, "evidence": EVIDENCE,
-        "margin": MARGIN, "options": OPTIONS, "words": [{"letters": letters_of(word), "text": word} for word in words],
+        "number": NUMBER, "margin": MARGIN, "options": OPTIONS, "words": [{"letters": letters_of(word), "text": word} for word in words],
         "attribution": ATTRIBUTION}
     onnx.helper.set_model_props(graph, {"signbridge": json.dumps(settings, ensure_ascii=False)})
     onnx.checker.check_model(graph)

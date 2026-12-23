@@ -3,7 +3,8 @@
 The network (``train_letter_reader.py``) says for each frame of the camera which letter or digit is being made, or none.
 It was trained with CTC, so it learned where the letters are by itself. What it reads has mistakes, as when a person reads
 somebody else's spelling, so the words of a list that come closest to it are offered as well. Digits are only recognised so
-that a number is not taken for a word: many of them have the shape of a letter.
+that a number is not taken for a word. Many of them have the shape of a letter, and a letter made by somebody new is often
+taken for one, so words are read as if there were no digits.
 """
 
 from __future__ import annotations
@@ -27,10 +28,11 @@ BONE_END = [finger[i + 1] for finger in FINGERS for i in range(4)]
 INDEX, MIDDLE, LITTLE = 5, 9, 17  # first knuckle of these fingers
 SMALLEST = 1e-3
 
-QUIET = 2.0  # how much less the answer "no letter" counts: the network says it too often about people it never saw
+QUIET = 4.0  # how much less the answer "no letter" counts: the network says it too often about people it never saw
 GAP = 15  # frames without letters that end a word
 FEWEST = 3  # letters: with fewer, a sign was misread more often than a word was spelled
 EVIDENCE = 2.0  # frames with a letter that a word has at least, each one counting its probability
+NUMBER = 0.7  # part of the letters and digits that are digits: with more than this it is a number
 MARGIN = 6  # frames read before the first and after the last letter
 OPTIONS = 3  # words offered to the person
 
@@ -135,40 +137,42 @@ class Spelling:
 
 
 def spellings(answers: np.ndarray, quiet: float = QUIET, gap: int = GAP, fewest: int = FEWEST,
-              evidence: float = EVIDENCE) -> list[Spelling]:
-    """Where a word was spelled: letters that come soon after one another, with no doubt that they are letters.
-
-    With more digits than letters it is a number.
-    """
-    louder = answers.copy()
-    louder[:, NONE] -= quiet
+              evidence: float = EVIDENCE, number: float = NUMBER) -> list[Spelling]:
+    """Where a word was spelled: letters that come soon after one another, with little doubt that they are letters."""
+    louder = _without_digits(answers, quiet)
     best = louder.argmax(1)
-    runs: list[list[tuple[int, int, int]]] = []  # letters and digits with their first and last frames
-    for t, answer in enumerate(best):
-        if answer == NONE:
+    runs: list[list[tuple[int, int, int]]] = []  # letters with their first and last frames
+    for t, letter in enumerate(best):
+        if letter == NONE:
             continue
-        if t and best[t - 1] == answer:
+        if t and best[t - 1] == letter:
             runs[-1][-1] = (*runs[-1][-1][:2], t)
         elif runs and t - runs[-1][-1][2] <= gap:
-            runs[-1].append((answer, t, t))
+            runs[-1].append((letter, t, t))
         else:
-            runs.append([(answer, t, t)])
+            runs.append([(letter, t, t)])
+    chances = np.exp(answers.astype(np.float64))
+    nothing, letters, digits = chances[:, NONE], chances[:, 1 : 1 + len(LETTERS)].sum(1), chances[:, 1 + len(LETTERS) :].sum(1)
     found = []
     for run in runs:
-        word = [made for made in run if made[0] <= len(LETTERS)]
-        if len(word) < max(fewest, len(run) - len(word)):
-            continue
-        first, last = word[0][1], word[-1][2]
-        sure = float(np.exp(answers[first : last + 1, 1 : 1 + len(LETTERS)]).sum())
-        if sure >= evidence:
-            found.append(Spelling("".join(LETTERS[letter - 1] for letter, _, _ in word), first, last, sure))
+        first, last = run[0][1], run[-1][2]
+        there = slice(first, last + 1)
+        sure = float((letters[there] / (letters[there] + nothing[there])).sum())
+        share = digits[there].sum() / (letters[there] + digits[there]).sum()
+        if len(run) >= fewest and sure >= evidence and share <= number:
+            found.append(Spelling("".join(LETTERS[letter - 1] for letter, _, _ in run), first, last, sure))
     return found
+
+
+def _without_digits(answers: np.ndarray, quiet: float) -> np.ndarray:
+    louder = answers[:, : 1 + len(LETTERS)].astype(np.float64)
+    louder[:, NONE] -= quiet
+    return louder
 
 
 def likelihoods(answers: np.ndarray, words: Sequence[str], quiet: float = QUIET) -> np.ndarray:
     """How well each word, in the letters of ``LETTERS``, explains the whole recording. The best one has 1."""
-    louder = answers.astype(np.float64).copy()
-    louder[:, NONE] -= quiet
+    louder = _without_digits(answers, quiet)
     chances = np.exp(louder - louder.max(1, keepdims=True))
     longest = max(map(len, words))
     states = np.zeros((len(words), 2 * longest + 1), int)  # no letter, first letter, no letter, second letter...

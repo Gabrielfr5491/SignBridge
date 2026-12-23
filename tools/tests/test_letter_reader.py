@@ -17,13 +17,18 @@ torch.set_num_threads(1)  # faster for networks this small
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "SignBridge.Tests" / "Fixtures"
 
 
-def answers(text: str, sure: float = 0.9) -> np.ndarray:
-    """What a network would answer: one character per frame, a dot for neither a letter nor a digit."""
+def answers(text: str, sure: float = 0.9, second: str = "") -> np.ndarray:
+    """What a network would answer: one character per frame, a dot for neither a letter nor a digit.
+
+    ``second`` is what comes after it, far less likely.
+    """
     chances = np.full((len(text), 1 + len(ANSWERS)), 0.05 / (len(ANSWERS) - 1))
     for t, made in enumerate(text):
         chances[t, NONE] = 0.95 if made == "." else 0.95 - sure
         if made != ".":
             chances[t, ANSWERS.index(made) + 1] = sure
+        if second and second[t] != made:
+            chances[t, ANSWERS.index(second[t]) + 1] = sure / 10
     return np.log(chances)
 
 
@@ -41,9 +46,24 @@ def test_one_or_two_letters_are_not_a_word():
     assert spellings(answers("......"), evidence=0) == []
 
 
+def test_a_letter_that_looks_like_a_digit_is_still_a_letter():
+    seen = answers("L.5.I.8", second="L.U.I.S")
+    word, = spellings(seen)
+    assert (word.letters, word.first, word.last) == ("LUIS", 0, 6)
+    assert word.evidence > 3, "four frames have a letter, whatever the digits say"
+    words = ["LAIS", "LUIS", "LUIZ"]
+    assert words[int(likelihoods(seen, words).argmax())] == "LUIS"
+
+
 def test_a_number_is_not_a_word():
-    assert spellings(answers("9.A.8.B.1.C.4.2")) == [], "more digits than letters"
-    assert [(word.letters, word.first, word.last) for word in spellings(answers("1..A.N.5.A.8"))] == [("ANA", 3, 9)]
+    assert spellings(answers("9.0.8.5.1", second="M.O.S.U.I")) == []
+    assert spellings(answers("9.0.8.5.1.4.A", second="M.O.S.U.I.L.A")) == [], "one letter does not make it a word"
+
+
+def test_a_long_word_that_looks_like_a_number_can_be_compared():
+    seen = answers("5" * 60 + "." + "8" * 60, sure=0.94, second="U" * 60 + "." + "S" * 60)
+    seen[:, 1 : 1 + len(LETTERS)] -= 12  # the letters are almost impossible
+    assert likelihoods(seen, ["US", "LAR"]).tolist() == [1, pytest.approx(0, abs=1e-3)]
 
 
 def test_letters_the_network_doubts_are_not_a_word():

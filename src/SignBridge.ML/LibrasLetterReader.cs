@@ -73,35 +73,27 @@ public sealed class LibrasLetterReader : IDisposable
     }
 
     /// <summary>
-    /// A word is letters that come soon after one another, with little doubt that they are letters. With more digits than
-    /// letters it is a number. Same rule as <c>spellings</c> in tools/letter_reader.py.
+    /// A word is letters that come soon after one another, with little doubt that they are letters. Many digits have the
+    /// shape of a letter, so words are read as if there were no digits. Same rule as <c>spellings</c> in
+    /// tools/letter_reader.py.
     /// </summary>
     public IReadOnlyList<SpelledWord> Find(float[] answers)
     {
         ArgumentNullException.ThrowIfNull(answers);
         List<SpelledWord> found = [];
         List<char> letters = [];
-        int digits = 0, first = 0, last = 0, latest = 0, before = None;
+        int first = 0, last = 0, before = None;
         int count = answers.Length / _answers;
         for (int t = 0; t < count; t++)
         {
             int made = Best(answers.AsSpan(t * _answers, _answers));
             if (made != None)
             {
-                if (t - latest > Settings.Gap)
+                if (t - last > Settings.Gap)
                 {
                     Close();
                 }
 
-                latest = t;
-            }
-
-            if (made > Settings.Letters.Length)
-            {
-                digits += made == before ? 0 : 1;
-            }
-            else if (made != None)
-            {
                 first = letters.Count == 0 ? t : first;
                 last = t;
                 if (made != before)
@@ -118,13 +110,12 @@ public sealed class LibrasLetterReader : IDisposable
 
         void Close()
         {
-            if (letters.Count >= Math.Max(Settings.Fewest, digits) && Evidence(answers, first, last) >= Settings.Evidence)
+            if (letters.Count >= Settings.Fewest && IsWord(answers, first, last))
             {
                 found.Add(new SpelledWord(string.Concat(letters), first, last, Closest(answers, count, first, last)));
             }
 
             letters.Clear();
-            digits = 0;
         }
     }
 
@@ -135,27 +126,39 @@ public sealed class LibrasLetterReader : IDisposable
     {
         int best = None;
         double most = answers[None] - Settings.Quiet;
-        for (int answer = 1; answer < answers.Length; answer++)
+        for (int letter = 1; letter <= Settings.Letters.Length; letter++)
         {
-            if (answers[answer] > most)
+            if (answers[letter] > most)
             {
-                (best, most) = (answer, answers[answer]);
+                (best, most) = (letter, answers[letter]);
             }
         }
 
         return best;
     }
 
-    /// <summary>How many frames have a letter, each one counting its probability.</summary>
-    private double Evidence(float[] answers, int first, int last)
+    /// <summary>Whether enough frames have a letter, each one counting its probability, and it is not a number.</summary>
+    private bool IsWord(float[] answers, int first, int last)
     {
-        double sum = 0;
+        double evidence = 0, letters = 0, digits = 0;
         for (int t = first; t <= last; t++)
         {
-            foreach (float letter in answers.AsSpan((t * _answers) + 1, Settings.Letters.Length))
-            {
-                sum += Math.Exp(letter);
-            }
+            ReadOnlySpan<float> frame = answers.AsSpan(t * _answers, _answers);
+            double letter = Chance(frame.Slice(1, Settings.Letters.Length));
+            letters += letter;
+            digits += Chance(frame[(1 + Settings.Letters.Length)..]);
+            evidence += letter / (letter + Math.Exp(frame[None]));
+        }
+
+        return evidence >= Settings.Evidence && digits <= Settings.Number * (letters + digits);
+    }
+
+    private static double Chance(ReadOnlySpan<float> answers)
+    {
+        double sum = 0;
+        foreach (float answer in answers)
+        {
+            sum += Math.Exp(answer);
         }
 
         return sum;
@@ -169,16 +172,17 @@ public sealed class LibrasLetterReader : IDisposable
     {
         first = Math.Max(0, first - Settings.Margin);
         last = Math.Min(count - 1, last + Settings.Margin);
-        double[] chances = new double[(last - first + 1) * _answers];
+        int size = 1 + Settings.Letters.Length;
+        double[] chances = new double[(last - first + 1) * size];
         for (int t = first; t <= last; t++)
         {
             ReadOnlySpan<float> frame = answers.AsSpan(t * _answers, _answers);
             int best = Best(frame);
             double most = best == None ? frame[None] - Settings.Quiet : frame[best];
-            for (int answer = 0; answer < _answers; answer++)
+            for (int answer = 0; answer < size; answer++)
             {
                 double value = answer == None ? frame[None] - Settings.Quiet : frame[answer];
-                chances[((t - first) * _answers) + answer] = Math.Exp(value - most);
+                chances[((t - first) * size) + answer] = Math.Exp(value - most);
             }
         }
 
@@ -201,9 +205,10 @@ public sealed class LibrasLetterReader : IDisposable
         states.Clear();
         states[0] = chances[None];
         states[1] = chances[letters[0]];
-        for (int at = _answers; at < chances.Length; at += _answers)
+        int size = 1 + Settings.Letters.Length;
+        for (int at = size; at < chances.Length; at += size)
         {
-            ReadOnlySpan<double> now = chances.Slice(at, _answers);
+            ReadOnlySpan<double> now = chances.Slice(at, size);
             for (int state = states.Length - 1; state >= 0; state--)
             {
                 int letter = state / 2; // of the state, or the one after it when there is none
@@ -227,6 +232,7 @@ public sealed class LibrasLetterReader : IDisposable
 /// <param name="Gap">Frames without letters that end a word.</param>
 /// <param name="Fewest">Letters a word has at least.</param>
 /// <param name="Evidence">Frames with a letter that a word has at least, each one counting its probability.</param>
+/// <param name="Number">Part of the letters and digits that are digits: with more than this it is a number.</param>
 /// <param name="Margin">Frames read before the first letter and after the last one.</param>
 /// <param name="Options">Words offered to the person.</param>
 public sealed record LibrasLetterSettings(
@@ -237,6 +243,7 @@ public sealed record LibrasLetterSettings(
     int Gap,
     int Fewest,
     double Evidence,
+    double Number,
     int Margin,
     int Options,
     IReadOnlyList<LibrasSpelledText> Words);
