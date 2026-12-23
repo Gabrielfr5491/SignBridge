@@ -15,11 +15,18 @@ import {
 export type SignConnectionStatus =
   'disconnected' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 
+/** A sign that looks like the one that was not recognized. */
+export interface SignSuggestion {
+  gloss: string;
+  text: string;
+}
+
 export interface CameraRecognitionStatusUpdate {
   state: 'HANDS_OUT_OF_FRAME' | 'UNRECOGNIZED_SIGN' | 'PARTIAL_RESULT' | 'RECOGNIZED' | string;
   message: string;
   confidence: number;
   sessionId?: string;
+  suggestions?: readonly SignSuggestion[];
 }
 
 @Injectable({ providedIn: 'root' })

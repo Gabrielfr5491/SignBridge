@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
-import { CameraRecognitionStatusUpdate } from '../transport/sign-hub.service';
+import { CameraRecognitionStatusUpdate, SignSuggestion } from '../transport/sign-hub.service';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
@@ -41,6 +41,9 @@ export interface ConfirmedVia1Message {
   edited?: boolean;
   turn?: 1 | 2;
 }
+
+/** Lowering the hand after touching an option must not count as another sign. */
+const QUIET_AFTER_CHOICE_MS = 2000;
 
 const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
@@ -141,6 +144,7 @@ export class Via1PanelComponent {
   readonly isRealCapture = input(false);
   readonly startInConversation = input(false);
   readonly cameraStatus = input<CameraRecognitionStatusUpdate | null>(null);
+  readonly recognizerStatus = input<CameraRecognitionStatusUpdate | null>(null);
 
   readonly requestCameraFocus = output<void>();
   readonly subtitleEmitted = output<string>();
@@ -168,6 +172,10 @@ export class Via1PanelComponent {
   >('IDLE');
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  /** Signs that look like the last one, when it was not recognized. Only the person's touch makes one a message. */
+  readonly signOptions = signal<readonly SignSuggestion[]>([]);
+  private signOptionsAfter = 0;
+  private choices = 0;
   readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
   /** Ordem de leitura da conversa: do turno mais antigo ao mais recente. */
   readonly thread = computed(() => [...this.confirmedMessages()].reverse());
@@ -348,6 +356,7 @@ export class Via1PanelComponent {
   }
 
   clearConversationDraft(): void {
+    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');
@@ -373,6 +382,7 @@ export class Via1PanelComponent {
   // erase reviewed or unconfirmed text, pending segments, or conversation history.
   beginNextSign(): void {
     if (!this.isRealCapture()) return;
+    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.clearRecognitionPreview();
     this.recognitionTurnEnded.emit();
@@ -388,6 +398,47 @@ export class Via1PanelComponent {
     this.previewOrigin.set(null);
     this.personalPreview.set(false);
     this.lowConfidenceWarning.set(false);
+  }
+
+  chooseSign(option: SignSuggestion): void {
+    const draft = this.draftSentence().trim();
+    // "Quero" and "Banco" make "Quero banco".
+    const continues = draft !== '' && !/[.!?…]$/.test(draft) && this.targetLanguage() === 'pt-BR';
+    const word = continues
+      ? option.text.charAt(0).toLocaleLowerCase('pt-BR') + option.text.slice(1)
+      : option.text;
+    // In a conversation the next recognized sentences keep joining the message by themselves.
+    const automatic =
+      this.conversationMode() && !this.manualDraft && this.draftReplacementId === null;
+    const added = automatic
+      ? this.setAutomaticWindow(`choice:${++this.choices}`, word, null)
+      : this.appendSegment(word);
+    if (!added) {
+      this.confirmationStatus.set(
+        'A mensagem ficou longa. Confirme antes de adicionar outro sinal.',
+      );
+      return;
+    }
+    if (!automatic) {
+      this.reviewTokens.set([]);
+      this.manualDraft = true;
+    }
+    this.origin.set(automatic ? 'câmera' : 'manual');
+    this.closeSignOptions();
+    this.confirmationStatus.set(`“${option.text}” foi para a sua mensagem.`);
+  }
+
+  rejectSignOptions(): void {
+    this.closeSignOptions();
+    this.confirmationStatus.set('Repita o sinal ou digite a mensagem.');
+  }
+
+  private closeSignOptions(): void {
+    this.signOptions.set([]);
+    this.signOptionsAfter = Date.now() + QUIET_AFTER_CHOICE_MS;
+    this.clearRecognitionPreview();
+    this.recognitionTurnEnded.emit();
+    this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
   }
 
   useCurrentCameraSuggestion(): void {
@@ -525,6 +576,8 @@ export class Via1PanelComponent {
     this.conversationTurn.update((turn) => (turn === 1 ? 2 : 1));
   }
 
+  private readonly optionsBox = viewChild<ElementRef<HTMLElement>>('optionsBox');
+  private readonly choiceStatus = viewChild<ElementRef<HTMLElement>>('choiceStatus');
   private readonly draftField = viewChild<ElementRef<HTMLTextAreaElement>>('conversationDraft');
   private readonly messageDialog = viewChild<ElementRef<HTMLDialogElement>>('messageDialog');
   private returnFocus: HTMLElement | null = null;
@@ -649,6 +702,20 @@ export class Via1PanelComponent {
     });
 
     effect(() => {
+      const status = this.recognizerStatus();
+      if (status?.state === 'RECOGNIZED') {
+        this.signOptions.set([]);
+      } else if (status?.suggestions?.length && Date.now() >= this.signOptionsAfter) {
+        this.signOptions.set(status.suggestions);
+      }
+    });
+    effect(() => {
+      if (!this.isRealCapture()) this.signOptions.set([]);
+    });
+    // On a phone the camera fills the screen, and the person is not touching it when the question appears.
+    effect(() => this.optionsBox()?.nativeElement.scrollIntoView?.({ block: 'nearest' }));
+
+    effect(() => {
       if (this.startInConversation()) untracked(() => this.conversationMode.set(true));
     });
     effect(() => {
@@ -658,6 +725,7 @@ export class Via1PanelComponent {
   }
 
   onSourceLocaleChange(event: Event): void {
+    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
@@ -669,6 +737,7 @@ export class Via1PanelComponent {
   }
 
   onTargetLanguageChange(event: Event): void {
+    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
@@ -696,6 +765,7 @@ export class Via1PanelComponent {
     }
 
     const lang = this.targetLanguage();
+    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');

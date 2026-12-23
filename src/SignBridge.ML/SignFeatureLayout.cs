@@ -33,7 +33,7 @@ public static class SignFeatureLayout
     /// Which hands the camera sees above their elbows in a normalized frame. Same rule as <c>raised_hands</c> in
     /// <c>tools/libras_sequence.py</c>.
     /// </summary>
-    internal static (bool Left, bool Right) RaisedHands(ReadOnlySpan<float> frame) => (
+    public static (bool Left, bool Right) RaisedHands(ReadOnlySpan<float> frame) => (
         IsRaised(frame, LeftWristFeatureOffset, LeftElbowFeatureOffset, LeftHandFeatureOffset),
         IsRaised(frame, RightWristFeatureOffset, RightElbowFeatureOffset, RightHandFeatureOffset));
 

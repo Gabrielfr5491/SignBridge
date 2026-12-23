@@ -219,8 +219,8 @@
           <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
         } @else {
           <p>
-            Reconhece 167 frases de atendimento de energia e 20 outros sinais, não conversa livre.
-            Revise as sugestões.
+            Lê 167 frases de atendimento de energia e 20 sinais, e sugere mais 204. Não lê conversa
+            livre. Revise as sugestões.
           </p>
         }
       }
@@ -309,6 +309,7 @@
           [startInConversation]="startInConversation()"
           [liveUpdate]="latestVia1Update()"
           [cameraStatus]="effectiveCameraStatus()"
+          [recognizerStatus]="recognizerStatus()"
           (requestCameraFocus)="cameraAction.focus()"
           (subtitleEmitted)="onVia1Subtitle($event)"
           (sourceLocaleChanged)="onVia1SourceLocaleChanged($event)"
@@ -329,11 +330,19 @@
               target="_blank"
               rel="noopener"
               >CC BY-NC 4.0</a
-            >, e
+            >,
             <a href="https://doi.org/10.5281/zenodo.2667329" target="_blank" rel="noopener"
               >MINDS-Libras</a
             >
-            (Almeida et al., 2019), licença
+            (Almeida et al., 2019),
+            <a href="https://doi.org/10.5281/zenodo.20724652" target="_blank" rel="noopener"
+              >Synae</a
+            >
+            (Pereira Sousa et al., 2026) e
+            <a href="https://doi.org/10.5281/zenodo.24954075" target="_blank" rel="noopener"
+              >SignEdu-LIBRAS</a
+            >
+            (Silva et al., 2026), licença
             <a
               href="https://creativecommons.org/licenses/by/4.0/deed.pt-br"
               target="_blank"

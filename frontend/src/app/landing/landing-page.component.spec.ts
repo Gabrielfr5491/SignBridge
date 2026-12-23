@@ -35,9 +35,18 @@ describe('LandingPageComponent', () => {
 
     const limits = el.querySelector('#limites')?.textContent;
     expect(limits).toContain('167 frases');
+    expect(limits).toContain('204 sinais');
     expect(limits).toContain('Não entende conversa livre em Libras');
     expect(limits).toContain('Não substitui o intérprete');
-    for (const source of ['LIBRAS-EQT-UECE', 'MINDS-Libras', 'VLibras', 'GPL-3.0', 'CC BY-NC']) {
+    for (const source of [
+      'LIBRAS-EQT-UECE',
+      'MINDS-Libras',
+      'Synae',
+      'SignEdu',
+      'VLibras',
+      'GPL-3.0',
+      'CC BY-NC',
+    ]) {
       expect(byId('landing-credits').textContent).toContain(source);
     }
   });
