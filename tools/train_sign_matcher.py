@@ -102,6 +102,20 @@ def sign_folds(data: Examples) -> dict[str, int]:
     return {signs[i]: place % FOLDS for place, i in enumerate(np.random.default_rng(5).permutation(len(signs)))}
 
 
+def left_out_folds(data: Examples, runs: Sequence[str]) -> dict[str, int]:
+    """The fold whose runs never saw each sign. It comes from the runs: a test corpus with more signs would draw others."""
+    folds = {}
+    for fold in range(FOLDS):
+        left_out = [set(torch.load(f"{run}-{fold}.pt", weights_only=True)["left_out"]) for run in runs]
+        if any(other != left_out[0] for other in left_out):
+            raise ValueError("The runs left different signs out.")
+        folds |= dict.fromkeys(left_out[0], fold)
+    signs = sorted(set(data.signs[data.people != AVATAR]))
+    never_seen = [sign for sign in signs if sign not in folds]
+    folds |= {sign: place % FOLDS for place, sign in enumerate(never_seen)}
+    return {sign: folds[sign] for sign in signs}
+
+
 def train(data: Examples, steps: int, seed: int, fold: int | None = None, batch: int = 160,
           people_share: float = 0.45, **size: float) -> SignEncoder:
     """Two versions of a sign must be closer to each other than to any other sign of the batch.
@@ -177,7 +191,7 @@ def directions(encoders: Sequence[nn.Module], data: Examples, index: Sequence[in
 
 def compare(data: Examples, runs: Sequence[str]) -> dict[str, bool]:
     """Do people and the avatar make the same movement? Place of the avatar's sign among all of them, per sign."""
-    folds, same = sign_folds(data), {}
+    folds, same = left_out_folds(data, runs), {}
     avatar = np.flatnonzero(data.people == AVATAR)
     column = {data.signs[i]: c for c, i in enumerate(avatar)}
     for fold in range(FOLDS):
@@ -197,7 +211,7 @@ def evaluate(data: Examples, runs: Sequence[str], draws: int = 8) -> list[tuple[
     The avatar is a second example of the signs where that one person moves like it. Each result has the corpus, the
     sign, how many others came before it, the best similarity, and the best one if the sign were not in the list.
     """
-    folds, rng = sign_folds(data), np.random.default_rng(3)
+    folds, rng = left_out_folds(data, runs), np.random.default_rng(3)
     signs = sorted(folds)
     column = {sign: c for c, sign in enumerate(signs)}
     people = np.flatnonzero(data.people != AVATAR)
@@ -371,7 +385,8 @@ def main() -> None:
         torch.set_num_threads(1)
         encoder = train(data, args.steps, args.seed, args.fold)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        torch.save({"state": encoder.state_dict(), "size": {}}, args.output)
+        left_out = [str(sign) for sign, fold in sign_folds(data).items() if fold == args.fold]
+        torch.save({"state": encoder.state_dict(), "size": {}, "left_out": left_out}, args.output)
     elif args.command == "compare":
         same = compare(data, args.runs)
         args.output.write_text(json.dumps(same, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")

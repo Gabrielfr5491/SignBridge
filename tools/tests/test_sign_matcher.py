@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from extract_open_signs import PlainPickle, label, signedu_clip
 from libras_sequence import mirror
 from sign_matcher import AVATAR, MOMENTS, STORED, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
-from train_sign_matcher import OTHER_TEXTS, TEXTS, Examples, build, compare, evaluate, metadata_for, person_fold, sign_folds, train
+from train_sign_matcher import OTHER_TEXTS, TEXTS, Examples, build, compare, evaluate, metadata_for, person_fold, sign_folds, left_out_folds, train
 
 SIZE = {"width": 16, "size": 8, "layers": 1}
 
@@ -91,11 +91,23 @@ def test_training_never_touches_the_part_left_out():
     assert all(torch.isfinite(p).all() for p in encoder.parameters())
 
 
+def test_a_larger_test_corpus_does_not_change_what_was_left_out(tmp_path):
+    data = corpus()
+    for fold in range(4):
+        left_out = [str(sign) for sign, f in sign_folds(data).items() if f == fold]
+        torch.save({"left_out": left_out}, tmp_path / f"run-{fold}.pt")
+    more = Examples(data.points, np.char.replace(data.signs, "S1", "A NEW SIGN"), data.people)
+    folds = left_out_folds(more, [str(tmp_path / "run")])
+    assert set(folds) == set(more.signs[more.people != AVATAR])
+    assert all(folds[sign] == fold for sign, fold in sign_folds(data).items() if sign != "S1")
+
+
 def test_learns_to_match_people_with_the_avatar(tmp_path):
     data = corpus()
     for fold in range(4):
         encoder = train(data, 60, fold, fold=fold, batch=10, **SIZE)
-        torch.save({"state": encoder.state_dict(), "size": SIZE}, tmp_path / f"run-{fold}.pt")
+        left_out = [str(sign) for sign, f in sign_folds(data).items() if f == fold]
+        torch.save({"state": encoder.state_dict(), "size": SIZE, "left_out": left_out}, tmp_path / f"run-{fold}.pt")
     runs = [str(tmp_path / "run")]
     found = evaluate(data, runs, draws=1)
     assert {sign for _, sign, *_ in found} == {f"S{k}" for k in range(8)}
