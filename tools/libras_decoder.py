@@ -7,12 +7,13 @@ by ``LibrasSentenceDecoder`` in .NET; ``export_libras_sequence.py`` writes the p
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from typing import Callable, Sequence
 
 import numpy as np
 
-from libras_sequence import BLANK, mirror, raised_hands
+from libras_sequence import BLANK, ELBOW_OFFSETS, HAND_FLOATS, HAND_OFFSETS, WRIST_OFFSETS, mirror
 
 WEAKEST_SIGN = 0.2  # every sign of a sentence must have been seen with at least this probability
 FOREIGN_SIGN = 0.9  # a sign the sentence does not have, seen above this probability, refuses it
@@ -155,45 +156,91 @@ class SentenceDecoder:
         return bool(weakest[-1] >= self.weakest_sign)
 
 
+class SigningTurn:
+    """Tells, frame by frame, when a person starts and stops signing. Mirrored by ``SigningTurn`` in .NET.
+
+    Lowered hands are only a part of it: some signs are made low, the camera loses a hand in the middle of others, and
+    many people rest their hands on a table or in front of the body, where the camera still sees them.
+    """
+
+    LOW = 0.12  # shoulder widths below the elbow: few signs are made lower than this
+    UNSURE = 15  # frames without a raised hand that end the turn when it may be a low sign or a lost hand
+    REST, REST_HEIGHT, REST_MOVEMENT = 20, 0.3, 0.1  # frames, height above the elbow and movement of hands at rest
+
+    def __init__(self, pause: int) -> None:
+        self.pause = pause
+        self.signing = False
+        self.raised = (False, False)  # left and right: the camera sees the hand and it is above its elbow
+        self.idle = 0  # latest frames in a row without a raised hand
+        self.low = 0  # the same, with both hands too low for a sign
+        self.latest: deque[tuple[np.ndarray, np.ndarray, np.ndarray]] = deque(maxlen=self.REST)
+
+    def push(self, frame: np.ndarray) -> bool:
+        """Whether the person has just stopped."""
+        wrists = np.stack([frame[o : o + 3] for o in WRIST_OFFSETS])
+        height = wrists[:, 1] - np.array([frame[o + 1] for o in ELBOW_OFFSETS])
+        seen = np.array([frame[o : o + HAND_FLOATS].any() for o in HAND_OFFSETS])
+        self.raised = tuple(bool(up) for up in (height > 0) & seen)
+        self.latest.append((wrists, height, seen))
+        self.idle = 0 if any(self.raised) else self.idle + 1
+        self.low = self.low + 1 if (height <= np.where(seen, -self.LOW, 0)).all() else 0
+        resting = self._resting()
+        if not self.signing:
+            self.signing = any(self.raised) and not resting
+            return False
+        self.signing = not (self.low >= self.pause or self.idle >= self.UNSURE or resting)
+        return not self.signing
+
+    def _resting(self) -> bool:
+        if len(self.latest) < self.REST:
+            return False
+        wrists, height, seen = (np.stack(values) for values in zip(*self.latest))
+        for hand in range(2):
+            own = seen[:, hand]
+            if own.any() and (height[own, hand].max() >= self.REST_HEIGHT or np.linalg.norm(
+                    wrists[own, hand] - wrists[own, hand].mean(0), axis=1).max() >= self.REST_MOVEMENT):
+                return False
+        return True
+
+
 class StreamingTranslator:
     """Feeds camera frames in order and gives back each sentence once no competing reading is left.
 
-    With ``pause``, that many frames in a row with both hands lowered also end the turn. At 0, "Sim" waits for as
-    long as "Sim, confirmo" is possible, which is until the person signs again or the window runs out.
+    With ``pause``, it is also given back as soon as the person stops signing. At 0, "Sim" waits for as long as
+    "Sim, confirmo" is possible, which is until the person signs again or the window runs out.
     """
 
     CONTEXT = 32  # frames the network sees to each side of an output
+    REPEAT = 20  # a sign that comes back sooner than this is still the same one
     HAND_MEMORY = 0.995  # how much of the evidence about the leading hand is left after each one-handed frame
     LEFT_HANDED = -5  # frames of advantage of the left hand that make a person left-handed
 
     def __init__(self, network: Callable[[np.ndarray], np.ndarray], decoder: SentenceDecoder, margin: float = 5.0,
-                 lookahead: int = 8, stride: int = 4, window: int = 240, pause: int = 6) -> None:
+                 lookahead: int = 8, stride: int = 4, window: int = 240, pause: int = 4,
+                 minimum: float = MIN_CONFIDENCE) -> None:
         self.network, self.decoder = network, decoder
         self.margin, self.lookahead, self.stride, self.window = margin, lookahead, stride, window
-        self.pause = pause
+        self.pause, self.minimum = pause, minimum
         self._clear()
 
     def _clear(self) -> None:
         self.frames: list[np.ndarray] = []
         self.fading: int | None = None
+        self.shown: tuple[int, int] | None = None  # last gloss given back with enough confidence, and where it ended
         self.begin = 0  # first frame of the buffer that does not belong to a sentence already given back
         self.pending = 0
-        self.lowered = 0  # latest frames in a row with both hands lowered
-        self.signing = False  # a hand was up since the last pause
+        self.turn = SigningTurn(self.pause)
         self.leading = 0.0  # frames the right hand signed alone minus those of the left hand, the latest counting more
 
     def push(self, frame: np.ndarray) -> list[DecodedSentence]:
         self.frames.append(frame)
         self.pending += 1
-        left, right = raised_hands(frame[None])[0]
+        stopped = self.turn.push(frame)
+        left, right = self.turn.raised
         if left != right:
             self.leading = self.leading * self.HAND_MEMORY + (1 if right else -1)
-        if self.pause:
-            self.lowered = 0 if left or right else self.lowered + 1
-            self.signing |= self.lowered == 0
-            if self.signing and self.lowered >= self.pause:
-                self.signing = False
-                return self._advance(ended=True)
+        if stopped and self.pause:
+            return self._advance(ended=True)
         return self._advance(ended=False) if self.pending >= self.stride else []
 
     def finish(self) -> list[DecodedSentence]:
@@ -214,6 +261,7 @@ class StreamingTranslator:
         if not ready and len(self.frames) - self.begin > self.window:
             # Out of room with readings still competing: give the oldest sentence of the best one, not silence.
             ready = self.decoder.decode(usable, fading=self.fading)[:1]
+        new = [found for found in ready if not self._goes_on(found)]
         if ready:
             self.begin += ready[-1].end
             self.fading = int(self.decoder.labels[self.decoder.last[ready[-1].sentence]])
@@ -221,4 +269,14 @@ class StreamingTranslator:
         drop = max(0, self.begin - self.CONTEXT)
         del self.frames[:drop]
         self.begin -= drop
-        return ready
+        if self.shown:
+            self.shown = self.shown[0], self.shown[1] - drop
+        return new
+
+    def _goes_on(self, found: DecodedSentence) -> bool:
+        """A sign that repeats its movement, or that the camera lost for a moment, is read again before it is over."""
+        glosses, start, end = self.decoder.sentences[found.sentence], self.begin + found.start, self.begin + found.end
+        again = self.shown is not None and glosses == self.shown[:1] and start - self.shown[1] <= self.REPEAT
+        if again or found.confidence >= self.minimum:
+            self.shown = glosses[-1], end
+        return again
