@@ -1,7 +1,15 @@
-import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ChangeDetectionStrategy, Component, forwardRef, input, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { QueuedClipItem } from '../avatar/animation-queue.controller';
+import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { ShellStatusService } from '../config/shell-status.service';
+import {
+  BrowserSpeechRecognitionConstructor,
+  WindowWithSpeechRecognition,
+} from '../translation/speech-recognition.types';
 import { SpeechSynthesisService } from '../translation/speech-synthesis.service';
+import { TextToSignService } from '../translation/text-to-sign.service';
 import { SignReading } from '../transport/sign-reading';
 import { HolisticCaptureService } from '../vision/holistic-capture.service';
 import { BilingualCallRoomComponent } from './bilingual-call-room.component';
@@ -13,11 +21,12 @@ import {
   RoomJoined,
   RoomParticipant,
   RoomTriageAlert,
+  SigningState,
   TargetAvatarCommand,
 } from './room.contracts';
 import { SignedMessage } from './signed-message';
 
-function createMockRoomService() {
+function createMockRoomService(otherLocale = 'ASL-US') {
   const connectionStatus = signal<'disconnected' | 'connected'>('disconnected');
   const webrtcState = signal<'idle' | 'negotiating' | 'connected' | 'degraded-subtitles-only'>(
     'idle',
@@ -32,6 +41,7 @@ function createMockRoomService() {
   const lastPivotLatencyMs = signal(0);
   const degradationReason = signal<string | null>(null);
   const chatMessages = signal<readonly RoomChatMessage[]>([]);
+  const signingStates = signal<ReadonlyMap<string, SigningState>>(new Map());
 
   return {
     connectionStatus: connectionStatus.asReadonly(),
@@ -47,6 +57,8 @@ function createMockRoomService() {
     lastPivotLatencyMs: lastPivotLatencyMs.asReadonly(),
     degradationReason: degradationReason.asReadonly(),
     chatMessages: chatMessages.asReadonly(),
+    signingStates: signingStates.asReadonly(),
+    reportSigning: jest.fn(),
     readingState: signal('IDLE').asReadonly(),
     readingLanguage: signal('pt-BR').asReadonly(),
     signed: new SignedMessage(
@@ -62,7 +74,7 @@ function createMockRoomService() {
       selfConnectionId.set('conn-a');
       participants.set([
         { connectionId: 'conn-a', displayName: 'Ana', locale: 'LIBRAS-BR' },
-        { connectionId: 'conn-b', displayName: 'John', locale: 'ASL-US' },
+        { connectionId: 'conn-b', displayName: 'John', locale: otherLocale },
       ]);
       return {
         roomId: 'sala-1',
@@ -71,6 +83,7 @@ function createMockRoomService() {
       };
     }),
     updateLocale: jest.fn(async () => undefined),
+    setLgpdPrivacyMode: jest.fn(),
     startWebRtcCall: jest.fn(async () => {
       webrtcState.set('negotiating');
     }),
@@ -82,7 +95,7 @@ function createMockRoomService() {
     sendLiveBlendshapes: jest.fn((weights: readonly number[]) => {
       liveBlendshapePeak.set(Math.max(...weights));
     }),
-    sendRoomMessage: jest.fn(async (text: string, kind: 'chat' | 'quick-cue' = 'chat') => {
+    sendRoomMessage: jest.fn(async (text: string, kind = 'chat') => {
       chatMessages.update((prev) => [
         ...prev,
         {
@@ -100,7 +113,10 @@ function createMockRoomService() {
     disconnect: jest.fn(async () => {
       connectionStatus.set('disconnected');
     }),
-    receiveForTest(...texts: string[]) {
+    reportForTest(messageId: string, state: SigningState) {
+      signingStates.update((states) => new Map(states).set(messageId, state));
+    },
+    receiveForTest(kind: string, ...texts: string[]) {
       chatMessages.update((prev) => [
         ...prev,
         ...texts.map((text, index) => ({
@@ -109,8 +125,8 @@ function createMockRoomService() {
           senderId: 'conn-b',
           senderName: 'Bia',
           text,
-          kind: 'signed',
-          originLabel: 'Tradução automática',
+          kind,
+          originLabel: kind === 'signed' ? 'Tradução automática' : 'Original',
           timestampMs: Date.now(),
         })),
       ]);
@@ -121,6 +137,47 @@ function createMockRoomService() {
       liveBlendshapePeak.set(0.85);
     },
   };
+}
+
+/** An avatar that says which signs it was given, because the real one needs WebGL. */
+@Component({
+  selector: 'sb-avatar-viewer',
+  template: '',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [
+    { provide: AvatarViewerComponent, useExisting: forwardRef(() => FakeAvatarComponent) },
+  ],
+})
+class FakeAvatarComponent {
+  readonly compact = input(false);
+  readonly focusFraming = input('default');
+  readonly isUnavailable = signal(false);
+  readonly isPlayingQueue = signal(false);
+  readonly canRepeat = signal(false);
+  readonly playbackError = signal<string | null>(null);
+  readonly signed: string[] = [];
+  readonly prepare = jest.fn();
+  readonly refreshLayout = jest.fn();
+  readonly repeatLastSequence = jest.fn();
+
+  playSequence(queue: readonly QueuedClipItem[]): void {
+    this.signed.push(...queue.map(({ label }) => label));
+    this.isPlayingQueue.set(queue.length > 0);
+    this.canRepeat.set(queue.length > 0);
+  }
+
+  stopSequence(): void {
+    this.isPlayingQueue.set(false);
+  }
+}
+
+/** Each answer of the server may bring the next question. */
+async function settled(fixture: ComponentFixture<unknown>): Promise<void> {
+  for (let i = 0; i < 6; i++) {
+    fixture.detectChanges();
+    await Promise.resolve();
+  }
+  fixture.detectChanges();
 }
 
 describe('BilingualCallRoomComponent', () => {
@@ -226,14 +283,14 @@ describe('BilingualCallRoomComponent', () => {
       imports: [BilingualCallRoomComponent],
       providers: [{ provide: BilingualRoomService, useValue: service }],
     }).compileComponents();
-    const say = jest
-      .spyOn(TestBed.inject(SpeechSynthesisService), 'speakNext')
-      .mockReturnValue(true);
+    const voice = TestBed.inject(SpeechSynthesisService);
+    voice.setEnabled(true);
+    const say = jest.spyOn(voice, 'speakNext').mockReturnValue(true);
     const fixture = TestBed.createComponent(BilingualCallRoomComponent);
     try {
       const room = fixture.componentInstance;
       await room.joinRoom(false);
-      service.receiveForTest('Boa tarde.', 'Quero abrir uma conta.');
+      service.receiveForTest('signed', 'Boa tarde.', 'Quero abrir uma conta.');
       fixture.detectChanges();
       expect(room.captionSpeaker()).toBe('Bia');
       expect(room.captionOrigin()).toBe('Tradução automática');
@@ -247,8 +304,195 @@ describe('BilingualCallRoomComponent', () => {
       fixture.detectChanges();
       expect(room.captionOrigin()).toBe('Original');
       expect(say).toHaveBeenCalledTimes(2);
+
+      // The camera writes for whoever reads, but a person writes in their own language.
+      service.receiveForTest('chat', 'Good afternoon');
+      fixture.detectChanges();
+      expect(say).toHaveBeenLastCalledWith('Good afternoon', 'en-US');
     } finally {
       fixture.destroy();
+    }
+  });
+
+  it('signs with the avatar what the other person writes, one message after the other', async () => {
+    const service = createMockRoomService('LIBRAS-BR');
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    })
+      .overrideComponent(BilingualCallRoomComponent, {
+        remove: { imports: [AvatarViewerComponent] },
+        add: { imports: [FakeAvatarComponent] },
+      })
+      .compileComponents();
+    const ask = jest
+      .spyOn(TestBed.inject(TextToSignService), 'sequence')
+      .mockImplementation(async (_, { text }) => ({
+        queue: [{ label: text } as QueuedClipItem],
+        spelled: [],
+        missing: [],
+        question: null,
+      }));
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const settle = () => settled(fixture);
+    const line = () =>
+      fixture.nativeElement.querySelector('[data-testid="room-avatar-signing"]')?.textContent;
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      await settle();
+      const avatar = fixture.debugElement.query(By.directive(FakeAvatarComponent))
+        .componentInstance as FakeAvatarComponent;
+      service.receiveForTest('chat', 'Bom dia', 'Espere aqui');
+      await settle();
+      expect(avatar.signed).toEqual(['Bom dia']);
+      expect(ask).toHaveBeenCalledWith(
+        room.apiBaseUrl(),
+        { text: 'Bom dia', sourceLanguage: 'pt-BR', targetSignLocale: 'LIBRAS-BR' },
+        expect.anything(),
+      );
+      // The caption is already on the last message.
+      expect(room.subtitleText()).toBe('Espere aqui');
+      expect(line()).toContain('Bom dia');
+
+      // What was signed was seen on video, and what this person wrote needs no signs.
+      service.receiveForTest('signed', 'Quero pagar.');
+      await room.sendVisualShortcut('Pode repetir?');
+      avatar.stopSequence();
+      await settle();
+      avatar.stopSequence();
+      await settle();
+      expect(avatar.signed).toEqual(['Bom dia', 'Espere aqui']);
+      expect(line()).toBeUndefined();
+      expect(service.reportSigning.mock.calls).toEqual([
+        ['other-0', 'signing'],
+        ['other-0', 'signed'],
+        ['other-1', 'signing'],
+        ['other-1', 'signed'],
+      ]);
+
+      // Nothing of this conversation is left for the next one.
+      service.receiveForTest('chat', 'Até logo');
+      await settle();
+      await room.leaveRoom();
+      await settle();
+      expect(avatar.isPlayingQueue()).toBe(false);
+      expect(avatar.canRepeat()).toBe(false);
+    } finally {
+      fixture.destroy();
+    }
+  });
+
+  it('tells whoever writes what the avatar on the other device did with it', async () => {
+    const service = createMockRoomService('LIBRAS-SP');
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const ask = jest
+      .spyOn(TestBed.inject(TextToSignService), 'sequence')
+      .mockResolvedValue({ queue: [], spelled: [], missing: ['glúten'], question: null });
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const report = async (messageId: string, state: SigningState) => {
+      service.reportForTest(messageId, state);
+      await settled(fixture);
+      return text('room-signing-note');
+    };
+    const text = (id: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="${id}"]`).textContent.trim();
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      fixture.detectChanges();
+      room.chatDraft.set('Sem glúten');
+      await room.sendChatSubmit(new Event('submit'));
+      expect(await report('msg-1', 'text-only')).toBe(
+        '“Sem glúten” foi só em texto. O avatar não tem sinal para “glúten”.',
+      );
+      expect(text('room-chat-list')).toContain('Só em texto');
+      // With the signs of the other person, because regions sign some words in another way.
+      expect(ask.mock.calls[0][1]).toEqual({
+        text: 'Sem glúten',
+        sourceLanguage: 'pt-BR',
+        targetSignLocale: 'LIBRAS-SP',
+      });
+
+      await room.sendVisualShortcut('Pode repetir?');
+      expect(await report('msg-2', 'signing')).toContain('sinalizando “Pode repetir?”');
+      ask.mockResolvedValue({
+        queue: [{ label: 'REPETIR' } as QueuedClipItem],
+        spelled: [],
+        missing: [],
+        question: null,
+      });
+      expect(await report('msg-2', 'text-only')).toContain(
+        'O avatar não está em uso no aparelho da outra pessoa.',
+      );
+      service.receiveForTest('chat', 'Sim');
+      fixture.detectChanges();
+      expect(text('room-signing-note')).toBe('');
+    } finally {
+      fixture.destroy();
+    }
+  });
+
+  it('sends each sentence that is said, and keeps in the field what could not go', async () => {
+    let microphone!: { onresult?: (event: object) => void; onend?: () => void };
+    const speech = window as WindowWithSpeechRecognition;
+    speech.webkitSpeechRecognition = class {
+      constructor() {
+        microphone = this as typeof microphone;
+      }
+      start = () => undefined;
+      stop = () => microphone.onend?.();
+      abort = () => undefined;
+    } as unknown as BrowserSpeechRecognitionConstructor;
+    const service = createMockRoomService();
+    await TestBed.configureTestingModule({
+      imports: [BilingualCallRoomComponent],
+      providers: [{ provide: BilingualRoomService, useValue: service }],
+    }).compileComponents();
+    const fixture = TestBed.createComponent(BilingualCallRoomComponent);
+    const button = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('[data-testid="room-mic"]') as HTMLButtonElement;
+    };
+    const say = async (transcript: string) => {
+      microphone.onresult?.({
+        results: { length: 1, item: () => ({ item: () => ({ transcript }) }) },
+      });
+      fixture.detectChanges();
+      const hearing = fixture.nativeElement.querySelector('[data-testid="room-hearing"]');
+      expect(hearing.textContent).toContain(transcript);
+      microphone.onend?.();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    try {
+      const room = fixture.componentInstance;
+      await room.joinRoom(false);
+      expect(button().textContent).toContain('Falar');
+      button().click();
+      expect(button().textContent).toContain('Parar');
+      await say('bom dia');
+      await say('em que posso ajudar');
+      expect(service.sendRoomMessage.mock.calls).toEqual([
+        ['Bom dia', 'spoken'],
+        ['Em que posso ajudar', 'spoken'],
+      ]);
+
+      service.sendRoomMessage.mockRejectedValueOnce(new Error('offline'));
+      room.chatDraft.set('Espere.');
+      await say('já volto');
+      expect(room.chatDraft()).toBe('Espere. Já volto');
+
+      // The privacy mode promises that no voice leaves this device.
+      room.toggleLgpdPrivacyMode();
+      expect(button()).toBeNull();
+      expect(room.voice.isOn()).toBe(false);
+    } finally {
+      fixture.destroy();
+      delete speech.webkitSpeechRecognition;
     }
   });
 

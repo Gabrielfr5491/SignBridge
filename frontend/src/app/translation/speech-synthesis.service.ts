@@ -1,6 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 import { Via1TargetSpokenLanguage } from './gloss-to-sentence.contracts';
 
+/** Longer than any voice takes, because some browsers never say that they finished. */
+const longestMs = (letters: number) => 5000 + letters * 120;
+
 @Injectable({ providedIn: 'root' })
 export class SpeechSynthesisService {
   private readonly supportedSignal = signal(this.detectSupport());
@@ -8,6 +11,8 @@ export class SpeechSynthesisService {
   private readonly speakingSignal = signal(false);
   private readonly lastSpokenTextSignal = signal('');
   private readonly lastSpokenLanguageSignal = signal<Via1TargetSpokenLanguage>('pt-BR');
+  /** What is being said and what waits for it. */
+  private readonly pending = new Set<SpeechSynthesisUtterance>();
 
   readonly isSupported = this.supportedSignal.asReadonly();
   readonly isEnabled = this.enabledSignal.asReadonly();
@@ -62,33 +67,37 @@ export class SpeechSynthesisService {
 
     try {
       const synth = window.speechSynthesis;
-      if (interrupt) synth.cancel();
+      if (interrupt) {
+        synth.cancel();
+        this.pending.clear();
+      }
 
       const utterance = new SpeechSynthesisUtterance(trimmed);
       utterance.lang = language;
       utterance.rate = 1.0;
 
-      utterance.onstart = () => {
-        this.speakingSignal.set(true);
+      const done = () => {
+        this.pending.delete(utterance);
+        this.speakingSignal.set(this.pending.size > 0);
       };
-      utterance.onend = () => {
-        this.speakingSignal.set(false);
-      };
-      utterance.onerror = () => {
-        this.speakingSignal.set(false);
-      };
+      utterance.onend = utterance.onerror = done;
+      this.pending.add(utterance);
+      this.speakingSignal.set(true);
+      const letters = [...this.pending].reduce((sum, { text }) => sum + text.length, 0);
+      setTimeout(done, longestMs(letters));
 
       this.lastSpokenTextSignal.set(trimmed);
       this.lastSpokenLanguageSignal.set(language);
       synth.speak(utterance);
       return true;
     } catch {
-      this.speakingSignal.set(false);
+      this.cancel();
       return false;
     }
   }
 
   cancel(): void {
+    this.pending.clear();
     this.speakingSignal.set(false);
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {

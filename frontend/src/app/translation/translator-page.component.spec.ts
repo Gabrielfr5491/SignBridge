@@ -747,6 +747,7 @@ describe('conversation avatar reply', () => {
     await page.prepareConversationReply('Onde fica o banheiro?');
     fixture.detectChanges();
     expect(page.conversationReplyStatus()).toBe('unavailable');
+    expect(page.conversationReplyNotice()).toContain('O avatar não tem sinal para “onde”.');
     expect(page.conversationReplyText()).toBe('Onde fica o banheiro?');
     expect(
       fixture.nativeElement.querySelector('[data-testid="conversation-reply-text"]').textContent,

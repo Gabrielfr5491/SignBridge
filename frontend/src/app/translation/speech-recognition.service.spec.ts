@@ -17,6 +17,7 @@ class MockSpeechRecognition implements BrowserSpeechRecognition {
   maxAlternatives = 1;
   onresult: ((event: BrowserSpeechRecognitionEvent) => void) | null = null;
   onerror: ((event: BrowserSpeechRecognitionErrorEvent) => void) | null = null;
+  onstart: (() => void) | null = null;
   onend: (() => void) | null = null;
   started = false;
   stopped = false;
@@ -97,16 +98,16 @@ describe('SpeechRecognitionService', () => {
 
     service.start('pt-BR');
     expect(service.isListening()).toBe(false);
-    expect(service.errorMessage()).toContain('SpeechRecognition indisponível');
+    expect(service.errorMessage()).toContain('não transforma fala em texto');
   });
 
-  it('captures interim and final transcripts, invokes callback, and stops cleanly', () => {
+  it('shows what it is hearing, hands it over at the end, and stops cleanly', () => {
     win.webkitSpeechRecognition = MockSpeechRecognition;
     const service = TestBed.inject(SpeechRecognitionService);
     expect(service.isSupported()).toBe(true);
 
-    const finals: string[] = [];
-    service.start('pt-BR', (text) => finals.push(text));
+    const ends: string[] = [];
+    service.start('pt-BR', (heard) => ends.push(heard));
 
     const instance = MockSpeechRecognition.lastInstance;
     expect(instance).not.toBeNull();
@@ -116,15 +117,14 @@ describe('SpeechRecognitionService', () => {
 
     instance?.emitTranscript('quero', false);
     expect(service.transcript()).toBe('quero');
-    expect(finals).toEqual([]);
-
     instance?.emitTranscript('quero água', true);
     expect(service.transcript()).toBe('quero água');
-    expect(finals).toEqual(['quero água']);
+    expect(ends).toEqual([]);
 
     service.stop();
     expect(instance?.stopped).toBe(true);
     expect(service.isListening()).toBe(false);
+    expect(ends).toEqual(['quero água']);
   });
 
   it('handles recognition errors by exposing error message and resetting listening state', () => {
@@ -136,6 +136,68 @@ describe('SpeechRecognitionService', () => {
 
     MockSpeechRecognition.lastInstance?.emitError('not-allowed');
     expect(service.isListening()).toBe(false);
-    expect(service.errorMessage()).toContain('not-allowed');
+    expect(service.errorMessage()).toContain('não autorizou o microfone');
+
+    service.start('en-US');
+    expect(service.errorMessage()).toBeNull();
+    MockSpeechRecognition.lastInstance?.emitError('something-new');
+    expect(service.errorMessage()).toContain('Tente de novo');
+
+    // The page itself cancelled, so there is nothing to say.
+    service.start('en-US');
+    MockSpeechRecognition.lastInstance?.emitError('aborted');
+    expect(service.errorMessage()).toBeNull();
+  });
+
+  it('hands over at the end the last thing that was heard, also when no browser result is final', () => {
+    win.SpeechRecognition = MockSpeechRecognition;
+    const service = TestBed.inject(SpeechRecognitionService);
+    const ends: string[] = [];
+    const listen = () => {
+      service.start('pt-BR', (heard) => ends.push(heard));
+      return MockSpeechRecognition.lastInstance!;
+    };
+
+    const first = listen();
+    expect(service.isOpen()).toBe(false);
+    first.onstart?.();
+    expect(service.isOpen()).toBe(true);
+    first.emitTranscript('bom', true);
+    first.emitTranscript('bom dia', true);
+    expect(ends).toEqual([]);
+    first.onend?.();
+    expect(ends).toEqual(['bom dia']);
+    expect(service.isOpen()).toBe(false);
+
+    const second = listen();
+    expect(service.transcript()).toBe('');
+    second.emitError('no-speech');
+    second.onend?.();
+    expect(ends).toEqual(['bom dia', '']);
+
+    // Stopping still hands over the sentence, but aborting forgets it.
+    const third = listen();
+    third.emitTranscript('já volto', false);
+    service.stop();
+    expect(ends).toEqual(['bom dia', '', 'já volto']);
+    const fourth = listen();
+    fourth.emitTranscript('não era para', false);
+    service.abort();
+    fourth.onend?.();
+    expect(fourth.stopped).toBe(true);
+    expect(service.transcript()).toBe('');
+    expect(service.isListening()).toBe(false);
+    expect(ends).toHaveLength(3);
+  });
+
+  it('does not let a session that is over change the one that came after it', () => {
+    win.SpeechRecognition = MockSpeechRecognition;
+    const service = TestBed.inject(SpeechRecognitionService);
+    service.start('pt-BR');
+    const old = MockSpeechRecognition.lastInstance!;
+    service.start('pt-BR');
+    old.emitError('aborted');
+    old.onend?.();
+    expect(service.isListening()).toBe(true);
   });
 });

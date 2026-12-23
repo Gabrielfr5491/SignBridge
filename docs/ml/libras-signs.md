@@ -63,6 +63,9 @@ Por isso o que a câmera lê volta **só para quem sinalizou**, no quadro "Sua m
 
 O código do site está em `frontend/src/app/room/signed-message.ts`, e o do servidor, em `BilingualRoomCoordinator`.
 
+O caminho de volta, do português escrito ou falado para os sinais do avatar, está em
+[Sinais do avatar 3D](../avatar-signs.md#na-sala-de-conversa).
+
 ## Dados
 
 | Fonte | O que tem | Para quê | Licença |

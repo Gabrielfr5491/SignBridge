@@ -171,6 +171,63 @@ describe('BilingualRoomService', () => {
     expect(service.lastPivotLatencyMs()).toBeLessThan(250);
   });
 
+  function enterRoom(locale: string) {
+    TestBed.configureTestingModule({});
+    const service = TestBed.inject(BilingualRoomService);
+    const hub = createFakeHubConnection();
+    const internal = service as unknown as {
+      connection: unknown;
+      roomIdSignal: { set: (v: string) => void };
+      selfConnectionIdSignal: { set: (v: string) => void };
+      connectionStatusSignal: { set: (v: string) => void };
+      bindHubHandlers: (conn: unknown, roomId: string) => void;
+    };
+    internal.connection = hub;
+    internal.roomIdSignal.set('room-1');
+    internal.selfConnectionIdSignal.set('conn-a');
+    internal.connectionStatusSignal.set('connected');
+    internal.bindHubHandlers(hub, 'room-1');
+    hub.handlers.get('RoomParticipantsChanged')?.([
+      { connectionId: 'conn-a', displayName: 'Ana', locale: 'LIBRAS-BR' },
+      { connectionId: 'conn-b', displayName: 'Bia', locale },
+    ]);
+    return { service, hub };
+  }
+
+  it('sends a long text in parts, because the server cuts it', async () => {
+    const { service, hub } = enterRoom('LIBRAS-BR');
+    const sentence = `${'Custa 12.50 cada um '.repeat(19).trim()}.`;
+    const word = 'palavra '.repeat(80).trim();
+    await service.sendRoomMessage(`${sentence} ${sentence} Obrigado.`, 'spoken');
+    await service.sendRoomMessage(word);
+    await service.sendRoomMessage('a'.repeat(501));
+    const sent = hub.invoke.mock.calls.map((call) => (call as unknown as string[])[2]);
+    expect(sent.slice(0, 2)).toEqual([sentence, `${sentence} Obrigado.`]);
+    expect(sent.slice(2, 4).join(' ')).toBe(word);
+    expect(sent.slice(4).map((part) => part.length)).toEqual([500, 1]);
+    expect(Math.max(...sent.map((part) => part.length))).toBeLessThanOrEqual(500);
+  });
+
+  it('knows what the avatar on the other device did with each message, until the person leaves', async () => {
+    const { service, hub } = enterRoom('LIBRAS-BR');
+    hub.handlers.get('SigningReported')?.({ messageId: 'm1', state: 'signing' });
+    hub.handlers.get('SigningReported')?.({ messageId: 'm2', state: 'text-only' });
+    hub.handlers.get('SigningReported')?.({ messageId: 'm1', state: 'signed' });
+    expect([...service.signingStates()]).toEqual([
+      ['m1', 'signed'],
+      ['m2', 'text-only'],
+    ]);
+
+    service.reportSigning('m3', 'signing');
+    expect(hub.send).toHaveBeenCalledWith('ReportSigning', 'room-1', 'm3', 'signing');
+
+    await service.disconnect();
+    expect(service.signingStates().size).toBe(0);
+    hub.send.mockClear();
+    service.reportSigning('m3', 'signed');
+    expect(hub.send).not.toHaveBeenCalled();
+  });
+
   describe('what the person signs', () => {
     const banco = { gloss: 'BANCO', text: 'Banco' };
     const signs = {
@@ -183,29 +240,6 @@ describe('BilingualRoomService', () => {
         signs: [{ id: 1, chosen: null, automatic: false, options: [banco] }],
       },
     };
-
-    function enterRoom(locale: string) {
-      TestBed.configureTestingModule({});
-      const service = TestBed.inject(BilingualRoomService);
-      const hub = createFakeHubConnection();
-      const internal = service as unknown as {
-        connection: unknown;
-        roomIdSignal: { set: (v: string) => void };
-        selfConnectionIdSignal: { set: (v: string) => void };
-        connectionStatusSignal: { set: (v: string) => void };
-        bindHubHandlers: (conn: unknown, roomId: string) => void;
-      };
-      internal.connection = hub;
-      internal.roomIdSignal.set('room-1');
-      internal.selfConnectionIdSignal.set('conn-a');
-      internal.connectionStatusSignal.set('connected');
-      internal.bindHubHandlers(hub, 'room-1');
-      hub.handlers.get('RoomParticipantsChanged')?.([
-        { connectionId: 'conn-a', displayName: 'Ana', locale: 'LIBRAS-BR' },
-        { connectionId: 'conn-b', displayName: 'Bia', locale },
-      ]);
-      return { service, hub };
-    }
 
     it('comes back to that person, who answers the doubt before it goes to the room', async () => {
       const { service, hub } = enterRoom('LIBRAS-BR');

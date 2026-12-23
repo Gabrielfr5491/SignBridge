@@ -11,10 +11,10 @@ import {
 import { RouterLink } from '@angular/router';
 import { WorkspaceHeadingComponent } from '../workspace-heading';
 import { AvatarViewerComponent } from '../avatar/avatar-viewer.component';
-import { expandPlaybackItemsToQueue, QueuedClipItem } from '../avatar/animation-queue.controller';
+import { QueuedClipItem } from '../avatar/animation-queue.controller';
 import { resolveConfiguredApiBaseUrl } from '../config/api-base-url';
 import { findLocalLibrasDemo, LocalLibrasDemoEntry } from '../translation/libras-demo-catalog';
-import { TextToSignService } from '../translation/text-to-sign.service';
+import { reasonNotSigned, TextToSignService } from '../translation/text-to-sign.service';
 import { PhraseReaderComponent } from './phrase-reader';
 import { IconComponent } from './shared';
 
@@ -87,32 +87,15 @@ export class SoloConversationComponent implements OnDestroy {
     const timeout = setTimeout(() => request.abort(), 65000);
     try {
       const base = resolveConfiguredApiBaseUrl();
-      const response = await this.translator.translate(
+      const signs = await this.translator.sequence(
         base,
         { text, sourceLanguage: 'pt-BR', targetSignLocale: 'LIBRAS-BR' },
         request.signal,
       );
       if (this.request !== request) return;
-      if (
-        response.coverageStatus !== 'COVERED' ||
-        response.ambiguityPrompt ||
-        response.untranslatedSpans?.length ||
-        response.targetSignLocale !== 'LIBRAS-BR' ||
-        response.items.some((item) =>
-          ['PRESERVED_NUMBER_TIME', 'UNCOVERED_TEXT'].includes(item.tokenKind ?? ''),
-        )
-      ) {
-        this.notice.set('Esta resposta não tem cobertura completa. Tente uma frase mais simples.');
-        return;
-      }
-      const queue = expandPlaybackItemsToQueue(
-        response.items,
-        base,
-        response.crossFadeSeconds,
-        response.targetSignLocale,
-      );
-      if (!queue.length || response.items.some((item) => !item.isFingerspelling && !item.clipUrl)) {
-        this.notice.set('Não há animação para a resposta inteira. Tente outra frase.');
+      const queue = signs.queue;
+      if (!queue.length) {
+        this.notice.set(`${reasonNotSigned(signs)} Tente com outras palavras.`);
         return;
       }
       this.queue.set(queue);

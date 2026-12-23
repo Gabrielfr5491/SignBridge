@@ -13,35 +13,49 @@
 }
 
 .sb-prejoin-card,
-.sb-lobby-preview-card {
+.sb-lobby-preview-card,
+.sb-call-workspace,
+.sb-room-secondary-body,
+.sb-call-stage-card,
+.sb-prejoin-form,
+.sb-join-action-block {
   display: flex;
   flex-direction: column;
   gap: var(--sb-space-md);
-}
-
-.sb-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
   min-width: 0;
 }
 
 .sb-prejoin-form {
-  display: flex;
-  flex-direction: column;
   gap: 14px;
+}
+
+.sb-join-action-block {
+  gap: 8px;
+}
+
+.sb-title-row,
+.sb-caption-meta,
+.sb-lobby-preview-head,
+.sb-room-stage-heading,
+.sb-degradation-banner,
+.sb-pip-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-lobby-preview-head,
+.sb-room-stage-heading,
+.sb-degradation-banner,
+.sb-pip-header {
+  justify-content: space-between;
 }
 
 .sb-join-cta {
   width: 100%;
   margin-top: 4px;
-}
-
-.sb-join-action-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 .sb-join-offline-notice {
@@ -59,14 +73,6 @@
     font-size: 0.8125rem;
     color: var(--sb-text-primary);
   }
-}
-
-.sb-lobby-preview-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .sb-lobby-video-box {
@@ -105,13 +111,6 @@
 .sb-room-framing-mark {
   margin-bottom: 0.375rem;
   color: var(--sb-accent);
-}
-
-.sb-call-workspace,
-.sb-room-secondary-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sb-space-md);
 }
 
 .sb-call-bar {
@@ -159,11 +158,6 @@
 .sb-degradation-banner {
   border: 1px solid var(--sb-tutor-warn);
   background-color: var(--sb-warn-bg);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
 }
 
 .sb-privacy-banner {
@@ -171,17 +165,33 @@
   background-color: var(--sb-bg-subtle-accent);
 }
 
-.sb-call-stage-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--sb-space-md);
-}
-
 .sb-call-stage {
+  /* The caption has to fit on the screen together with the video and the avatar. */
+  --video-height: clamp(220px, min(35vw, 44vh), 470px);
+  --avatar-height: calc(var(--video-height) - 3.5rem);
   display: grid;
   grid-template-columns: minmax(0, 2.35fr) minmax(0, 1fr);
   gap: 0.75rem;
   align-items: start;
+}
+
+/* Then the avatar is what there is to see. */
+.sb-call-stage.is-without-video {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.35fr);
+  align-items: stretch;
+
+  .sb-video-panel {
+    display: grid;
+    grid-template-rows: auto 1fr;
+  }
+
+  .sb-video-stage {
+    min-height: 0;
+  }
+
+  .sb-call-placeholder-title {
+    font-size: 1rem;
+  }
 }
 
 .sb-call-stage-expanded {
@@ -217,21 +227,23 @@
 
 .sb-call-placeholder-sub {
   margin: 0;
-  max-width: 42ch;
   font-size: 0.875rem;
 }
 
 .sb-remote-video {
   display: block;
   width: 100%;
-  /* The caption has to fit on the screen together with the video. */
-  height: clamp(220px, min(35vw, 44vh), 470px);
+  height: var(--video-height);
 }
 
 .sb-my-side {
   display: grid;
   gap: var(--sb-space-md);
   align-items: start;
+
+  &:has(> [hidden]):has(> sb-room-signing:empty) {
+    display: none;
+  }
 }
 
 .sb-self-view:not([hidden]) {
@@ -267,6 +279,7 @@
 
 .sb-pip-frame,
 .sb-video-panel {
+  position: relative;
   width: 100%;
   border-radius: var(--sb-radius-sm);
   border: 1px solid var(--line);
@@ -276,19 +289,18 @@
 }
 
 .sb-pip-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
   padding: 6px 10px;
   border-bottom: 1px solid var(--line);
-  flex-wrap: wrap;
-  background: var(--sb-bg-stage);
 }
 
 .sb-pip-badge {
   font-size: 0.75rem;
   font-weight: 700;
+}
+
+.sb-pip-actions {
+  display: flex;
+  gap: 6px;
 }
 
 .sb-pip-expand-btn {
@@ -301,20 +313,23 @@
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 }
 
 .sb-solid-caption-bar {
   padding: 14px var(--sb-space-md);
   border-radius: var(--sb-radius-sm);
-  display: flex;
-  flex-direction: column;
+  display: grid;
   gap: 6px;
   background: var(--sb-paper);
   color: var(--sb-paper-ink);
 
-  .sb-caption-speaker,
-  .sb-caption-value {
-    color: var(--sb-paper-ink);
+  .sb-caption-speaker {
+    color: inherit;
   }
 
   .sb-beta-tag {
@@ -322,13 +337,6 @@
     border-color: var(--sb-paper-muted);
     background: transparent;
   }
-}
-
-.sb-caption-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .sb-caption-speaker {
@@ -339,33 +347,27 @@
   margin: 0;
   font-size: 1.3rem;
   font-weight: 600;
-  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
-.sb-call-shortcuts-chat {
-  display: grid;
-  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
-  gap: var(--sb-space-md);
-  align-items: start;
+.sb-room-avatar-line {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+
+  /* Over the legs of the avatar, so that the caption below stays where it is. */
+  &.is-signing {
+    position: absolute;
+    inset: auto 0 0;
+    background: var(--paper);
+  }
 }
 
-.sb-shortcuts-bar,
-.sb-room-chat {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sb-shortcut-buttons,
-.sb-btn-row {
+.sb-btn-row,
+.sb-room-small-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sb-chat-row {
-  display: flex;
   gap: 8px;
 }
 
@@ -405,16 +407,6 @@
   display: grid;
   gap: 0.5rem;
   min-width: 0;
-}
-
-.sb-room-small-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-}
-
-.sb-room-invite,
-.sb-room-sharing {
   border-block-start: 1px solid var(--line);
   padding-block-start: 0.7rem;
 }
@@ -477,29 +469,14 @@
   min-height: 48px;
 }
 
-.sb-room-stage-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 .sb-caption-speaker,
 .sb-pip-badge {
   color: var(--room-accent);
 }
 
-.sb-shortcuts-bar,
-.sb-room-chat,
-.sb-chat-row > *,
 .sb-room-form > *,
 .sb-room-layout .sb-field {
   min-width: 0;
-}
-
-.sb-chat-row input {
-  flex: 1 1 10rem;
 }
 
 @media (min-width: 901px) {
@@ -514,12 +491,8 @@
 }
 
 @media (max-width: 900px) {
-  .sb-call-shortcuts-chat {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sb-remote-video {
-    height: 220px;
+  .sb-call-stage {
+    --video-height: 220px;
   }
 }
 
@@ -530,18 +503,22 @@
   }
   .sb-prejoin-lobby,
   .sb-call-stage,
+  .sb-call-stage.is-without-video,
   .sb-call-stage-expanded {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sb-remote-video {
-    height: clamp(220px, 59vw, 400px);
+  .sb-call-stage {
+    --video-height: clamp(220px, 59vw, 400px);
+    --avatar-height: 230px;
   }
-}
 
-.sb-chat-row {
-  @media (max-width: 480px) {
-    flex-wrap: wrap;
+  .sb-call-stage.is-without-video {
+    --avatar-height: clamp(260px, 38vh, 400px);
+
+    .sb-call-placeholder {
+      padding: 0.6rem;
+    }
   }
 }
 

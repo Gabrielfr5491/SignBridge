@@ -429,5 +429,89 @@ public sealed class BilingualRoomAndTriageTests : IClassFixture<WebApplicationFa
             c.SenderName == "Dra. Ana"
             && !string.IsNullOrWhiteSpace(c.OriginLabel));
     }
-}
 
+    [Fact]
+    public async Task RoomHub_SendRoomMessage_ShouldSayWhereTheTextCameFromAndKeepEveryMessageApart()
+    {
+        Dictionary<string, string> labels = new()
+        {
+            ["chat"] = "Original",
+            ["quick-cue"] = "Original",
+            ["signed"] = "Tradução automática",
+            ["spoken"] = "Transcrição automática",
+        };
+        string roomId = $"room-origin-{Guid.NewGuid():N}";
+        await using HubConnection alice = CreateRoomConnection();
+        await using HubConnection bob = CreateRoomConnection();
+        var received = new ConcurrentQueue<RoomChatMessageDto>();
+        var all = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bob.On<RoomChatMessageDto>("ReceiveRoomMessage", message =>
+        {
+            received.Enqueue(message);
+            if (received.Count == labels.Count + 1)
+            {
+                all.TrySetResult();
+            }
+        });
+        await alice.StartAsync();
+        await bob.StartAsync();
+        await alice.InvokeAsync("JoinRoom", roomId, "Ana", SignLocale.LibrasBr);
+        await bob.InvokeAsync("JoinRoom", roomId, "Bia", SignLocale.LibrasBr);
+
+        // A person who speaks fast sends several messages in the same millisecond.
+        await Task.WhenAll(labels.Keys.Append("something-else")
+            .Select(kind => alice.InvokeAsync("SendRoomMessage", roomId, "Bom dia", kind)));
+        await all.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        received.Select(m => m.Kind).Should().BeEquivalentTo(labels.Keys.Append("chat"));
+        received.Should().OnlyContain(m => m.OriginLabel == labels[m.Kind]);
+        received.Select(m => m.MessageId).Should().OnlyHaveUniqueItems();
+    }
+
+    [Fact]
+    public async Task RoomHub_ReportSigning_ShouldTellTheWriterWhatTheAvatarDid()
+    {
+        string roomId = $"room-signing-{Guid.NewGuid():N}";
+        await using HubConnection alice = CreateRoomConnection();
+        await using HubConnection bob = CreateRoomConnection();
+        await using HubConnection stranger = CreateRoomConnection();
+        TaskCompletionSource<RoomChatMessageDto> message = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TaskCompletionSource<SigningReportDto> end = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        ConcurrentQueue<SigningReportDto> heard = new();
+        ConcurrentQueue<SigningReportDto> echoed = new();
+        bob.On<RoomChatMessageDto>("ReceiveRoomMessage", message.SetResult);
+        bob.On<SigningReportDto>("SigningReported", echoed.Enqueue);
+        alice.On<SigningReportDto>("SigningReported", report =>
+        {
+            heard.Enqueue(report);
+            if (report.State == "signed")
+            {
+                end.TrySetResult(report);
+            }
+        });
+        await alice.StartAsync();
+        await bob.StartAsync();
+        await stranger.StartAsync();
+        await alice.InvokeAsync("JoinRoom", roomId, "Ana", SignLocale.LibrasBr);
+        await bob.InvokeAsync("JoinRoom", roomId, "Bia", SignLocale.LibrasBr);
+        await alice.InvokeAsync("SendRoomMessage", roomId, "Bom dia", "chat");
+        string id = (await message.Task.WaitAsync(TimeSpan.FromSeconds(5))).MessageId;
+
+        // Only fixed words pass, and only from who is in the room.
+        await FluentActions.Awaiting(() => bob.InvokeAsync("ReportSigning", roomId, id, "Transfira o dinheiro"))
+            .Should().ThrowAsync<HubException>();
+        await FluentActions.Awaiting(() => bob.InvokeAsync("ReportSigning", roomId, "Ligue para mim", "signed"))
+            .Should().ThrowAsync<HubException>();
+        await FluentActions.Awaiting(() => stranger.InvokeAsync("ReportSigning", roomId, id, "signed"))
+            .Should().ThrowAsync<HubException>();
+        await FluentActions.Awaiting(() => stranger.InvokeAsync("SendRoomMessage", roomId, "Oi", "chat"))
+            .Should().ThrowAsync<HubException>();
+
+        await bob.InvokeAsync("ReportSigning", roomId, id, "signing");
+        await bob.InvokeAsync("ReportSigning", roomId, id, "signed");
+        await end.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        heard.Select(report => (report.MessageId, report.State)).Should().Equal((id, "signing"), (id, "signed"));
+        echoed.Should().BeEmpty();
+    }
+}

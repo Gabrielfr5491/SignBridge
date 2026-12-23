@@ -370,12 +370,16 @@
         <h2 class="sb-section-title">Vídeo e tradução</h2>
         <span class="sb-room-context-tag">Legenda abaixo da imagem</span>
       </div>
-      <div class="sb-call-stage" [class.sb-call-stage-expanded]="isAvatarExpanded()">
+      <div
+        class="sb-call-stage"
+        [class.sb-call-stage-expanded]="isAvatarExpanded()"
+        [class.is-without-video]="!showsRemoteVideo()"
+      >
         <div class="sb-video-panel">
           <div class="sb-pip-header">
             <span class="sb-pip-badge">Outra pessoa</span>
             <span class="sb-room-context-tag">{{
-              roomService.hasRemoteVideo() && !lgpdPrivacyMode() ? 'Vídeo ativo' : 'Sem vídeo'
+              showsRemoteVideo() ? 'Vídeo ativo' : 'Sem vídeo'
             }}</span>
           </div>
           <div class="sb-video-stage" data-testid="room-remote-stage">
@@ -396,11 +400,8 @@
                   } @else if (roomService.webrtcState() === 'connected') {
                     O vídeo da outra pessoa está desligado ou interrompido
                   } @else {
-                    Vídeo desligado. Você pode continuar pelo chat.
+                    A câmera da outra pessoa está desligada
                   }
-                </p>
-                <p class="sb-call-placeholder-sub">
-                  Quando disponível, o vídeo aparece aqui, sem a legenda ou sua prévia por cima.
                 </p>
               </div>
             }
@@ -410,13 +411,14 @@
               controls
               playsinline
               class="sb-remote-video"
-              [hidden]="lgpdPrivacyMode() || !roomService.hasRemoteVideo()"
+              [hidden]="!showsRemoteVideo()"
               aria-label="Vídeo do outro participante"
             ></video>
           </div>
         </div>
 
         <div
+          #avatarFrame
           class="sb-pip-frame"
           [class.sb-pip-expanded]="isAvatarExpanded()"
           role="region"
@@ -426,21 +428,48 @@
             <span class="sb-pip-badge">
               {{ isTranslatorDown() ? 'Avatar (pausado)' : 'Avatar de sinais' }}
             </span>
-            <button
-              type="button"
-              class="sb-pip-expand-btn"
-              data-testid="room-expand-avatar-btn"
-              [attr.aria-pressed]="isAvatarExpanded()"
-              (click)="toggleAvatarExpanded()"
-            >
-              {{ isAvatarExpanded() ? 'Reduzir avatar' : 'Ampliar avatar' }}
-            </button>
+            <div class="sb-pip-actions" [hidden]="avatarViewer()?.isUnavailable()">
+              @if (!isAvatarExpanded()) {
+                <button
+                  type="button"
+                  class="sb-pip-expand-btn"
+                  data-testid="room-repeat-signs"
+                  [disabled]="!avatarViewer()?.canRepeat()"
+                  (click)="avatarViewer()?.repeatLastSequence()"
+                >
+                  Repetir
+                </button>
+              }
+              <button
+                type="button"
+                class="sb-pip-expand-btn"
+                data-testid="room-expand-avatar-btn"
+                [attr.aria-pressed]="isAvatarExpanded()"
+                (click)="toggleAvatarExpanded()"
+              >
+                {{ isAvatarExpanded() ? 'Reduzir avatar' : 'Ampliar avatar' }}
+              </button>
+            </div>
           </div>
           <sb-avatar-viewer
+            [hidden]="avatarViewer()?.isUnavailable()"
             [compact]="!isAvatarExpanded()"
-            [focusFraming]="isAvatarExpanded() ? 'hands-face' : 'default'"
+            focusFraming="hands-face"
+            (stopRequested)="interpreter.stop()"
             (playedCountChanged)="onPipPlayedCountChanged($event)"
           />
+          @if (avatarViewer()?.isUnavailable()) {
+            <p class="sb-room-avatar-line" data-testid="room-avatar-unavailable">
+              Este aparelho não mostra o avatar 3D. O que a outra pessoa disser aparece na legenda.
+            </p>
+          }
+          @if (interpreter.signing(); as text) {
+            @if (text !== subtitleText()) {
+              <p class="sb-room-avatar-line is-signing" data-testid="room-avatar-signing">
+                Sinalizando: “{{ text }}”
+              </p>
+            }
+          }
         </div>
       </div>
 
@@ -507,91 +536,21 @@
         />
       </div>
 
-      <div class="sb-call-shortcuts-chat">
-        <div class="sb-room-chat" data-testid="room-chat-panel">
-          <p class="sb-section-hint">
-            O chat funciona sem câmera. Mensagens enviadas ficam visíveis para os participantes.
-          </p>
-          @if (allChatMessages().length > 0) {
-            <div class="sb-thread-scroll" role="region" aria-label="Mensagens da sala" tabindex="0">
-              <ul class="sb-thread" data-testid="room-chat-list">
-                @for (msg of allChatMessages(); track msg.messageId) {
-                  <li
-                    class="sb-turn"
-                    [class.sb-turn-b]="msg.senderId === roomService.selfConnectionId()"
-                  >
-                    <span class="sb-turn-mark" aria-hidden="true">{{
-                      msg.senderName.slice(0, 1).toUpperCase()
-                    }}</span>
-                    <div class="sb-turn-body">
-                      <strong class="sb-turn-who">{{ msg.senderName }}</strong>
-                      <span class="sb-turn-text">{{ msg.text }}</span>
-                      <span class="sb-turn-meta">{{ msg.originLabel }}</span>
-                    </div>
-                  </li>
-                }
-              </ul>
-            </div>
-          }
-          <form class="sb-chat-form" (submit)="sendChatSubmit($event)">
-            <label class="sb-label" for="room-chat-input">Chat de texto da sala</label>
-            <div class="sb-chat-row">
-              <input
-                id="room-chat-input"
-                type="text"
-                class="sb-input"
-                data-testid="room-chat-input"
-                placeholder="Escreva uma mensagem para a sala..."
-                [value]="chatDraft()"
-                (input)="onChatInput($event)"
-              />
-              <button
-                type="submit"
-                class="sb-btn"
-                data-testid="room-chat-send"
-                [disabled]="
-                  !isJoined() || isBrowserOffline() || isSendingChat() || !chatDraft().trim()
-                "
-              >
-                Enviar
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div class="sb-shortcuts-bar" role="group" aria-label="Atalhos visuais de conversa">
-          <span class="sb-label">Atalhos visuais (sem som)</span>
-          <div class="sb-shortcut-buttons">
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-repeat"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Pode repetir?')"
-            >
-              Pode repetir?
-            </button>
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-slower"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Mais devagar')"
-            >
-              Mais devagar
-            </button>
-            <button
-              type="button"
-              class="sb-outline-btn"
-              data-testid="room-shortcut-not-understood"
-              [disabled]="!isJoined() || isBrowserOffline()"
-              (click)="sendVisualShortcut('Não entendi')"
-            >
-              Não entendi
-            </button>
-          </div>
-        </div>
-      </div>
+      <sb-room-chat
+        data-testid="room-chat-panel"
+        [voice]="voice"
+        [progress]="progress"
+        [messages]="allChatMessages()"
+        [self]="roomService.selfConnectionId()"
+        [(draft)]="chatDraft"
+        [connected]="isJoined() && !isBrowserOffline()"
+        [sending]="isSendingChat()"
+        [canSpeak]="canSpeak()"
+        [lgpdPrivacyMode]="lgpdPrivacyMode()"
+        (written)="sendChatSubmit($event)"
+        (shortcut)="sendVisualShortcut($event)"
+      />
+      <sb-avatar-signs-credit />
     </section>
 
     <details class="sb-drawer" data-testid="room-test-drawer">

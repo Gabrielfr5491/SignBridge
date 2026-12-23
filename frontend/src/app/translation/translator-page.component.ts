@@ -14,10 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import {
-  expandPlaybackItemsToQueue,
-  normalizeAsciiUpperLetters,
-} from '../avatar/animation-queue.controller';
+import { expandPlaybackItemsToQueue } from '../avatar/animation-queue.controller';
+import { AvatarSignsCreditComponent } from '../avatar/avatar-signs-credit.component';
 import { AvatarStageState, AvatarViewerComponent } from '../avatar/avatar-viewer.component';
 import { resolveSignBridgeApiBaseUrl } from '../config/api-base-url';
 import { isRenderApi, readApiJson } from '../config/api-readiness';
@@ -59,7 +57,7 @@ import {
   Via2SourceLanguage,
   Via2TargetSignLocale,
 } from './text-to-sign.contracts';
-import { SIGNBRIDGE_FETCH_FN, TextToSignService } from './text-to-sign.service';
+import { reasonNotSigned, SIGNBRIDGE_FETCH_FN, TextToSignService } from './text-to-sign.service';
 import { FeatureGuideComponent } from '../guides/feature-guide.component';
 import { Via1PanelComponent } from './via1-panel.component';
 
@@ -71,6 +69,7 @@ export type TranslatorMode = 'text-to-sign' | 'sign-to-text';
   imports: [
     WorkspaceHeadingComponent,
     FeatureGuideComponent,
+    AvatarSignsCreditComponent,
     AvatarViewerComponent,
     ReadingCreditsComponent,
     Via1PanelComponent,
@@ -460,7 +459,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.closeConversationReply();
     this.cancelTextRequest();
-    this.speechRecognition.stop();
+    this.speechRecognition.abort();
     this.stopPipeline();
     this.teaching.stop();
   }
@@ -469,7 +468,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     if (this.translatorMode() === mode) return;
     this.closeConversationReply();
     this.cancelTextRequest();
-    this.speechRecognition.stop();
+    this.speechRecognition.abort();
     this.avatarViewer()?.stopSequence();
     this.stopPipeline();
     this.translatorMode.set(mode);
@@ -711,9 +710,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
     }
 
     this.via2Error.set(null);
-    this.speechRecognition.start(this.via2SourceLanguage(), (finalTranscript) => {
-      if (this.translatorMode() !== 'text-to-sign') return;
-      this.via2InputText.set(finalTranscript);
+    this.speechRecognition.start(this.via2SourceLanguage(), (heard) => {
+      if (!heard) return;
+      this.via2InputText.set(heard);
       void this.translateAndPlayVia2();
     });
   }
@@ -959,7 +958,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         this.conversationReplyNotice.set('Preparando a resposta em Libras…');
       }
       timeout = setTimeout(() => request.abort(), 12000);
-      const response = await this.textToSign.translate(
+      const signs = await this.textToSign.sequence(
         base,
         {
           text: trimmed,
@@ -969,36 +968,9 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         request.signal,
       );
       if (this.replyRequest !== request) return;
-      // No default COVERED, no partial playback, and no silently dropped tokens.
-      const complete =
-        response.coverageStatus === 'COVERED' &&
-        response.targetSignLocale === 'LIBRAS-BR' &&
-        !response.untranslatedSpans?.length &&
-        !response.ambiguityPrompt &&
-        response.items.length > 0 &&
-        response.items.every(
-          (item) =>
-            !['UNCOVERED_TEXT', 'PRESERVED_NUMBER_TIME'].includes(item.tokenKind ?? '') &&
-            (item.isFingerspelling
-              ? item.letterClipUrls.length ===
-                  normalizeAsciiUpperLetters(item.fingerspellingWord ?? item.gloss).length &&
-                item.letterClipUrls.length > 0 &&
-                item.letterClipUrls.every(Boolean)
-              : !!item.clipUrl),
-        );
-      const queue = complete
-        ? expandPlaybackItemsToQueue(
-            response.items,
-            base,
-            response.crossFadeSeconds,
-            response.targetSignLocale,
-          )
-        : [];
-      if (!complete || queue.length < response.items.length) {
+      if (!signs.queue.length) {
         this.conversationReplyStatus.set('unavailable');
-        this.conversationReplyNotice.set(
-          'Não há cobertura completa para esta resposta. O texto original foi mantido; nenhum trecho incompleto foi sinalizado.',
-        );
+        this.conversationReplyNotice.set(`${reasonNotSigned(signs)} O texto original foi mantido.`);
         return;
       }
       this.conversationReplyStatus.set('ready');
@@ -1009,7 +981,7 @@ export class TranslatorPageComponent implements OnInit, OnDestroy {
         () => {
           if (this.replyRequest !== request) return;
           this.avatarViewer()?.refreshLayout();
-          this.avatarViewer()?.playSequence(queue);
+          this.avatarViewer()?.playSequence(signs.queue);
         },
         { injector: this.injector },
       );

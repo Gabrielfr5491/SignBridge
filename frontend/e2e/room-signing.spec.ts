@@ -53,18 +53,23 @@ function fakeRoom() {
           if (person.connectionId !== self) person.tell('RoomParticipantsChanged', participants());
         return { roomId: values[0], selfConnectionId: self, participants: participants() };
       }
-      if (target === 'SendRoomMessage')
+      if (target === 'SendRoomMessage') {
+        const message = {
+          messageId: `message-${++messages}`,
+          roomId: values[0],
+          senderId: self,
+          senderName: name,
+          text: values[1],
+          kind: values[2],
+          originLabel: values[2] === 'signed' ? 'Tradução automática' : 'Original',
+          timestampMs: Date.now(),
+        };
+        for (const person of people) person.tell('ReceiveRoomMessage', message);
+      }
+      if (target === 'ReportSigning')
         for (const person of people)
-          person.tell('ReceiveRoomMessage', {
-            messageId: `message-${++messages}`,
-            roomId: values[0],
-            senderId: self,
-            senderName: name,
-            text: values[1],
-            kind: values[2],
-            originLabel: values[2] === 'signed' ? 'Tradução automática' : 'Original',
-            timestampMs: Date.now(),
-          });
+          if (person.connectionId !== self)
+            person.tell('SigningReported', { messageId: values[1], state: values[2] });
       return reading.answer(target, values);
     });
 
@@ -160,6 +165,10 @@ for (const [device, viewport] of [
     await desk.getByTestId('room-chat-input').fill('Qual é o seu nome?');
     await desk.getByTestId('room-chat-send').click();
     await expect(ana.caption).toContainText('Qual é o seu nome?');
+    // Without 3D on her device, whoever wrote learns that she has only the text.
+    await expect(desk.getByTestId('room-signing-note')).toContainText(
+      '“Qual é o seu nome?” foi só em texto.',
+    );
     await page.waitForTimeout(3500);
     await expect(bia.caption).toContainText('Qual é o seu nome?');
     expect(await bia.said()).toEqual(['Boa tarde.', 'Quero falar da conta. Senha']);
@@ -172,6 +181,7 @@ for (const [device, viewport] of [
       ['EndMessage', true],
       ['SendRoomMessage', 'balcao', 'Quero falar da conta. Senha', 'signed'],
       ['EndMessage', true],
+      ['ReportSigning', 'balcao', 'message-3', 'text-only'],
     ]);
 
     // The camera starts again with another clock, so its images are another reading.

@@ -289,7 +289,7 @@ export type AvatarFramingMode = 'default' | 'hands-face';
       }
 
       .sb-avatar-compact {
-        --stage-height: 210px;
+        --stage-height: var(--avatar-height, 210px);
       }
 
       .sb-canvas-host {
@@ -868,6 +868,11 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     });
   }
 
+  /** Carrega os primeiros sinais de uma sequência que vem logo depois, para ela começar sem espera. */
+  prepare(items: readonly QueuedClipItem[]): void {
+    this.preload(items.slice(0, PRELOADED_CLIPS));
+  }
+
   playSequence(items: readonly QueuedClipItem[]): void {
     const epoch = ++this.playbackEpoch;
     this.resetActivePlaybackState();
@@ -1041,7 +1046,7 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    this.preloadNextClips();
+    this.preload(this.queueController.peek(PRELOADED_CLIPS));
 
     try {
       const sign = await this.loadSignClip(nextItem.clipUrl);
@@ -1106,9 +1111,9 @@ export class AvatarViewerComponent implements AfterViewInit, OnDestroy {
     this.playedCountChanged.emit(nextCount);
   }
 
-  private preloadNextClips(): void {
-    for (const upcoming of this.queueController.peek(PRELOADED_CLIPS)) {
-      void this.loadSignClip(upcoming.clipUrl).catch(() => undefined);
+  private preload(items: readonly QueuedClipItem[]): void {
+    for (const { clipUrl } of items) {
+      void this.loadSignClip(clipUrl).catch(() => undefined);
     }
   }
 

@@ -20,8 +20,9 @@ A ASL ainda usa as poses geradas por código em `MvpClipLibraryGenerator`. As va
 1. `RuleBasedTextToGlossSynthesizer` procura expressões ("bom dia") e depois palavras em `words.tsv`.
 2. O que a Libras não sinaliza fica de fora: artigos, preposições, "ser" e "estar", "ter" antes de um estado ("tenho dor") e "ir" antes de um verbo ("vou comprar").
 3. Palavras ambíguas (banco, manga, ponto) usam o sentido indicado por outra palavra da frase ou pela escolha da pessoa.
-4. Nomes de pessoas são soletrados. Uma palavra sem sinal aparece como texto não traduzido, nunca como um sinal parecido.
-5. A API entrega o clipe em `/api/clips/signs/{NOME}.glb`, montado na hora por `LibrasSignLibrary` e guardado em um cache de 48 MB.
+4. Nomes de pessoas são soletrados. Uma palavra sem sinal nunca vira um sinal parecido: numa conversa (tradutor, ensaio e sala), ela também é soletrada, até 20 letras por frase.
+5. Se nem assim dá para sinalizar tudo, a frase inteira fica só em texto, porque metade de uma frase diz outra coisa. Quem escreveu lê qual palavra não tem sinal.
+6. A API entrega o clipe em `/api/clips/signs/{NOME}.glb`, montado na hora por `LibrasSignLibrary` e guardado em um cache de 48 MB.
 
 A ordem das palavras continua a do português. A Libras tem gramática própria, então a tradução é compreensível, mas não equivale à de um intérprete.
 
@@ -35,6 +36,20 @@ A ordem das palavras continua a do português. A Libras tem gramática própria,
 Os clipes ficam um ano no cache do navegador. **Ao mudar os sinais, aumente `SIGN_LIBRARY_VERSION`** em `sign-player.ts`.
 
 Sem 3D ou sem a API, o site mostra vídeos curtos gravados com este mesmo avatar. `frontend/scripts/generate-libras-videos.mjs` refaz esses vídeos quando os sinais mudam. Eles ficam em `assets/videos/sinais`, fora da regra de cache permanente do `vercel.json`, e por isso podem ser regravados com o mesmo nome.
+
+## Na sala de conversa
+
+Na sala (`/room`), cada pessoa está no seu aparelho, e o avatar sinaliza ali o que a outra escreve ou fala:
+
+- **Uma mensagem de cada vez, na ordem.** Os sinais da próxima são pedidos enquanto o avatar ainda sinaliza a atual, para não haver espera entre elas.
+- **Quem escreveu sabe quando continuar.** A sala mostra o que o avatar está sinalizando, quantas mensagens faltam, quando ele terminou e o que ficou só em texto, com o motivo.
+- **O que a câmera leu não é repetido em sinais**, porque a outra pessoa já viu os sinais no vídeo.
+- **"Falar" transcreve com o reconhecimento de voz do navegador.** Cada pausa envia uma mensagem. O microfone fecha enquanto o aparelho lê uma mensagem em voz alta, para não escrever o que ele mesmo disse. O SignBridge não recebe o áudio, mas o navegador pode mandá-lo para um servidor (o Chrome usa o do Google), e por isso o botão some no modo LGPD.
+- **Sem 3D, sem sinal ou sem servidor**, a mensagem continua chegando por escrito.
+
+O código está em `frontend/src/app/room`: `avatar-interpreter.ts` (a fila de mensagens), `room-voice.ts` (o microfone) e `signing-progress.ts` (o que quem escreveu fica sabendo). `frontend/e2e/room-voice.spec.ts` testa tudo com dois navegadores e o servidor de verdade.
+
+**O que não foi testado:** pessoas surdas lendo o avatar na sala, e a voz de verdade, porque os testes usam um reconhecedor de mentira. Dois limites conhecidos: a transcrição do navegador costuma vir sem ponto de interrogação, e então a pergunta pode sair sem a expressão de pergunta; e alguns celulares não dividem o microfone com a chamada de vídeo.
 
 ## Como os movimentos foram adaptados
 

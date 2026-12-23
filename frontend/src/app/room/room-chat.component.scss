@@ -1,0 +1,72 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+  gap: var(--sb-space-sm) var(--sb-space-md);
+  align-items: start;
+}
+
+.sb-chat-form,
+.sb-chat-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sb-chat-row {
+  display: flex;
+  gap: 8px;
+
+  input {
+    flex: 1 1 10rem;
+    min-width: 0;
+  }
+}
+
+.sb-chat-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sb-chat-notes > p {
+  margin: 0;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.sb-chat-notes > .sb-chat-hearing {
+  font-weight: 600;
+}
+
+.sb-chat-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--sb-text-secondary);
+}
+
+.sb-chat-hint,
+.sb-thread-scroll {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .sb-chat-row {
+    flex-wrap: wrap;
+
+    input {
+      flex-basis: 100%;
+    }
+
+    button {
+      flex: 1;
+    }
+  }
+}
