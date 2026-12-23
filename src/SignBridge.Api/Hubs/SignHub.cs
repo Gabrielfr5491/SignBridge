@@ -11,6 +11,7 @@ namespace SignBridge.Api.Hubs;
 /// </summary>
 public sealed class SignHub : Hub
 {
+    private const int MostTyped = 60;
     private static readonly ConcurrentDictionary<string, long> ConnectionSequences = new();
 
     private readonly Via1SessionCoordinator _via1Coordinator;
@@ -113,6 +114,27 @@ public sealed class SignHub : Hub
             RefinementRequest: dispatch.RefinementRequest));
 
         return dispatch.Provisional;
+    }
+
+    /// <summary>The person picks which sign the camera saw. Gives back the signs in a row with that one decided.</summary>
+    public Task<Via1SignRun?> ChooseSign(long signId, string gloss, string? targetLanguage = "pt-BR") =>
+        Task.FromResult(_via1Coordinator.ChooseSign(Context.ConnectionId, signId, gloss ?? "", targetLanguage ?? "pt-BR"));
+
+    /// <summary>What the camera took for a sign was not one.</summary>
+    public Task<Via1SignRun?> RemoveSign(long signId, string? targetLanguage = "pt-BR") =>
+        Task.FromResult(_via1Coordinator.RemoveSign(Context.ConnectionId, signId, targetLanguage ?? "pt-BR"));
+
+    /// <summary>Signs whose text starts with what the person typed.</summary>
+    /// <remarks>An array: MessagePack does not know the lists the compiler makes for other return types.</remarks>
+    public Task<Via1SignSuggestion[]> FindSigns(string typed, string? targetLanguage = "pt-BR") =>
+        Task.FromResult<Via1SignSuggestion[]>([.. _via1Coordinator.FindSigns(
+            typed is { Length: > MostTyped } ? typed[..MostTyped] : typed ?? "", targetLanguage ?? "pt-BR")]);
+
+    /// <summary>Another person is going to sign.</summary>
+    public Task ForgetSigns()
+    {
+        _via1Coordinator.ForgetSigns(Context.ConnectionId);
+        return Task.CompletedTask;
     }
 
     public override Task OnDisconnectedAsync(Exception? exception)

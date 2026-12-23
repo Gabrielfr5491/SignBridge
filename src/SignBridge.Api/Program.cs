@@ -132,17 +132,32 @@ if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SEQUENCE"], "off", S
     builder.Services.AddSingleton(_ => new LibrasSequenceModel(librasSequencePath));
 }
 
-// SIGNBRIDGE_LIBRAS_SIGNS=off stops offering similar signs when no sentence is recognized.
+// SIGNBRIDGE_LIBRAS_SIGNS=off stops reading sign by sign what no sentence covers.
 if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_SIGNS"], "off", StringComparison.OrdinalIgnoreCase)
     && Via1ClassifierRegistry.ResolveModelPath(LibrasSignMatcher.FileName) is string librasSignsPath)
 {
     builder.Services.AddSingleton(_ => new LibrasSignMatcher(librasSignsPath));
+    if (Via1ClassifierRegistry.ResolveModelPath(LibrasSignSplitter.FileName) is string librasSegmentsPath)
+    {
+        builder.Services.AddSingleton(_ => new LibrasSignSplitter(librasSegmentsPath));
+    }
+
+    if (Via1ClassifierRegistry.ResolveModelPath(LibrasSignContext.FileName) is string librasContextPath)
+    {
+        builder.Services.AddSingleton(_ => LibrasSignContext.Load(librasContextPath));
+    }
+
+    builder.Services.AddSingleton(static sp => new LibrasSignReader(
+        sp.GetRequiredService<LibrasSignMatcher>(),
+        sp.GetService<LibrasSignSplitter>(),
+        sp.GetService<LibrasSignContext>()));
+    builder.Services.AddHostedService<LibrasSignWarmUp>();
 }
 
 builder.Services.AddSingleton(static sp => new Via1SessionCoordinator(
     sp.GetRequiredService<Via1ClassifierRegistry>(),
     librasSequence: sp.GetService<LibrasSequenceModel>(),
-    librasSigns: sp.GetService<LibrasSignMatcher>()));
+    librasSigns: sp.GetService<LibrasSignReader>()));
 builder.Services.AddSingleton<Via1RefinementBackgroundService>();
 builder.Services.AddHostedService(static sp => sp.GetRequiredService<Via1RefinementBackgroundService>());
 
@@ -191,7 +206,7 @@ app.MapGet("/health", async (
     ValidatedClipStore clipStore,
     TrainingStudioService studio,
     [FromServices] LibrasSequenceModel? librasSequence,
-    [FromServices] LibrasSignMatcher? librasSigns,
+    [FromServices] LibrasSignReader? librasSigns,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
