@@ -12,7 +12,13 @@ import {
   viewChild,
 } from '@angular/core';
 import { UnifiedTranslationResult } from '../contracts/holistic.contracts';
-import { CameraRecognitionStatusUpdate, SignSuggestion } from '../transport/sign-hub.service';
+import {
+  CameraRecognitionStatusUpdate,
+  ReadSign,
+  SignHubService,
+  SignRun,
+  SignSuggestion,
+} from '../transport/sign-hub.service';
 import {
   GlossToSentenceToken,
   Via1SourceSignLocale,
@@ -20,6 +26,7 @@ import {
 } from './gloss-to-sentence.contracts';
 import { GlossToSentenceService } from './gloss-to-sentence.service';
 import { SERVICE_PHRASE_GROUPS } from './libras-demo-catalog';
+import { ReadSignsComponent } from './read-signs.component';
 import { SpeechSynthesisService } from './speech-synthesis.service';
 
 export interface Via1PresetScenario {
@@ -41,9 +48,6 @@ export interface ConfirmedVia1Message {
   edited?: boolean;
   turn?: 1 | 2;
 }
-
-/** Lowering the hand after touching an option must not count as another sign. */
-const QUIET_AFTER_CHOICE_MS = 2000;
 
 const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
   {
@@ -131,12 +135,14 @@ const PRESET_SCENARIOS: readonly Via1PresetScenario[] = [
 @Component({
   selector: 'sb-via1-panel',
   standalone: true,
+  imports: [ReadSignsComponent],
   templateUrl: './via1-panel.component.html',
   styleUrl: './via1-panel.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Via1PanelComponent {
   private readonly glossToSentence = inject(GlossToSentenceService);
+  private readonly signHub = inject(SignHubService);
   readonly speechSynthesis = inject(SpeechSynthesisService);
 
   readonly apiBaseUrl = input.required<string>();
@@ -172,10 +178,11 @@ export class Via1PanelComponent {
   >('IDLE');
   readonly lowConfidenceWarning = signal(false);
   readonly errorMessage = signal<string | null>(null);
-  /** Signs that look like the last one, when it was not recognized. Only the person's touch makes one a message. */
-  readonly signOptions = signal<readonly SignSuggestion[]>([]);
-  private signOptionsAfter = 0;
-  private choices = 0;
+  /** Signs read one by one in this message. A doubt only becomes part of it when the person answers. */
+  private readonly signRuns = signal<readonly SignRun[]>([]);
+  readonly readSigns = computed(() => this.signRuns().flatMap((run) => run.signs));
+  readonly unanswered = computed(() => this.readSigns().filter((sign) => !sign.chosen).length);
+  private readonly answered = new Set<number>();
   readonly confirmedMessages = signal<readonly ConfirmedVia1Message[]>([]);
   /** Ordem de leitura da conversa: do turno mais antigo ao mais recente. */
   readonly thread = computed(() => [...this.confirmedMessages()].reverse());
@@ -293,7 +300,10 @@ export class Via1PanelComponent {
   ): boolean {
     const windows = new Map(this.draftWindows);
     windows.set(windowKey, { text, token });
-    const draft = [...windows.values()].map((window) => window.text).join(' ');
+    const draft = [...windows.values()]
+      .map((window) => window.text)
+      .filter(Boolean)
+      .join(' ');
     if (draft.length > 1200) return false;
     this.invalidateSentenceReview();
     this.draftWindows.set(windowKey, { text, token });
@@ -356,7 +366,7 @@ export class Via1PanelComponent {
   }
 
   clearConversationDraft(): void {
-    this.signOptions.set([]);
+    this.closeSigns();
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');
@@ -374,6 +384,7 @@ export class Via1PanelComponent {
   clearConversation(): void {
     this.clearConversationDraft();
     this.confirmedMessages.set([]);
+    void this.signHub.forgetSigns();
     this.conversationTurn.set(1);
     this.confirmationStatus.set('Conversa apagada deste dispositivo.');
   }
@@ -382,7 +393,7 @@ export class Via1PanelComponent {
   // erase reviewed or unconfirmed text, pending segments, or conversation history.
   beginNextSign(): void {
     if (!this.isRealCapture()) return;
-    this.signOptions.set([]);
+    this.closeSigns();
     this.invalidateSentenceReview();
     this.clearRecognitionPreview();
     this.recognitionTurnEnded.emit();
@@ -400,45 +411,86 @@ export class Via1PanelComponent {
     this.lowConfidenceWarning.set(false);
   }
 
-  chooseSign(option: SignSuggestion): void {
-    const draft = this.draftSentence().trim();
-    // "Quero" and "Banco" make "Quero banco".
-    const continues = draft !== '' && !/[.!?…]$/.test(draft) && this.targetLanguage() === 'pt-BR';
-    const word = continues
-      ? option.text.charAt(0).toLocaleLowerCase('pt-BR') + option.text.slice(1)
-      : option.text;
-    // In a conversation the next recognized sentences keep joining the message by themselves.
-    const automatic =
-      this.conversationMode() && !this.manualDraft && this.draftReplacementId === null;
-    const added = automatic
-      ? this.setAutomaticWindow(`choice:${++this.choices}`, word, null)
-      : this.appendSegment(word);
-    if (!added) {
-      this.confirmationStatus.set(
-        'A mensagem ficou longa. Confirme antes de adicionar outro sinal.',
-      );
-      return;
+  /** The camera read more signs, or the server decided some of them again after an answer. */
+  private takeRun(run: SignRun): void {
+    this.signRuns.update((runs) =>
+      runs.some((known) => known.id === run.id)
+        ? runs.map((known) => (known.id === run.id ? run : known))
+        : [...runs, run],
+    );
+    if (this.manualDraft || this.draftReplacementId !== null) {
+      this.offerAutomaticSigns(run);
+    } else if (this.setAutomaticWindow(`signs:${run.id}`, run.text, null)) {
+      this.origin.set('câmera');
+    } else {
+      this.confirmationStatus.set('A mensagem ficou longa. Confirme antes de continuar.');
     }
-    if (!automatic) {
-      this.reviewTokens.set([]);
-      this.manualDraft = true;
+  }
+
+  /** The person is writing, so what the camera is sure of waits beside the text instead of changing it. */
+  private offerAutomaticSigns(run: SignRun): void {
+    for (const sign of run.signs) {
+      if (!sign.automatic || !sign.chosen || this.answered.has(sign.id)) continue;
+      this.answered.add(sign.id);
+      const entry = { key: `sign:${sign.id}`, text: sign.chosen.text };
+      this.pendingSegments.update((pending) => [...pending, entry].slice(-10));
     }
-    this.origin.set(automatic ? 'câmera' : 'manual');
-    this.closeSignOptions();
+  }
+
+  async chooseSign(sign: ReadSign, option: SignSuggestion): Promise<void> {
+    const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
+    if (!run) return;
+    // The answer shows at once; the sentence follows when the server puts the signs together.
+    const answer = { ...sign, chosen: option, automatic: false };
+    const signs = run.signs.map((other) => (other.id === sign.id ? answer : other));
+    this.signRuns.update((runs) =>
+      runs.map((known) => (known === run ? { ...run, signs } : known)),
+    );
     this.confirmationStatus.set(`“${option.text}” foi para a sua mensagem.`);
-  }
-
-  rejectSignOptions(): void {
-    this.closeSignOptions();
-    this.confirmationStatus.set('Repita o sinal ou digite a mensagem.');
-  }
-
-  private closeSignOptions(): void {
-    this.signOptions.set([]);
-    this.signOptionsAfter = Date.now() + QUIET_AFTER_CHOICE_MS;
-    this.clearRecognitionPreview();
-    this.recognitionTurnEnded.emit();
     this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
+    if (this.manualDraft || this.draftReplacementId !== null) {
+      this.answered.add(sign.id);
+      this.pendingSegments.update((all) => all.filter((entry) => entry.key !== `sign:${sign.id}`));
+      this.appendSegment(this.asContinuation(option.text));
+    }
+    const updated = await this.signHub.chooseSign(sign.id, option.gloss, this.targetLanguage());
+    if (!this.signRuns().some((known) => known.id === run.id)) return;
+    this.takeRun(updated ?? { ...run, signs, text: this.joined(signs) });
+  }
+
+  async removeSign(sign: ReadSign): Promise<void> {
+    const run = this.signRuns().find((known) => known.signs.some((other) => other.id === sign.id));
+    if (!run) return;
+    const signs = run.signs.filter((other) => other.id !== sign.id);
+    this.confirmationStatus.set('Sinal retirado. Repita ou digite a mensagem.');
+    this.choiceStatus()?.nativeElement.focus({ preventScroll: true });
+    const updated = await this.signHub.removeSign(sign.id, this.targetLanguage());
+    if (!this.signRuns().some((known) => known.id === run.id)) return;
+    this.takeRun(updated ?? { ...run, signs, text: this.joined(signs) });
+  }
+
+  /** Only for when the server is away: the words side by side, "Quero" and "Banco" as "Quero banco". */
+  private joined(signs: readonly ReadSign[]): string {
+    return signs
+      .flatMap((sign) => (sign.chosen ? [sign.chosen.text] : []))
+      .map((text, index) => (index ? this.lowerFirst(text) : text))
+      .join(' ');
+  }
+
+  private asContinuation(text: string): string {
+    const draft = this.draftSentence().trim();
+    return draft !== '' && !/[.!?…]$/.test(draft) ? this.lowerFirst(text) : text;
+  }
+
+  private lowerFirst(text: string): string {
+    return this.targetLanguage() === 'pt-BR'
+      ? text.charAt(0).toLocaleLowerCase('pt-BR') + text.slice(1)
+      : text;
+  }
+
+  private closeSigns(): void {
+    this.signRuns.set([]);
+    this.answered.clear();
   }
 
   useCurrentCameraSuggestion(): void {
@@ -506,7 +558,7 @@ export class Via1PanelComponent {
     this.stageStatus.set('Pronta para revisão');
     this.engine.set(personal ? 'PERSONAL_LOCAL' : 'SIGNALR_PIPELINE');
     this.refinedSentence.set(text);
-    if (this.conversationMode()) {
+    if (this.conversationMode() || this.readSigns().length) {
       const single =
         update.tokenCount === 1 ||
         (update.tokenCount === undefined && !/\s/.test(update.provisionalGloss.trim()));
@@ -554,6 +606,9 @@ export class Via1PanelComponent {
       return;
     }
     this.offerDraft(text, 'câmera');
+    // Signs read after it join this sentence.
+    this.draftWindows.clear();
+    this.draftWindows.set(windowKey, { text, token: null });
     this.subtitleEmitted.emit(
       `Via 1 (${update.targetLanguage === 'en-US' ? 'en-US' : 'pt-BR'}): ${text}`,
     );
@@ -576,7 +631,6 @@ export class Via1PanelComponent {
     this.conversationTurn.update((turn) => (turn === 1 ? 2 : 1));
   }
 
-  private readonly optionsBox = viewChild<ElementRef<HTMLElement>>('optionsBox');
   private readonly choiceStatus = viewChild<ElementRef<HTMLElement>>('choiceStatus');
   private readonly draftField = viewChild<ElementRef<HTMLTextAreaElement>>('conversationDraft');
   private readonly messageDialog = viewChild<ElementRef<HTMLDialogElement>>('messageDialog');
@@ -643,7 +697,7 @@ export class Via1PanelComponent {
       case 'HANDS_OUT_OF_FRAME':
         return 'Mãos fora do quadro';
       case 'UNRECOGNIZED_SIGN':
-        return 'Não reconheci este sinal';
+        return this.unanswered() ? 'Qual sinal foi?' : 'Não reconheci este sinal';
       case 'PARTIAL_RESULT':
         return 'Resultado parcial';
       case 'RECOGNIZED':
@@ -703,17 +757,11 @@ export class Via1PanelComponent {
 
     effect(() => {
       const status = this.recognizerStatus();
-      if (status?.state === 'RECOGNIZED') {
-        this.signOptions.set([]);
-      } else if (status?.suggestions?.length && Date.now() >= this.signOptionsAfter) {
-        this.signOptions.set(status.suggestions);
-      }
+      if (status?.run) untracked(() => this.takeRun(status.run!));
     });
     effect(() => {
-      if (!this.isRealCapture()) this.signOptions.set([]);
+      if (!this.isRealCapture()) untracked(() => this.closeSigns());
     });
-    // On a phone the camera fills the screen, and the person is not touching it when the question appears.
-    effect(() => this.optionsBox()?.nativeElement.scrollIntoView?.({ block: 'nearest' }));
 
     effect(() => {
       if (this.startInConversation()) untracked(() => this.conversationMode.set(true));
@@ -725,7 +773,6 @@ export class Via1PanelComponent {
   }
 
   onSourceLocaleChange(event: Event): void {
-    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
@@ -737,7 +784,6 @@ export class Via1PanelComponent {
   }
 
   onTargetLanguageChange(event: Event): void {
-    this.signOptions.set([]);
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     if (this.conversationMode() && this.draftSentence().trim()) this.manualDraft = true;
@@ -765,7 +811,7 @@ export class Via1PanelComponent {
     }
 
     const lang = this.targetLanguage();
-    this.signOptions.set([]);
+    this.closeSigns();
     this.invalidateSentenceReview();
     this.reviewTokens.set([]);
     this.draftSentence.set('');

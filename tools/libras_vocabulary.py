@@ -14,6 +14,7 @@ from pathlib import Path
 from uece_sentences import pseudo_glosses
 
 AVATAR = Path(__file__).resolve().parents[1] / "models" / "avatar-signs"
+JOINED = Path(__file__).with_name("joined_sign_names.json")
 PRIORITY = Path(__file__).with_name("sign_priority.txt")  # signs to record, the most useful in customer service first
 # Words of the first corpus that are not the avatar's sign for that word: "não sei" is a sign of its own, and
 # "crédito", only seen in "cartão de crédito", is the avatar's DINHEIRO.
@@ -42,6 +43,19 @@ def avatar_words() -> dict[str, str]:
     """Portuguese word or expression, in capitals and with or without accents, to sign name."""
     lines = (AVATAR / "words.tsv").read_text(encoding="utf-8").splitlines()
     return dict(line.split("\t") for line in lines)
+
+
+@lru_cache(maxsize=1)
+def _joined_names() -> dict[str, str]:
+    return json.loads(JOINED.read_text(encoding="utf-8"))
+
+
+def one_name(sign: str) -> str:
+    """ALUNO, ALUNA and ALUNOS look the same to the camera when their movements are alike: the most used name stands for all.
+
+    ``joined_sign_names.json`` has forms of one word whose movements a network found alike, reviewed by hand.
+    """
+    return _joined_names().get(sign, sign)
 
 
 def label_glosses(label: str) -> tuple[str, ...]:

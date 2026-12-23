@@ -219,8 +219,8 @@
           <p>O modelo geral reconhece sinais do vocabulário disponível. Revise as sugestões.</p>
         } @else {
           <p>
-            Lê 167 frases de atendimento de energia e 20 sinais, e sugere mais 204. Não lê conversa
-            livre. Revise as sugestões.
+            Lê 167 frases de atendimento de energia e procura outros sinais numa lista de 4.794. Não
+            traduz conversa livre: confira tudo.
           </p>
         }
       }
@@ -320,35 +320,9 @@
         />
         @if (via1SourceLocale() !== 'ASL-US') {
           <p class="sb-section-hint" data-testid="libras-dataset-credit">
-            O reconhecimento em Libras foi treinado com os conjuntos
-            <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
-              >LIBRAS-EQT-UECE</a
-            >
-            (Moraes et al., 2026), licença
-            <a
-              href="https://creativecommons.org/licenses/by-nc/4.0/deed.pt-br"
-              target="_blank"
-              rel="noopener"
-              >CC BY-NC 4.0</a
-            >,
-            <a href="https://doi.org/10.5281/zenodo.2667329" target="_blank" rel="noopener"
-              >MINDS-Libras</a
-            >
-            (Almeida et al., 2019),
-            <a href="https://doi.org/10.5281/zenodo.20724652" target="_blank" rel="noopener"
-              >Synae</a
-            >
-            (Pereira Sousa et al., 2026) e
-            <a href="https://doi.org/10.5281/zenodo.24954075" target="_blank" rel="noopener"
-              >SignEdu-LIBRAS</a
-            >
-            (Silva et al., 2026), licença
-            <a
-              href="https://creativecommons.org/licenses/by/4.0/deed.pt-br"
-              target="_blank"
-              rel="noopener"
-              >CC BY 4.0</a
-            >.
+            A leitura em Libras aprendeu com os sinais do avatar (VLibras, LAViD-UFPB, GPL-3.0) e
+            com:
+            <sb-reading-credits />
           </p>
         }
       </section>

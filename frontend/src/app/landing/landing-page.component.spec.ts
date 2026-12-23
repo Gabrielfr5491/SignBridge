@@ -35,7 +35,7 @@ describe('LandingPageComponent', () => {
 
     const limits = el.querySelector('#limites')?.textContent;
     expect(limits).toContain('167 frases');
-    expect(limits).toContain('204 sinais');
+    expect(limits).toContain('numa lista de 4.794');
     expect(limits).toContain('Não entende conversa livre em Libras');
     expect(limits).toContain('Não substitui o intérprete');
     for (const source of [

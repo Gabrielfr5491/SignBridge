@@ -125,8 +125,9 @@
       </a>
       <div class="other-places">
         <p>
-          Nestes lugares, responda com o avatar, por texto ou por chamada de vídeo. A câmera ainda
-          não lê estas perguntas em Libras.
+          Nestes lugares, a câmera ainda não lê perguntas inteiras em Libras: ela vai sinal por
+          sinal e pergunta quando tem dúvida. Responda com o avatar, por texto ou por chamada de
+          vídeo.
         </p>
         @for (item of otherScenarios; track item.id) {
           <a class="scenario" routerLink="/demonstracao" [queryParams]="{ cenario: item.id }">
@@ -214,8 +215,15 @@
           <li>
             <sb-icon name="check" />
             <span
-              >Em outros 204 sinais, como farmácia, dinheiro e Pix, ela mostra 4 opções e a pessoa
-              toca na certa.</span
+              >Fora dessas frases, ela lê sinal por sinal, numa lista de 4.794. Na primeira vez de
+              um sinal, mostra 4 opções e a pessoa toca na certa.</span
+            >
+          </li>
+          <li>
+            <sb-icon name="check" />
+            <span
+              >Cada resposta ensina à câmera como aquela pessoa sinaliza, e da segunda vez ela
+              costuma acertar sozinha. Ela esquece tudo quando a conversa é apagada.</span
             >
           </li>
           <li>
@@ -233,7 +241,11 @@
         <ul>
           <li>
             Não entende conversa livre em Libras. Uma frase fora da lista pode ser lida errado, por
-            isso confira sempre antes de responder. Sabe Libras?
+            isso confira sempre antes de responder.
+          </li>
+          <li>
+            Na primeira vez de um sinal, o certo só está entre as 4 opções em cerca de metade das
+            vezes, e em menos ainda fora do atendimento. Sabe Libras?
             <a routerLink="/gravar">Grave sinais e ajude o site a entender mais</a>.
           </li>
           <li>Os sinais do avatar seguem a ordem do português, não a gramática da Libras.</li>
@@ -333,21 +345,8 @@
       >
       (LAViD-UFPB),
       <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GPL-3.0</a
-      >, adaptados. O SignBridge não é o VLibras e não tem o endosso dele. Leitura pela câmera:
-      <a href="https://doi.org/10.5281/zenodo.21398895" target="_blank" rel="noopener"
-        >LIBRAS-EQT-UECE</a
-      >
-      (Moraes et al., 2026), CC BY-NC 4.0;
-      <a href="https://doi.org/10.5281/zenodo.2667329" target="_blank" rel="noopener"
-        >MINDS-Libras</a
-      >
-      (Almeida et al., 2019),
-      <a href="https://doi.org/10.5281/zenodo.20724652" target="_blank" rel="noopener">Synae</a>
-      (Pereira Sousa et al., 2026) e
-      <a href="https://doi.org/10.5281/zenodo.24954075" target="_blank" rel="noopener"
-        >SignEdu-LIBRAS</a
-      >
-      (Silva et al., 2026), CC BY 4.0.
+      >, adaptados. O SignBridge não é o VLibras e não tem o endosso dele. A leitura pela câmera
+      aprendeu com esses sinais e com: <sb-reading-credits />
     </p>
   </div>
 </div>

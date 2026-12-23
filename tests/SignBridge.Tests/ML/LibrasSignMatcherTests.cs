@@ -1,4 +1,8 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using SignBridge.Api.Via1;
 using SignBridge.Core.Contracts;
 using SignBridge.ML;
@@ -15,7 +19,7 @@ public sealed class LibrasSignMatcherTests : IDisposable
     private readonly LibrasSignMatcher _matcher = new(FixturePath("tiny-libras-signs.onnx"));
     private readonly LibrasSequenceModel _sentences; // reads the same sentences as ever, but is never sure of them
     private readonly float[][] _sign;
-    private readonly float[] _expected;
+    private readonly Answer _expected;
 
     public LibrasSignMatcherTests()
     {
@@ -46,47 +50,34 @@ public sealed class LibrasSignMatcherTests : IDisposable
     }
 
     [Fact]
-    public void Compare_GivesTheSameSimilarityAsPython()
+    public void Compare_GivesTheSameAnswerAsPython()
     {
-        float[] similarity = _matcher.Compare(_sign);
+        SeenSign seen = _matcher.Compare([_sign]).Should().ContainSingle().Subject;
 
-        similarity.Should().HaveSameCount(_expected);
-        for (int i = 0; i < _expected.Length; i++)
-        {
-            similarity[i].Should().BeApproximately(_expected[i], 0.001f);
-        }
+        ShouldBeClose(seen.Similarity, _expected.Similarity);
+        ShouldBeClose(seen.Direction, _expected.Direction);
+        _matcher.Settings.Signs[Array.IndexOf(seen.Similarity, seen.Similarity.Max())].Gloss.Should().Be("DOIS");
     }
 
     [Fact]
-    public void Suggest_PutsTheClosestSignFirst()
+    public void Compare_ReadsSeveralSignsAtOnce()
     {
-        IReadOnlyList<SuggestedSign> suggestions = _matcher.Suggest(_sign);
+        IReadOnlyList<SeenSign> together = _matcher.Compare([_sign[..12], _sign]);
 
-        suggestions.Should().HaveCount(_matcher.Settings.Options);
-        suggestions[0].Portuguese.Should().Be("Dois");
-        suggestions.Select(static s => s.Similarity).Should().BeInDescendingOrder();
+        ShouldBeClose(together[0].Similarity, _matcher.Compare([_sign[..12]])[0].Similarity);
+        ShouldBeClose(together[1].Similarity, _expected.Similarity);
+        _matcher.Compare([]).Should().BeEmpty();
     }
 
     [Fact]
-    public void Suggest_ReadsALeftHandedPersonInAMirror()
+    public void Compare_ReadsALeftHandedPersonInAMirror()
     {
-        float[][] mirrored = [.. _sign.Select(static frame =>
-        {
-            float[] other = new float[frame.Length];
-            SignFeatureLayout.CopyMirrored(frame, other);
-            return other;
-        })];
-
-        _matcher.Suggest(mirrored)[0].Should().Be(_matcher.Suggest(_sign)[0]);
+        ShouldBeClose(_matcher.Compare([[.. _sign.Select(Mirrored)]])[0].Similarity, _expected.Similarity);
     }
 
     [Fact]
-    public void Suggest_SaysNothingAboutWhatCannotBeOneSign()
-    {
-        _matcher.Suggest([]).Should().BeEmpty();
-        _matcher.Suggest([.. _sign.Take(_matcher.Settings.Shortest - 1)]).Should().BeEmpty();
-        _matcher.Suggest([.. Enumerable.Repeat(_sign[10], _matcher.Settings.Longest + 1)]).Should().BeEmpty();
-    }
+    public void Direction_HasLengthOne() =>
+        _matcher.Compare([_sign])[0].Direction.Sum(static v => v * v).Should().BeApproximately(1, 0.001f);
 
     [Fact]
     public void Reader_KeepsOnlyWhatWasSignedAndNotRead()
@@ -106,6 +97,35 @@ public sealed class LibrasSignMatcherTests : IDisposable
         int raised = _sign.Count(static f => SignFeatureLayout.RaisedHands(f).Right);
         reader.TakeUnread()!.Count.Should().BeInRange(raised - 1, _sign.Length + 1);
         reader.TakeUnread().Should().BeNull("it is given only once");
+    }
+
+    [Fact]
+    public void Reader_MirrorsSignsMadeWithBothHandsOnceItKnowsThePersonIsLeftHanded()
+    {
+        float[] both = [.. _sign[_sign.Length / 2]];
+        both[13] = both[7] + 0.2f; // the left wrist goes above its elbow
+        both.AsSpan(99, 63).CopyTo(both.AsSpan(36));
+        both[36] += 0.5f; // and that hand is not a copy of the other one
+        LibrasSentenceReader reader = _sentences.CreateReader();
+        long time = 0;
+
+        SignFeatureLayout.RaisedHands(both).Should().Be((true, true));
+        Sign(both).Should().Equal(both);
+        Sign(Mirrored(_sign[_sign.Length / 2])); // with the left hand alone
+        Sign(both).Should().Equal(Mirrored(both));
+
+        Push(reader, both, 12, ref time);
+        reader.Drop();
+        Push(reader, Resting, 10, ref time);
+        reader.TakeUnread().Should().BeNull("it was dropped");
+        Sign(both).Should().Equal(Mirrored(both));
+
+        float[] Sign(float[] frame)
+        {
+            Push(reader, frame, 12, ref time);
+            Push(reader, Resting, 10, ref time);
+            return reader.TakeUnread()![5];
+        }
     }
 
     [Fact]
@@ -133,13 +153,11 @@ public sealed class LibrasSignMatcherTests : IDisposable
     public void Coordinator_OffersSimilarSignsWhenNothingWasRead(string language, string first)
     {
         using var registry = new Via1ClassifierRegistry();
-        var coordinator = new Via1SessionCoordinator(registry, librasSequence: _sentences, librasSigns: _matcher);
+        var coordinator = new Via1SessionCoordinator(registry, librasSequence: _sentences, librasSigns: new LibrasSignReader(_matcher));
         List<Via1CameraRecognitionStatus> offers = [];
-        List<float[]> stream = [.. Enumerable.Repeat(Resting, 10), .. _sign, .. Enumerable.Repeat(Resting, 10)];
-        for (int i = 0; i < stream.Count; i++)
+        foreach (HolisticFramePayload frame in OneSign())
         {
-            coordinator.TryProcessFrame("c", Payload(stream[i], i * 1000L / 15), language, out _, out var status)
-                .Should().BeFalse();
+            coordinator.TryProcessFrame("c", frame, language, out _, out var status).Should().BeFalse();
             if (status?.Suggestions.Count > 0)
             {
                 offers.Add(status);
@@ -150,6 +168,67 @@ public sealed class LibrasSignMatcherTests : IDisposable
         offer.State.Should().Be("UNRECOGNIZED_SIGN");
         offer.SessionId.Should().Be("turn");
         offer.Suggestions[0].Should().Be(new Via1SignSuggestion { Gloss = "DOIS", Text = first });
+    }
+
+    [Fact]
+    public async Task Hub_LetsThePersonAnswer()
+    {
+        await using WebApplicationFactory<Program> host = new();
+        await using WebApplicationFactory<Program> server = host.WithWebHostBuilder(
+            builder => builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(_sentences);
+                services.AddSingleton(new LibrasSignReader(_matcher));
+            }));
+        await using HubConnection connection = new HubConnectionBuilder()
+            .WithUrl(
+                new Uri(server.Server.BaseAddress, "/hubs/sign"),
+                options => options.HttpMessageHandlerFactory = _ => server.Server.CreateHandler())
+            .AddMessagePackProtocol()
+            .Build();
+        TaskCompletionSource<Via1SignRun> read = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        using IDisposable subscription = connection.On<Via1CameraRecognitionStatus>("CameraStatusUpdate", status =>
+        {
+            if (status.Run is not null)
+            {
+                read.TrySetResult(status.Run);
+            }
+        });
+        await connection.StartAsync();
+        foreach (HolisticFramePayload frame in OneSign())
+        {
+            await connection.InvokeAsync<UnifiedTranslationResult?>("StreamHolisticFrame", frame, "pt-BR");
+        }
+
+        Via1SignRun run = await read.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Via1ReadSign sign = run.Signs.Should().ContainSingle().Subject;
+        sign.Options[0].Gloss.Should().Be("DOIS");
+
+        Via1SignSuggestion[] found = await connection.InvokeAsync<Via1SignSuggestion[]>("FindSigns", "tres", "pt-BR");
+        found.Should().Equal(new Via1SignSuggestion { Gloss = "TRÊS", Text = "Três" });
+
+        run = await connection.InvokeAsync<Via1SignRun>("ChooseSign", sign.Id, "TRÊS", "pt-BR");
+        run.Text.Should().Be("Três.");
+        run.Signs[0].Automatic.Should().BeFalse();
+
+        run = await connection.InvokeAsync<Via1SignRun>("RemoveSign", sign.Id, "pt-BR");
+        run.Signs.Should().BeEmpty();
+
+        await connection.InvokeAsync("ForgetSigns");
+        (await connection.InvokeAsync<Via1SignRun?>("ChooseSign", sign.Id, "TRÊS", "pt-BR")).Should().BeNull();
+    }
+
+    private IEnumerable<HolisticFramePayload> OneSign() =>
+        Enumerable.Repeat(Resting, 10).Concat(_sign).Concat(Enumerable.Repeat(Resting, 10))
+            .Select(static (frame, i) => Payload(frame, i * 1000L / 15));
+
+    private static void ShouldBeClose(float[] actual, float[] expected)
+    {
+        actual.Should().HaveSameCount(expected);
+        for (int i = 0; i < expected.Length; i++)
+        {
+            actual[i].Should().BeApproximately(expected[i], 0.001f);
+        }
     }
 
     private float[] Resting
@@ -169,6 +248,13 @@ public sealed class LibrasSignMatcherTests : IDisposable
         {
             reader.Push(frame, time);
         }
+    }
+
+    private static float[] Mirrored(float[] frame)
+    {
+        float[] other = new float[frame.Length];
+        SignFeatureLayout.CopyMirrored(frame, other);
+        return other;
     }
 
     /// <summary>Turns a normalized frame back into camera landmarks: shoulders one metre apart, Y and Z flipped.</summary>
@@ -201,5 +287,7 @@ public sealed class LibrasSignMatcherTests : IDisposable
         return Path.Combine(dir!.FullName, "tests", "SignBridge.Tests", "Fixtures", name);
     }
 
-    private sealed record Fixture(int[] Columns, float[][] Frames, float[] Expected);
+    private sealed record Fixture(int[] Columns, float[][] Frames, Answer Expected);
+
+    private sealed record Answer(float[] Similarity, float[] Direction);
 }

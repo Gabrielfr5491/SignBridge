@@ -1,11 +1,11 @@
 """Compare what a person signed with one or a few examples of each sign, instead of learning every sign by heart.
 
-``libras_sequence.py`` needs several people per sign. Most signs have a video of a single person, plus the movement
+``libras_sequence.py`` needs several people per sign. Most signs have a video of a single person, or only the movement
 the 3D avatar makes. This network learns one thing from all of them: whether two movements are the same sign. A sign
 is then added by showing it one example.
 
-The network sees a fixed number of moments of a finished sign, from the first to the last raised hand, with the
-leading hand on the right. Everything derived from the 162 values is computed inside the exported graph.
+The network sees a fixed number of moments of one sign, with the leading hand on the right. Everything derived from
+the 162 values is computed inside the exported graph.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from libras_sequence import Dropout, mirror, raised_hands
+from libras_sequence import mirror, raised_hands
 
 MOMENTS = 32  # what the network sees
 STORED = 64  # what training keeps of a clip, so that changing its tempo does not repeat moments
@@ -155,7 +155,7 @@ class SignFeatures(nn.Module):
                                 a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]], -1)
             tips = (hand.index_select(2, self.tips) - hand[:, :, :1]) * 2
             place = points[:, :, wrist] * self.wide
-            speed = torch.cat([place[:, 1:] - place[:, :-1], torch.zeros_like(place[:, :1])], 1) * 4
+            speed = F.pad(place[:, 1:] - place[:, :-1], (0, 0, 0, 1)) * 4
             parts += [bones.flatten(2) * seen, self._unit(palm) * seen, tips.flatten(2) * seen,
                       hand[:, :, 9] * self.wide * seen, place, speed, points[:, :, elbow] * self.narrow, seen]
             visible.append(seen)
@@ -164,28 +164,42 @@ class SignFeatures(nn.Module):
         return torch.cat([*parts, between * both, both], -1)
 
 
+class FeatureDropout(nn.Dropout):
+    """Loses the same features in all the moments of a sign. The random draw is also 32 times smaller."""
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        if not self.training or self.p == 0:
+            return x
+        return x * ((torch.rand(len(x), 1, x.shape[2]) >= self.p).to(x.dtype) / (1 - self.p))
+
+
 class SignEncoder(nn.Module):
     """A sign as a direction in space: the same sign by two people gives close directions.
 
+    Half of the similarity comes from the whole sign and the other half from comparing each part of it, in order.
     Moments are mixed with a matrix (MLP-Mixer), much cheaper on a CPU than convolutions of the same quality.
     """
 
-    def __init__(self, width: int = 160, size: int = 128, layers: int = 3, dropout: float = 0.15) -> None:
+    def __init__(self, width: int = 160, size: int = 128, layers: int = 3, parts: int = 2, part_size: int = 64,
+                 dropout: float = 0.15) -> None:
         super().__init__()
+        self.parts = parts
         self.features = SignFeatures()
         self.enter = nn.Sequential(
-            nn.Linear(SignFeatures.SIZE, width), nn.LayerNorm(width), nn.ReLU(), Dropout(dropout))
+            nn.Linear(SignFeatures.SIZE, width), nn.LayerNorm(width), nn.ReLU(), FeatureDropout(dropout))
         self.across_time = nn.ModuleList(nn.Sequential(
             nn.Linear(MOMENTS, 2 * MOMENTS), nn.ReLU(), nn.Linear(2 * MOMENTS, MOMENTS)) for _ in range(layers))
         self.across_width = nn.ModuleList(nn.Sequential(
             nn.LayerNorm(width), nn.Linear(width, 2 * width), nn.ReLU(), nn.Linear(2 * width, width)
         ) for _ in range(layers))
         self.norms = nn.ModuleList(nn.LayerNorm(width) for _ in range(layers))
-        self.dropout = Dropout(dropout)
+        self.dropout = FeatureDropout(dropout)
         self.attention = nn.Linear(width, 4)
         self.leave = nn.Linear(4 * width, size)
+        self.leave_part = nn.Linear(width, part_size)
 
-    def forward(self, points: torch.Tensor) -> torch.Tensor:
+    def whole_and_parts(self, points: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """(B, MOMENTS, 54, 3) to (B, size) and (B, parts, part_size), all of length 1."""
         with torch.no_grad():
             features = self.features(points)
         with torch.autocast("cpu", torch.bfloat16, enabled=self.training):
@@ -194,17 +208,28 @@ class SignEncoder(nn.Module):
                 x = x + self.dropout(time(norm(x).transpose(1, 2)).transpose(1, 2))
                 x = x + self.dropout(width(x))
             weights = self.attention(x).softmax(1)
-            pooled = self.leave((weights.transpose(1, 2) @ x).flatten(1))
-        return F.normalize(pooled.float(), dim=-1)
+            whole = self.leave((weights.transpose(1, 2) @ x).flatten(1))
+            parts = self.leave_part(x.reshape(-1, self.parts, MOMENTS // self.parts, x.shape[2]).mean(2))
+        return F.normalize(whole.float(), dim=-1), F.normalize(parts.float(), dim=-1)
+
+    def forward(self, points: torch.Tensor) -> torch.Tensor:
+        """One direction of length 1. The product of two of them is the mean of the two similarities."""
+        whole, parts = self.whole_and_parts(points)
+        return torch.cat([whole * 0.5**0.5, parts.flatten(1) * (0.5 / self.parts) ** 0.5], -1)
 
 
 class SignMatcher(nn.Module):
-    """(1, MOMENTS, 162) to the similarity, up to 1, with the closest example of every sign."""
+    """(N, MOMENTS, 162) to the similarity, up to 1, with the closest example of every sign, and to the directions."""
+
+    STEPS = 127  # the examples are stored as whole numbers from -127 to 127, a quarter of the size
 
     def __init__(self, encoders: Sequence[SignEncoder], examples: Sequence[torch.Tensor]) -> None:
         super().__init__()
         self.encoders = nn.ModuleList(encoders)
-        self.register_buffer("examples", torch.cat(list(examples)))
+        directions = torch.cat(list(examples))
+        largest = directions.abs().amax(1, keepdim=True).clamp_min(1e-6)
+        self.register_buffer("examples", (directions / largest * self.STEPS).round().to(torch.int8))
+        self.register_buffer("largest", largest / self.STEPS)
         # Which examples each sign has. Signs with fewer repeat their own, so the maximum is one operation.
         most, first, places = max(len(e) for e in examples), 0, []
         for own in examples:
@@ -212,9 +237,10 @@ class SignMatcher(nn.Module):
             first += len(own)
         self.register_buffer("places", torch.stack(places))
 
-    def forward(self, frames: torch.Tensor) -> torch.Tensor:
+    def forward(self, frames: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         directions = embed(self.encoders, frames.reshape(-1, MOMENTS, 54, 3))
-        return (directions @ self.examples.T)[:, self.places].amax(-1)
+        examples = self.examples.to(directions.dtype) * self.largest
+        return (directions @ examples.T)[:, self.places].amax(-1), directions
 
 
 def embed(encoders: Sequence[nn.Module], points: torch.Tensor) -> torch.Tensor:

@@ -167,7 +167,7 @@ public sealed class LibrasSentenceReader
             {
                 _signing = false;
                 Advance(ended: true, found);
-                _unread = _understood ? null : _signed.GetRange(0, _signed.Count - _lowered);
+                _unread = _understood ? null : AsRightHanded(_signed.GetRange(0, _signed.Count - _lowered));
                 _signed.Clear();
                 _understood = false;
             }
@@ -184,6 +184,7 @@ public sealed class LibrasSentenceReader
 
     /// <summary>
     /// What the person signed before lowering the hands, once, if no sentence was read in it with enough confidence.
+    /// The signs of a left-handed person come in a mirror.
     /// </summary>
     public IReadOnlyList<float[]>? TakeUnread()
     {
@@ -197,6 +198,14 @@ public sealed class LibrasSentenceReader
     {
         List<RecognizedSentence> found = [];
         Advance(ended: true, found);
+        Drop();
+        _leading = 0;
+        return found;
+    }
+
+    /// <summary>Forgets what was being signed, but not which hand the person signs with.</summary>
+    public void Drop()
+    {
         _frames.Clear();
         _times.Clear();
         _begin = 0;
@@ -204,12 +213,20 @@ public sealed class LibrasSentenceReader
         _pending = 0;
         _lowered = 0;
         _signing = false;
-        _leading = 0;
         _previous = null;
         _signed.Clear();
         _understood = false;
-        return found;
+        _unread = null;
     }
+
+    private List<float[]> AsRightHanded(List<float[]> frames) => _leading >= LeftHanded
+        ? frames
+        : frames.ConvertAll(static frame =>
+        {
+            float[] mirrored = new float[frame.Length];
+            SignFeatureLayout.CopyMirrored(frame, mirrored);
+            return mirrored;
+        });
 
     private void Advance(bool ended, List<RecognizedSentence> found)
     {

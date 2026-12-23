@@ -1,20 +1,19 @@
-"""Train, test and export the network of sign_matcher.py.
+"""Train and export the network of sign_matcher.py. ``evaluate_sign_matcher.py`` tests it.
 
-    # Four parts of the signs and of the people, each left out of one run (one CPU core per run), with two seeds:
-    python train_sign_matcher.py train run/a-0.pt CORPORA --avatar data/avatar.npz --fold 0 --seed 0
-    python train_sign_matcher.py test CORPORA world.npz --avatar data/avatar.npz --runs run/a run/b
-    # Which signs people and the avatar make the same way, judged by runs that never saw the sign:
-    python train_sign_matcher.py compare same.json CORPORA world.npz --avatar data/avatar.npz --runs run/a run/b
-    # The published file: two networks that learned from everything in CORPORA.
-    python train_sign_matcher.py train run/a.pt CORPORA --avatar data/avatar.npz --seed 0
-    python train_sign_matcher.py export ../models/libras-signs.onnx CORPORA world.npz --avatar data/avatar.npz \\
-        --runs run/a.pt run/b.pt --same same.json --version 2026.12.5
+    # Two halves of the signs and of the people, each left out of one run (one CPU core per run), to be tested:
+    python train_sign_matcher.py train run/first-0.pt signs_folder --fold 0
+    python train_sign_matcher.py train run/first-1.pt signs_folder --fold 1
+    # Which recordings under one name are the same movement, and which signs look alike, judged by those runs:
+    python train_sign_matcher.py look alike.json signs_folder --runs run/first-0.pt run/first-1.pt
+    python train_sign_matcher.py train run/a-0.pt signs_folder --alike alike.json --fold 0
+    # The published file: two networks that learned from everything.
+    python train_sign_matcher.py train run/a.pt signs_folder --alike alike.json --seed 0
+    python train_sign_matcher.py train run/b.pt signs_folder --alike alike.json --seed 1
+    python train_sign_matcher.py export ../models/libras-signs.onnx signs_folder --runs run/a.pt run/b.pt --version 2026.12.6
     python train_sign_matcher.py fixture ../tests/SignBridge.Tests/Fixtures
 
-CORPORA are the files of MINDS-Libras, Synae and SignEdu-LIBRAS made by extract_minds_landmarks.py and
-extract_open_signs.py. Only recordings of one sign are used. world.npz (LIBRAS-EQT-UECE, extract_uece_landmarks.py) is
-non-commercial, so the network does not learn from it: it is the test with cameras and people of another set, and its
-signs become examples in the exported file. Leave it out of the export for a file without that restriction.
+signs_folder is made by sign_clips.py. The list of signs is every movement of the 3D avatar, every sign of the Libras
+Signbank and every sign of the recordings of people. The signs of other countries only teach how two people make one sign.
 """
 
 from __future__ import annotations
@@ -23,142 +22,198 @@ import argparse
 import json
 import tempfile
 import time
-from collections import defaultdict
-from dataclasses import dataclass
+import zlib
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Sequence
 
 import numpy as np
 import torch
+import torch.nn.functional as F
 from torch import nn
 
-from libras_sequence import active_span
-from libras_vocabulary import avatar_signs, label_glosses
-from sign_matcher import AVATAR, MOMENTS, STORED, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
+from libras_vocabulary import one_name
+from sign_clips import SignClips
+from sign_matcher import HAND_POINTS, MOMENTS, SIDES, SignEncoder, SignMatcher, _lowered, as_seen, embed, vary
 
-FOLDS = 4
-TEXTS = Path(__file__).with_name("example_sign_texts.json")
-OTHER_TEXTS = [Path(__file__).with_name(f"{name}.json") for name in ("sign_texts", "uece_sentence_texts")]
-AVATAR_SIZE = 0.85  # its arms are longer, relative to the shoulders, than people's
-SAME_MOVEMENT_RANK = 60  # of about 3,700 avatar signs: closer than this, the avatar's sign is the people's sign
+FOLDS = 2
+LISTED = ("avatar", "signbank")  # one recording of each sign: they are the list
+RECORDED = ("synae", "minds", "signedu", "world")  # people signing Libras
+FOREIGN, WEBCAMS = "lsfb", ("bim", "usl", "swl")  # other sign languages
+SEVERAL_PEOPLE = ("MINDS", "INFORMANTE")
+TEXTS = Path(__file__).with_name("sign_names.tsv")
+SHARES = {"foreign": 0.3, "webcams": 0.2, "libras": 0.3}  # of a batch; the rest is the list against itself
+SAME_MOVEMENT = 0.04  # a recording is among this share of the list closest to another one
+VARIATIONS = 8  # of each example, which is mostly a single recording
 ATTRIBUTION = (
-    "Trained on MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0; Synae, doi:10.5281/zenodo.20724652 and the other "
-    "records of the series, CC BY 4.0; SignEdu-LIBRAS, doi:10.5281/zenodo.24954075, CC BY 4.0; and the VLibras avatar "
-    "dictionary, LAViD-UFPB, GPL-3.0. Has examples of signs from LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, "
-    "CC BY-NC 4.0: non-commercial use only."
+    "Trained on, and with examples from: Libras Signbank, Quadros, R., versao 2.0, 2023, UFSC, CC BY-NC-SA 4.0; the "
+    "VLibras avatar dictionary, LAViD-UFPB, GPL-3.0; MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0; Synae, "
+    "doi:10.5281/zenodo.20724652 and the other records of the series, CC BY 4.0; SignEdu-LIBRAS, "
+    "doi:10.5281/zenodo.24954075, CC BY 4.0; LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, CC BY-NC 4.0. Also trained "
+    "on LSFB, Fink et al. 2021, University of Namur, CC BY-NC-SA 4.0; SWL-LSE, doi:10.5281/zenodo.13691887, CC BY 4.0; "
+    "BIM-SIGN Pose, doi:10.5281/zenodo.21631884, CC BY-NC 4.0; USL, doi:10.5281/zenodo.24916763, CC BY 4.0. "
+    "Non-commercial use only."
 )
-# When to suggest signs: see "Sugestões" in docs/ml/libras-sequence.md.
-DEFAULTS = {"options": 4, "minSimilarity": 0.5, "shortest": 7, "longest": 60}
 
 
-@dataclass(frozen=True)
-class Examples:
-    points: torch.Tensor  # (N, STORED, 54, 3), leading hand on the right
-    signs: np.ndarray
-    people: np.ndarray  # AVATAR for the movements of the avatar
-
-    @property
-    def avatar(self) -> torch.Tensor:
-        return torch.from_numpy(self.people == AVATAR)
+def fold_of_sign(sign: str) -> int:
+    return zlib.crc32(one_name(sign).encode()) % FOLDS
 
 
-def texts() -> dict[str, list[str]]:
-    return {k: v for file in (*OTHER_TEXTS, TEXTS) for k, v in json.loads(file.read_text(encoding="utf-8")).items()}
+def fold_of_person(person: str) -> int | None:
+    """People of the sets with several of them take turns out of the training. The other sets have one person each."""
+    return int(person[-2:].strip("_ ")) % FOLDS if person.startswith(SEVERAL_PEOPLE) else None
 
 
-def _clips(path: Path, names: str, people: str | None) -> Iterable[tuple[np.ndarray, str, str]]:
-    with np.load(path, allow_pickle=False) as data:
-        frames, ends, labels = data["frames"], data["ends"], data[names].tolist()
-        signers = data[people].tolist() if people else [AVATAR] * len(ends)
-    for start, end, label, signer in zip(np.r_[0, ends[:-1]], ends, labels, signers, strict=True):
-        yield frames[start:end], label, signer
+def left_out(clips: SignClips, fold: int) -> np.ndarray:
+    """Every recording of half of the signs, and every one of half of the people."""
+    people = np.isin(clips.sources, RECORDED)
+    return people & np.array([fold in (fold_of_sign(s), fold_of_person(p)) for s, p in zip(clips.signs, clips.people)])
 
 
-def load(corpora: Sequence[Path], avatar: Path) -> Examples:
-    known, clips = json.loads(TEXTS.read_text(encoding="utf-8")), []
-    movements = set(avatar_signs().values())
-    for frames, name, signer in _clips(avatar, "names", None):
-        if name in movements:
-            clips.append((frames * np.float32(AVATAR_SIZE), name, signer))
-    for path in corpora:
-        for frames, label, signer in _clips(path, "sentences", "signers"):
-            glosses = (label,) if label in known else label_glosses(label)
-            if len(glosses) == 1:
-                clips.append((frames, glosses[0], signer))
-    spans = [(active_span(frames), name, signer) for frames, name, signer in clips]
-    spans = [span for span in spans if len(span[0]) >= 6]
-    points = np.stack([moments(leading_hand_right(frames), STORED) for frames, _, _ in spans])
-    return Examples(torch.from_numpy(points.reshape(-1, STORED, 54, 3).astype(np.float32)),
-                    np.array([name for _, name, _ in spans]), np.array([signer for _, _, signer in spans]))
+@dataclass
+class Batches:
+    """Pairs of recordings of the same sign. The network has to tell each pair from all the others of the batch."""
+
+    clips: SignClips
+    fold: int | None
+    alike: dict
+    rng: np.random.Generator
+    size: int = 200
+    listed: dict[str, list[int]] = field(init=False)
+    libras: list[tuple[str, list[list[int]]]] = field(init=False)  # name and recordings per person
+    abroad: dict[str, dict[str, list[list[int]]]] = field(init=False)
+
+    def __post_init__(self) -> None:
+        clips = self.clips
+        out = left_out(clips, self.fold) if self.fold is not None else np.zeros(len(clips.signs), bool)
+        self.listed = defaultdict(list)
+        for i in np.flatnonzero(np.isin(clips.sources, LISTED)):
+            self.listed[clips.signs[i]].append(i)
+        self.libras = []
+        for movement in self.alike.get("same", []) or self._same_name():
+            people = defaultdict(list)
+            for i in movement:
+                if not out[i]:  # two recordings of the Signbank with one name count as two people
+                    people[f"{i}" if clips.sources[i] == "signbank" else clips.people[i]].append(i)
+            if len(people) > 1:
+                self.libras.append((clips.signs[movement[0]], list(people.values())))
+        self.of_name = defaultdict(list)
+        for number, (sign, _) in enumerate(self.libras):
+            self.of_name[sign].append(number)
+        self.abroad = {}
+        for kind, sources in (("foreign", (FOREIGN,)), ("webcams", WEBCAMS)):
+            found = defaultdict(lambda: defaultdict(list))
+            for i in np.flatnonzero(np.isin(clips.sources, sources)):
+                found[clips.signs[i]][clips.people[i]].append(i)
+            self.abroad[kind] = {sign: list(people.values()) for sign, people in found.items() if len(people) > 1}
+        self.names = sorted({one_name(s) for s in self.listed} | {one_name(s) for s, _ in self.libras}
+                            | {s for signs in self.abroad.values() for s in signs})
+
+    def _same_name(self) -> list[list[int]]:
+        """Before any network can say which movements are the same: people of one set follow the same video."""
+        movements = defaultdict(list)
+        for i in np.flatnonzero(np.isin(self.clips.sources, RECORDED)):
+            movements[self.clips.signs[i], self.clips.sources[i]].append(i)
+        return list(movements.values())
+
+    def _pair(self, people: list[list[int]]) -> tuple[int, int]:
+        first, second = self.rng.choice(len(people), 2, replace=False)
+        return self.rng.choice(people[first]), self.rng.choice(people[second])
+
+    def next(self) -> list[tuple[int, int]]:
+        rng, pairs, used = self.rng, [], set()
+        share = {kind: round(self.size * SHARES[kind]) if self.abroad[kind] else 0 for kind in self.abroad}
+        room = self.size - sum(share.values())
+
+        def libras(number: int) -> None:
+            sign, people = self.libras[number]
+            if one_name(sign) not in used:
+                used.add(one_name(sign))
+                pairs.append(self._pair(people))
+
+        def itself(sign: str) -> None:
+            if one_name(sign) not in used:
+                used.add(one_name(sign))
+                pairs.append((clip := rng.choice(self.listed[sign]), clip))
+
+        look_alikes = self.alike.get("signs", {})
+        seeds = list(look_alikes)
+        while seeds and len(pairs) < room / 2:  # a sign together with those it is mistaken for
+            sign = seeds[rng.integers(len(seeds))]
+            for other in (sign, *rng.permutation(look_alikes[sign])[:7]):
+                if self.of_name.get(other) and rng.random() < 0.7:
+                    libras(rng.choice(self.of_name[other]))
+                elif other in self.listed:
+                    itself(other)
+        for number in rng.permutation(len(self.libras))[: round(self.size * SHARES["libras"])]:
+            if len(pairs) < room:
+                libras(number)
+        signs = list(self.listed)
+        while len(pairs) < room:
+            itself(signs[rng.integers(len(signs))])
+        pairs = pairs[:room]
+        for kind, count in share.items():
+            signs = list(self.abroad[kind].values())
+            pairs += [self._pair(signs[i]) for i in rng.choice(len(signs), min(count, len(signs)), replace=False)]
+        return pairs
 
 
-def person_fold(person: str) -> int | None:
-    """People of the two sets with several of them take turns out of training. The others have one person."""
-    return (int(person[-2:].strip("_ ")) - 1) % FOLDS if person.startswith(("MINDS", "INFORMANTE")) else None
+def arrive_and_leave(points: torch.Tensor, size: float = 0.2) -> torch.Tensor:
+    """In a conversation the hands come from the previous sign and leave for the next one."""
+    batch, steps = points.shape[:2]
+    points, moment = points.clone(), torch.arange(steps) / (steps - 1)
+    for wrist, elbow, first in SIDES:
+        reach = 0.08 + torch.rand(batch, 2) * 0.22
+        push = torch.randn(batch, 2, 3) * size * (torch.rand(batch, 2, 1) < 0.6)
+        near = torch.stack([1 - moment / reach[:, :1], 1 - (1 - moment) / reach[:, 1:]], 1).clamp_min(0) ** 2
+        move = (near[:, :, :, None] * push[:, :, None]).sum(1)
+        hand = points[:, :, first : first + HAND_POINTS]
+        hand += move[:, :, None] * (hand.abs().sum((2, 3)) > 0)[:, :, None, None]
+        points[:, :, wrist] += move
+        points[:, :, elbow] += 0.4 * move
+    return points
 
 
-def sign_folds(data: Examples) -> dict[str, int]:
-    signs = sorted(set(data.signs[data.people != AVATAR]))
-    return {signs[i]: place % FOLDS for place, i in enumerate(np.random.default_rng(5).permutation(len(signs)))}
+def lose_resting_hands(points: torch.Tensor, which: torch.Tensor) -> torch.Tensor:
+    points = points.clone()
+    for wrist, elbow, first in SIDES:
+        points[:, :, first : first + HAND_POINTS] *= ~(which[:, None] & _lowered(points, wrist, elbow))[:, :, None, None]
+    return points
 
 
-def left_out_folds(data: Examples, runs: Sequence[str]) -> dict[str, int]:
-    """The fold whose runs never saw each sign. It comes from the runs: a test corpus with more signs would draw others."""
-    folds = {}
-    for fold in range(FOLDS):
-        left_out = [set(torch.load(f"{run}-{fold}.pt", weights_only=True)["left_out"]) for run in runs]
-        if any(other != left_out[0] for other in left_out):
-            raise ValueError("The runs left different signs out.")
-        folds |= dict.fromkeys(left_out[0], fold)
-    signs = sorted(set(data.signs[data.people != AVATAR]))
-    never_seen = [sign for sign in signs if sign not in folds]
-    folds |= {sign: place % FOLDS for place, sign in enumerate(never_seen)}
-    return {sign: folds[sign] for sign in signs}
-
-
-def train(data: Examples, steps: int, seed: int, fold: int | None = None, batch: int = 160,
-          people_share: float = 0.45, **size: float) -> SignEncoder:
-    """Two versions of a sign must be closer to each other than to any other sign of the batch.
-
-    A pair is a person and the avatar, a person and another recording or person when there is one, and two variations
-    of the avatar for the signs nobody recorded. With ``fold``, every recording of a quarter of the signs and of a
-    quarter of the people stays out.
-    """
+def train(clips: SignClips, steps: int, seed: int = 0, fold: int | None = None, alike: dict | None = None,
+          batch: int = 200, **size: int) -> SignEncoder:
+    """Two recordings of a sign must be closer to each other than to any other sign of the batch, and each one close to
+    a direction learned for its name and away from those of all the other names."""
     torch.manual_seed(seed)
-    rng = np.random.default_rng(seed)
-    folds = sign_folds(data)
-    avatar = {data.signs[i]: i for i in np.flatnonzero(data.people == AVATAR)}
-    takes: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
-    for i in np.flatnonzero(data.people != AVATAR):
-        if fold is None or (folds[data.signs[i]] != fold and person_fold(data.people[i]) != fold):
-            takes[data.signs[i]][data.people[i]].append(i)
-    several = {sign: sum(map(len, people.values())) > 1 for sign, people in takes.items()}
-    recorded = np.array([sign for sign in takes if sign in avatar or several[sign]])
-    everything = np.array(sorted(avatar))
-
-    def take(sign: str, other_than: str | None = None) -> tuple[int, str]:
-        people = [p for p in takes[sign] if p != other_than] or list(takes[sign])
-        person = people[rng.integers(len(people))]
-        return takes[sign][person][rng.integers(len(takes[sign][person]))], person
-
+    batches = Batches(clips, fold, alike or {}, np.random.default_rng(seed), batch)
+    column = {name: i for i, name in enumerate(batches.names)}
+    name_of = [column.get(one_name(s) if source in LISTED + RECORDED else s, -1) for s, source in zip(clips.signs, clips.sources)]
+    names = torch.tensor(name_of)
+    avatar, foreign = torch.from_numpy(clips.sources == "avatar"), torch.from_numpy(clips.sources == FOREIGN)
     encoder = SignEncoder(**size)
-    optimizer = torch.optim.AdamW(encoder.parameters(), 2e-3, weight_decay=0.02)
+    learned = nn.Parameter(torch.randn(len(column), encoder.leave.out_features) * 0.05)
+    optimizer = torch.optim.AdamW([{"params": encoder.parameters(), "weight_decay": 0.02},
+                                   {"params": [learned], "weight_decay": 0.0}], 2e-3)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, 2e-3, total_steps=steps, pct_start=0.15)
-    loss_of = nn.CrossEntropyLoss(label_smoothing=0.05)
-    started = time.time()
+    loss_of, started = nn.CrossEntropyLoss(label_smoothing=0.05), time.time()
+
+    def both_ways(scores: torch.Tensor) -> torch.Tensor:
+        right = torch.arange(len(scores))
+        return (loss_of(scores, right) + loss_of(scores.T, right)) / 2
+
     for step in range(steps):
-        chosen = rng.choice(recorded, min(len(recorded), round(batch * people_share)), replace=False)
-        first, second = [], []
-        for sign in chosen:
-            clip, person = take(sign)
-            first.append(clip)
-            use_avatar = sign in avatar and (rng.random() < 0.6 or not several[sign])
-            second.append(avatar[sign] if use_avatar else take(sign, person)[0])
-        rest = [avatar[s] for s in rng.choice(np.setdiff1d(everything, chosen), batch - len(chosen), replace=False)]
-        index = torch.tensor(first + rest + second + rest)
-        a, b = encoder(vary(data.points[index], data.avatar[index])).split(batch)
-        scores = a @ b.T * 14
-        loss = (loss_of(scores, torch.arange(batch)) + loss_of(scores.T, torch.arange(batch))) / 2
+        index = np.array(batches.next()).T.reshape(-1)
+        points = clips.anywhere(index, batches.rng)
+        points = lose_resting_hands(points, foreign[index] & (torch.rand(len(index)) < 0.7))
+        whole, parts = encoder.train().whole_and_parts(arrive_and_leave(vary(points, avatar[index])))
+        (a, b), (c, d) = whole.chunk(2), parts.flatten(1).chunk(2)
+        by_whole, by_parts = a @ b.T * 14, c @ d.T * 14 / encoder.parts
+        loss = (both_ways(by_whole) + both_ways(by_parts) + both_ways(by_whole + by_parts)) / 2
+        right = F.one_hot(names[index], len(column))
+        loss = loss + 0.5 * loss_of((whole @ F.normalize(learned, dim=-1).T - 0.15 * right) * 24, names[index])
         optimizer.zero_grad()
         loss.backward()
         nn.utils.clip_grad_norm_(encoder.parameters(), 1.0)
@@ -169,6 +224,13 @@ def train(data: Examples, steps: int, seed: int, fold: int | None = None, batch:
     return encoder.eval()
 
 
+def save(encoder: SignEncoder, path: Path, fold: int | None) -> None:
+    size = {"width": encoder.leave_part.in_features, "size": encoder.leave.out_features, "layers": len(encoder.norms),
+            "parts": encoder.parts, "part_size": encoder.leave_part.out_features}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    torch.save({"state": encoder.state_dict(), "size": size, "fold": -1 if fold is None else fold}, path)
+
+
 def restore(path: Path) -> SignEncoder:
     saved = torch.load(path, weights_only=True)
     encoder = SignEncoder(**saved["size"])
@@ -176,228 +238,235 @@ def restore(path: Path) -> SignEncoder:
     return encoder.eval()
 
 
+def _one_direction(found: torch.Tensor, encoders: int) -> torch.Tensor:
+    """Length 1, with the same weight for every encoder."""
+    each = F.normalize(found.reshape(len(found), encoders, -1), dim=-1)
+    return each.flatten(1) / encoders**0.5
+
+
 @torch.no_grad()
-def directions(encoders: Sequence[nn.Module], data: Examples, index: Sequence[int], variations: int = 0) -> torch.Tensor:
-    """One direction per clip, averaged over light variations: an example should not depend on small details."""
-    torch.manual_seed(1)
-    points, avatar = data.points[index], data.avatar[index]
-    total = embed(encoders, as_seen(points, avatar))
-    for _ in range(variations):
-        total = total + embed(encoders, vary(points, avatar, 0.6))
-    # Every encoder keeps the same weight.
-    parts = nn.functional.normalize(total.reshape(len(points), len(encoders), -1), dim=-1)
-    return parts.flatten(1) / len(encoders) ** 0.5
+def directions(encoders: Sequence[nn.Module], clips: SignClips, index: np.ndarray, batch: int = 512) -> torch.Tensor:
+    """One direction per recording, in the middle of those of the sign alone and with the hands' way there and back."""
+    found, always_visible = [], torch.from_numpy(clips.always_visible)
+    for part in np.array_split(np.asarray(index, int), max(1, -(-len(index) // batch))):
+        total = sum(embed(encoders, as_seen(points, always_visible[part])) for points in (clips.tight(part), clips.whole(part)))
+        found.append(_one_direction(total, len(encoders)))
+    result = torch.cat(found)
+    if not torch.isfinite(result).all():
+        raise RuntimeError("A recording has no direction.")
+    return result
 
 
-def compare(data: Examples, runs: Sequence[str]) -> dict[str, bool]:
-    """Do people and the avatar make the same movement? Place of the avatar's sign among all of them, per sign."""
-    folds, same = left_out_folds(data, runs), {}
-    avatar = np.flatnonzero(data.people == AVATAR)
-    column = {data.signs[i]: c for c, i in enumerate(avatar)}
-    for fold in range(FOLDS):
-        encoders = [restore(Path(f"{run}-{fold}.pt")) for run in runs]
-        examples = directions(encoders, data, avatar, 2)
-        for sign in (s for s, f in folds.items() if f == fold and s in column):
-            clips = np.flatnonzero((data.signs == sign) & (data.people != AVATAR))
-            scores = directions(encoders, data, clips) @ examples.T
-            places = (scores > scores[:, column[sign], None]).sum(1)
-            same[sign] = bool(places.float().median() < SAME_MOVEMENT_RANK)
-    return dict(sorted(same.items()))
+@torch.no_grad()
+def example_directions(encoders: Sequence[nn.Module], clips: SignClips, index: np.ndarray, batch: int = 512) -> torch.Tensor:
+    """In the middle of the recording and of how other people would make the same movement in front of other cameras."""
+    total, rng = directions(encoders, clips, index, batch), np.random.default_rng(0)
+    always_visible = torch.from_numpy(clips.always_visible)
+    with torch.random.fork_rng():
+        torch.manual_seed(0)
+        for _ in range(VARIATIONS):
+            total += torch.cat([
+                _one_direction(embed(encoders, vary(clips.anywhere(part, rng), always_visible[part])), len(encoders))
+                for part in np.array_split(np.asarray(index, int), max(1, -(-len(index) // batch)))
+            ]) / VARIATIONS
+    return _one_direction(total, len(encoders))
 
 
-def evaluate(data: Examples, runs: Sequence[str], draws: int = 8) -> list[tuple[str, str, int, float, float]]:
-    """Signs and people the network never saw, with one example by another person, among all recorded signs.
+def look(clips: SignClips, encoders: Sequence[nn.Module], neighbours: int = 20) -> dict:
+    """What later runs need: recordings under one name that are the same movement, and signs that look like each other.
 
-    The avatar is a second example of the signs where that one person moves like it. Each result has the corpus, the
-    sign, how many others came before it, the best similarity, and the best one if the sign were not in the list.
+    Two recordings are the same movement when each one is among the closest to the other. People of one set copied
+    the same video, so theirs always are.
     """
-    folds, rng = left_out_folds(data, runs), np.random.default_rng(3)
-    signs = sorted(folds)
-    column = {sign: c for c, sign in enumerate(signs)}
-    people = np.flatnonzero(data.people != AVATAR)
-    owner = np.array([column[data.signs[i]] for i in people])
-    avatar = np.flatnonzero(data.people == AVATAR)
-    place = {data.signs[i]: c for c, i in enumerate(avatar)}
-    has_avatar = np.array([sign in place for sign in signs])
-    own = np.array([place.get(sign, 0) for sign in signs])
-    found = []
-    for fold in range(FOLDS):
-        encoders = [restore(Path(f"{run}-{fold}.pt")) for run in runs]
-        clips = directions(encoders, data, people, 2)
-        plain = directions(encoders, data, people)
-        movements = directions(encoders, data, avatar, 2)
-        source = np.array([data.people[i].split()[0].split("_")[0] for i in people])
-        left_out = np.array([folds[data.signs[i]] == fold for i in people])
-        unseen = np.array([person_fold(data.people[i]) == fold for i in people])
-        tested = np.flatnonzero(left_out & (unseen | (source == "SIGNEDU")))
-        for _ in range(draws):
-            chosen = []
-            for c in range(len(signs)):
-                options = np.flatnonzero((owner == c) & ~unseen & (source != "SIGNEDU"))
-                chosen.append(rng.choice(options) if len(options) else -1)
-            chosen = np.array(chosen)
-            person = clips[chosen] * torch.from_numpy(chosen >= 0)[:, None]
-            closeness = person @ movements.T
-            rank = (closeness > closeness[np.arange(len(signs)), own][:, None]).sum(1).numpy()
-            same = has_avatar & (chosen >= 0) & (rank < SAME_MOVEMENT_RANK)
-            movement = movements[own] * torch.from_numpy(same)[:, None]
-            scores = torch.maximum(plain[tested] @ person.T, plain[tested] @ movement.T).numpy()
-            for row, clip in zip(scores, tested):
-                right = owner[clip]
-                if chosen[right] < 0:
-                    continue
-                others = np.delete(row, right)
-                found.append((source[clip], signs[right], int((others > row[right]).sum()), row.max(), others.max()))
-    return found
+    libras = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED))
+    where = directions(encoders, clips, libras)
+    listed = np.flatnonzero(np.isin(clips.sources[libras], LISTED))
+    by_name, same = defaultdict(list), []
+    for row, i in enumerate(libras):
+        by_name[clips.signs[i]].append(row)
+    for rows in by_name.values():
+        everyone = np.sort((where[rows] @ where[listed].T).numpy(), 1)
+        between = (where[rows] @ where[rows].T).numpy()
+        closer = np.array([[1 - np.searchsorted(everyone[a], between[a, b]) / len(listed) for b in range(len(rows))]
+                           for a in range(len(rows))])
+        source = clips.sources[libras[rows]]
+        copied = np.isin(source, RECORDED) & (source != "synae")
+        linked = (np.maximum(closer, closer.T) < SAME_MOVEMENT) | (copied[:, None] & (source[:, None] == source[None]))
+        left = set(range(len(rows)))
+        while left:  # from the best connected recording
+            seed = max(left, key=lambda a: sum(linked[a, b] for b in left))
+            group = [b for b in sorted(left) if linked[seed, b] or b == seed]
+            left -= set(group)
+            if len(group) > 1:
+                same.append([int(libras[rows[b]]) for b in group])
+    names = sorted({one_name(clips.signs[libras[row]]) for row in listed})
+    column = {name: i for i, name in enumerate(names)}
+    owner = np.array([column[one_name(clips.signs[libras[row]])] for row in listed])
+    closeness = np.full((len(names), len(names)), -1.0, np.float32)
+    for row, own in zip((where[listed] @ where[listed].T).numpy(), owner):
+        best = np.full(len(names), -1.0, np.float32)
+        np.maximum.at(best, owner, row)
+        closeness[own] = np.maximum(closeness[own], best)
+    np.fill_diagonal(closeness, -1)
+    order = np.argsort(-closeness, 1)[:, : min(neighbours, len(names) - 1)]
+    return {"same": same, "signs": {name: [names[j] for j in order[i]] for i, name in enumerate(names)}}
 
 
-def report(found: list[tuple]) -> None:
-    by_source = defaultdict(lambda: defaultdict(list))
-    for source, sign, place, _, _ in found:
-        by_source[source][sign].append(place)
-    for source, by_sign in by_source.items():
-        shares = [np.mean([np.mean(np.array(p) < k) for p in by_sign.values()]) for k in (1, 3, 4, 5)]
-        print(f"{source:11s} {len(by_sign):3d} signs  first {shares[0]:.0%}  in 3 {shares[1]:.0%}  "
-              f"in 4 {shares[2]:.0%}  in 5 {shares[3]:.0%}")
-    weight = {(s, g): 1 / len(p) for s, signs in by_source.items() for g, p in signs.items()}
-    w = np.array([weight[s, g] for s, g, *_ in found])
-    place, best, absent = (np.array([f[i] for f in found]) for i in (2, 3, 4))
-    print("limit  shown  right in 4 (of shown)  right in 4 (of all)  shown when the sign is not in the list")
-    for limit in np.arange(0.3, 0.75, 0.05):
-        shown = best >= limit
-        right = shown & (place < 4)
-        print(f"{limit:.2f}   {w @ shown / w.sum():.0%}    {w @ right / max(w @ shown, 1e-9):.0%}    "
-              f"{w @ right / w.sum():.0%}    {w @ (absent >= limit) / w.sum():.0%}")
+def example_rows(clips: SignClips, encoders: Sequence[nn.Module]) -> tuple[list[str], np.ndarray, torch.Tensor, np.ndarray]:
+    """The list: names, and the name, direction and person of each example. One per person and movement of the list.
+
+    A sign without a text in ``sign_names.tsv``, such as a swear word, is never offered.
+    """
+    texts = names_of_signs()
+    offered = [all(texts.get(one_name(sign), ("not written yet",))) for sign in clips.signs]
+    index = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED) & offered)
+    where = example_directions(encoders, clips, index)
+    rows = defaultdict(list)
+    for row, i in enumerate(index):
+        person = f"{i}" if clips.sources[i] in LISTED else clips.people[i]
+        rows[one_name(clips.signs[i]), person].append(row)
+    names = sorted({name for name, _ in rows})
+    column = {name: i for i, name in enumerate(names)}
+    examples = F.normalize(torch.stack([where[own].mean(0) for own in rows.values()]), dim=-1)
+    people = np.array(["" if person.isdigit() else person for _, person in rows])
+    return names, np.array([column[name] for name, _ in rows]), examples, people
 
 
-def build(data: Examples, encoders: Sequence[SignEncoder], same: dict[str, bool]) -> tuple[SignMatcher, list[str]]:
-    """The matcher with one example per person and sign, plus the avatar where it makes the same movement."""
-    people = data.people != AVATAR
-    signs = sorted(set(data.signs[people]))
-    examples = []
-    for sign in signs:
-        rows = []
-        for person in sorted(set(data.people[people & (data.signs == sign)])):
-            takes = np.flatnonzero((data.signs == sign) & (data.people == person))
-            mean = directions(encoders, data, takes, 2).mean(0, keepdim=True)
-            rows.append(nn.functional.normalize(mean, dim=-1))
-        if same.get(sign, False):
-            rows.append(directions(encoders, data, np.flatnonzero((data.signs == sign) & ~people), 4))
-        examples.append(torch.cat(rows))
-    return SignMatcher(encoders, examples).eval(), signs
+def names_of_signs() -> dict[str, tuple[str, str]]:
+    """Portuguese, as written inside a sentence, and English text of every sign."""
+    lines = TEXTS.read_text(encoding="utf-8").splitlines()
+    return {gloss: (pt, en) for gloss, pt, en in (line.split("\t") for line in lines)}
 
 
-def write_onnx(matcher: SignMatcher, metadata: dict, path: Path) -> float:
+def metadata_for(signs: Sequence[str], texts: dict[str, tuple[str, str]], version: str, people: dict[str, int] | None = None,
+                 **settings) -> dict:
+    """``people``: how many were recorded making each sign. Without it, only the avatar or the Signbank showed the sign."""
+    if missing := [sign for sign in signs if sign not in texts]:
+        raise ValueError(f"Write the Portuguese and English text of these signs in {TEXTS.name}: {missing}")
+    entries = [{"gloss": sign, "pt": texts[sign][0], "en": texts[sign][1]} for sign in signs]
+    for entry in entries:
+        if people and people.get(entry["gloss"]):
+            entry["people"] = people[entry["gloss"]]
+    return {"version": version, "moments": MOMENTS, **settings, "signs": entries, "attribution": ATTRIBUTION}
+
+
+def matcher_of(encoders: Sequence[SignEncoder], owner: np.ndarray, examples: torch.Tensor) -> SignMatcher:
+    return SignMatcher(encoders, [examples[owner == sign] for sign in range(owner.max() + 1)]).eval()
+
+
+def write_onnx(matcher: SignMatcher, metadata: dict, path: Path) -> None:
     import onnx
     import onnxruntime as ort
 
     path.parent.mkdir(parents=True, exist_ok=True)
+    outputs = ["similarity", "direction"]
     with tempfile.TemporaryDirectory() as folder:
         raw = Path(folder) / "raw.onnx"
-        torch.onnx.export(matcher, (torch.zeros(1, MOMENTS, 162),), str(raw), input_names=["frames"],
-                          output_names=["similarity"], opset_version=17, dynamo=False)
+        # Folding constants would write the examples as decimals, four times larger. The server folds them when it starts.
+        torch.onnx.export(matcher, (torch.zeros(2, MOMENTS, 162),), str(raw), input_names=["frames"], output_names=outputs,
+                          dynamic_axes={name: {0: "takes"} for name in ("frames", *outputs)}, opset_version=17, dynamo=False,
+                          do_constant_folding=False)
         graph = onnx.load(raw)
     onnx.helper.set_model_props(graph, {"signbridge": json.dumps(metadata, ensure_ascii=False)})
     onnx.checker.check_model(graph)
     onnx.save(graph, path)
     session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-    rng, worst = np.random.default_rng(0), 0.0
-    for lost in (None, slice(36, 99), slice(99, 162)):
-        frames = rng.normal(0, 0.5, (1, MOMENTS, 162)).astype(np.float32)
+    rng = np.random.default_rng(0)
+    for takes, lost in ((1, None), (3, slice(36, 99)), (2, slice(99, 162))):
+        frames = rng.normal(0, 0.5, (takes, MOMENTS, 162)).astype(np.float32)
         if lost:
             frames[:, 5:20, lost] = 0
         with torch.no_grad():
-            expected = matcher(torch.from_numpy(frames)).numpy()
-        worst = max(worst, float(np.abs(session.run(None, {"frames": frames})[0] - expected).max()))
-    if worst > 1e-3:
-        raise RuntimeError(f"ONNX output differs from PyTorch by {worst}.")
-    return worst
-
-
-def metadata_for(signs: Sequence[str], names: dict[str, Sequence[str]], version: str, **settings) -> dict:
-    if missing := [sign for sign in signs if sign not in names]:
-        raise ValueError(f"Write the Portuguese and English text of these signs in {TEXTS.name}: {missing}")
-    entries = [{"gloss": sign, "pt": names[sign][0].rstrip("."), "en": names[sign][1].rstrip(".")} for sign in signs]
-    return {"version": version, "moments": MOMENTS, **DEFAULTS, **settings, "signs": entries}
+            expected = matcher(torch.from_numpy(frames))
+        for name, ours, theirs in zip(outputs, expected, session.run(outputs, {"frames": frames})):
+            if (worst := float(np.abs(theirs - ours.numpy()).max())) > 1e-3:
+                raise RuntimeError(f"ONNX {name} differs from PyTorch by {worst}.")
 
 
 def write_fixture(folder: Path) -> None:
-    """An untrained network with invented examples: the .NET test only needs the same input to give the same answer."""
-    import onnxruntime as ort
+    """A small untrained network with three invented signs and what it answers, to check that the server prepares its
+    input the same way."""
+    rng = np.random.default_rng(4)
+    torch.manual_seed(4)
+    encoder = SignEncoder(width=16, size=8, layers=1, parts=2, part_size=4).eval()
 
-    torch.manual_seed(5)
-    rng = np.random.default_rng(5)
-    encoders = [SignEncoder(width=16, size=8, layers=1).eval() for _ in range(2)]
-
-    def movement(kind: int) -> np.ndarray:
-        steps = np.linspace(0, 1, 26)[:, None]
-        frames = np.zeros((26, 162), np.float32)
+    def take(kind: float, noise: float) -> np.ndarray:
+        path = np.sin(np.linspace(0, np.pi, 30))[:, None]
+        frames = np.zeros((30, 162), np.float32)
         frames[:, 0], frames[:, 3], frames[:, 7], frames[:, 10] = 0.5, -0.5, -0.7, -0.7
-        target = np.array([(-0.2, 0.6, 0.4), (0.7, 0.1, 0.3), (-0.9, 0.3, 0.6)][kind])
-        frames[:, 15:18] = np.array([-0.6, -0.2, 0.2]) + (target + 0.6) * np.sin(np.pi * steps) * 0.6
-        finger = np.stack([np.linspace(0, 0.4, 21), np.linspace(0, 0.3 + 0.2 * kind, 21), np.sin(np.arange(21) + kind) * 0.1], 1)
-        frames[:, 99:162] = (frames[:, None, 15:18] + finger).reshape(26, -1)
-        return np.round(frames + rng.normal(0, 0.003, frames.shape) * (frames != 0), 3).astype(np.float32)
+        frames[:, 15:18] = np.array([-0.6, -0.5, 0.2]) + path * [np.cos(kind), 1.0, np.sin(kind)]
+        fingers = np.stack([np.linspace(0, 0.4, 21), np.linspace(0, 0.1 * kind, 21), np.sin(np.arange(21) * kind) * 0.1], 1)
+        frames[:, 99:162] = (frames[:, None, 15:18] + fingers).reshape(30, -1)
+        return frames + (rng.normal(0, noise, frames.shape) * (frames != 0)).astype(np.float32)
 
-    clips = [movement(kind) for kind in range(3)]
+    def seen(frames: np.ndarray) -> torch.Tensor:
+        places = np.linspace(0, len(frames) - 1, MOMENTS).round().astype(int)
+        return torch.from_numpy(frames[places]).view(1, MOMENTS, 54, 3)
+
     with torch.no_grad():
-        examples = [embed(encoders, torch.from_numpy(moments(c)).reshape(1, MOMENTS, 54, 3)) for c in clips]
-    matcher = SignMatcher(encoders, [torch.cat([examples[0], examples[0].roll(1, 1)]), *examples[1:]]).eval()
-    names = {"UM": ("Um", "One"), "DOIS": ("Dois", "Two"), "TRES": ("Três", "Three")}
-    path = folder / "tiny-libras-signs.onnx"
-    write_onnx(matcher, metadata_for(list(names), names, "fixture", options=2, minSimilarity=0.5), path)
-    session = ort.InferenceSession(str(path), providers=["CPUExecutionProvider"])
-    signed = movement(1)
-    columns = np.flatnonzero(signed.any(axis=0))
-    similarity = session.run(None, {"frames": moments(leading_hand_right(signed))[None]})[0][0]
-    (folder / "tiny-libras-signs.json").write_text(json.dumps({
-        "columns": columns.tolist(), "frames": [[round(float(v), 3) for v in row] for row in signed[:, columns]],
-        "expected": [round(float(v), 5) for v in similarity],
-    }) + "\n", encoding="utf-8")
-    print("similarity", similarity)
+        matcher = SignMatcher([encoder], [encoder(seen(take(kind, 0))) for kind in (0.5, 1.5, 2.5)]).eval()
+        example = take(1.5, 0.003).round(4)
+        similarity, direction = matcher(seen(example).flatten(2))
+    texts = {"UM": ("um", "one"), "DOIS": ("dois", "two"), "TRÊS": ("três", "three")}
+    settings = {**DEFAULTS, "options": 3, "minSimilarity": 0.0, "sure": 1.0}
+    write_onnx(matcher, metadata_for(list(texts), texts, "test", **settings), folder / "tiny-libras-signs.onnx")
+    columns = [i for i in range(162) if example[:, i].any()]
+    (folder / "tiny-libras-signs.json").write_text(json.dumps(
+        {"columns": columns, "frames": example[:, columns].round(4).tolist(),
+         "expected": {"similarity": similarity[0].tolist(), "direction": direction[0].tolist()}}), encoding="utf-8")
+
+
+def sources_in(folder: Path, names: Iterable[str]) -> list[str]:
+    return [name for name in names if (folder / f"{name}.json").exists()]
+
+
+# How the site uses the answers: see docs/ml/libras-signs.md.
+DEFAULTS = {"options": 12, "minSimilarity": 0.5, "shortest": 7, "longest": 60, "scale": 20, "sure": 0.9, "enoughPeople": 2,
+            "ownExample": 0.05}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("train", "compare", "test", "export"):
-        command = commands.add_parser(name)
-        if name != "test":
-            command.add_argument("output", type=Path)
-        command.add_argument("corpora", type=Path, nargs="+")
-        command.add_argument("--avatar", type=Path, required=True)
-        if name == "train":
-            command.add_argument("--fold", type=int, choices=range(FOLDS))
-            command.add_argument("--steps", type=int, default=1500)
-            command.add_argument("--seed", type=int, default=0)
-        else:
-            command.add_argument("--runs", nargs="+", required=True, help="Checkpoints; without -FOLD.pt, except in export.")
-        if name == "export":
-            command.add_argument("--same", type=Path, required=True, help="File written by the compare command.")
-            command.add_argument("--version", default="dev")
-    commands.add_parser("fixture").add_argument("folder", type=Path)
+    command = commands.add_parser("train")
+    command.add_argument("output", type=Path)
+    command.add_argument("folder", type=Path)
+    command.add_argument("--alike", type=Path)
+    command.add_argument("--fold", type=int)
+    command.add_argument("--seed", type=int, default=0)
+    command.add_argument("--steps", type=int, default=2500)
+    command = commands.add_parser("look")
+    command.add_argument("output", type=Path)
+    command.add_argument("folder", type=Path)
+    command.add_argument("--runs", type=Path, nargs="+", required=True)
+    command = commands.add_parser("export")
+    command.add_argument("output", type=Path)
+    command.add_argument("folder", type=Path)
+    command.add_argument("--runs", type=Path, nargs="+", required=True)
+    command.add_argument("--version", required=True)
+    command = commands.add_parser("fixture")
+    command.add_argument("folder", type=Path)
     args = parser.parse_args()
     if args.command == "fixture":
         write_fixture(args.folder)
         return
-    data = load(args.corpora, args.avatar)
+    libras = sources_in(args.folder, LISTED + RECORDED)
     if args.command == "train":
         torch.set_num_threads(1)
-        encoder = train(data, args.steps, args.seed, args.fold)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        left_out = [str(sign) for sign, fold in sign_folds(data).items() if fold == args.fold]
-        torch.save({"state": encoder.state_dict(), "size": {}, "left_out": left_out}, args.output)
-    elif args.command == "compare":
-        same = compare(data, args.runs)
-        args.output.write_text(json.dumps(same, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
-        print(f"{sum(same.values())} of {len(same)} signs are made the same way")
-    elif args.command == "test":
-        report(evaluate(data, args.runs))
+        clips = SignClips.load(args.folder, libras + sources_in(args.folder, (FOREIGN, *WEBCAMS)))
+        alike = json.loads(args.alike.read_text(encoding="utf-8")) if args.alike else None
+        save(train(clips, args.steps, args.seed, args.fold, alike), args.output, args.fold)
+        return
+    clips = SignClips.load(args.folder, libras)
+    encoders = [restore(run) for run in args.runs]
+    if args.command == "look":
+        args.output.write_text(json.dumps(look(clips, encoders), ensure_ascii=False), encoding="utf-8")
     else:
-        same, names = json.loads(args.same.read_text(encoding="utf-8")), texts()
-        matcher, signs = build(data, [restore(Path(run)) for run in args.runs], same)
-        worst = write_onnx(matcher, metadata_for(signs, names, args.version, attribution=ATTRIBUTION), args.output)
-        print(f"{len(signs)} signs, {len(matcher.examples)} examples, ONNX differs by {worst:.1e}")
+        names, owner, examples, people = example_rows(clips, encoders)
+        recorded = Counter(names[sign] for sign in owner[people != ""])
+        metadata = metadata_for(names, names_of_signs(), args.version, recorded, **DEFAULTS)
+        write_onnx(matcher_of(encoders, owner, examples), metadata, args.output)
+        print(f"{len(names)} signs, {len(owner)} examples, {args.output.stat().st_size / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

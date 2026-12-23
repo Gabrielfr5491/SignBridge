@@ -67,9 +67,13 @@ public sealed record Via1CameraRecognitionStatus
     [Key("sessionId")]
     public string? SessionId { get; init; }
 
-    /// <summary>Signs that look like the one that was not recognized, for the person to pick the right one.</summary>
+    /// <summary>Signs that look like the last one that was not recognized, for the person to pick the right one.</summary>
     [Key("suggestions")]
     public IReadOnlyList<Via1SignSuggestion> Suggestions { get; init; } = [];
+
+    /// <summary>All the signs made in a row, decided or not.</summary>
+    [Key("run")]
+    public Via1SignRun? Run { get; init; }
 }
 
 [MessagePackObject]
@@ -100,21 +104,26 @@ public sealed class Via1SessionCoordinator
     /// <summary>Marks results that are whole sentences. Lowercase, so clients never take it for a catalogue concept.</summary>
     public const string SentenceConceptId = "libras-sentence";
 
+    private const int MostSuggestions = 4;
+
+    /// <summary>The hand that touched the screen to choose a sign goes down, and that is not another sign.</summary>
+    private const long QuietAfterTouchMs = 1200;
+
     private readonly ConcurrentDictionary<string, SessionState> _sessions = new(StringComparer.Ordinal);
     private readonly Via1ClassifierRegistry _classifierRegistry;
     private readonly Via1SessionOptions _options;
     private readonly LibrasSequenceModel? _librasSequence;
-    private readonly LibrasSignMatcher? _librasSigns;
+    private readonly LibrasSignReader? _librasSigns;
 
     /// <param name="librasSequence">
     /// When present, Libras is read as whole sentences from the continuous stream instead of one sign per pause.
     /// </param>
-    /// <param name="librasSigns">When present, offers the closest signs when no sentence was recognized.</param>
+    /// <param name="librasSigns">When present, reads sign by sign what no sentence covers.</param>
     public Via1SessionCoordinator(
         Via1ClassifierRegistry classifierRegistry,
         Via1SessionOptions? options = null,
         LibrasSequenceModel? librasSequence = null,
-        LibrasSignMatcher? librasSigns = null)
+        LibrasSignReader? librasSigns = null)
     {
         ArgumentNullException.ThrowIfNull(classifierRegistry);
         _classifierRegistry = classifierRegistry;
@@ -337,10 +346,10 @@ public sealed class Via1SessionCoordinator
         ref Via1CameraRecognitionStatus? statusChange)
     {
         dispatch = null;
-        bool english = string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
-        IReadOnlyList<Via1SignSuggestion> suggestions = [];
+        bool english = IsEnglish(targetLanguage);
+        Via1SignRun? run = null;
         Span<float> features = stackalloc float[SignFeatureLayout.FeaturesPerFrame];
-        if (SignFeatureLayout.TryExtractFrameFeatures(frame, features))
+        if (SignFeatureLayout.TryExtractFrameFeatures(frame, features) && !state.IsQuiet(features, frame.TimestampMs))
         {
             state.SentenceReader ??= model.CreateReader();
             foreach (RecognizedSentence sentence in state.SentenceReader.Push(features, frame.TimestampMs))
@@ -350,20 +359,17 @@ public sealed class Via1SessionCoordinator
 
             if (_librasSigns is not null && state.SentenceReader.TakeUnread() is { } unread)
             {
-                suggestions = [.. _librasSigns.Suggest(unread).Select(s => new Via1SignSuggestion
-                {
-                    Gloss = s.Gloss,
-                    Text = english ? s.English : s.Portuguese,
-                })];
+                state.Signs ??= new LibrasSignConversation(_librasSigns);
+                run = state.Signs.Add(_librasSigns.Read(unread), english);
             }
         }
 
         // One result per frame. Two sentences rarely finish together, and the next frame is milliseconds away.
         if (!state.ReadySentences.TryDequeue(out RecognizedSentence? found))
         {
-            if (suggestions.Count > 0)
+            if (run is not null)
             {
-                statusChange = Report(state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci este sinal", 0f, suggestions);
+                statusChange = Report(state, frame.SessionId, run);
             }
             else if (hasAnyHand && state.LastReportedState is ("IDLE" or "HANDS_OUT_OF_FRAME"))
             {
@@ -375,10 +381,13 @@ public sealed class Via1SessionCoordinator
 
         if (found.Confidence < model.Settings.MinConfidence)
         {
-            statusChange = Report(
-                state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci esta frase", found.Confidence, suggestions);
+            statusChange = run is not null
+                ? Report(state, frame.SessionId, run)
+                : Report(state, frame.SessionId, "UNRECOGNIZED_SIGN", "Não reconheci esta frase", found.Confidence);
             return false;
         }
+
+        state.Signs?.EndRun();
 
         statusChange = Report(state, frame.SessionId, "RECOGNIZED", "Frase reconhecida", found.Confidence);
         long sequenceId = ++state.NextSequenceId;
@@ -408,9 +417,58 @@ public sealed class Via1SessionCoordinator
         return true;
     }
 
+    /// <summary>The person says which sign one of the last run was.</summary>
+    public Via1SignRun? ChooseSign(string connectionId, long signId, string gloss, string targetLanguage) =>
+        ChangeSigns(connectionId, signs => signs.Choose(signId, gloss, IsEnglish(targetLanguage)));
+
+    /// <summary>What the camera took for a sign was not one.</summary>
+    public Via1SignRun? RemoveSign(string connectionId, long signId, string targetLanguage) =>
+        ChangeSigns(connectionId, signs => signs.Remove(signId, IsEnglish(targetLanguage)));
+
+    /// <summary>Signs whose text starts with what the person typed.</summary>
+    public IReadOnlyList<Via1SignSuggestion> FindSigns(string typed, string targetLanguage) =>
+        _librasSigns?.Find(typed, IsEnglish(targetLanguage)) ?? [];
+
+    /// <summary>Another person is going to sign: how the last one makes each sign does not help any more.</summary>
+    public void ForgetSigns(string connectionId)
+    {
+        if (_sessions.TryGetValue(connectionId, out SessionState? state))
+        {
+            lock (state.SyncLock)
+            {
+                state.Signs = null;
+            }
+        }
+    }
+
+    private Via1SignRun? ChangeSigns(string connectionId, Func<LibrasSignConversation, Via1SignRun?> change)
+    {
+        if (!_sessions.TryGetValue(connectionId, out SessionState? state))
+        {
+            return null;
+        }
+
+        lock (state.SyncLock)
+        {
+            state.QuietUntil(state.LastFrameMs + QuietAfterTouchMs);
+            return state.Signs is null ? null : change(state.Signs);
+        }
+    }
+
+    private static bool IsEnglish(string targetLanguage) =>
+        string.Equals(targetLanguage, "en-US", StringComparison.Ordinal);
+
+    private static Via1CameraRecognitionStatus Report(SessionState state, string sessionId, Via1SignRun run)
+    {
+        Via1ReadSign? open = run.Signs.LastOrDefault(static sign => sign.Chosen is null);
+        Via1CameraRecognitionStatus status = open is null
+            ? Report(state, sessionId, "RECOGNIZED", "Sinais reconhecidos", 0f)
+            : Report(state, sessionId, "UNRECOGNIZED_SIGN", "Não reconheci este sinal", 0f);
+        return status with { Run = run, Suggestions = [.. (open?.Options ?? []).Take(MostSuggestions)] };
+    }
+
     private static Via1CameraRecognitionStatus Report(
-        SessionState state, string sessionId, string code, string message, float confidence,
-        IReadOnlyList<Via1SignSuggestion>? suggestions = null)
+        SessionState state, string sessionId, string code, string message, float confidence)
     {
         state.LastReportedState = code;
         return new Via1CameraRecognitionStatus
@@ -419,7 +477,6 @@ public sealed class Via1SessionCoordinator
             State = code,
             Message = message,
             Confidence = confidence,
-            Suggestions = suggestions ?? [],
         };
     }
 
@@ -503,6 +560,9 @@ public sealed class Via1SessionCoordinator
         public readonly object SyncLock = new();
         public readonly Queue<RecognizedSentence> ReadySentences = new();
         public LibrasSentenceReader? SentenceReader;
+        public LibrasSignConversation? Signs; // outlives each message: it knows how this person signs
+        public long LastFrameMs;
+        private long? _quietUntilMs;
 
         public bool HasLastTimestamp;
         public long LastTimestampMs;
@@ -515,6 +575,26 @@ public sealed class Via1SessionCoordinator
         public bool WindowHasLowConfidence;
         private string? _activeSessionId;
         private readonly Queue<string> _retiredSessions = new();
+
+        /// <summary>Drops what was being signed and waits for the hands to go down, at most until this time.</summary>
+        public void QuietUntil(long timestampMs)
+        {
+            SentenceReader?.Drop();
+            ReadySentences.Clear();
+            _quietUntilMs = timestampMs;
+        }
+
+        public bool IsQuiet(ReadOnlySpan<float> features, long timestampMs)
+        {
+            LastFrameMs = timestampMs;
+            (bool left, bool right) = SignFeatureLayout.RaisedHands(features);
+            if (_quietUntilMs is long until && (!(left || right) || timestampMs >= until))
+            {
+                _quietUntilMs = null;
+            }
+
+            return _quietUntilMs is not null;
+        }
 
         // Keep the per-connection sequence number monotonic for the refinement
         // worker while resetting interpreter state at an explicit new turn.
@@ -543,6 +623,8 @@ public sealed class Via1SessionCoordinator
             Array.Clear(SequenceBuffer);
             SentenceTokens.Clear();
             SentenceReader = null;
+            Signs?.EndMessage();
+            _quietUntilMs = null;
             ReadySentences.Clear();
             WindowHasLowConfidence = false;
             HasLastTimestamp = false;

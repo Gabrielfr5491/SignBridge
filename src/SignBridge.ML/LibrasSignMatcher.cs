@@ -4,21 +4,25 @@ using Microsoft.ML.OnnxRuntime.Tensors;
 
 namespace SignBridge.ML;
 
-/// <summary>A sign that looks like the one just made, for the person to confirm. Never a recognition by itself.</summary>
-public sealed record SuggestedSign(string Gloss, string Portuguese, string English, float Similarity);
+/// <param name="Similarity">With every sign of <see cref="LibrasSignSettings.Signs"/>, up to 1.</param>
+/// <param name="Direction">The sign itself. Its product with the direction of another take is their similarity.</param>
+public sealed record SeenSign(float[] Similarity, float[] Direction);
 
 /// <summary>
-/// Compares a finished sign with examples of a few hundred others (<c>tools/train_sign_matcher.py</c>). It helps when
-/// <see cref="LibrasSequenceModel"/>, which needs many people per sign, does not know what was signed.
+/// Compares a sign with examples of thousands of others (<c>tools/train_sign_matcher.py</c>). It helps when
+/// <see cref="LibrasSequenceModel"/>, which needs many people per sign, does not know what was signed. It gives
+/// options, never a recognition by itself: the person or the rest of the conversation decides.
 /// </summary>
 public sealed class LibrasSignMatcher : IDisposable
 {
     public const string FileName = "libras-signs.onnx";
     private const string MetadataKey = "signbridge";
+    private const string Input = "frames";
+    private const string Similarity = "similarity";
+    private const string Direction = "direction";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly InferenceSession _session;
-    private readonly string _inputName;
 
     public LibrasSignMatcher(string modelPath)
     {
@@ -31,7 +35,6 @@ public sealed class LibrasSignMatcher : IDisposable
         _session = new InferenceSession(modelPath, options);
         try
         {
-            _inputName = _session.InputMetadata.Keys.Single();
             Settings = JsonSerializer.Deserialize<LibrasSignSettings>(
                 _session.ModelMetadata.CustomMetadataMap[MetadataKey], JsonOptions)
                 ?? throw new InvalidDataException("The model has no sign metadata.");
@@ -43,71 +46,77 @@ public sealed class LibrasSignMatcher : IDisposable
         }
     }
 
-    public LibrasSignSettings Settings { get; }
+    public LibrasSignSettings Settings { get; init; }
 
     /// <summary>
-    /// The signs closest to this one, best first, or nothing when it is too short or long to be a single sign or
-    /// does not look like any of them.
+    /// Compares each sign with the whole list, or gives nothing when there is nothing to compare.
     /// </summary>
-    /// <param name="sign">Frames at a constant rate, from the first to the last raised hand.</param>
-    public IReadOnlyList<SuggestedSign> Suggest(IReadOnlyList<float[]> sign)
+    /// <param name="signs">For each one, its frames at a constant rate, from where it starts to where it ends.</param>
+    public IReadOnlyList<SeenSign> Compare(IReadOnlyList<IReadOnlyList<float[]>> signs)
     {
-        ArgumentNullException.ThrowIfNull(sign);
-        if (sign.Count < Settings.Shortest || sign.Count > Settings.Longest)
+        ArgumentNullException.ThrowIfNull(signs);
+        if (signs.Count == 0)
         {
             return [];
         }
 
-        float[] similarity = Compare(sign);
-        if (similarity.Max() < Settings.MinSimilarity)
+        const int Values = SignFeatureLayout.FeaturesPerFrame;
+        int size = Settings.Moments * Values;
+        float[] input = new float[signs.Count * size];
+        for (int i = 0; i < signs.Count; i++)
         {
-            return [];
+            WriteMoments(signs[i], input.AsSpan(i * size, size));
         }
 
-        return [.. similarity
-            .Select((value, index) => (value, sign: Settings.Signs[index]))
-            .OrderByDescending(static candidate => candidate.value)
-            .Take(Settings.Options)
-            .Select(static candidate => new SuggestedSign(
-                candidate.sign.Gloss, candidate.sign.Pt, candidate.sign.En, candidate.value))];
+        var tensor = new DenseTensor<float>(input, [signs.Count, Settings.Moments, Values]);
+        using var outputs = _session.Run([NamedOnnxValue.CreateFromTensor(Input, tensor)], [Similarity, Direction]);
+        float[][] similarity = Rows(outputs[0].AsTensor<float>());
+        float[][] direction = Rows(outputs[1].AsTensor<float>());
+        return [.. similarity.Zip(direction, static (s, d) => new SeenSign(s, d))];
     }
 
-    /// <summary>Similarity with every sign of <see cref="LibrasSignSettings.Signs"/>.</summary>
-    public float[] Compare(IReadOnlyList<float[]> sign)
+    /// <summary>Same preparation as leading_hand_right and moments in tools/sign_matcher.py.</summary>
+    private void WriteMoments(IReadOnlyList<float[]> sign, Span<float> destination)
     {
         const int Values = SignFeatureLayout.FeaturesPerFrame;
-        int leading = 0; // frames only the left hand was up, minus those of the right hand
-        foreach (float[] frame in sign)
-        {
-            (bool left, bool right) = SignFeatureLayout.RaisedHands(frame);
-            leading += left == right ? 0 : left ? 1 : -1;
-        }
-
-        // Same preparation as leading_hand_right and moments in tools/sign_matcher.py.
-        float[] input = new float[Settings.Moments * Values];
+        bool mirrored = SignFeatureLayout.LeadsWithLeftHand(sign);
         for (int i = 0; i < Settings.Moments; i++)
         {
             double place = i * (sign.Count - 1) / (double)(Settings.Moments - 1);
             float[] nearest = sign[(int)Math.Round(place, MidpointRounding.ToEven)];
-            Span<float> destination = input.AsSpan(i * Values, Values);
-            if (leading > 3)
+            Span<float> moment = destination.Slice(i * Values, Values);
+            if (mirrored)
             {
-                SignFeatureLayout.CopyMirrored(nearest, destination);
+                SignFeatureLayout.CopyMirrored(nearest, moment);
             }
             else
             {
-                nearest.CopyTo(destination);
+                nearest.CopyTo(moment);
             }
         }
+    }
 
-        var tensor = new DenseTensor<float>(input, [1, Settings.Moments, Values]);
-        using var outputs = _session.Run([NamedOnnxValue.CreateFromTensor(_inputName, tensor)]);
-        return [.. outputs[0].AsEnumerable<float>()];
+    private static float[][] Rows(Tensor<float> table)
+    {
+        int columns = table.Dimensions[1];
+        ReadOnlySpan<float> values = table.ToDenseTensor().Buffer.Span;
+        float[][] rows = new float[table.Dimensions[0]][];
+        for (int row = 0; row < rows.Length; row++)
+        {
+            rows[row] = values.Slice(row * columns, columns).ToArray();
+        }
+
+        return rows;
     }
 
     public void Dispose() => _session.Dispose();
 }
 
+/// <param name="Scale">How much a difference in similarity counts against what is usually signed next.</param>
+/// <param name="Sure">From this probability on, a sign the site knows well goes into the message without asking.</param>
+/// <param name="EnoughPeople">Recordings of this many people make a sign well known.</param>
+/// <param name="MinSimilarity">Below it nothing on the list looks like what was signed.</param>
+/// <param name="OwnExample">Added to the similarity with what this same person confirmed before.</param>
 public sealed record LibrasSignSettings(
     string Version,
     int Moments,
@@ -115,6 +124,12 @@ public sealed record LibrasSignSettings(
     float MinSimilarity,
     int Shortest,
     int Longest,
-    IReadOnlyList<LibrasKnownSign> Signs);
+    IReadOnlyList<LibrasKnownSign> Signs,
+    double Scale = 20,
+    double Sure = 1,
+    int EnoughPeople = 2,
+    double OwnExample = 0);
 
-public sealed record LibrasKnownSign(string Gloss, string Pt, string En);
+/// <param name="Pt">As it is written inside a sentence: "água", "Brasil".</param>
+/// <param name="People">How many were recorded making it. None when only the avatar or a dictionary shows the sign.</param>
+public sealed record LibrasKnownSign(string Gloss, string Pt, string En, int People = 0);
