@@ -24,9 +24,15 @@ def test_titles_become_the_names_of_the_avatar(title, name):
     assert label(title) == avatar_signs().get(name, name)
 
 
-@pytest.mark.parametrize(("file", "name"), [("CASA2", "CASA"), ("BOM DIA", "BOM_DIA"), ("not-a-sign", "NOT_A_SIGN")])
-def test_files_of_the_signbank_become_the_names_of_the_avatar(file, name):
-    assert sign_name(file) == avatar_signs().get(name, name)
+@pytest.mark.parametrize(("file", "name"), [
+    ("CASA2", "CASA"), ("BOM DIA", "BOM_DIA"), ("not-a-sign", "NOT_A_SIGN"),
+    ("PÁSSARO", "AVE"),  # the avatar's name for the same sign
+    ("GORILA", "GORILA"),  # not the avatar's sign for it, which is the one for every monkey
+    ("QUARTO2", "QUARTO&CÔMODO"), ("COLAR", "GRUDAR"),  # the video shows this sense of the word
+])
+def test_files_of_the_signbank_become_the_names_of_the_list(file, name):
+    assert sign_name(file) == name
+    assert name in avatar_signs() or name == "NOT_A_SIGN"
 
 
 def test_a_sign_with_one_or_two_hands_is_one_sign_in_lsfb():

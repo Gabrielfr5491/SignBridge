@@ -5,44 +5,28 @@
 
 tools/sign_priority.txt has sign names of models/avatar-signs/signs.json, one per line, that go first. After them come
 the words of the front-desk sentences of the site, then the most frequent words in Portuguese. Names that share one
-movement appear once, because one recording teaches all of them.
+movement appear once, because one recording teaches all of them: under the name that the recogniser uses for it, with the
+text that the translator shows. Movements without a text, which the translator never offers, are left out.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 from wordfreq import zipf_frequency
 
 ROOT = Path(__file__).resolve().parents[2]
-PACK = ROOT / "models/avatar-signs"
-PRIORITY = ROOT / "tools/sign_priority.txt"
+sys.path.append(str(ROOT / "tools"))
+from libras_vocabulary import PRIORITY, avatar_signs, avatar_words, names_of_signs, one_name
+
 FRONT = ROOT / "frontend/src/app"
 OUTPUT = FRONT / "recording/sign-list.json"
 SENTENCES = [FRONT / "atendimento/phrase-bank.ts", FRONT / "atendimento/live-topics.ts"]
 MIGRATION = ROOT / "supabase/migrations/202612220001_recordings.sql"
-VERBS = {"AJUDAR": "ajudo", "AVISAR": "aviso", "DAR": "dou para", "PERGUNTAR": "pergunto para"}
-VERBS_TO_ME = {"AJUDAR": "me ajuda", "AVISAR": "me avisa", "DAR": "me dá", "PERGUNTAR": "me pergunta"}
-PEOPLE = {"1S": "eu", "2S": "você", "3S": "ele", "1P": "nós", "2P": "vocês", "3P": "eles"}
-
-
-def label(name: str) -> str:
-    direction = re.fullmatch(r"([123][SP])_(\w+)_([123][SP])", name)
-    if direction:
-        person, verb, other = direction.groups()
-        if (person, other) == ("1S", "2S") and verb in VERBS:
-            return f"Eu {VERBS[verb]} você"
-        if (person, other) == ("2S", "1S") and verb in VERBS_TO_ME:
-            return f"Você {VERBS_TO_ME[verb]}"
-        to = "mim" if other == "1S" else PEOPLE[other]
-        return f"{verb.replace('_', ' ').capitalize()} ({PEOPLE[person]} para {to})"
-    word, *context = name.replace("_", " ").split("&")
-    if re.search(r"[AEIOUÁÂÃÉÊÍÓÔÕÚ]", word) and len(word) > 1:
-        word = word.capitalize()
-    return f"{word} ({', '.join(context).lower()})" if context else word
 
 
 def frequency(name: str) -> float:
@@ -51,37 +35,29 @@ def frequency(name: str) -> float:
 
 
 def main() -> None:
-    signs = json.loads((PACK / "signs.json").read_text(encoding="utf-8"))["signs"]
-    groups: dict[tuple[int, ...], list[str]] = defaultdict(list)
-    for name, place in signs.items():
-        groups[tuple(place)].append(name)
-    group_of = {name: place for place, names in groups.items() for name in names}
-
+    groups: dict[str, list[str]] = defaultdict(list)
+    for name, movement in avatar_signs().items():
+        groups[movement].append(name)
     wanted = PRIORITY.read_text(encoding="utf-8").split()
-    unknown = [name for name in wanted if name not in signs]
-    if unknown:
-        raise SystemExit(f"Not in signs.json: {', '.join(unknown)}")
-    order = {place: rank for rank, place in reversed(list(enumerate(group_of[name] for name in wanted)))}
+    if unknown := [name for name in wanted if name not in groups]:
+        raise SystemExit(f"Not the name of a movement of signs.json: {', '.join(unknown)}")
+    order = {name: rank for rank, name in enumerate(wanted)}
 
-    words = dict(line.split("\t") for line in (PACK / "words.tsv").read_text(encoding="utf-8").splitlines())
+    signs, words = avatar_signs(), avatar_words()
     text = " ".join(path.read_text(encoding="utf-8") for path in SENTENCES)
     text = " ".join(re.findall(r"'([^']{8,})'", text + MIGRATION.read_text(encoding="utf-8")))
-    service = Counter(group_of[words[w]] for w in re.findall(r"\w+", text.upper()) if words.get(w) in group_of)
+    service = Counter(signs[words[w]] for w in re.findall(r"\w+", text.upper()) if words.get(w) in signs)
 
-    def key(place: tuple[int, ...]):
-        names = groups[place]
+    def key(movement: str):
+        names = groups[movement]
         spelled = all(len(name) == 1 for name in names)  # Letters and numbers alone come last.
-        return (order.get(place, len(order)), spelled, -service[place], -max(map(frequency, names)), names[0])
+        return (order.get(movement, len(order)), spelled, -service[movement], -max(map(frequency, names)), names[0])
 
-    chosen = []
-    for place in sorted(groups, key=key):
-        name = next((n for n in wanted if group_of[n] == place), None) or max(
-            groups[place], key=lambda n: (len(n) > 1, frequency(n), n)
-        )
-        chosen.append([name, label(name)])
-    lines = ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in chosen)
+    texts = names_of_signs()
+    rows = [(name, texts.get(one_name(name), ("", ""))[0]) for name in sorted(groups, key=key)]
+    lines = ",\n".join("  " + json.dumps([name, text[0].upper() + text[1:]], ensure_ascii=False) for name, text in rows if text)
     OUTPUT.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
-    print(f"{len(chosen)} movements for {len(signs)} signs")
+    print(f"{sum(bool(text) for _, text in rows)} of {len(groups)} movements")
 
 
 if __name__ == "__main__":

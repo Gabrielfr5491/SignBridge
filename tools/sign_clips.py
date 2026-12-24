@@ -21,6 +21,7 @@ from typing import Iterable, Sequence
 import numpy as np
 import torch
 
+from extract_signbank import sign_name
 from libras_sequence import resting
 from libras_vocabulary import avatar_signs, label_glosses, names_of_signs, one_name
 from sign_matcher import AVATAR, SIDES, STORED, HAND_POINTS, LOWERED, leading_hand_right
@@ -112,19 +113,22 @@ def corpus(path: Path, names: str = "sentences", people: str | None = "signers")
 
 
 def libras_signs(path: Path) -> Iterable[tuple[np.ndarray, str, str]]:
-    """The recordings of one sign in a corpus, under the avatar's name for it."""
+    """The recordings of one sign in a corpus, under its name in the list."""
     known = names_of_signs()
     for frames, label, signer in corpus(path):
-        glosses = (label,) if one_name(label) in known or signer.startswith(SIGNBANK) else label_glosses(label)
-        if len(glosses) == 1:
+        if signer.startswith(SIGNBANK):
+            yield frames, sign_name(label), signer
+        elif len(glosses := (label,) if one_name(label) in known else label_glosses(label)) == 1:
             yield frames, glosses[0], signer
 
 
 def avatar_movements(path: Path) -> Iterable[tuple[np.ndarray, str, str]]:
-    movements = set(avatar_signs().values())
+    """Each movement once, under the name the list has for it today."""
+    signs, seen = avatar_signs(), set()
     for frames, name, signer in corpus(path, "names", None):
-        if name in movements:
-            yield frames * np.float32(AVATAR_SIZE), name, signer
+        if (sign := signs.get(name)) and sign not in seen:
+            seen.add(sign)
+            yield frames * np.float32(AVATAR_SIZE), sign, signer
 
 
 def camera_view(frames: np.ndarray) -> np.ndarray:
