@@ -48,10 +48,16 @@ public static partial class PortugueseTokens
 
     private static readonly Dictionary<string, string> ShortForms = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["vc"] = "você", ["vcs"] = "vocês", ["cê"] = "você", ["tá"] = "está", ["tô"] = "estou", ["pra"] = "para",
-        ["pro"] = "para", ["pras"] = "para", ["pros"] = "para", ["obg"] = "obrigado", ["pq"] = "porque", ["hj"] = "hoje",
-        ["tb"] = "também", ["tbm"] = "também", ["td"] = "tudo", ["blz"] = "beleza", ["msg"] = "mensagem",
-        ["qd"] = "quando", ["qdo"] = "quando", ["qto"] = "quanto", ["qtos"] = "quantos", ["ñ"] = "não",
+        ["vc"] = "você", ["vcs"] = "vocês", ["cê"] = "você", ["tá"] = "está", ["ta"] = "está", ["tô"] = "estou",
+        ["to"] = "estou", ["tava"] = "estava", ["pra"] = "para", ["pro"] = "para", ["pras"] = "para", ["pros"] = "para",
+        ["vamo"] = "vamos", ["eh"] = "é", ["obg"] = "obrigado", ["vlw"] = "obrigado", ["blz"] = "beleza",
+        ["pfv"] = "por favor", ["pfvr"] = "por favor", ["pq"] = "porque", ["q"] = "que", ["oq"] = "o que",
+        ["oque"] = "o que", ["qm"] = "quem", ["qd"] = "quando", ["qdo"] = "quando", ["qnd"] = "quando", ["qto"] = "quanto",
+        ["qnto"] = "quanto", ["qtos"] = "quantos", ["qts"] = "quantos", ["hj"] = "hoje", ["dps"] = "depois",
+        ["agr"] = "agora", ["fds"] = "fim de semana", ["aq"] = "aqui", ["cmg"] = "comigo", ["ngm"] = "ninguém",
+        ["nd"] = "nada", ["td"] = "tudo", ["tds"] = "todos", ["mto"] = "muito", ["mt"] = "muito", ["msm"] = "mesmo",
+        ["tb"] = "também", ["tbm"] = "também", ["vdd"] = "verdade", ["msg"] = "mensagem", ["tel"] = "telefone",
+        ["cel"] = "celular", ["ñ"] = "não", ["naum"] = "não",
     };
 
     /// <summary>"Um minuto" is one minute; "um documento" is any document.</summary>
@@ -85,7 +91,13 @@ public static partial class PortugueseTokens
         text = Decimals().Replace(text, "$1 vírgula $2");
         text = Ordinal().Replace(text, WriteOrdinal);
         text = Percent().Replace(text, " porcento ");
-        return JoinEach(JoinNumbers([.. Token().Matches(text).Select(static match => LongForm(match.Value))]));
+        text = Minutes().Replace(text, " minutos ");
+        text = WithoutNumber().Replace(text, "sem número");
+        text = No().Replace(text, "não");
+        text = With().Replace(text, "com ");
+        text = Without().Replace(text, "sem ");
+        text = To().Replace(text, "para ");
+        return Simplify(JoinNumbers([.. Token().Matches(text).SelectMany(static match => LongForm(match.Value).Split(' '))]));
     }
 
     /// <summary>The word without accents, in lower case.</summary>
@@ -155,37 +167,43 @@ public static partial class PortugueseTokens
 
     private static string OnlyDigits(Match match) => string.Concat(match.Value.Where(char.IsAsciiDigit));
 
+    /// <summary>TO and MT, in capitals, are states of Brazil.</summary>
     private static string LongForm(string word) =>
-        !ShortForms.TryGetValue(word, out string? full) ? word
+        word is "TO" or "MT" || !ShortForms.TryGetValue(word, out string? full) ? word
         : char.IsUpper(word[0]) ? char.ToUpperInvariant(full[0]) + full[1..]
         : full;
 
     private static int Number(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
 
-    /// <summary>"De 8 em 8 horas" is "a cada 8 horas".</summary>
-    private static List<string> JoinEach(List<string> words)
+    /// <summary>"De 8 em 8 horas" is "a cada 8 horas", and "a gente" is "nós".</summary>
+    private static List<string> Simplify(List<string> words)
     {
-        List<string> joined = new(words.Count);
+        List<string> simpler = new(words.Count);
         int at = 0;
         while (at < words.Count)
         {
+            bool starts = char.IsUpper(words[at][0]);
             if (at + 3 < words.Count && char.IsAsciiDigit(words[at + 1][0]) && words[at + 1] == words[at + 3]
-                && words[at].Equals("de", StringComparison.OrdinalIgnoreCase)
-                && words[at + 2].Equals("em", StringComparison.OrdinalIgnoreCase))
+                && Is(at, "de") && Is(at + 2, "em"))
             {
-                joined.Add(char.IsUpper(words[at][0]) ? "A" : "a");
-                joined.Add("cada");
-                joined.Add(words[at + 1]);
+                simpler.AddRange([starts ? "A" : "a", "cada", words[at + 1]]);
                 at += 4;
+            }
+            else if (at + 1 < words.Count && Is(at, "a") && Is(at + 1, "gente"))
+            {
+                simpler.Add(starts ? "Nós" : "nós");
+                at += 2;
             }
             else
             {
-                joined.Add(words[at]);
+                simpler.Add(words[at]);
                 at++;
             }
         }
 
-        return joined;
+        return simpler;
+
+        bool Is(int place, string word) => words[place].Equals(word, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Written numbers as digits. A lone "um" or "uma" is a number before a unit, and otherwise an article.</summary>
@@ -299,6 +317,24 @@ public static partial class PortugueseTokens
 
     [GeneratedRegex(@"\s?%")]
     private static partial Regex Percent();
+
+    [GeneratedRegex(@"(?<=[0-9])\s?min(?!\w)")]
+    private static partial Regex Minutes();
+
+    [GeneratedRegex(@"(?<!\w)s/n(?!\w)")]
+    private static partial Regex WithoutNumber();
+
+    [GeneratedRegex(@"(?<!\w)n(?!\w|\.|\s*[0-9])")]
+    private static partial Regex No();
+
+    [GeneratedRegex(@"(?<!\w)c/")]
+    private static partial Regex With();
+
+    [GeneratedRegex(@"(?<!\w)s/")]
+    private static partial Regex Without();
+
+    [GeneratedRegex(@"(?<!\w)p/")]
+    private static partial Regex To();
 
     [GeneratedRegex(@"[0-9]+|\p{L}+|[?!.,;:]")]
     private static partial Regex Token();

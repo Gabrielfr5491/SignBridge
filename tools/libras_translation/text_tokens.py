@@ -31,10 +31,16 @@ MONTHS = (
 )  # fmt: skip
 ORDINALS = ("primeir", "segund", "terceir", "quart", "quint", "sext", "sétim", "oitav", "non", "décim")
 SHORT_FORMS = {
-    "vc": "você", "vcs": "vocês", "cê": "você", "tá": "está", "tô": "estou", "pra": "para", "pro": "para", "pras": "para",
-    "pros": "para", "obg": "obrigado", "pq": "porque", "hj": "hoje", "tb": "também", "tbm": "também", "td": "tudo",
-    "blz": "beleza", "msg": "mensagem", "qd": "quando", "qdo": "quando", "qto": "quanto", "qtos": "quantos", "ñ": "não",
+    "vc": "você", "vcs": "vocês", "cê": "você", "tá": "está", "ta": "está", "tô": "estou", "to": "estou", "tava": "estava",
+    "pra": "para", "pro": "para", "pras": "para", "pros": "para", "vamo": "vamos", "eh": "é", "obg": "obrigado",
+    "vlw": "obrigado", "blz": "beleza", "pfv": "por favor", "pfvr": "por favor", "pq": "porque", "q": "que", "oq": "o que",
+    "oque": "o que", "qm": "quem", "qd": "quando", "qdo": "quando", "qnd": "quando", "qto": "quanto", "qnto": "quanto",
+    "qtos": "quantos", "qts": "quantos", "hj": "hoje", "dps": "depois", "agr": "agora", "fds": "fim de semana",
+    "aq": "aqui", "cmg": "comigo", "ngm": "ninguém", "nd": "nada", "td": "tudo", "tds": "todos", "mto": "muito",
+    "mt": "muito", "msm": "mesmo", "tb": "também", "tbm": "também", "vdd": "verdade", "msg": "mensagem", "tel": "telefone",
+    "cel": "celular", "ñ": "não", "naum": "não",
 }  # fmt: skip
+STATES = {"MT", "TO"}  # of Brazil, when written in capitals
 # "um minuto" is one minute; "um documento" is any document.
 COUNTED = {
     "minuto", "hora", "semana", "mes", "ano", "real", "centavo", "comprimido", "capsula", "dose", "gota",
@@ -89,6 +95,12 @@ RULES = (
     (re.compile(r"([0-9]),([0-9]+)(?![0-9])"), r"\1 vírgula \2"),
     (re.compile(r"(?<![0-9])([0-9]{1,2})\s?([ºª°])"), _ordinal),
     (re.compile(r"\s?%"), " porcento "),
+    (re.compile(r"(?<=[0-9])\s?min(?!\w)"), " minutos "),
+    (re.compile(r"(?<!\w)s/n(?!\w)"), "sem número"),
+    (re.compile(r"(?<!\w)n(?!\w|\.|\s*[0-9])"), "não"),
+    (re.compile(r"(?<!\w)c/"), "com "),
+    (re.compile(r"(?<!\w)s/"), "sem "),
+    (re.compile(r"(?<!\w)p/"), "para "),
 )
 
 
@@ -96,22 +108,26 @@ def tokens(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)
     for pattern, replacement in RULES:
         text = pattern.sub(replacement, text)
-    return _each(_join_numbers([_long_form(word) for word in TOKEN.findall(text)]))
+    return _simpler(_join_numbers([part for word in TOKEN.findall(text) for part in _long_form(word).split()]))
 
 
 def _long_form(word: str) -> str:
-    full = SHORT_FORMS.get(word.lower())
+    full = None if word in STATES else SHORT_FORMS.get(word.lower())
     return word if full is None else full.capitalize() if word[0].isupper() else full
 
 
-def _each(words: list[str]) -> list[str]:
-    """ "De 8 em 8 horas" is "a cada 8 horas"."""
+def _simpler(words: list[str]) -> list[str]:
+    """ "De 8 em 8 horas" is "a cada 8 horas", and "a gente" is "nós"."""
     out, at = [], 0
     while at < len(words):
         run = [word.lower() for word in words[at : at + 4]]
+        starts = words[at][0].isupper()
         if len(run) == 4 and run[0] == "de" and run[2] == "em" and run[1] == run[3] and run[1][0].isdigit():
-            out += ["A" if words[at][0].isupper() else "a", "cada", words[at + 1]]
+            out += ["A" if starts else "a", "cada", words[at + 1]]
             at += 4
+        elif run[:2] == ["a", "gente"]:
+            out.append("Nós" if starts else "nós")
+            at += 2
         else:
             out.append(words[at])
             at += 1
