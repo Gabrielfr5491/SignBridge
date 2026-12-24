@@ -266,18 +266,29 @@ internal static class SignWordOrder
         return (past, future, onlyInTheVerb);
     }
 
-    /// <summary>The house is also the sign for living somewhere: "EU CASA BRASIL".</summary>
+    /// <summary>The house is also the sign for living somewhere: "EU CASA BRASIL". With nothing more it is being at home.</summary>
     private static void Homes(List<SignWord> words, string question)
     {
         int home = words.FindIndex(static word => word is { Role: SignRole.Thing, Text: "casa" });
-        if (home <= 0 || words.Exists(static word => word.Role == SignRole.Action))
+        if (home < 0 || words.Exists(static word => word.Role == SignRole.Action))
         {
             return;
         }
 
-        bool somebody = words[home - 1] is { Role: SignRole.Subject or SignRole.Person or SignRole.Name };
-        bool somewhere = home + 1 < words.Count
-            ? words[home + 1].IsPlace || words[home + 1].Role == SignRole.Name || PortugueseWords.Where.Contains(words[home + 1].Text)
+        int who = words[..home].FindLastIndex(static word => word.Role is not (SignRole.Not or SignRole.Adverb));
+        SignWord[] after = [.. words.Skip(home + 1).Where(static word => word.Role != SignRole.Adverb)];
+        if (after.Length == 0 && who > 0 && words[who].Role == SignRole.Subject && words[who - 1].Role == SignRole.Name)
+        {
+            after = [words[who - 1]]; // "SALVADOR EU CASA"
+            words.Insert(home + 1, words[who - 1]);
+            words.RemoveAt(--who);
+            home--;
+        }
+
+        bool somebody = who < 0 ? question == "quem" : words[who] is { Role: SignRole.Subject or SignRole.Person or SignRole.Name };
+        bool somewhere = after.Length > 0
+            ? after.Any(static word => PortugueseWords.Where.Contains(word.Text))
+                || after.FirstOrDefault(static word => word.IsNoun) is { IsPlace: true } or { Role: SignRole.Name }
             : question is "onde";
         if (somebody && somewhere)
         {

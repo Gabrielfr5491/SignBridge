@@ -30,6 +30,10 @@ internal static class SignWordSenses
         "fazer dizer falar querer comer beber comprar precisar procurar perder tomar pensar acontecer pedir significar trazer usar "
         + "vender achar");
 
+    /// <summary>"QUERER CASA SOZINHO" is living alone, and "IR CASA SOZINHO" is going home alone.</summary>
+    private static readonly FrozenSet<string> BeforeLiving = Set(
+        "querer gostar preferir desejar precisar poder conseguir odiar amar adorar acostumar aprender começar parar");
+
     /// <summary>Changes the words of a whole message in place.</summary>
     public static void Choose(List<SignWord> words)
     {
@@ -70,6 +74,7 @@ internal static class SignWordSenses
                 new(SignRole.Question, "quanto") { Head = word.Text },
             { Role: SignRole.Which, Head: "todo" } when EverybodyActs(words, i) =>
                 new(SignRole.Subject, "todos") { Person = PortuguesePerson.They, Plural = true },
+            { Role: SignRole.Thing, Text: "casa" } when LivesWithSomebody(words, i) => new(SignRole.Action, "morar"),
             { Role: SignRole.Quality, Text: "junto" } => Together(words, i),
             { Role: SignRole.Quality, Text: "igual" } when before is { Role: SignRole.Action or SignRole.Quality }
                 && next is { Role: SignRole.Subject } or { IsNoun: true } => new(SignRole.BeforeANoun, "como"),
@@ -109,6 +114,11 @@ internal static class SignWordSenses
                 return 1;
             case { Role: SignRole.Thing, Text: "hora" } when before is { Role: SignRole.Question, Head: "quantidade" }:
                 words[i - 1] = new(SignRole.Question, "quanto tempo");
+                words.RemoveAt(i);
+                return 1;
+            case { Role: SignRole.Question, Text: "como" } when before is { Role: SignRole.BeforeANoun, Text: "sobre" }
+                && i + 1 < words.Count && words[i + 1].Role == SignRole.Action:
+                words[i - 1] = new(SignRole.BeforeANoun, "sobre como"); // "INFORMAÇÃO ASSUNTO COMO PAGAR" does not ask
                 words.RemoveAt(i);
                 return 1;
             case { Role: SignRole.Question, Text: "que" } when JoinsTwoClauses(words, i):
@@ -159,6 +169,18 @@ internal static class SignWordSenses
     private static bool EverybodyActs(List<SignWord> words, int i) =>
         i + 1 < words.Count && words[i + 1].Role == SignRole.Action && !(i + 2 < words.Count && words[i + 2].Role == SignRole.Action)
         && (i == 0 || words[i - 1].Role is SignRole.BeforeAClause or SignRole.Courtesy or SignRole.Adverb);
+
+    /// <summary>The house is also the sign for living: "EU CASA SOZINHO", "VOCÊ CASA COM QUEM".</summary>
+    private static bool LivesWithSomebody(List<SignWord> words, int i)
+    {
+        bool withWhom = i + 1 < words.Count
+            && words[i + 1] is { Text: "sozinho" or "junto" or "com" or "comigo" or "contigo" or "conosco" }
+                or { Role: SignRole.Question, Text: "quem" };
+        SignWord? before = words[..i].FindLast(static word => word.Role is not (SignRole.Not or SignRole.Adverb));
+        return withWhom && (before is null ? words[i + 1].Role != SignRole.Question // "CASA QUEM" asks whose it is
+            : before.Role is SignRole.Subject or SignRole.Person or SignRole.Name
+                || (before.Role == SignRole.Action && BeforeLiving.Contains(before.Text)));
+    }
 
     /// <summary>"Eu trabalho junto com você", "nós vamos juntos".</summary>
     private static SignWord Together(List<SignWord> words, int i)

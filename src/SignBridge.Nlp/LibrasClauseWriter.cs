@@ -78,6 +78,8 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     /// <summary>With these the state of somebody is "com fome", and it agrees: "ela ficou cansada".</summary>
     private static readonly FrozenSet<string> States = Set("ficar estar continuar andar viver");
 
+    private static readonly FrozenSet<string> Here = Set("aqui ali aí lá");
+
     private static readonly FrozenSet<string> AgreesWithTheDoer = Set("ser parecer sentir virar nascer morrer chegar voltar sair");
 
     /// <summary>Somebody who comes or starts is often said after it: "chegou o médico".</summary>
@@ -587,7 +589,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
         else if (_quality is not null)
         {
-            Say("e"); // "estou cansado e com fome", "tenho asma e febre"
+            Say(Here.Contains(_quality.Text) != Here.Contains(quality.Text) ? "" : "e"); // "cansado e com fome", but "aqui sozinho"
             SayNot();
             Say(_verb is { Text: "ter" } && quality.IsHad ? Much(quality) : SignWordOrder.Describe(quality, _doer ?? quality));
         }
