@@ -17,10 +17,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import simplemma
 from corpus import DIRECTION, Movements
 from text_tokens import fold
 from verbs import NAME_SIGN, agrees, is_first_person, people
+from word_forms import infinitives, lemma
 
 SLOTS = 13  # 12 signs and the word itself, spelled
 FEATURES = (
@@ -31,30 +31,13 @@ NUMBER = "#"
 LONGEST_PHRASE = 6
 LONGEST = 60  # words read of a sentence
 EXPRESSIONS = Path(__file__).resolve().parent / "expressions.txt"
-PARTICIPLE = re.compile(r"(.{3,})([ai])d[oa]s?")
-PAST = re.compile(r"(.{3,})(?:(a)(?:ram|vam?|ndo|sse|rei|rá)|(e)(?:ram|ndo|sse|rei|rá)|(i)(?:ram|ndo|sse|rei|rá|u)|(?:ei|ou))")
-NO_PARTICIPLES = {"sacada", "sacadas"}  # a balcony is not something taken out
 RARE = 1.5  # times a sign was seen for a word; below that, one in seven was the right one
 Rows = Sequence[tuple[list[str], list[int]]]
 Table = dict[object, list[tuple[int, float, float]]]
 
 
-@functools.lru_cache(None)
-def lemma(word: str) -> str:
-    return simplemma.lemmatize(word, lang="pt").lower()
-
-
 def normal(token: str) -> str:
     return NUMBER if token[0].isdigit() else token.lower()
-
-
-def infinitives(word: str) -> list[str]:
-    """What the verb may be when the word can only be a form of one: "conversei", "desligada"."""
-    if (found := PARTICIPLE.fullmatch(word)) and word not in NO_PARTICIPLES and lemma(word).endswith(("ado", "ido")):
-        return [found[1] + "ar"] if found[2] == "a" else [found[1] + "er", found[1] + "ir"]
-    if found := PAST.fullmatch(word):
-        return [found[1] + (found[2] or found[3] or found[4] or "a") + "r"]
-    return []
 
 
 @dataclass
@@ -176,6 +159,7 @@ class Option:
     movement: int
     name: str
     features: tuple[float, ...]
+    verb: int = -1  # among the signs of one word, the same for AVISAR, NÃO_AVISAR and 1S_AVISAR_2S
 
 
 def words_of(option: Option) -> int:
@@ -188,12 +172,14 @@ class Dictionary:
 
     def __init__(self, movements: Movements, uses: collections.Counter, names: dict[int, str]):
         self.movements, self.names = movements, dict(names)
+        self.roots: dict[int, set[str]] = collections.defaultdict(set)
         self.by_word: dict[str, list[tuple[int, str]]] = collections.defaultdict(list)
         self.by_phrase: dict[tuple[str, ...], list[tuple[int, str]]] = collections.defaultdict(list)
         for name, movement in movements.of_name.items():
             if name.startswith("["):
                 continue
             self.names.setdefault(movement, name)
+            self.roots[movement].add(root_of(name))
             word = re.sub(r"\([+-]\)", "", name.split("&")[0])
             negative = word.startswith("NÃO_") and len(word) > 4
             word = word[4:] if negative else word
@@ -285,10 +271,9 @@ class Candidates:
 
     def _verb_of(self, word: str) -> str:
         """The verb of a word that only has the signs of a noun: "jogar" for "jogo", and nothing for "ajudo"."""
-        own = {_root(option.name) for option in self.of_word(word)}
         verbs = [word[:-1] + ending for ending in ("ar", "er", "ir")]
         verbs = [verb for verb in verbs if verb in self.tables.form or verb.upper() in self.dictionary.by_word]
-        if not verbs or lemma(word).endswith("r") or any(verb.upper() in own for verb in verbs):
+        if not verbs or lemma(word).endswith("r"):
             return ""
         return max(verbs, key=lambda verb: sum(seen for _, _, seen in self.tables.form.get(verb, [])))
 
@@ -297,16 +282,18 @@ class Candidates:
         1S_AVISAR_2S, because it can be AVISAR or 2S_AVISAR_1S. `words` are in lower case."""
         word = normal(words[at])
         verb = self.verb_of(word) if is_first_person(words, at) else ""
-        signs = self.of_word(verb or word)
+        signs = self.of_word(word)
+        if verb:
+            signs = tuple(option for option in self.of_word(verb) if not option.name.endswith("&" + word.upper()))
         if not any(option.features[7] or option.name == NAME_SIGN for option in signs):
             return list(signs)
         doer, receiver = people(words, at)
         right = [option for option in signs if agrees(option.name, doer, receiver)]
-        verbs = {_root(option.name) for option in right}
+        verbs = {option.verb for option in right}
         return [
             option
             for option in signs
-            if option in right or (option.name != NAME_SIGN and _root(option.name) not in verbs) or not right
+            if option in right or (option.name != NAME_SIGN and option.verb not in verbs) or not right
         ]
 
     def _signs_of(self, word: str) -> tuple[Option, ...]:
@@ -323,7 +310,19 @@ class Candidates:
                 found[movement] |= {at: 1.0} | {6 + i: mark for i, mark in enumerate(marks) if mark}
         options = [self._option(movement, names.get(movement, ""), values) for movement, values in found.items()]
         options = [option for option in options if not _is_accident(word, option)]
-        return tuple(sorted(options, key=_promise, reverse=True)[: SLOTS - 1])
+        return self._with_verbs(sorted(options, key=_promise, reverse=True)[: SLOTS - 1])
+
+    def _with_verbs(self, options: list[Option]) -> tuple[Option, ...]:
+        """INFORMAR shows the movement of AVISAR, so for "avise" it is the same verb as 2S_AVISAR_1S."""
+        out: list[Option] = []
+        for option in options:
+            root, roots = root_of(option.name), self.dictionary.roots[option.movement]
+            verb = next(
+                (other.verb for other in out if root in self.dictionary.roots[other.movement] or root_of(other.name) in roots),
+                len(out),
+            )
+            out.append(Option(option.movement, option.name, option.features, verb))
+        return tuple(out)
 
     def of_sentence(self, tokens: Sequence[str]) -> list[list[Option]]:
         """The candidates of each word, after the ones of no word."""
@@ -337,7 +336,8 @@ class Candidates:
                 features[11], features[12] = max(features[11], chance), max(features[12], size / LONGEST_PHRASE)
                 if old:
                     options.remove(old)
-                options.insert(0, Option(movement, old.name if old else self.dictionary.names[movement], tuple(features)))
+                name, verb = (old.name, old.verb) if old else (self.dictionary.names[movement], -1)
+                options.insert(0, Option(movement, name, tuple(features), verb))
             del out[start + 1][SLOTS - 1 :]
         return out
 
@@ -355,10 +355,10 @@ class Candidates:
 def _is_accident(word: str, option: Option) -> bool:
     """A sign seen for the word hardly once, whose name has nothing in common with it: "modéstia" is not CONVIVER."""
     f = option.features
-    return not (f[4] or f[5] or max(f[1], f[3]) >= _much(RARE, 6) or fold(_root(option.name))[:5].lower() in fold(word).lower())
+    return not (f[4] or f[5] or max(f[1], f[3]) >= _much(RARE, 6) or fold(root_of(option.name))[:5].lower() in fold(word).lower())
 
 
-def _root(name: str) -> str:
+def root_of(name: str) -> str:
     """AJUDAR for AJUDAR, NÃO_AJUDAR, 1S_AJUDAR_2S and AJUDAR(+)."""
     word = re.sub(r"\([+-]\)", "", name.split("&")[0]).removeprefix("NÃO_")
     directed = DIRECTION.fullmatch(word)

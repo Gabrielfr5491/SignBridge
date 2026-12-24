@@ -438,8 +438,8 @@ Pode tirar {o:roupa}? / Tira {o:roupa}. | PODER TIRAR {roupa}
 Tire {o:roupa}, por favor. | TIRAR {roupa} POR_FAVOR
 Pode tirar {o:roupa}, por favor? | PODER TIRAR {roupa} POR_FAVOR
 Pode vestir a roupa. / Pode colocar a roupa. / Já pode vestir a roupa. | PODER VESTIR&ROUPA
-Não se mexa. / Não mexa. | NÃO MEXER
-Não se mexa, por favor. | NÃO MEXER POR_FAVOR
+Não se mexa. / Não mexa. | NÃO_MEXER
+Não se mexa, por favor. | NÃO_MEXER POR_FAVOR
 Vou aplicar uma injeção. / Vou dar uma injeção. / Vou te dar uma injeção. | EU APLICAR&INJEÇÃO
 Você precisa tomar uma injeção. / Precisa tomar uma injeção. / Precisa de uma injeção. | VOCÊ PRECISAR INJEÇÃO
 Você já tomou a vacina? / Já tomou vacina? / Já tomou a vacina? | VOCÊ JÁ VACINAR
@@ -1103,8 +1103,8 @@ Te encontro {em:local}. / Eu te encontro {em:local}. / Nos encontramos {em:local
 Te encontro {dia}. / Eu te encontro {dia}. / Vamos nos encontrar {dia}. | 1S_ENCONTRAR_2S {dia}
 Me manda uma mensagem. / Me mande uma mensagem. / Manda mensagem para mim. / Me manda mensagem. | ENVIAR MENSAGEM MIM
 Me manda o endereço. / Me mande o endereço. / Me envia o endereço. | ENVIAR ENDEREÇO MIM
-Me liga. / Me ligue. / Liga para mim. / Ligue para mim. | TELEFONAR MIM
-Me liga depois. / Me ligue mais tarde. / Liga para mim mais tarde. | TELEFONAR MIM DEPOIS
+Me liga. / Me ligue. / Liga para mim. / Ligue para mim. | 2S_LIGAR_1S
+Me liga depois. / Me ligue mais tarde. / Liga para mim mais tarde. | DEPOIS 2S_LIGAR_1S
 Eu te ligo. / Te ligo. / Vou te ligar. / Eu ligo para você. / Vou ligar para você. | 1S_LIGAR_2S
 Eu te ligo depois. / Te ligo mais tarde. / Depois eu te ligo. / Vou te ligar mais tarde. | DEPOIS 1S_LIGAR_2S
 Eu te ligo {dia}. | 1S_LIGAR_2S {dia}
@@ -1358,3 +1358,109 @@ Fica aqui comigo. / Fique aqui comigo. | FICAR&PERMANECER AQUI COMIGO
 Espera aí! / Espera aí. / Peraí! / Pera aí! / Calma aí! | ESPERAR
 Fica calmo. / Calma, calma. | CALMA
 Vai logo! / Anda logo! / Rápido! / Depressa! | RÁPIDO
+A nota está rasgada. / Essa nota está rasgada. / Esta nota está rasgada. / A nota de dinheiro está rasgada. | CÉDULA RASGAR
+Não aceitamos nota rasgada. / Não posso aceitar nota rasgada. / Não dá para aceitar nota rasgada. / Nota rasgada a gente não aceita. | NÃO_ACEITAR CÉDULA RASGAR
+O papel rasgou. / O papel está rasgado. | PAPEL RASGAR
+O documento está rasgado. / O documento rasgou. | DOCUMENTO&IDENTIDADE RASGAR
+A roupa rasgou. / A roupa está rasgada. / Minha roupa rasgou. | ROUPA RASGAR
+Rasgou. / Está rasgado. / Está rasgada. | RASGAR
+Sem a nota não dá para trocar. / Não dá para trocar sem a nota. / Não trocamos sem a nota. / Não posso trocar sem a nota. / Sem nota não pode trocar. | SEM NOTA&FISCAL NÃO_PODER TROCAR
+Trouxe a nota? / Você trouxe a nota? / Trouxe a nota da compra? / Você trouxe a nota da compra? | VOCÊ TRAZER NOTA&FISCAL
+Está com a nota? / Você está com a nota? / Tem a nota? / Você tem a nota? / Você tem a nota da compra? | VOCÊ TER NOTA&FISCAL
+Traga a nota. / Traga a nota da compra. / Precisa trazer a nota. / Tem que trazer a nota. | PRECISAR TRAZER NOTA&FISCAL
+Perdi a nota. / Eu perdi a nota. / Perdi a nota da compra. / Perdi a nota fiscal. | EU PERDER NOTA&FISCAL
+Guarde a nota. / Guarda a nota. / Guarde a nota fiscal. | GUARDAR NOTA&FISCAL
+Quero a nota, por favor. / Eu quero a nota. / Quero a nota. | EU QUERER NOTA&FISCAL
+Preciso da nota. / Eu preciso da nota. | EU PRECISAR NOTA&FISCAL
+Me dá a nota, por favor. / Me dá a nota? / Me dá a nota fiscal, por favor. | 2S_DAR_1S NOTA&FISCAL
+Só tenho nota de {n}. / Eu só tenho nota de {n}. | EU SÓ&APENAS TER CÉDULA {n}
+Só tenho uma nota de {n} reais. / Eu só tenho nota de {n} reais. | EU SÓ&APENAS TER CÉDULA {n} REAL&MOEDA
+Aceita nota de {n}? / Vocês aceitam nota de {n}? | VOCÊ ACEITAR CÉDULA {n}
+Tirei nota {n} na prova. / Eu tirei nota {n} na prova. / Minha nota na prova foi {n}. | PROVA NOTA&AVALIAR {n}
+Qual foi a nota da prova? / Qual foi minha nota na prova? | PROVA NOTA&AVALIAR QUAL
+Qual foi a minha nota? / Qual foi minha nota? | MINHA NOTA&AVALIAR QUAL
+O wi-fi está lento. / O wi-fi está muito lento. / O wifi está lento. / O wifi está muito lento. | WIFI DEVAGAR
+A internet está lenta. / A internet está muito lenta. / Internet lenta. | INTERNET DEVAGAR
+A internet está lenta hoje. / Hoje a internet está lenta. / Hoje a internet está muito lenta. | HOJE INTERNET DEVAGAR
+O computador está lento. / O computador está muito lento. / Meu computador está lento. | COMPUTADOR DEVAGAR
+O celular está lento. / Meu celular está muito lento. / Meu celular está lento. | CELULAR DEVAGAR
+A fila está lenta. / A fila está muito lenta. / A fila está andando devagar. | FILA DEVAGAR
+Alguém achou {um:prod}? / Alguém encontrou {um:prod}? / Alguém achou {um:prod} aqui? | ALGUÉM ENCONTRAR {prod}
+Alguém achou minha carteira? / Alguém encontrou minha carteira? | ALGUÉM ENCONTRAR MEU CARTEIRA
+Alguém achou meu celular? / Alguém encontrou meu celular? | ALGUÉM ENCONTRAR MEU CELULAR
+Não acho {o:prod}. / Não encontro {o:prod}. / Não estou achando {o:prod}. / Não consigo achar {o:prod}. | EU NÃO_ENCONTRAR {prod}
+Não acho meu {prod}. / Não encontro meu {prod}. / Não estou encontrando meu {prod}. | EU NÃO_ENCONTRAR MEU {prod}
+Não acho {o:local}. / Não encontro {o:local}. / Não consigo encontrar {o:local}. | EU NÃO_ENCONTRAR {local}
+A gente encontrou {o:prod}. / A gente achou {o:prod}. / Nós achamos {o:prod}. / Nós encontramos {o:prod}. | NÓS ENCONTRAR {prod}
+Você achou {o:prod}? / Você encontrou {o:prod}? / Encontrou {o:prod}? | VOCÊ ENCONTRAR {prod}
+Já achou o que procurava? / Você já achou o que procurava? / Já encontrou o que procurava? | VOCÊ JÁ ENCONTRAR
+Pode me ajudar a achar {o:prod}? / Me ajuda a achar {o:prod}? / Me ajuda a encontrar {o:prod}? | PODER 2S_AJUDAR_1S ENCONTRAR {prod}
+Me ajuda a achar meu filho? / Pode me ajudar a achar meu filho? | 2S_AJUDAR_1S ENCONTRAR MEU FILHO
+Não acho meu filho. / Não encontro meu filho. / Não estou achando meu filho. | NÃO_ENCONTRAR MEU FILHO
+Meu filho sumiu. / Meu filho desapareceu. | MEU FILHO SUMIR
+Achei caro. / Eu achei caro. / Achei muito caro. / Achei o preço caro. | EU ACHAR&PENSAR CARO
+Achei barato. / Eu achei barato. | EU ACHAR&PENSAR BARATO
+Me vê um café. / Me dá um café. / Me vê um café, por favor. / Me dá um café, por favor. / Me traz um café? | 2S_DAR_1S CAFÉ
+Me vê {um:bebida}. / Me vê {um:bebida}, por favor. / Me dá {um:bebida}, por favor. | 2S_DAR_1S {bebida}
+Me vê a conta, por favor. / Me dá a conta, por favor. / Me vê a conta. / Me dá a conta. | 2S_DAR_1S CONTA&PAGAR
+Me vê um café e a conta. / Me dá um café e a conta, por favor. / Me vê um café e a conta, por favor. | 2S_DAR_1S CAFÉ CONTA&PAGAR
+Me dá {o:doc}, por favor. / Me dá {o:doc}. | 2S_DAR_1S {doc}
+Pode me dar {o:doc}? / Você pode me dar {o:doc}? | PODER 2S_DAR_1S {doc}
+Eu vou te dar {o:doc}. / Vou te dar {o:doc}. | 1S_DAR_2S {doc}
+O médico me deu esse remédio. / O médico me deu este remédio. | MÉDICO 3S_DAR_1S REMÉDIO
+Quem te deu {o:doc}? / Quem deu {o:doc} para você? | QUEM DAR {doc} VOCÊ
+Me avise se doer. / Me avisa se doer. / Se doer, me avise. / Se doer, me avisa. | SE DOER 2S_AVISAR_1S
+Me avise se piorar. / Me avisa se piorar. / Se piorar, me avisa. | SE PIORAR 2S_AVISAR_1S
+Te aviso quando ficar pronto. / Eu te aviso quando ficar pronto. / Quando ficar pronto eu te aviso. / Aviso você quando ficar pronto. | QUANDO PRONTO 1S_AVISAR_2S
+Te aviso quando o médico chegar. / Quando o médico chegar eu te aviso. / Aviso você quando o médico chegar. | QUANDO MÉDICO CHEGAR 1S_AVISAR_2S
+Te ligo quando chegar. / Eu te ligo quando chegar. / Quando chegar eu te ligo. | QUANDO CHEGAR 1S_LIGAR_2S
+Me liga quando chegar. / Me ligue quando chegar. / Quando chegar, me liga. | QUANDO CHEGAR 2S_LIGAR_1S
+Você pode me ligar? / Pode me ligar? | 2S_LIGAR_1S
+Me ligue depois. / Me liga mais tarde. / Você pode me ligar mais tarde? / Pode me ligar mais tarde? | DEPOIS 2S_LIGAR_1S
+Você pode me ligar {dia}? | 2S_LIGAR_1S {dia}
+Quando puder, me ligue. / Quando você puder, me ligue. / Me liga quando puder. / Me ligue quando você puder. | QUANDO PODER 2S_LIGAR_1S
+Me chama se precisar. / Me chame se precisar. / Se precisar, me chama. / Se precisar, me chame. / Se precisar de ajuda, me chame. | SE PRECISAR 2S_CHAMAR_1S
+Me chama quando chegar. / Me chame quando chegar. | QUANDO CHEGAR 2S_CHAMAR_1S
+Me chama quando terminar. / Me chame quando terminar. / Quando terminar, me chama. / Quando terminar, me chame. | QUANDO TERMINAR 2S_CHAMAR_1S
+Me manda {o:doc}. / Me mande {o:doc}. / Me manda {o:doc}, por favor. / Você pode me mandar {o:doc}? / Pode me enviar {o:doc}? | ENVIAR {doc} MIM
+Pode me mandar uma mensagem? | ENVIAR MENSAGEM MIM
+Me manda sua localização. / Pode me mandar sua localização? | ENVIAR SUA LOCALIZAÇÃO MIM
+Me manda seu endereço. / Pode me mandar o endereço? | ENVIAR ENDEREÇO MIM
+Se tiver dúvida, pode me perguntar. / Me pergunta se tiver dúvida. | SE TER DÚVIDA 2S_PERGUNTAR_1S
+Me responde, por favor. / Me responda, por favor. | 2S_RESPONDER_1S POR_FAVOR
+Você pode me responder? / Pode me responder? | PODER 2S_RESPONDER_1S
+Eu te respondo {dia}. / Te respondo {dia}. / Vou te responder {dia}. | 1S_RESPONDER_2S {dia}
+Me mostra {o:doc}. / Me mostre {o:doc}. / Pode me mostrar {o:doc}? / Me mostra {o:doc}, por favor. | 2S_MOSTRAR_1S {doc}
+Vou te ensinar. / Eu te ensino. / Eu ensino você. | 1S_ENSINAR_2S
+Não toque. / Não toca. / Não toque aqui. / Não pode tocar. | NÃO_TOCAR
+Não toque, está quente. / Não toque, está muito quente. / Está quente, não toque. / Cuidado, não toque, está quente. | NÃO_TOCAR QUENTE
+Não mexe. / Não mexa aqui. / Não pode mexer. | NÃO_MEXER
+Não corra, o chão está molhado. / Não corre, o chão está molhado. / Cuidado, não corra, o piso está molhado. | NÃO_CORRER CHÃO MOLHADO
+Leva de 2 a 3 dias. / Demora de 2 a 3 dias. | DEMORAR 2 ATÉ 3 DIA
+Fica pronto em 2 a 3 dias. / Vai ficar pronto em 2 a 3 dias. | PRONTO 2 ATÉ 3 DIA
+Demora de 5 a 10 dias. / Leva de 5 a 10 dias. | DEMORAR 5 ATÉ 10 DIA
+Chega em 5 a 10 dias. / Vai chegar em 5 a 10 dias. | CHEGAR 5 ATÉ 10 DIA
+Demora de 10 a 15 minutos. / Leva de 10 a 15 minutos. | DEMORAR 10 ATÉ 15 MINUTO
+Funciona de segunda a sexta. / Funciona de segunda a sexta-feira. / Funcionamos de segunda a sexta. | FUNCIONAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+De segunda a sexta. / De segunda a sexta-feira. | SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+De segunda a sábado. / Abrimos de segunda a sábado. | SEGUNDA_FEIRA ATÉ SÁBADO
+De segunda a sexta, das {h} às {m} horas. / Segunda a sexta, das {h} às {m} horas. | SEGUNDA_FEIRA ATÉ SEXTA_FEIRA {h} ATÉ {m} HORA
+Atendemos de segunda a sexta, das {h} às {m} horas. / Atendemos de segunda a sexta das {h} às {m} horas. | ATENDER&AUXILIAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA {h} ATÉ {m} HORA
+Das {h} às {m} horas. / É das {h} às {m} horas. | {h} ATÉ {m} HORA
+Vim a pé. / Eu vim a pé. | EU VIR ANDAR&CAMINHAR
+Dá para ir a pé? / Dá para ir andando? / Posso ir a pé? | PODER IR ANDAR&CAMINHAR
+Fica perto, dá para ir a pé. / É perto, dá para ir a pé. / É perto, pode ir a pé. | PERTO PODER IR ANDAR&CAMINHAR
+Você mora aqui? / Você mora aqui, né? | VOCÊ MORAR AQUI
+Você vem {dia}, né? | VOCÊ VIR {dia}
+Eu acordo às {h} horas. / Todo dia eu acordo às {h} horas. | EU ACORDAR&DESPERTAR {h} HORA
+Eu acordo cedo. / Eu acordo muito cedo. | EU ACORDAR&DESPERTAR CEDO
+Eu almoço ao meio-dia. / Almoço ao meio-dia. | EU ALMOÇAR MEIO_DIA
+Eu almoço às {h} horas. / Eu vou almoçar às {h} horas. | EU ALMOÇAR {h} HORA
+Eu não encontro o endereço. / Não encontro o endereço. / Não acho o endereço. | EU NÃO_ENCONTRAR ENDEREÇO
+Não encontro seu nome aqui. / Não estou achando seu nome. / Não achei seu nome. / Não encontrei seu nome no sistema. | NÃO_ENCONTRAR SEU NOME
+Não encontrei seu cadastro. / Não achei seu cadastro. / Não encontro seu cadastro. | NÃO_ENCONTRAR SEU CADASTRO
+Está quebrado. / Está quebrada. / Quebrou. | QUEBRADO
+Estou com dor nas costas. / Dor nas costas. / Minhas costas doem. / Minhas costas estão doendo. | EU DOER COSTAS
+Você tem alguma dor? / Tem dor? | VOCÊ DOER
+Pode fechar a porta? | FECHAR&PORTA POR_FAVOR
+Tome o remédio com água. | TOMAR REMÉDIO JUNTO ÁGUA

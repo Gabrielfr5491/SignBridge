@@ -20,7 +20,7 @@ from candidates import LONGEST, SLOTS, Candidates, Dictionary, normal, read_expr
 from corpus import Movements
 from dataset import GRAMS, Row, Vocabulary, grams, rows_of, shape
 from kept import Seen, droppable
-from musts import denies, musts, shoulds, without_invented_negations
+from musts import denies, fullest, musts, shoulds, without_invented_negations
 from picker import Picker
 from sentence_parts import parts
 from text_tokens import fold, tokens
@@ -107,7 +107,7 @@ class Translator:
 
     def rows(self, words: list[str]) -> list[Row]:
         options = without_invented_negations(words, self.candidates.of_sentence(words))
-        return rows_of(words, options, self.vocabulary.signs)
+        return rows_of(words, fullest(words, options), self.vocabulary.signs)
 
     def _search(self, sentences: list[list[str]], beam: int, insistence: float) -> list[list[Translation]]:
         found = [self.rows(words) for words in sentences]

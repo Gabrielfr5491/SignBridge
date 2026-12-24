@@ -17,6 +17,8 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from word_forms import base_forms
+
 DICTIONARY = "PM-Monte/libras-livre-sinais"
 REVISION = "e4d6db7cb993c70c51722b943be5c868ee8d5600"
 DIFFERENT = Path(__file__).with_name("different_movements.txt")
@@ -80,11 +82,15 @@ class Movements:
         return cls(json.loads(path.read_text(encoding="utf-8")), [line.split() for line in lines])
 
     def __getitem__(self, name: str) -> int | None:
-        """The movement of a name; a direction the dictionary does not have counts as the plain verb."""
-        if name in self.of_name:
-            return self.of_name[name]
+        """The movement of a name. One that the dictionary does not have counts as the plain verb, for a direction, or as the
+        base form of the word: VELHA is VELHO, and LEU is LER."""
         verb = re.sub(r"(?<=.)_[123][SP]$", "", re.sub(r"^[123][SP]_(?=.)", "", name))
-        return self.of_name.get(verb)
+        for known in (name, verb):
+            if known in self.of_name:
+                return self.of_name[known]
+        if len(name) < 4 or not name.isalpha():
+            return None
+        return next((self.of_name[form.upper()] for form in base_forms(name.lower()) if form.upper() in self.of_name), None)
 
 
 def movement_keys(cache: Path) -> dict[str, list]:

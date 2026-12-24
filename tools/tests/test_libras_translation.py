@@ -12,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "libras_translation"))
 
 pytest.importorskip("numpy")
+pytest.importorskip("simplemma")
 from compare_clips import movements_in
 from corpus import Movements, for_test
 from service_sentences import SLOT, SLOTS, fill, sentences, templates
@@ -32,6 +33,7 @@ MOVEMENTS = Movements(
         "ATÉ": [19, 1.0], "HOJE": [20, 1.0], "EU": [21, 1.0], "BOM": [22, 1.0], "NÃO_BOM": [23, 1.0], "ONDE": [24, 1.0],
         "DE_NADA": [25, 1.0], "NADA": [26, 1.0], "SE": [27, 1.0], "2S_AJUDAR_1S": [28, 1.0], "ACORDO": [29, 1.0],
         "ACORDAR": [30, 1.0], "NOME": [31, 1.0], "CHAMAR": [32, 1.0], "CONVERSAR": [33, 1.0], "NÃO_ACORDAR": [34, 1.0],
+        "ACORDAR&ACORDO": [35, 1.0], "QUANDO": [36, 1.0],
     }
 )  # fmt: skip
 TALKS = [
@@ -84,6 +86,12 @@ def test_a_direction_the_dictionary_lacks_is_the_plain_verb():
     assert MOVEMENTS["GABRIEL"] is None
 
 
+def test_a_form_of_a_word_the_dictionary_lacks_is_its_base_form():
+    assert MOVEMENTS["FEBRES"] == MOVEMENTS["FEBRE"]
+    assert MOVEMENTS["CONVERSEI"] == MOVEMENTS["CONVERSAR"]
+    assert MOVEMENTS["SEI"] is None, "a short word may be anything"
+
+
 def test_every_template_uses_slots_that_exist_and_signs_in_capitals():
     known = set(SLOTS) | {"nome", "n", "m", "h", "dia", "preco"}
     for ways, signs in templates():
@@ -126,7 +134,6 @@ def signs(text: str) -> list[int]:
 
 @pytest.fixture(scope="module")
 def tables():
-    pytest.importorskip("simplemma")
     from candidates import learn_tables
 
     return learn_tables([(text.split(), signs(translation)) for text, translation in TALKS])
@@ -178,7 +185,6 @@ def test_accents_come_back_only_when_there_is_no_doubt(typed, read):
 
 @pytest.mark.parametrize(("text", "denied", "asked", "parted"), fixture("libras-musts.tsv"))
 def test_denials_and_questions_are_the_ones_the_server_finds(text, denied, asked, parted):
-    pytest.importorskip("simplemma")
     from musts import denials, parts, question_at
 
     words = [token.lower() for token in tokens(text)]
@@ -209,7 +215,7 @@ def test_a_verb_goes_the_way_the_pronouns_say(candidates):
 
 def test_after_eu_a_word_that_could_be_a_noun_is_the_verb(candidates):
     assert "ACORDO" in names_of(candidates, "o acordo é bom")[1]
-    assert set(names_of(candidates, "eu acordo hoje")[1]) == {"ACORDAR", "NÃO_ACORDAR"}
+    assert set(names_of(candidates, "eu acordo hoje")[1]) == {"ACORDAR", "NÃO_ACORDAR"}, "nor the noun's ACORDAR&ACORDO"
     assert names_of(candidates, "eu gosto")[1] == [], "a verb without a sign stays as it was"
 
 
@@ -255,12 +261,13 @@ def test_numbers_names_negations_and_the_question_cannot_be_left_out(candidates)
 
 
 def test_words_that_people_often_leave_out_are_not_insisted_on():
-    pytest.importorskip("simplemma")
     from kept import droppable
 
     seen = {"de": (80, 100), "banheiro": (2, 100), "estou": (9, 10), "está": (60, 100), "bolsa": (0, 3)}
     words = ["de", "banheiro", "estou", "estavam", "bolsa", "crachá"]
     assert droppable(words, seen) == {"de", "estou", "estavam"}, "a new word counts as the other forms of it"
+    seen = {"tem": (30, 100), "lenta": (30, 100), "dor": (30, 100), "sobretudo": (50, 100)}
+    assert droppable(seen, seen) == {"tem", "sobretudo"}, "only a common word says little, and even so not a pain"
 
 
 def test_what_people_leave_out_is_counted_word_by_word(tables):
@@ -308,11 +315,14 @@ def test_a_condition_should_keep_its_if(candidates):
     def names(sentence: str) -> list[set[str]]:
         words = tokens(sentence)
         found = rows_of(words, candidates.of_sentence(words), {})
-        needed = shoulds(words, found, {"se", "tem", "ela"})
+        needed = shoulds(words, found, {"se", "tem", "ela", "até", "quando", "tiver"})
         return [{found[pick // WIDE].options[pick % WIDE].name for pick in picks if pick % WIDE != found[pick // WIDE].itself} for picks in needed]
 
     assert names("Se tem febre") == [{"SE"}, {"FEBRE"}]
     assert names("Ela se cuida") == []
+    assert names("Tem até hoje") == [{"ATÉ"}, {"HOJE"}]
+    assert names("Até ela tem") == []
+    assert names("Quando ela tiver febre") == [{"QUANDO"}, {"FEBRE"}]
 
 
 def test_a_sentence_that_denies_nothing_gets_no_negative_sign(candidates):
@@ -325,6 +335,48 @@ def test_a_sentence_that_denies_nothing_gets_no_negative_sign(candidates):
     assert "NÃO_BOM" in offered("não é bom")
     assert "NÃO_BOM" not in offered("é bom")
     assert "BOM" in offered("é bom")
+
+
+def test_a_negative_sign_seen_only_once_for_a_word_denies_nothing():
+    from candidates import Candidates, Dictionary, Tables
+    from musts import without_invented_negations
+
+    seen = {"recusado": [(MOVEMENTS["NÃO_BOM"], 0.9, 3.0)], "estranho": [(MOVEMENTS["NÃO_BOM"], 0.9, 1.6)]}
+    lists = Candidates(Tables(seen, {}, {}), Dictionary(MOVEMENTS, collections.Counter(), {}), {})
+    words = ["recusado", "estranho"]
+    assert [len(of_word) for of_word in without_invented_negations(words, lists.of_sentence(words))] == [0, 1, 0]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "at", "names"),
+    [
+        ("não acordar", 1, "NÃO_ACORDAR"),
+        ("não me acordar", 2, "NÃO_ACORDAR"),
+        ("não estou acordando", 2, "NÃO_ACORDAR"),
+        ("não vou mais acordar", 3, "NÃO_ACORDAR"),
+        ("não vai se acordar", 3, "NÃO_ACORDAR"),
+        ("não vou, acordar", 3, "ACORDAR ACORDAR&ACORDO NÃO_ACORDAR"),
+        ("não quero acordar", 2, "ACORDAR ACORDAR&ACORDO NÃO_ACORDAR"),
+        ("acordar", 0, "ACORDAR ACORDAR&ACORDO NÃO_ACORDAR"),
+        ("não ajudar", 1, "1S_AJUDAR_2S 2S_AJUDAR_1S AJUDAR"),
+        ("acordar não", 0, "ACORDAR ACORDAR&ACORDO NÃO_ACORDAR"),
+        ("você me ajuda", 2, "2S_AJUDAR_1S"),
+        ("eu te ajudo", 2, "1S_AJUDAR_2S"),
+        ("você me ajudou", 2, "2S_AJUDAR_1S AJUDAR"),
+        ("vou ajudar", 1, "1S_AJUDAR_2S AJUDAR"),
+    ],
+)
+def test_the_sign_that_says_more_takes_the_place_of_the_others(candidates, sentence, at, names):
+    """ "Não acorde" is NÃO_ACORDAR, never NÃO and ACORDAR; and "me ajuda" is 2S_AJUDAR_1S, not AJUDAR, when people sign it
+    so. Here nobody did for "ajudou"."""
+    from candidates import Candidates, Tables
+    from musts import fullest
+
+    seen = {"ajuda": "2S_AJUDAR_1S", "ajudo": "1S_AJUDAR_2S"}
+    form = {word: [(MOVEMENTS[name], 0.5, 9.0)] for word, name in seen.items()}
+    words = tokens(sentence)
+    options = Candidates(Tables(form, {}, {}), candidates.dictionary, {}).of_sentence(words)
+    assert " ".join(sorted(option.name for option in fullest(words, options)[at + 1])) == names
 
 
 def test_no_sign_that_denies_comes_from_no_word(candidates):

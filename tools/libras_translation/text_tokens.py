@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-from rewording import SHORT_DAYS, reword
+from rewording import MONTHS, SHORT_DAYS, reword
 
 UNITS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9}
 TEENS = {
@@ -27,10 +27,6 @@ HUNDREDS = {"cem": 100, "cento": 100} | {
     )
     for ending in ("os", "as")
 }
-MONTHS = (
-    "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
-    "dezembro",
-)  # fmt: skip
 ORDINALS = ("primeir", "segund", "terceir", "quart", "quint", "sext", "sétim", "oitav", "non", "décim")
 SHORT_FORMS = {
     "vc": "você", "vcs": "vocês", "cê": "você", "tá": "está", "ta": "está", "tô": "estou", "to": "estou", "tava": "estava",

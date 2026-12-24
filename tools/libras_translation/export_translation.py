@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import onnx
 import torch
-from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, lemma, normal
+from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, normal
 from dataset import RARE_SIGN
 from musts import denies
 from onnxruntime.quantization import QuantType, quantize_dynamic
@@ -31,6 +31,7 @@ from picker import FARTHEST, Picker
 from torch import nn
 from torch.nn import functional as F
 from translate import Translation, Translator
+from word_forms import lemma
 
 MAGIC, FORMAT = b"SBLT", 1
 DROPPABLE = 1 << 15

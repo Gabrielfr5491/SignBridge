@@ -27,7 +27,7 @@ WITH = {"comigo": SPEAKER, "conosco": SPEAKER, "contigo": LISTENER}
 TO = {"para", "a", "com", "de", "em"}
 TITLES = {"senhor", "senhora", "senhores", "senhoras"}
 ARTICLES = {"o", "a", "os", "as", "ao", "à", "aos", "às"}
-LETS = {"deixa", "deixe", "deixem"}  # in "deixe me ajudar", "me" is who helps
+LETS = {"deixa", "deixe", "deixem", "permita", "permite", "permitam"}  # in "deixe me ajudar", "me" is who helps
 LIGHT = {"não", "já", "também", "só", "sempre", "nunca", "ainda", "mais", "hoje", "agora", "amanhã", "depois", "logo", "mesmo", "mesma"}
 I_WILL = {
     "vou", "posso", "quero", "preciso", "devo", "consigo", "estou", "tenho", "queria", "gostaria", "vim", "fui", "tento",

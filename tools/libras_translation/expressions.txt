@@ -5,7 +5,10 @@ por nada / não há de quê / não tem de quê / imagina / disponha / de nada | 
 com licença / dá licença / me dá licença | LICENÇA&PERMISSÃO
 melhoras | DESEJAR MELHORAR
 sinto muito / lamento | DESCULPA
-nota fiscal / cupom fiscal / na nota | NOTA&FISCAL
+nota fiscal / cupom fiscal / na nota / a nota / sem nota / com nota / sua nota / essa nota / nota da compra / nota do produto / nota da loja / nota de compra | NOTA&FISCAL
+nota de # / notas de # / nota rasgada / nota está rasgada / nota de dinheiro / nota falsa | CÉDULA
+nota # / nota da prova / nota na prova / nota do aluno / nota da escola / nota baixa / nota alta / nota boa | NOTA&AVALIAR
+rasgou / rasgada / rasgado / rasgadas / rasgados | RASGAR
 plano de saúde / convênio / esse plano / seu plano | PLANO&SAÚDE
 ponto de ônibus / parada de ônibus | PONTO&ÔNIBUS
 sala de espera | SALA&ESPERA

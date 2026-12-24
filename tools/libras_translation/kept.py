@@ -2,6 +2,9 @@
 
 "A farmácia fecha às 22h" is of no use without "fecha", and it loses nothing without "a". What people did tells the two
 apart: they often leave out articles, prepositions and "estar", and nearly never "fecha".
+
+A sign often says two words, as in "tomar banho", and the count takes one of them for left out. So a word has to be common
+to be dropped easily, and `SAID` are the common ones that a sentence is not the same without.
 """
 
 from __future__ import annotations
@@ -10,10 +13,18 @@ import collections
 from collections.abc import Iterable, Sequence
 
 import numpy as np
-from candidates import FEATURES, LONGEST_PHRASE, SLOTS, lemma
+import wordfreq
+from candidates import FEATURES, LONGEST_PHRASE, SLOTS
 from dataset import Vocabulary
+from word_forms import lemma
 
-MOST_DROPPED = 0.15
+MOST_DROPPED = 0.2
+MOST_DROPPED_OF_RARER = 0.4
+COMMON = 5.0  # 100 times in a million words, in wordfreq's scale
+SAID = {
+    "sim", "dor", "conta", "mão", "mãos", "pé", "boca", "olhos", "cabelo", "porta", "pegar", "colocar", "tirar", "levar",
+    "acabar", "chegou", "chega", "veio", "sentir", "educação",
+}  # fmt: skip
 ENOUGH = 5  # sentences with the word; below that its other forms count as much as itself
 Seen = dict[str, tuple[int, int]]  # word: (sentences where nothing said it, sentences)
 
@@ -47,6 +58,7 @@ def droppable(words: Iterable[str], seen: Seen) -> set[str]:
         dropped, many = seen.get(word, (0, 0))
         others = of_lemma.get(lemma(word), (0, 0))
         usual = others[0] / others[1] if others[1] else 0.0
-        if (dropped + ENOUGH * usual) / (many + ENOUGH) > MOST_DROPPED:
+        limit = MOST_DROPPED if wordfreq.zipf_frequency(word, "pt") >= COMMON else MOST_DROPPED_OF_RARER
+        if word not in SAID and (dropped + ENOUGH * usual) / (many + ENOUGH) > limit:
             out.add(word)
     return out
