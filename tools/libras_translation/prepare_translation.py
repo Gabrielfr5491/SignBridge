@@ -12,22 +12,22 @@ import argparse
 import collections
 import multiprocessing
 import pickle
-import random
 import time
 from pathlib import Path
 
 import numpy as np
-from candidates import LONGEST, SLOTS, Candidates, Dictionary, learn_tables, normal, read_expressions
+from candidates import LONGEST, LONGEST_PHRASE, SLOTS, Candidates, Dictionary, learn_tables, normal, read_expressions
 from corpus import Movements, Pair, fold_of, for_test, read
 from dataset import Vocabulary, grams, rows, shape, targets
-from kept import count
+from kept import said_words
+from senses import read_senses
 from service_sentences import sentences
 from text_tokens import tokens
 
 FOLDS = 5
 HELD_BACK = 3000  # sentences of the training half that only choose when to stop
 KINDS = ("government", "other", "conversation", "service")
-GOVERNMENT_SENTENCES = 15_000  # enough of them to see which words people leave out
+SOME_GOVERNMENT = 3  # one in three of those sentences is enough to see which words people leave out
 CACHE = Path.home() / ".cache/signbridge-avatar-signs"
 SPELLED_WORDS = Path(__file__).resolve().parents[1] / "spelled_words.txt"
 FIRST_NAMES = """
@@ -52,9 +52,11 @@ def encode(job: tuple[int | None, list[str]]):
     fold, parts = job
     movements, vocabulary = shared["movements"], shared["vocabulary"]
     tables = tables_without(fold)
-    candidates = Candidates(tables, Dictionary(movements, shared["uses"], shared["names"]), read_expressions(movements))
+    dictionary, senses = Dictionary(movements, shared["uses"], shared["names"]), read_senses(movements, LONGEST_PHRASE)
+    candidates = Candidates(tables, dictionary, read_expressions(movements), senses=senses)
     kinds: dict[bytes, int] = {}
-    ids, features, out, lost = [], [], collections.defaultdict(list), collections.Counter()
+    ids, features, out = [], [], collections.defaultdict(list)
+    lost, seen, dropped = collections.Counter(), collections.Counter(), collections.Counter()
     for part in parts:
         for pair, home in shared[part]:
             if home != fold:
@@ -66,6 +68,10 @@ def encode(job: tuple[int | None, list[str]]):
             wanted = targets(text, found, [(sign, movements[sign]) for sign in pair.signs])
             lost[part, "all"] += len(pair.signs)
             lost[part, "lost"] += len(pair.signs) - len(wanted)
+            if part == "train" and (not pair.government or fold_of(pair.text, SOME_GOVERNMENT) == 0):
+                for word, said in zip(map(normal, text), said_words(text, pair.signs, found, wanted)):
+                    seen[word] += 1
+                    dropped[word] += not said
             # half of one of our sentences would teach the network to leave words out
             if not wanted or (part == "service" and len(wanted) < len(pair.signs)):
                 lost[part, "left out"] += 1
@@ -82,7 +88,7 @@ def encode(job: tuple[int | None, list[str]]):
             shapes = np.array([shape(word, i) for i, word in enumerate(text)], np.int8)
             letters = np.array([grams(normal(word)) for word in text], np.int16)
             out[part].append((word_ids, letters, shapes, np.array(at, np.int32), wanted, KINDS.index(shared["kind"](pair))))
-    return dict(out), np.array(ids), np.array(features), lost, tables if fold is None else None
+    return dict(out), np.array(ids), np.array(features), (lost, seen, dropped), tables if fold is None else None
 
 
 def main() -> None:
@@ -130,16 +136,17 @@ def main() -> None:
 
     jobs = [(None, ["test", "service"])] + [(fold, ["train", "dev"]) for fold in range(FOLDS)]
     merged, ids, features, total = collections.defaultdict(list), [], [], 0
-    lost = collections.Counter()
+    lost, seen, dropped = collections.Counter(), collections.Counter(), collections.Counter()
     tables = None
     with multiprocessing.get_context("fork").Pool(args.processes, maxtasksperchild=1) as pool:
-        for part, part_ids, part_features, part_lost, part_tables in pool.imap_unordered(encode, jobs, chunksize=1):
+        for part, part_ids, part_features, counts, part_tables in pool.imap_unordered(encode, jobs, chunksize=1):
             for name, examples in part.items():
                 merged[name] += [(w, g, s, at + total, wanted, kind) for w, g, s, at, wanted, kind in examples]
             ids.append(part_ids)
             features.append(part_features)
             total += len(part_ids)
-            lost += part_lost
+            for whole, piece in zip((lost, seen, dropped), counts):
+                whole.update(piece)
             tables = part_tables or tables
             print(f"{', '.join(part)}: {len(part_ids)} kinds of word, {time.time() - start:.0f} s", flush=True)
     for name in ("train", "dev", "test", "service"):
@@ -150,13 +157,10 @@ def main() -> None:
     vocabulary, features = shared["vocabulary"], np.concatenate(features)
     with open(args.out / "examples.pkl", "wb") as file:
         pickle.dump(dict(merged) | {"ids": np.concatenate(ids), "features": features}, file)
-    government = [one for one in merged["train"] if KINDS[one[-1]] == "government"]
-    others = [one for one in merged["train"] if KINDS[one[-1]] != "government"]
-    some = random.Random(0).sample(government, min(len(government), GOVERNMENT_SENTENCES))
     with open(args.out / "lexicon.pkl", "wb") as file:
         pickle.dump(
             {"tables": tables, "uses": shared["uses"], "names": shared["names"], "vocabulary": vocabulary,
-             "seen": count(others + some, features, vocabulary),
+             "seen": {word: (dropped[word], many) for word, many in seen.items() if word in vocabulary.words},
              "texts": {"test": [(pair.text, pair.signs, pair.kind) for pair in test]}},
             file,
         )  # fmt: skip

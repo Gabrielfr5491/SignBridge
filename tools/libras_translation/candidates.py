@@ -18,8 +18,9 @@ from pathlib import Path
 
 import numpy as np
 from corpus import DIRECTION, Movements
+from senses import Run, Sense, senses_in
 from text_tokens import fold
-from verbs import NAME_SIGN, agrees, is_first_person, people
+from verbs import LACKING, NAME_SIGN, SMALL, agrees, is_first_person, people, way_of
 from word_forms import infinitives, lemma
 
 SLOTS = 13  # 12 signs and the word itself, spelled
@@ -154,6 +155,10 @@ def _much(count: float, full: float) -> float:
     return min(1.0, math.log1p(count) / full)
 
 
+CLEAR = grade(0.1)  # people used the sign for that word at least one time in ten
+TWICE = _much(2, 6)  # the feature that says how many times
+
+
 @dataclass(frozen=True)
 class Option:
     movement: int
@@ -233,7 +238,8 @@ def read_expressions(movements: Movements, path: Path = EXPRESSIONS) -> dict[tup
 
 
 class Candidates:
-    """`available` are the movements the avatar can make, when not all of them."""
+    """`available` are the movements the avatar can make, when not all of them. `senses` are the words whose sign depends on
+    the words around (`senses.py`)."""
 
     def __init__(
         self,
@@ -241,12 +247,16 @@ class Candidates:
         dictionary: Dictionary,
         expressions: dict[tuple[str, ...], list[int]],
         available: Container[int] | None = None,
+        senses: dict[Run, list[Sense]] | None = None,
     ):
+        senses = senses or {}
         if available is not None:
             tables, dictionary = tables.only(available), dictionary.only(available)
             expressions = {run: kept for run, signs in expressions.items() if (kept := [m for m in signs if m in available])}
-        self.tables, self.dictionary, self.expressions = tables, dictionary, expressions
+            senses = {run: kept for run, known in senses.items() if (kept := [one for one in known if one.movement in available])}
+        self.tables, self.dictionary, self.expressions, self.senses = tables, dictionary, expressions, senses
         self.of_word = functools.lru_cache(None)(self._of_word)
+        self.of_first_person = functools.lru_cache(None)(self._of_first_person)
         self.verb_of = functools.lru_cache(None)(self._verb_of)
         self.of_nothing = [
             self._option(movement, "", {0: grade(chance), 1: _much(seen, 6)}, sense=False)
@@ -277,14 +287,17 @@ class Candidates:
             return ""
         return max(verbs, key=lambda verb: sum(seen for _, _, seen in self.tables.form.get(verb, [])))
 
+    def _of_first_person(self, word: str) -> tuple[Option, ...]:
+        """The signs of the verb: "eu acordo" has no ACORDO."""
+        verb = self.verb_of(word)
+        return tuple(option for option in self.of_word(verb) if not option.name.endswith("&" + word.upper())) if verb else ()
+
     def _signs_at(self, words: Sequence[str], at: int) -> list[Option]:
-        """The signs of a word, without the ones that the sentence rules out: "eu acordo" has no ACORDO, and "me avise" no
-        1S_AVISAR_2S, because it can be AVISAR or 2S_AVISAR_1S. `words` are in lower case."""
+        """The signs of a word, without the ones that the sentence rules out: "me avise" has no 1S_AVISAR_2S, because it can
+        be AVISAR or 2S_AVISAR_1S. `words` are in lower case."""
         word = normal(words[at])
-        verb = self.verb_of(word) if is_first_person(words, at) else ""
-        signs = self.of_word(word)
-        if verb:
-            signs = tuple(option for option in self.of_word(verb) if not option.name.endswith("&" + word.upper()))
+        is_verb = is_first_person(words, at) and self.verb_of(word)
+        signs = self.of_first_person(word) if is_verb else self.of_word(word)
         if not any(option.features[7] or option.name == NAME_SIGN for option in signs):
             return list(signs)
         doer, receiver = people(words, at)
@@ -310,7 +323,8 @@ class Candidates:
                 found[movement] |= {at: 1.0} | {6 + i: mark for i, mark in enumerate(marks) if mark}
         options = [self._option(movement, names.get(movement, ""), values) for movement, values in found.items()]
         options = [option for option in options if not _is_accident(word, option)]
-        return self._with_verbs(sorted(options, key=_promise, reverse=True)[: SLOTS - 1])
+        known = self._with_verbs(sorted(options, key=_promise, reverse=True))
+        return tuple(option for option in known if not _denies_another_verb(option, known))[: SLOTS - 1]
 
     def _with_verbs(self, options: list[Option]) -> tuple[Option, ...]:
         """INFORMAR shows the movement of AVISAR, so for "avise" it is the same verb as 2S_AVISAR_1S."""
@@ -330,16 +344,29 @@ class Candidates:
         out = [list(self.of_nothing)] + [self._signs_at(plain, at) for at in range(len(plain))]
         for start in range(len(words)):
             for movement, name, chance, size in self._phrases_at(words, start):
-                options = out[start + 1]
-                old = next((option for option in options if option.movement == movement), None)
-                features = list(old.features if old else self._option(movement, name, {}, sense=False).features)
-                features[11], features[12] = max(features[11], chance), max(features[12], size / LONGEST_PHRASE)
-                if old:
-                    options.remove(old)
-                name, verb = (old.name, old.verb) if old else (self.dictionary.names[movement], -1)
-                options.insert(0, Option(movement, name, tuple(features), verb))
+                self._put_first(out[start + 1], movement, name, chance, size)
             del out[start + 1][SLOTS - 1 :]
+        for at, sense in senses_in(words, self.senses, LONGEST_PHRASE).items():
+            out[at + 1] = [option for option in out[at + 1] if option.movement == sense.movement or words_of(option) > sense.size]
+            self._put_first(out[at + 1], sense.movement, "", 1.0, sense.size)
+            for inside in range(at + 1, at + sense.size):
+                out[inside + 1] = []
         return out
+
+    def _put_first(self, options: list[Option], movement: int, name: str, chance: float, size: int) -> None:
+        """Puts a sign of an expression first: together its words say more than each one alone."""
+        old = next((option for option in options if option.movement == movement), None)
+        features = list(old.features if old else self._option(movement, name, {}, sense=False).features)
+        features[11], features[12] = max(features[11], chance), max(features[12], size / LONGEST_PHRASE)
+        if old:
+            options.remove(old)
+        name, verb = (old.name, old.verb) if old else (self.dictionary.names[movement], -1)
+        options.insert(0, Option(movement, name, tuple(features), verb))
+
+    def with_sense(self, tokens: Sequence[str]) -> set[int]:
+        """The places of the words whose sign the words around choose, counted from 1. These cannot be spelled."""
+        found = senses_in([normal(token) for token in tokens], self.senses, LONGEST_PHRASE)
+        return {at + 1 + inside for at, sense in found.items() for inside in range(sense.size)}
 
     def _phrases_at(self, words: list[str], start: int) -> list[tuple[int, str, float, int]]:
         found = []
@@ -353,9 +380,25 @@ class Candidates:
 
 
 def _is_accident(word: str, option: Option) -> bool:
-    """A sign seen for the word hardly once, whose name has nothing in common with it: "modéstia" is not CONVIVER."""
+    """A sign seen for the word hardly once, whose name has nothing in common with it: "modéstia" is not CONVIVER. And the
+    sign of a verb that often comes with a small word: "preciso de ajuda" is 1S_PEDIR_2S, and "de" is not."""
     f = option.features
-    return not (f[4] or f[5] or max(f[1], f[3]) >= _much(RARE, 6) or fold(root_of(option.name))[:5].lower() in fold(word).lower())
+    if f[4] or f[5]:
+        return False
+    if word in SMALL and (way_of(option.name) or option.name.startswith("NÃO_")):
+        return (word, option.name) != ("não", LACKING)
+    return max(f[1], f[3]) < _much(RARE, 6) and fold(root_of(option.name))[:5].lower() not in fold(word).lower()
+
+
+def _denies_another_verb(option: Option, options: Sequence[Option]) -> bool:
+    """Whether a sign such as NÃO_USAR is there only because the word was in a sentence with "não uso", as "facebook" was:
+    people hardly ever sign it for the word, and the word has no USAR."""
+    f = option.features
+    if not option.name.startswith("NÃO_") or f[4] or f[5] or option.name == LACKING:
+        return False
+    if any(f[at] >= CLEAR and f[at + 1] >= TWICE for at in (0, 2)):
+        return False
+    return not any(other.verb == option.verb and not other.name.startswith("NÃO_") for other in options)
 
 
 def root_of(name: str) -> str:

@@ -45,12 +45,18 @@ BEFORE_NOUNS = {
     "o", "a", "os", "as", "um", "uma", "de", "do", "da", "dos", "das", "em", "no", "na", "com", "sem", "pelo", "pela", "meu",
     "minha", "seu", "sua", "nosso", "nossa", "muito", "muita", "algum", "alguma", "qualquer", "outro", "outra",
 }  # fmt: skip
+SMALL = {
+    "não", "e", "ou", "mas", "pois", "porém", "entretanto", "contudo", "se", "que", "por", "pra", "pro", "pelos", "pelas", "uns",
+    "umas", "num", "numa", "duma", "este", "esta", "estes", "estas", "esse", "essa", "esses", "essas", "isso", "isto", "aquilo",
+    "nisso", "lá", "aí", "vos", "vou", "vai", "vamos", "vão", "irei", *TO, *ARTICLES, *CLITICS, *(BEFORE_NOUNS - {"sem"}),
+}  # words that say little alone, and that often have a verb beside them
 HELPED = re.compile(r"(r|ndo)$")  # what comes after "vou" and "estou"
 IT = {"lo", "la", "los", "las"}  # "vê-lo" is "ver"
 PARTICIPLE = re.compile(r"[ai]d[oa]s?$")  # "fui avisado" is the other way around
 FIRST_PERSON = re.compile(r".(ei|[aei]mos)$|[^aeouáéóú]i$")  # "avisei", "pedi" and "avisamos", but not "vai"
 SECOND_PERSON = re.compile(r".([ae]s|[aei]ste)$")  # "como te chamas"
 NAME_SIGN = "NOME"
+LACKING = "NÃO_TER"
 BOTH_WAYS = "EMPRESTAR"  # "posso emprestar a caneta" asks for it, and also offers it
 
 
@@ -134,7 +140,7 @@ def _receiver(words: Sequence[str], at: int, start: int, end: int) -> str:
 def is_first_person(words: Sequence[str], at: int) -> bool:
     """Whether a word such as "jogo" or "acordo" is a verb there: "eu também jogo", "já te acordo", "não jogo mais"."""
     word, before = words[at], at - 1
-    if before < 0 or len(word) < 4 or not word.endswith("o") or word.endswith(("ndo", "ado", "ido")) or word in LIGHT:
+    if before < 0 or not may_be_first_person(word):
         return False
     if words[before] in {"me", "te", "lhe"}:  # "que te chamo", but not "conte me como"
         return before == 0 or _opens(words[before - 1]) or words[before - 1] in {"eu", "que"}
@@ -148,18 +154,28 @@ def is_first_person(words: Sequence[str], at: int) -> bool:
     return words[before] in LIGHT or (_opens(words[before]) and "eu" in words[:before])
 
 
+def may_be_first_person(word: str) -> bool:
+    return len(word) >= 4 and word.endswith("o") and not word.endswith(("ndo", "ado", "ido")) and word not in LIGHT
+
+
 def _opens(word: str) -> bool:
     return word in LIGHT or word in OPENING or not word[0].isalnum()
+
+
+def way_of(sign: str) -> tuple[str, str] | None:
+    """Who the sign starts at and who it ends at. 1S_DO_QUE_3S is no verb, and has no way."""
+    way = DIRECTION.fullmatch(sign)
+    return (way[1][0], way[3][0]) if way and way[2].endswith("R") else None
 
 
 def agrees(sign: str, doer: str, receiver: str) -> bool:
     """Whether the sign goes the way the sentence says. And "te chamo" is not "me chamo": it says nobody's name."""
     if sign == NAME_SIGN and receiver and receiver != doer:
         return False
-    way = DIRECTION.search(sign)
-    if not way or not way[2].endswith("R"):  # 1S_DO_QUE_3S is no verb
+    way = way_of(sign)
+    if not way:
         return True
-    starts, ends = way[1][0], way[3][0]
+    starts, ends = way
     # The avatar has few signs that start at somebody else: for "ele me ajuda", one that starts at the listener also does.
-    from_doer = not doer or way[2] == BOTH_WAYS or starts == doer or (doer == OTHER and starts == LISTENER)
+    from_doer = not doer or BOTH_WAYS in sign or starts == doer or (doer == OTHER and starts == LISTENER)
     return from_doer and (not receiver or receiver == doer or ends == receiver)  # "nos encontramos" goes to the other one

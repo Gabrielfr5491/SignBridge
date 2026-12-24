@@ -52,6 +52,27 @@ INFINITIVE = re.compile(r"\w+[aei]r|ir|pôr")
 NOT_VERBS = {"qualquer", "mulher", "lugar", "celular", "par", "bar", "mar"}
 AFTER_IMPOSSIBLE = END | {"mais", "não", "agora", "hoje", "amanhã"}
 
+AFTER_HARDLY = {
+    "consigo", "consegue", "conseguem", "consegui", "conseguiu", "conseguia", "conseguiam", "posso", "pode", "podem", "podia",
+    "podiam", "pude", "sei", "sabe", "sabem", "sabia", "vejo", "vê", "via", "enxergo", "enxerga", "ouço", "ouve", "ouvia",
+    "escuto", "escuta", "conheço", "conhece", "conhecia", "falo", "fala", "come", "comeu", "comi", "dormi", "dormiu", "anda",
+    "respira", "lembro", "entendo", "entende", "entendi",
+}  # fmt: skip
+FEELING = {
+    "passando", "passar", "passou", "passei", "passa", "passo", "estou", "está", "muito", "tão", "sinto", "sente", "sentindo",
+    "sentiu", "senti", "de", "do", "o", "um", "por", "faz", "fez", "fazer", "dormi", "dormiu", "durmo", "ficou", "fiquei", "que",
+}  # fmt: skip  "passando mal"
+WILL_BE = {"vou": "estou", "vai": "está", "vamos": "estamos", "vão": "estão"}
+WANTS = {"estou": "quero", "está": "quer", "estamos": "queremos", "estão": "querem", "estava": "queria", "estavam": "queriam"}
+HAS_BEEN = {
+    "estado": {"tenho": "estou", "tem": "está", "temos": "estamos", "têm": "estão"},
+    "sido": {"tenho": "sou", "tem": "é", "temos": "somos", "têm": "são"},
+}
+HAS_TO = {
+    "tem": "precisa", "tenho": "preciso", "temos": "precisamos", "têm": "precisam", "tinha": "precisava", "tive": "precisei",
+    "teve": "precisou", "tiveram": "precisaram", "terá": "precisará", "teria": "precisaria", "ter": "precisar", "tiver": "precisar",
+}  # fmt: skip
+
 SHORT_DAYS = {
     "seg": "segunda", "ter": "terça", "qua": "quarta", "qui": "quinta", "sex": "sexta", "sab": "sábado", "sáb": "sábado",
     "dom": "domingo",
@@ -77,7 +98,7 @@ TIMES = (["às"], ["à"], ["passada"], ["que", "vem"], ["de", "manhã"], ["de", 
 
 
 def reword(words: list[str]) -> list[str]:
-    for rule in (_spoken, _tag, _found, _possible, _short_day, _until):
+    for rule in (_spoken, _tag, _found, _possible, _will_be, _wants, _has_been, _has_to, _short_day, _until):
         words = _rewrite(words, rule)
     plain = [word.lower() for word in words]
     out = []
@@ -107,8 +128,8 @@ def _word(plain: Sequence[str], at: int) -> str:
 
 
 def _spoken(plain: Sequence[str], at: int) -> Change | None:
-    """ "De 8 em 8 horas" is "a cada 8 horas", "a gente" is "nós", "num sei" is "não sei", "me vê um café" is "me dá um café",
-    and "pois não" offers help, or says yes."""
+    """ "De 8 em 8 horas" is "a cada 8 horas", "a gente" is "nós", "num sei" is "não sei", "mal consigo" is "quase não consigo",
+    "me vê um café" is "me dá um café", and "pois não" offers help, or says yes."""
     word, after, third, fourth = (_word(plain, at + i) for i in range(4))
     if word == "de" and third == "em" and after == fourth and after[0].isdigit():
         return 4, ["a", "cada", after]
@@ -118,6 +139,8 @@ def _spoken(plain: Sequence[str], at: int) -> Change | None:
         return 2, ["caminhando"]
     if word == "num" and after in AFTER_NUM:
         return 1, ["não"]
+    if word == "mal" and after in AFTER_HARDLY and _word(plain, at - 1) not in FEELING:
+        return 1, ["quase", "não"]
     if word == "me" and after == "vê" and (third in THINGS | THE_THINGS | {"mais", "outro", "outra"} or third[:1].isdigit()):
         return 2, ["me", "dá"]
     if word == "pois" and after == "não" and third in END and _word(plain, at - 1) in (END if third == "?" else {"", ".", "!"}):
@@ -129,7 +152,8 @@ def _tag(plain: Sequence[str], at: int) -> Change | None:
     """ "É aqui, né?" and "não está aqui, está?" ask what comes before, and "volte amanhã, tá?" ends with an "ok?"."""
     word, after, third = (_word(plain, at + i) for i in range(3))
     if word == "," and third == "?" and after in {"viu", "está"}:
-        return (3, []) if after == "viu" else (2, [] if "está" in plain[:at] else [",", "ok"])
+        start = next((i + 1 for i in range(at - 1, -1, -1) if plain[i] in {".", "!", "?"}), 0)
+        return (3, []) if after == "viu" else (2, [] if "está" in plain[start:at] else [",", "ok"])
     if word == "," and after in TAGS and third in END:
         return 2, []
     return (1, []) if word in TAGS and after in (END if word == "né" else {"?"}) and _word(plain, at - 1) not in END else None
@@ -174,6 +198,40 @@ def _acts(plain: Sequence[str], at: int) -> bool:
     """Whether a verb in the infinitive comes there: "sair", "me ajudar"."""
     word = _word(plain, at + (_word(plain, at) in BEFORE_VERB))
     return INFINITIVE.fullmatch(word) is not None and word not in NOT_VERBS
+
+
+def _will_be(plain: Sequence[str], at: int) -> Change | None:
+    """ "Vou estar em casa amanhã" is "estou em casa amanhã", and "vou estar enviando" is "vou enviar". But "estou com" is
+    also "tenho", and "vou estar com vocês" is not."""
+    if plain[at] not in WILL_BE or _word(plain, at + 1) != "estar" or _word(plain, at + 2) == "com":
+        return None
+    doing = _word(plain, at + 2)
+    if doing.endswith(("ando", "endo", "indo")):
+        return 3, [plain[at], doing[:-3] + "r"]
+    return 2, [WILL_BE[plain[at]]]
+
+
+def _wants(plain: Sequence[str], at: int) -> Change | None:
+    """ "Não estou a fim" is "não quero", and "está a fim de sair?" is "quer sair?"."""
+    if plain[at] not in WANTS or [_word(plain, at + 1), _word(plain, at + 2)] != ["a", "fim"]:
+        return None
+    if _word(plain, at + 3) != "de":
+        return 3, [WANTS[plain[at]]]
+    return (4, [WANTS[plain[at]]]) if _acts(plain, at + 4) else None
+
+
+def _has_been(plain: Sequence[str], at: int) -> Change | None:
+    """ "Ela tem estado ocupada" is "ela está ocupada"; "o país tem estado de emergência" has something."""
+    being = HAS_BEEN.get(_word(plain, at + 1), {}).get(plain[at])
+    after = _word(plain, at + 2)
+    return (2, [being]) if being and after not in END | {"de", "do", "da"} else None
+
+
+def _has_to(plain: Sequence[str], at: int) -> Change | None:
+    """ "Tem que pagar" and "tem de pagar" are "precisa pagar"; "o que tem de comer?" asks what there is."""
+    link = _word(plain, at + 1)
+    has_to = link == "que" or (link == "de" and _word(plain, at - 1) != "que")
+    return (2, [HAS_TO[plain[at]]]) if plain[at] in HAS_TO and has_to and _acts(plain, at + 2) else None
 
 
 def _short_day(plain: Sequence[str], at: int) -> Change | None:

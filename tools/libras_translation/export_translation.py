@@ -25,15 +25,18 @@ import onnx
 import torch
 from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, normal
 from dataset import RARE_SIGN
-from musts import denies
+from musts import JOINING, denies
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from picker import FARTHEST, Picker
 from torch import nn
 from torch.nn import functional as F
 from translate import Translation, Translator
+from verbs import BOTH_WAYS, NAME_SIGN, is_first_person, may_be_first_person, way_of
 from word_forms import lemma
 
-MAGIC, FORMAT = b"SBLT", 1
+MAGIC, FORMAT = b"SBLT", 2
+CHOICE = 3 + len(FEATURES)  # bytes of a sign of a word: its place, its verb and the features
+FIRST_PERSON = "eu "  # before "jogo", for the signs of the verb, without the ones of the noun
 DROPPABLE = 1 << 15
 OPSET = 17
 FROM_READER = ("places", "signs_read", "keys", "prior", "empty", "needed", "words_read")
@@ -177,18 +180,21 @@ class Lexicon:
         tables, dictionary = self.candidates.tables, self.candidates.dictionary
         nothing = self._options("", self.candidates.of_nothing)
         of_word = {word: self._options(word, self.candidates.of_word(word)) for word in sorted(set(words))}
+        verbs = {word: self.candidates.verb_of(word) for word in of_word if may_be_first_person(word)}
         of_word = {word: found for word, found in of_word.items() if found or word in self.vocabulary.words}
+        for word, verb in verbs.items():
+            if verb:
+                of_word[FIRST_PERSON + word] = self._options(verb, self.candidates.of_first_person(word))
         exact: dict[str, list[tuple[int, float]]] = {}
         for run, movements in self.candidates.expressions.items():
             exact[" ".join(run)] = [(movement, 1.0) for movement in movements]
         for run, options in tables.phrase.items():
             exact.setdefault(" ".join(run), []).extend((movement, grade(chance)) for movement, chance, _ in options)
-        folded = {" ".join(run): [(movement, 1.0) for movement, _ in entries[:2]] for run, entries in dictionary.by_phrase.items()}
         parts = [
-            struct.pack("<I", len(nothing) // (2 + len(FEATURES))) + nothing,
-            self._keyed(of_word, [self._number(word) for word in of_word], 2 + len(FEATURES)),
+            struct.pack("<I", len(nothing) // CHOICE) + nothing,
+            self._keyed(of_word, [self._number(word) for word in of_word], CHOICE),
             self._keyed({run: self._chances(run, options) for run, options in exact.items()}, None, 3),
-            self._keyed({run: self._chances(run, options) for run, options in folded.items()}, None, 3),
+            self._keyed({" ".join(run): self._of_names(entries[:2]) for run, entries in dictionary.by_phrase.items()}, None, 3),
             self._accents(),
         ]
         head = MAGIC + struct.pack("<IIII", FORMAT, SLOTS, len(FEATURES), LONGEST_PHRASE)
@@ -200,7 +206,8 @@ class Lexicon:
 
     def _options(self, word: str, options: Sequence[Option]) -> bytes:
         return b"".join(
-            struct.pack("<H", self.place(option.movement, word)) + bytes(np.round(np.array(option.features) * 255).astype(np.uint8))
+            struct.pack("<HB", self.place(option.movement, word), option.verb & 0xFF)
+            + bytes(np.round(np.array(option.features) * 255).astype(np.uint8))
             for option in options
         )
 
@@ -208,6 +215,14 @@ class Lexicon:
         return b"".join(
             struct.pack("<HB", self.place(movement, run), round(chance * 255)) for movement, chance in options
         )
+
+    def _of_names(self, entries: Sequence[tuple[int, str]]) -> bytes:
+        """The keys have no accents, but of POLÍCIA_FEDERAL and POLICIA_FEDERAL people read the first."""
+        out = []
+        for movement, _ in entries:
+            accented = max((name for same, name in entries if same == movement), key=lambda name: sum(not c.isascii() for c in name))
+            out.append(self._chances(accented.split("&")[0].replace("_", " ").lower(), [(movement, 1.0)]))
+        return b"".join(out)
 
     @staticmethod
     def _keyed(values: dict[str, bytes], extra: list[bytes] | None, size: int) -> bytes:
@@ -223,16 +238,17 @@ class Lexicon:
         )  # fmt: skip
 
     def _names(self) -> bytes:
-        """For each name: its movement, how the network numbers it, how much people use it, whether it denies, the text."""
+        """For each name: its movement, how the network numbers it, how much people use it, what the rules need to know about
+        the sign, who it goes from and to (12 is from the speaker to the listener), and the text."""
         out = [struct.pack("<I", len(self.shown))]
         movements: dict[int, int] = {}
         for movement, name in self.shown:
             use = self.candidates._option(movement, "", {}, sense=False).features[FEATURES.index("use")]
             sign = self.vocabulary.signs.get(movement, RARE_SIGN)
-            negative = denies(self.candidates.dictionary.names[movement])
-            text = name.encode()
+            usual = self.candidates.dictionary.names[movement]
+            way, text = int("".join(way_of(usual) or "0")), name.encode()
             same = movements.setdefault(movement, len(movements))
-            out.append(struct.pack("<HHBBB", same, sign, round(use * 255), negative, len(text)) + text)
+            out.append(struct.pack("<HHBBBB", same, sign, round(use * 255), traits(usual), way, len(text)) + text)
         return b"".join(out)
 
     def _accents(self) -> bytes:
@@ -242,12 +258,21 @@ class Lexicon:
         return b"".join(out)
 
 
+def traits(sign: str) -> int:
+    """The same bits as `SignTraits` in LibrasSignChoices.cs."""
+    known = (denies(sign), sign.startswith("NÃO_"), sign == "NÃO", sign == NAME_SIGN, sign in JOINING, BOTH_WAYS in sign)
+    return sum(1 << bit for bit, has in enumerate(known) if has)
+
+
 def _forms(written: str) -> list[str]:
-    word = written.upper().replace(" ", "_")
-    if "_" in word or not word:
-        return [word]
-    base = lemma(written).upper()
-    return [base, word] if re.search(r".[AEIOÔ]R$", base) else [word, base]
+    """What the name of a sign can be: of an expression, all of it or one of its words."""
+    if " " in written:
+        return [written.upper().replace(" ", "_"), *(form for word in written.split() for form in _forms(word))]
+    if not written:
+        return []
+    word, base = written.upper(), lemma(written).upper()
+    forms = [base, word] if re.search(r".[AEIOÔ]R$", base) else [word, base]
+    return list(dict.fromkeys(forms))
 
 
 def main() -> None:
@@ -279,10 +304,13 @@ def main() -> None:
 
 def said(translation: Translation, lexicon: Lexicon) -> str:
     """The signs, and the words shown as they are after "=". Empty when the translation loses something."""
-    names = []
+    names, plain = [], [normal(token) for token in translation.tokens]
     for pick in translation.picks if translation.complete else []:
-        written = " ".join(map(normal, translation.tokens[pick.place - 1 : pick.place - 1 + pick.words] if pick.place else []))
-        names.append(f"={translation.tokens[pick.place - 1]}" if pick.movement is None else lexicon.name(pick.movement, written))
+        at = pick.place - 1
+        written = " ".join(plain[at : at + pick.words]) if pick.place else ""
+        if pick.place and pick.words == 1 and is_first_person(plain, at):
+            written = lexicon.candidates.verb_of(written) or written
+        names.append(f"={translation.tokens[at]}" if pick.movement is None else lexicon.name(pick.movement, written))
     return " ".join(names)
 
 

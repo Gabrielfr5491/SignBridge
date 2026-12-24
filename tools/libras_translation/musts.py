@@ -7,17 +7,15 @@ them is only used when no better one is found. `LibrasMusts.cs` follows the same
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Callable, Container, Sequence
 from itertools import pairwise
 
-from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, words_of
-from corpus import DIRECTION
+from candidates import CLEAR, FEATURES, LONGEST_PHRASE, SLOTS, TWICE, Option, grade, words_of
 from dataset import Row
 from rewording import BEING, DAYS, MONTHS
 from sentence_parts import is_condition, parts
-from verbs import CLITICS, people
+from verbs import CLITICS, LACKING, people, way_of
 
 NEGATIVE_WORDS = {
     "não", "nunca", "jamais", "nem", "sem", "nada", "ninguém", "nenhum", "nenhuma", "nenhuns", "nenhumas",
@@ -27,17 +25,30 @@ ASK_AT_THE_START = {"quando", "como", "porque"}
 AFTER_WHAT = {"hora", "horas", "dia", "dias"}  # "que horas são" asks even without a question mark, and "que bom" does not
 I_DO = {"faço", "devo", "posso", "preciso", "tenho", "trago", "levo", "digo", "falo"}  # "o que eu faço"
 TIMES = {"hoje", "amanhã", "agora", *DAYS, *MONTHS}
+JOINING = {"SE", "QUANDO", "ATÉ"}
 BEFORE_TIMES = {"o", "a", "os", "as", "ao", "à", "às", "dia"}
 IN_THE_FUTURE = re.compile(r"\w+[aei]r(em|mos)?|for(em)?")  # "quando chegar", "quando ele for"
 GOING = {"vou", "vai", "vamos", "vão", "ia", "iam"}
+GO = {"vou", "vai", "vamos", "vão", "vá", "ir"}
+PLACES = {
+    "ao", "à", "aos", "às", "para", "com", "lá", "aí", "ali", "aqui", "embora", "hoje", "amanhã", "agora", "sozinho", "sozinha",
+}  # fmt: skip
+HAVING = {
+    "tem", "têm", "tenho", "temos", "tinha", "tinham", "tive", "teve", "tivemos", "tiveram", "terá", "terão", "teria", "ter",
+    "tenha", "tenham", "tiver", "tiverem", "tivesse", "há", "havia", "houve", "haverá", "haver", "haja", "houver", "existe",
+    "existem", "existia", "existir", "possui", "possuem", "possuo", "possuir",
+}  # fmt: skip
 BETWEEN = {*CLITICS, "se", "mais"}  # between "não" and what it denies: "não vou mais voltar"
+SOMEWHERE = {
+    "em", "no", "na", "nos", "nas", "num", "numa", "neste", "nesta", "nesse", "nessa", "naquele", "naquela", "aqui", "aí", "ali",
+    "lá", "dentro", "fora", "perto", "longe",
+}  # fmt: skip  "não está em casa"
 NEGATIVE_SIGN = re.compile(r"(NÃO|NUNCA|JAMAIS|NEM|SEM|NADA|NINGUÉM|NENHUM|NENHUMA|AINDA_NÃO|DE_NADA)($|[_&(])")
-CLEAR = grade(0.1)  # people used the sign for that word at least one time in ten
-TWICE = math.log1p(2) / 6  # the feature that says how many times
 PROOFS = [(FEATURES.index(name), FEATURES.index(name + " seen")) for name in ("form", "lemma")]
 PHRASE = FEATURES.index("phrase")
 OF_USE = [FEATURES.index(name) for name in ("form", "lemma")]
 OF_WORD = [*OF_USE, FEATURES.index("same name"), FEATURES.index("same lemma")]
+SAYS = [*OF_WORD, PHRASE]
 SEEN = grade(0.02)
 
 
@@ -60,22 +71,48 @@ def without_invented_negations(words: Sequence[str], options: list[list[Option]]
 
 
 def _is_proven(option: Option) -> bool:
-    of_word = any(option.features[share] >= CLEAR and option.features[seen] >= TWICE for share, seen in PROOFS)
-    return of_word or option.features[PHRASE] >= CLEAR
+    of_word = any(_reaches(option, [share], CLEAR) and _reaches(option, [seen], TWICE) for share, seen in PROOFS)
+    return of_word or _reaches(option, [PHRASE], CLEAR)
+
+
+def _reaches(option: Option, features: Sequence[int], least: float) -> bool:
+    """Compared as bytes, which is how the server has them."""
+    return round(max(option.features[i] for i in features) * 255) >= round(least * 255)
 
 
 def fullest(words: Sequence[str], options: list[list[Option]]) -> list[list[Option]]:
     """Of the signs of each verb, the ones that also say what is around it: NÃO_TOCAR for "não toque", and 2S_AVISAR_1S for
-    "me avise". People use the plain verb half of the times, but then something else says the rest."""
+    "me avise", when people use them. They sign the plain verb half of the times, but then something else says the rest."""
     plain = [word.lower() for word in words]
     out = [options[0], *(_directed(plain, at, signs) for at, signs in enumerate(options[1:]))]
     for at, word in enumerate(plain):
         verb = _denied_verb(plain, at) if word == "não" and not _is_tag(plain, at) else at
-        negative = [option for option in out[verb + 1] if option.name.startswith("NÃO_")] if verb > at else []
-        if any(max(option.features[i] for i in OF_WORD) >= CLEAR for option in negative):
+        if verb == at:
+            continue
+        if not _is_lack(plain, verb):
+            for place in range(at + 1, verb + 2):
+                out[place] = [option for option in out[place] if option.name != LACKING]
+        negative = [option for option in out[verb + 1] if option.name.startswith("NÃO_")]
+        if any(_reaches(option, OF_USE, SEEN) for option in negative) and not _is_state(plain, verb):
             out[at + 1] = [option for option in out[at + 1] if option.name != "NÃO"]
             out[verb + 1] = [option for option in out[verb + 1] if option in negative or words_of(option) > 1]
+            _deny_nothing_else(plain, verb, out)
     return out
+
+
+def _is_state(words: Sequence[str], at: int) -> bool:
+    """ "Não estou cansado" is CANSADO NÃO, and "não estou em casa" has NÃO_ESTAR."""
+    after = next((word for word in words[at + 1 :] if word not in BETWEEN), ".")
+    return words[at] in BEING and after[0].isalnum() and after not in SOMEWHERE
+
+
+def _deny_nothing_else(words: Sequence[str], verb: int, options: list[list[Option]]) -> None:
+    """After NÃO_DEVER, "não devia mentir" has MENTIR and not NÃO_MENTIR."""
+    for at in range(verb + 1, len(words)):
+        if words[at] in NEGATIVE_WORDS or not words[at][0].isalnum():
+            break
+        said = {option.verb for option in options[at + 1] if option.verb >= 0 and not option.name.startswith("NÃO_")}
+        options[at + 1] = [one for one in options[at + 1] if not (one.name.startswith("NÃO_") and one.verb in said)]
 
 
 def _denied_verb(words: Sequence[str], at: int) -> int:
@@ -87,26 +124,28 @@ def _denied_verb(words: Sequence[str], at: int) -> int:
     return after[helps] if after else at
 
 
+def _is_lack(words: Sequence[str], at: int) -> bool:
+    """Whether "não" and the word at `at` say that something is not there: "não tem", "não há", "não estou com febre", "não,
+    ...". People sign NÃO_TER for 9 in 10 of the first ones, and nearly never before the other verbs."""
+    return words[at] in HAVING or not words[at][0].isalnum() or (words[at] in BEING and words[at + 1 : at + 2] == ["com"])
+
+
 def _directed(words: Sequence[str], at: int, signs: list[Option]) -> list[Option]:
     verbs = {option.verb for option in directed(words, at, signs)}
     return [
         option
         for option in signs
-        if option.verb not in verbs or DIRECTION.fullmatch(option.name) or option.name.startswith("NÃO_")
+        if option.verb not in verbs or way_of(option.name) or option.name.startswith("NÃO_")
     ]
 
 
 def directed(words: Sequence[str], at: int, signs: Sequence[Option | None]) -> list[Option]:
     """The signs that go from who does it to who receives it, when the sentence says both and people use them for the word."""
-    known = [option for option in signs if option and option.verb >= 0 and DIRECTION.fullmatch(option.name)]
+    known = [(option, way[1]) for option in signs if option and option.verb >= 0 and (way := way_of(option.name))]
     doer, receiver = people(words, at) if known else ("", "")
     if not doer or not receiver or doer == receiver:
         return []
-    return [
-        option
-        for option in known
-        if DIRECTION.fullmatch(option.name)[3][0] == receiver and max(option.features[i] for i in OF_USE) >= SEEN
-    ]
+    return [option for option, end in known if end == receiver and _reaches(option, OF_USE, SEEN)]
 
 
 def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
@@ -114,8 +153,11 @@ def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
     plain = [word.lower() for word in words]
     out = []
     for at, word in enumerate(plain, 1):
-        if word[0].isdigit() or (len(word) > 1 and word.isalpha() and not any(found[at].options)):
-            out.append({at * SLOTS + found[at].itself} | _around(found, at))
+        itself = set() if found[at].itself is None else {at * SLOTS + found[at].itself}
+        if word[0].isdigit() and word != "1":  # CÉDULA says "nota de 50", but not how much
+            out.append(itself)
+        elif word == "1" or (len(word) > 1 and word.isalpha() and word != "não" and not any(found[at].options)):
+            out.append(itself | _around(found, at))
     for at, first, end in denials(plain):
         negative = _around(found, at + 1, only=denies)
         for place in range(first + 1, end + 1):
@@ -130,20 +172,43 @@ def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
 
 def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str]) -> list[frozenset[int]]:
     """`droppable` are the words that people often leave out (`kept.py`). So is what comes after ", não". They also leave out
-    most of the "se", but not the ones of a condition, "se doer, me avise", and most of the "até", but not "até as 18 horas"."""
+    most of the "se", but not the ones of a condition, "se doer, me avise", most of the "até", but not "até as 18 horas", and
+    most of the "vai", but not "vai lá". A word whose sign depends on the words around always has to be said, and one sign
+    says two words: ANO&IDADE is all of "anos de idade". `musts` has the rule of the "não"."""
     plain = [word.lower() for word in words]
     end = next((at for at, word in enumerate(plain) if word == "não" and _is_tag(plain, at)), len(words))
     out = []
     for at, word in enumerate(words[:end], 1):
         if _joins(plain, at - 1):
-            own = {at * SLOTS + slot for slot, option in enumerate(found[at].options) if option and option.name == word.upper()}
+            own = {at * SLOTS + slot for slot, option in enumerate(found[at].options) if option and option.name in JOINING}
             out += [frozenset(own)] if own else []
-        elif word.isalpha() and any(found[at].options) and (
-            word.lower() not in droppable or directed(plain, at - 1, found[at].options)
-        ):
-            slots = {slot for slot, option in enumerate(found[at].options) if option} | {found[at].itself} - {None}
-            out.append(frozenset({at * SLOTS + slot for slot in slots} | _around(found, at)))
+        elif word.isalpha() and plain[at - 1] != "não" and any(found[at].options):
+            of_verb = directed(plain, at - 1, found[at].options)
+            if word.lower() in droppable and found[at].itself is not None and not of_verb and not _goes(plain, at - 1):
+                continue
+            known = {slot: option for slot, option in enumerate(found[at].options) if option}
+            clear = {slot for slot, option in known.items() if option in of_verb or _reaches(option, SAYS, CLEAR)}
+            slots = (clear or set(known)) | {found[at].itself} - {None}
+            out.append(frozenset({at * SLOTS + slot for slot in slots} | _around(found, at) | _of_other_words(plain, found, at)))
     return out
+
+
+def _of_other_words(words: Sequence[str], found: Sequence[Row], at: int) -> set[int]:
+    """The usual sign of that word, picked for another one. The same word twice has two signs."""
+    usual = found[at].options[0]
+    return {
+        place * SLOTS + slot
+        for place, row in enumerate(found)
+        if not place or words[place - 1] != words[at - 1]
+        for slot, option in enumerate(row.options)
+        if usual and option and option.movement == usual.movement
+    }
+
+
+def _goes(words: Sequence[str], at: int) -> bool:
+    """ "Vai lá" and "vamos!" go somewhere; "vai chover" does not."""
+    after = words[at + 1] if at + 1 < len(words) else ""
+    return words[at] in GO and (after in PLACES or not after[:1].isalnum())
 
 
 def _joins(words: Sequence[str], at: int) -> bool:

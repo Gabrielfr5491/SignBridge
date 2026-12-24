@@ -16,7 +16,7 @@ Hoje não pode pagar.	3	2>
 O médico pode ajudar.	3	3>	
 Você já pagou?	2	2>	
 Vocês avisaram ele?	1	2>3	
-Você tem que me avisar.	4	2>1	
+Você tem que me avisar.	3	2>1	
 Gostaria de perguntar uma coisa.	2	1>	
 Quero perguntar uma coisa.	1	1>	
 Quem pode me ajudar?	3	3>1	

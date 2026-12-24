@@ -94,7 +94,9 @@ RULES = (
     (re.compile(r"([0-9]),([0-9]+)(?![0-9])"), r"\1 vírgula \2"),
     (re.compile(r"(?<![0-9])([0-9]{1,2})\s?([ºª°])"), _ordinal),
     (re.compile(r"\s?%"), " porcento "),
+    (re.compile(r"(?i:(?<!\w)por cento(?!\w|\s+e\s))"), "porcento"),  # and not "por cento e vinte reais"
     (re.compile(r"(?<=[0-9])\s?min(?!\w)"), " minutos "),
+    (re.compile(r"(?i:(?<!\w)wi[\s-]?fi(?!\w))"), "wifi"),
     (re.compile(r"(?<!\w)s/n(?!\w)"), "sem número"),
     (re.compile(r"(?<!\w)n(?!\w|\.|\s*[0-9])"), "não"),
     (re.compile(r"(?<!\w)c/"), "com "),

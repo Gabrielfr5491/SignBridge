@@ -16,18 +16,21 @@ import numpy as np
 import torch
 import wordfreq
 from accents import Accents
-from candidates import LONGEST, SLOTS, Candidates, Dictionary, normal, read_expressions, words_of
+from candidates import LONGEST, LONGEST_PHRASE, SLOTS, Candidates, Dictionary, normal, read_expressions, words_of
 from corpus import Movements
 from dataset import GRAMS, Row, Vocabulary, grams, rows_of, shape
 from kept import Seen, droppable
 from musts import denies, fullest, musts, shoulds, without_invented_negations
 from picker import Picker
+from senses import read_senses
 from sentence_parts import parts
 from text_tokens import fold, tokens
+from word_forms import lemma
 
 CACHE = Path.home() / ".cache/signbridge-avatar-signs"
 BEAM = 3
 INSISTENCE = 4.0  # what it costs to go past something that has to be said
+WIDER = 8  # translations kept by the search that insists: with 3, what has to be said often comes too late
 LENGTH_PENALTY = 0.7
 COMMON_WORDS = 120_000
 ANYWHERE = 1000  # the part of what comes from no word
@@ -69,7 +72,8 @@ class Translator:
     def __init__(self, net: Picker, vocabulary: Vocabulary, candidates: Candidates, words: set[str], seen: Seen):
         self.net, self.vocabulary, self.candidates, self.words = net.eval(), vocabulary, candidates, words
         self.accents = Accents.of_words(words)
-        self.droppable = droppable(words, seen)
+        of_name = candidates.dictionary.by_word
+        self.droppable = droppable(words, seen, {word for word in words if {word.upper(), lemma(word).upper()} & of_name.keys()})
 
     @classmethod
     def load(cls, model: Path, lexicon: Path, pack: Path | None = None) -> Translator:
@@ -84,7 +88,8 @@ class Translator:
         if pack:
             available = {movements.of_name[name] for name in json.loads(pack.read_text(encoding="utf-8"))["signs"]}
         dictionary = Dictionary(movements, data["uses"], data["names"])
-        candidates = Candidates(data["tables"], dictionary, read_expressions(movements), available)
+        senses = read_senses(movements, LONGEST_PHRASE)
+        candidates = Candidates(data["tables"], dictionary, read_expressions(movements), available, senses)
         words = {normal(word) for word in wordfreq.top_n_list("pt", COMMON_WORDS) if word.isalpha()}
         words |= {word.lower() for word in dictionary.by_word} | set(data["vocabulary"].words)
         words |= {word for word in data["tables"].form if word and word.isalpha()}
@@ -97,17 +102,17 @@ class Translator:
         out: list[list[Translation]] = [[] for _ in sentences]
         order = sorted((i for i, words in enumerate(read) if words), key=lambda i: len(read[i]))
         # When the best translation leaves something out, a second search makes that expensive.
-        for insistence in (0.0, INSISTENCE):
+        for insistence, width in ((0.0, beam), (INSISTENCE, max(beam, WIDER))):
             order = [i for i in order if not (out[i] and out[i][0].complete and not out[i][0].dropped)]
             for start in range(0, len(order), together):
                 group = order[start : start + together]
-                for i, found in zip(group, self._search([read[i] for i in group], beam, insistence)):
+                for i, found in zip(group, self._search([read[i] for i in group], width, insistence)):
                     out[i] = sorted(found + out[i], key=_loss)
         return out
 
     def rows(self, words: list[str]) -> list[Row]:
         options = without_invented_negations(words, self.candidates.of_sentence(words))
-        return rows_of(words, fullest(words, options), self.vocabulary.signs)
+        return rows_of(words, fullest(words, options), self.vocabulary.signs, self.candidates.with_sense(words))
 
     def _search(self, sentences: list[list[str]], beam: int, insistence: float) -> list[list[Translation]]:
         found = [self.rows(words) for words in sentences]

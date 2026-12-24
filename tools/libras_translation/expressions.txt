@@ -105,6 +105,7 @@ bora | VAMOS
 beleza / está bem / está certo | OK
 peraí / perai / pera aí / pera ai | ESPERAR
 sei lá / não faço ideia | NÃO_SABER
+tenho certeza / tem certeza / temos certeza / têm certeza / ter certeza / tinha certeza / tenha certeza | CERTEZA
 quem sabe | TALVEZ
 já te chamo/já chamo/já te chama/já chama/já te atendo/já atendo/já estou chegando/já está chegando/já volto/já volta/já vem/já trago | LOGO
 aceita um/aceita uma | QUERER

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import collections
 import functools
-from collections.abc import Sequence
+from collections.abc import Container, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -84,18 +84,26 @@ def row(options: Sequence[Option], itself: int, signs: dict[int, int]) -> Row:
 
 def rows(tokens: Sequence[str], candidates: Candidates, signs: dict[int, int]) -> list[Row]:
     """One row for no word and one for each word of the sentence."""
-    return rows_of(tokens, candidates.of_sentence(tokens), signs)
+    return rows_of(tokens, candidates.of_sentence(tokens), signs, candidates.with_sense(tokens))
 
 
-def rows_of(tokens: Sequence[str], options: list[list[Option]], signs: dict[int, int]) -> list[Row]:
-    return [row(options[0], 0, signs)] + [row(found, itself(token), signs) for token, found in zip(tokens, options[1:])]
+def rows_of(
+    tokens: Sequence[str], options: list[list[Option]], signs: dict[int, int], with_sense: Container[int] = ()
+) -> list[Row]:
+    """`with_sense` are the places, counted from 1, that have to be said with one of the signs they have."""
+    of_words = [
+        row(found, 0 if at in with_sense else itself(token), signs)
+        for at, (token, found) in enumerate(zip(tokens, options[1:]), 1)
+    ]
+    return [row(options[0], 0, signs), *of_words]
 
 
 def itself(token: str) -> int:
-    """What picking the word itself does: a number is signed (also "um" and "uma", as 1), another word is spelled."""
+    """What picking the word itself does: a number is signed (also "um" and "uma", as 1), another word is spelled. "Não" is
+    never spelled, even when the sign of its verb already denies it and it has none left."""
     if token[0].isdigit() or token.lower() in {"um", "uma"}:
         return NUMERAL
-    return SPELLED if token.isalpha() else 0
+    return SPELLED if token.isalpha() and token.lower() != "não" else 0
 
 
 def targets(tokens: Sequence[str], found: list[Row], translation: Sequence[tuple[str, int | None]]) -> list[list[int]]:
