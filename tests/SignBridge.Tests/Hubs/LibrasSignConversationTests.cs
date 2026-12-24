@@ -207,6 +207,22 @@ public sealed class LibrasSignConversationTests : IDisposable
         run.Signs[2].Chosen!.Text.Should().Be("Water");
     }
 
+    /// <summary>"Banco (assento)" helps to choose. In the sentence it would be strange.</summary>
+    [Theory]
+    [InlineData(false, "Eu quero banco.", "Banco (assento)")]
+    [InlineData(true, "I want bench", "Bench (seat)")]
+    public void Text_LeavesOutTheNoteThatTellsTwoSignsApart(bool english, string text, string option)
+    {
+        LibrasSignConversation conversation = new(ReaderOf(
+            new("EU", "eu", "I", People: 5), new("QUERER", "querer", "want", People: 2),
+            new("BANCO&ASSENTO", "banco (assento)", "bench (seat)", People: 9), new("BANCO", "banco", "bank"), new("PIX", "Pix", "Pix")));
+
+        Via1SignRun run = conversation.Add([Seen((Eu, 0.9f)), Seen((Querer, 0.9f)), Seen((Agua, 0.9f))], english)!;
+
+        run.Text.Should().Be(text);
+        run.Signs[2].Chosen!.Text.Should().Be(option);
+    }
+
     [Fact]
     public void Add_OffersTheWordsClosestToWhatWasSpelled()
     {
@@ -316,12 +332,26 @@ public sealed class LibrasSignConversationTests : IDisposable
     public void Find_StartsWithWhatWasTypedWithOrWithoutAccents(string typed, string gloss) =>
         _reader.Find(typed, english: false).Should().ContainSingle().Which.Gloss.Should().Be(gloss);
 
+    /// <summary>The names are only there for how common each one is: ÁGUA more than BANCO.</summary>
+    [Theory]
+    [InlineData("banco", "BANCO BANCO&ASSENTO ÁGUA")]
+    [InlineData("assento", "BANCO&ASSENTO")]
+    [InlineData("Banco (assento)", "BANCO&ASSENTO")]
+    public void Find_GivesEverySenseOfTheWordBeforeLongerTexts(string typed, string glosses) =>
+        ReaderOf(
+            new("ÁGUA", "banco de dados", "database"), new("BANCO&ASSENTO", "banco (assento)", "bench"), new("BANCO", "banco", "bank"))
+            .Find(typed, english: false).Select(static found => found.Gloss).Should().Equal(glosses.Split(' '));
+
     [Fact]
     public void Find_GivesNothingForNothing()
     {
         _reader.Find("  ", english: false).Should().BeEmpty();
         _reader.Find("zebra", english: false).Should().BeEmpty();
     }
+
+    private LibrasSignReader ReaderOf(params LibrasKnownSign[] signs) => new(
+        new LibrasSignMatcher(FixturePath("tiny-libras-signs.onnx")) { Settings = _matcher.Settings with { Signs = signs } },
+        context: LibrasSignContext.Load(_path));
 
     /// <summary>Unlike any other direction, so only the same one is close to it.</summary>
     private static float[] Direction(int place)

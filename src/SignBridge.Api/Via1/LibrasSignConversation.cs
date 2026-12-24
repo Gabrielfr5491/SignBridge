@@ -319,7 +319,7 @@ public sealed class LibrasSignConversation(LibrasSignReader reader)
         }
 
         return english
-            ? LibrasSignReader.Capitalized(string.Join(' ', words.Select(static w => w.Text)))
+            ? LibrasSignReader.Capitalized(string.Join(' ', words.Select(static w => LibrasWord.WithoutNote(w.Text))))
             : LibrasSentenceComposer.Compose(words);
     }
 
