@@ -666,6 +666,42 @@ public sealed class LibrasSentenceComposerTests
     public void Compose_WithoutAVerb_ShouldSayTheOneThatIsMissing(string signs, string expected) =>
         ComposeFromTheList(signs).Should().Be(expected);
 
+    /// <summary>The same sign is the house, being at home and living somewhere.</summary>
+    [Theory]
+    [InlineData("EU CASA", "Eu estou em casa.")]
+    [InlineData("EU CASA AQUI", "Eu moro aqui.")]
+    [InlineData("EU CASA SOZINHO", "Eu moro sozinho.")]
+    [InlineData("EU CASA AQUI SOZINHO", "Eu moro aqui sozinho.")]
+    [InlineData("EU CASA COM MEU MÃE", "Eu moro com minha mãe.")]
+    [InlineData("MEU FILHO CASA COMIGO", "Meu filho mora comigo.")]
+    [InlineData("NÓS CASA JUNTO", "Nós moramos juntos.")]
+    [InlineData("QUERER CASA JUNTO MEU ESPOSA", "Quero morar junto com minha esposa.")]
+    [InlineData("EU QUERER CASA GRANDE", "Eu quero casa grande.")]
+    [InlineData("EU IR CASA SOZINHO", "Eu vou para casa sozinho.")]
+    [InlineData("EU NÃO CASA AQUI", "Eu não moro aqui.")]
+    [InlineData("EU CASA NESTA BAIRRO", "Eu moro neste bairro.")]
+    [InlineData("EU CASA EXTERIOR", "Eu moro no exterior.")]
+    [InlineData("NÓS CASA TERCEIRO ANDAR&PRÉDIO", "Nós moramos no terceiro andar.")]
+    [InlineData("SALVADOR&CIDADE EU CASA", "Eu moro em Salvador.")]
+    [InlineData("VOCÊ CASA QUEM", "Com quem você mora?")]
+    [InlineData("QUEM CASA AQUI", "Quem mora aqui?")]
+    [InlineData("MEU CASA LONGE", "Minha casa fica longe.")]
+    public void Compose_SignForTheHouse_ShouldSayWhoLivesThere(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("VOCÊ FALAR COM QUEM", "Com quem você fala?")]
+    [InlineData("COM QUEM VOCÊ FALAR", "Com quem você fala?")]
+    [InlineData("VOCÊ CASA COM QUEM", "Com quem você mora?")]
+    [InlineData("EU ENTREGAR DOCUMENTO PARA QUEM", "Para quem eu entrego documento?")]
+    [InlineData("VOCÊ IR PARA ONDE", "Para onde você vai?")]
+    [InlineData("VOCÊ DOR DESDE QUANDO", "Desde quando você está com dor?")]
+    [InlineData("ESSE REMÉDIO PARA QUE", "Para que é esse remédio?")]
+    [InlineData("ELE FALAR SOBRE QUE", "Sobre o que ele fala?")]
+    [InlineData("EU QUERER COMUNICADO ASSUNTO COMO PAGAR", "Eu quero informação sobre como pagar.")]
+    public void Compose_PrepositionBeforeTheQuestionWord_ShouldStayWithIt(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
     [Theory]
     [InlineData("*Tom 2S_AJUDAR_1S", "Tom me ajuda.")]
     [InlineData("MEU TIO 2S_DAR_1S PRESENTE", "Meu tio me dá presente.")]

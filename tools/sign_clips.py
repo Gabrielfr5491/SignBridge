@@ -42,6 +42,7 @@ class SignClips:
     itself: np.ndarray  # (N, 2) first and last frame of the sign, inside the clip
     signs: np.ndarray
     people: np.ndarray
+    texts: np.ndarray  # the sentence the sign was cut out of, or nothing
 
     @property
     def always_visible(self) -> np.ndarray:
@@ -50,7 +51,7 @@ class SignClips:
 
     @classmethod
     def load(cls, folder: Path, names: Sequence[str]) -> SignClips:
-        streams, sources, raised, itself, signs, people = {}, [], [], [], [], []
+        streams, sources, raised, itself, signs, people, texts = {}, [], [], [], [], [], []
         for name in names:
             streams[name] = np.load(folder / f"{name}.npy", mmap_mode="r")
             for clip in _clips_of(json.loads((folder / f"{name}.json").read_text(encoding="utf-8"))):
@@ -59,8 +60,13 @@ class SignClips:
                 itself.append(clip["itself"])
                 signs.append(clip["sign"])
                 people.append(clip["person"])
+                texts.append(clip.get("text", ""))
         return cls(streams, np.array(sources), np.array(raised, float), np.array(itself, float),
-                   np.array(signs), np.array(people))
+                   np.array(signs), np.array(people), np.array(texts))
+
+    def only(self, which: np.ndarray) -> SignClips:
+        return SignClips(self.streams, *(values[which] for values in (
+            self.sources, self.raised, self.itself, self.signs, self.people, self.texts)))
 
     def frames(self, clip: int) -> np.ndarray:
         """What was signed between raising and lowering the hands."""

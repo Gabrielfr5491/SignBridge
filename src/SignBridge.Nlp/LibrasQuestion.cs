@@ -42,8 +42,23 @@ internal static class LibrasQuestion
 
         string question = words[asked].Text;
         words.RemoveAt(asked);
+        string before = "";
+        if (asked > 0 && words[asked - 1].Role == SignRole.BeforeANoun)
+        {
+            before = words[--asked].Text; // "com quem", "desde quando"
+            words.RemoveAt(asked);
+        }
+
         words.RemoveAll(word => word.Role == SignRole.Question && word.Text == question); // people often sign it twice
-        asked = Math.Min(asked, words.Count);
+        question = TakeWhatItIsAbout(words, question, Math.Min(asked, words.Count));
+        return before.Length == 0 ? question
+            : question == "o que" && before is "para" or "por" ? $"{before} que"
+            : $"{before} {question}";
+    }
+
+    /// <summary>"Quantos filhos", "que horas", or the question word alone.</summary>
+    private static string TakeWhatItIsAbout(List<SignWord> words, string question, int asked)
+    {
         bool which = question is "qual" or "quais" or "que";
         bool howMany = question is "quanto" or "quantos" or "quantas";
         if (which || howMany)
@@ -178,7 +193,8 @@ internal static class LibrasQuestion
             "quem" => $"quem {are} {named}",
             "que horas" => $"que horas {are} {named}",
             "quando" => $"quando {are} {named}",
-            "de quem" => $"de quem {are} {named}",
+            "com quem" => $"com quem {Is(one)} {named}",
+            "de quem" or "para quem" or "para que" or "até quando" or "desde quando" => $"{question} {are} {named}",
             "o que" => $"o que {are} {named}",
             "sobre o quê" => $"sobre o que {are} {named}",
             "cadê" => $"cadê {named}",

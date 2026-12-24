@@ -117,7 +117,7 @@ O caminho de volta, do português escrito ou falado para os sinais do avatar, es
 | [Synae](https://doi.org/10.5281/zenodo.20724652) | 216 gravações, 208 sinais, 9 pessoas | lista, treino e teste | CC BY 4.0 |
 | [MINDS-Libras](https://doi.org/10.5281/zenodo.2667329) | 500 gravações, 20 sinais, 12 pessoas | lista, treino e teste | CC BY 4.0 |
 | [SignEdu-LIBRAS](https://doi.org/10.5281/zenodo.24954075) | 283 gravações, 12 cumprimentos, 1 pessoa | lista, treino e teste | CC BY 4.0 |
-| [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895) | 1.359 gravações, 45 palavras, 5 pessoas | lista, treino e teste | CC BY-NC 4.0 |
+| [LIBRAS-EQT-UECE](https://doi.org/10.5281/zenodo.21398895) | 1.359 gravações de 45 palavras e 1.429 de frases, 5 pessoas | lista, treino e teste | CC BY-NC 4.0 |
 | [LSFB](https://lsfb.info.unamur.be) (Bélgica) | conversas com 116.599 sinais, 99 pessoas | só treino | CC BY-NC-SA 4.0 |
 | [SWL-LSE](https://doi.org/10.5281/zenodo.13691887) (Espanha) | 7.446 gravações, 294 sinais | só treino | CC BY 4.0 |
 | [BIM-SIGN](https://doi.org/10.5281/zenodo.21631884) (Malásia) | 15.227 gravações, 117 sinais | só treino | CC BY-NC 4.0 |
@@ -128,8 +128,9 @@ As línguas de sinais de outros países não acrescentam sinais à lista. Com el
 mesmo sinal, em casa, na frente da webcam, e como a mão sai de um sinal e chega ao outro no meio de uma conversa. Não há
 conjunto aberto assim em Libras.
 
-De onde vêm os exemplos dos 10.940 sinais: 8.436 têm só o avatar, 542 só o Signbank e 1.699 os dois. Só 263 têm
-gravações de outras pessoas. São 14.457 exemplos, um por pessoa e movimento.
+De onde vêm os exemplos dos 10.940 sinais: 8.418 têm só o avatar, 542 só o Signbank e 1.686 os dois. Só 294 têm
+gravações de outras pessoas, e em 31 deles elas vêm só do meio de frases. São 14.752 exemplos: um por pessoa e movimento,
+e mais um quando ela também fez o sinal dentro de uma frase.
 
 O SignEdu-LIBRAS só traz a mão principal, e os braços vêm sem profundidade. Por isso ele é um teste mais difícil do que
 a câmera do site.
@@ -154,8 +155,21 @@ look`). Só essas formam pares no treino final.
 Cada rede leva 4.000 passos, cerca de 40 minutos em um núcleo, e a versão publicada usa duas lado a lado. Cada exemplo
 da lista é a média entre a gravação e 8 variações dela.
 
-A versão 2026.12.8 usa as mesmas redes da 2026.12.6. Um sinal novo não precisa de treino: a rede já sabe comparar dois
-movimentos, e basta um exemplo dele na lista.
+A versão 2026.12.9 usa as mesmas redes de comparação da 2026.12.6. Um sinal novo não precisa de treino: a rede já sabe
+comparar dois movimentos, e basta um exemplo dele na lista.
+
+### Frases feitas sem parar
+
+Dentro de uma frase o sinal é mais rápido, começa onde o anterior terminou e acaba a caminho do seguinte. As gravações de
+um sinal sozinho não mostram isso. O LIBRAS-EQT-UECE tem 1.429 gravações de frases inteiras, mas não diz quando cada
+sinal foi feito. `cut_sentence_signs.py` descobre: o leitor de frases, que conhece essas frases, diz mais ou menos onde
+está cada sinal, e a rede de corte diz onde ele começa e termina. Saem 3.744 recortes de 77 sinais, usados de dois
+jeitos:
+
+- **A rede de corte treina com essas frases** (30% dos exemplos), além das conversas belgas (30%) e das gravações de um
+  sinal só postas em fila (40%). Antes ela nunca tinha visto uma frase em Libras.
+- **Os recortes entram na lista como exemplos**, ao lado do sinal feito sozinho pela mesma pessoa. As redes de comparação
+  ainda não treinaram com eles.
 
 ## Resultados
 
@@ -168,13 +182,13 @@ O que mais pesa é quantos exemplos o site tem do sinal.
 
 | Exemplos do sinal na lista | Sinais testados | 1ª opção | Entre 4 | Entre 12 |
 | --- | ---: | ---: | ---: | ---: |
-| Só o avatar ou o Signbank, em sinais das listas de atendimento | 226 | 29% | 50% | 67% |
-| O mesmo, se esses sinais não estivessem nas listas | 226 | 9% | 26% | 42% |
-| Também uma outra pessoa: LIBRAS-EQT-UECE | 41 | 64% | 90% | 96% |
-| Também uma outra pessoa: MINDS-Libras | 20 | 63% | 85% | 96% |
-| Também uma outra pessoa: SignEdu-LIBRAS | 10 | 26% | 59% | 76% |
+| Só o avatar ou o Signbank, em sinais das listas de atendimento | 226 | 27% | 51% | 65% |
+| O mesmo, se esses sinais não estivessem nas listas | 226 | 9% | 23% | 40% |
+| Também uma outra pessoa: LIBRAS-EQT-UECE | 41 | 59% | 89% | 95% |
+| Também uma outra pessoa: MINDS-Libras | 20 | 66% | 89% | 98% |
+| Também uma outra pessoa: SignEdu-LIBRAS | 10 | 32% | 55% | 66% |
 | Também 4 outras pessoas: LIBRAS-EQT-UECE | 41 | 78% | 97% | 99% |
-| Também 11 outras pessoas: MINDS-Libras | 20 | 90% | 100% | 100% |
+| Também 11 outras pessoas: MINDS-Libras | 20 | 91% | 100% | 100% |
 
 A primeira linha é o caso da maior parte da lista em um atendimento. A segunda é o de um sinal fora do assunto.
 
@@ -184,27 +198,29 @@ Só com o exemplo do avatar ou do Signbank.
 
 | O que já se sabe | Sinais testados | 1ª opção | Entre 4 | Entre 12 |
 | --- | ---: | ---: | ---: | ---: |
-| Nada | 205 | 29% | 51% | 69% |
-| O sinal anterior | 205 | 36% | 58% | 71% |
-| O anterior e o seguinte | 205 | 38% | 61% | 75% |
-| Frase inteira de 2 a 8 sinais, sem nenhuma resposta | 115 | 32% | 56% | 70% |
-| A mesma frase, respondendo cada sinal antes do próximo | 115 | 35% | 56% | 71% |
-| **A mesma pessoa, pela segunda vez no mesmo sinal** | 63 | **92%** | **97%** | **98%** |
+| Nada | 205 | 28% | 52% | 67% |
+| O sinal anterior | 205 | 36% | 55% | 69% |
+| O anterior e o seguinte | 205 | 37% | 60% | 75% |
+| Frase inteira de 2 a 8 sinais, sem nenhuma resposta | 114 | 29% | 54% | 68% |
+| A mesma frase, respondendo cada sinal antes do próximo | 114 | 36% | 58% | 71% |
+| **A mesma pessoa, pela segunda vez no mesmo sinal** | 65 | **92%** | **97%** | **98%** |
 
 É a última linha que faz a conversa andar: a pessoa responde uma vez por sinal, e não a cada vez. Ter ensinado outros 12
-sinais não atrapalha os que ela ainda não fez (34%, 57% e 71%).
+sinais não atrapalha os que ela ainda não fez (35%, 54% e 68%).
 
 ### Quando o site não pergunta
 
-Um sinal entra direto na mensagem com pelo menos 90% de certeza **e** se foi gravado por duas ou mais pessoas (76
+Um sinal entra direto na mensagem com pelo menos 90% de certeza **e** se foi gravado sozinho por duas ou mais pessoas (76
 sinais) ou se esta pessoa já o confirmou. Sem a segunda condição, de cada 10 sinais que entravam direto na primeira vez,
-de 1 a 3 estavam errados.
+de 1 a 3 estavam errados. Quem só fez o sinal no meio de uma frase não conta: em frases feitas sem parar, contar essas
+pessoas deixava entrar 1 sinal certo e 2 errados a mais em cada 100.
 
 | O sinal feito | Entra direto e certo | Entra direto e errado |
 | --- | ---: | ---: |
 | Só o avatar ou o Signbank o mostram: o site sempre pergunta | 0% | 1% a 2% |
-| Gravado por várias pessoas | 30% a 48% | 0,4% |
-| Já confirmado por esta pessoa | 78% | 0,4% |
+| Gravado por várias pessoas | 26% a 48% | 0,6% a 0,9% |
+| Já confirmado por esta pessoa | 76% | 0,1% |
+| No meio de uma frase feita sem parar | 8% | 2% |
 
 O que entra direto aparece marcado, e a pessoa pode trocar. A tabela não conta a pista do leitor de frases, que vem a
 seguir.
@@ -234,10 +250,10 @@ foi escolhida com essas mesmas gravações, mas entre 0,15 e 0,2 o resultado qua
 
 | Semelhança mínima para perguntar | 0,4 | **0,5** | 0,55 | 0,6 |
 | --- | ---: | ---: | ---: | ---: |
-| Um sinal gera pergunta | 100% | **98%** | 94% | 85% |
-| Mãos que só sobem e descem geram pergunta | 43% | **39%** | 29% | 16% |
+| Um sinal gera pergunta | 100% | **98%** | 93% | 85% |
+| Mãos que só sobem e descem geram pergunta | 42% | **38%** | 29% | 16% |
 
-Com a lista de 4.794 sinais eram 97% e 36%, e o que segue também foi medido com ela.
+O que segue foi medido com o corte anterior e a lista de 4.794 sinais.
 
 O que fica abaixo do limite faz pouca falta: ali, o sinal certo só estava entre as 4 opções uma vez em cada cinco.
 
@@ -246,17 +262,31 @@ pessoas das conversas belgas que ficaram fora do treino, nos trechos de 10 segun
 
 ### Vários sinais seguidos
 
-- Nas conversas belgas que ficaram fora do treino, 74% dos começos de sinal são achados, e 67% dos achados estão certos.
-- Dos 1.294 sinais em Libras testados, 1.192 (92%) saem do corte e da junção como um sinal só.
+**Frases de verdade.** São 628 gravações de frases do LIBRAS-EQT-UECE feitas sem parar, com 1.708 sinais da lista. Nem a
+rede de corte, nem a de comparação, nem os exemplos da lista vêm da pessoa que fez a frase, ou de outra pessoa fazendo a
+mesma frase.
+
+| | Corte de antes (2026.12.1) | Corte atual (2026.12.2) |
+| --- | ---: | ---: |
+| Sinais que saem do corte e da junção como um só | 57% | **86%** |
+| O certo é a 1ª opção / entre 4 / entre 12: só exemplos de sinais feitos sozinhos | 15 / 24 / 29% | 24 / 33 / 41% |
+| O mesmo, com os recortes de outras frases na lista | 18 / 31 / 38% | 29 / 47 / 54% |
+| O mesmo, com a ajuda dos sinais em volta, como no site | 16 / 31 / 37% | **30 / 44 / 52%** |
+
+O sinal que o corte perde conta como errado. Do que sai do corte, 84% é um dos sinais que a pessoa fez, e o resto são
+movimentos entre dois sinais ou um sinal lido em dois pedaços, que também viram pergunta. São frases curtas, de 1 a 6
+sinais, ditas a pedido e sobre energia elétrica. **Uma conversa espontânea em Libras ainda não foi medida**, porque não há
+nenhuma marcada sinal por sinal em dados abertos.
+
+- Nas conversas belgas que ficaram fora do treino, 74% dos começos de sinal são achados, e 67% dos achados estão certos,
+  como com o corte de antes.
+- Dos 1.294 sinais em Libras feitos sozinhos, 1.221 (94%) saem do corte e da junção como um sinal só.
 - O site pergunta quando a pessoa [para de sinalizar](libras-sequence.md#quando-a-pessoa-para-de-sinalizar). Quem segue
   sem parar é lido em partes, a cada 16 segundos, e o último sinal de cada parte espera pela seguinte. Antes, o que passava
   de 16 segundos se perdia.
 - **O que a pessoa sinaliza junto com uma frase conhecida de dois sinais ou mais, sem parar, se perde.** O site mostra só
   a frase. Ler também o resto acharia o sinal feito antes da frase em 6% a 39% das vezes e o feito depois em 40% a 62%,
   mas faria uma pergunta falsa em 13% a 30% das frases que vêm sozinhas. Por isso ficou de fora.
-
-Não há conversas em Libras marcadas sinal por sinal em dados abertos. Por isso o corte de uma conversa de verdade em
-Libras ainda não foi medido.
 
 ### O que a sala envia sozinha
 
@@ -295,24 +325,23 @@ no espelho também os sinais de duas mãos. A última linha é de antes disso.
 
 ### Comparação com a versão anterior
 
-| | 2026.12.6 | 2026.12.8 |
+| | 2026.12.8 | 2026.12.9 |
 | --- | ---: | ---: |
-| Sinais na lista | 4.794 | 10.940 |
-| Dos sinais usados nas frases de conversa do VLibrasBD, os que estão na lista | 83% | 92% |
-| O mesmo, em todas as frases do VLibrasBD | 70% | 88% |
-| Entre 4, só com o avatar ou o Signbank | 53% | 50% |
-| Entre 4, com exemplo de uma outra pessoa: LIBRAS-EQT-UECE | 91% | 90% |
-| Entre 4, com exemplo de uma outra pessoa: MINDS-Libras | 86% | 85% |
-| Entre 4, a mesma pessoa pela segunda vez | 97% | 97% |
-| Pergunta quando as mãos só sobem e descem | 36% | 39% |
+| Em frases de verdade, sinais que saem do corte como um só | 57% | 86% |
+| Em frases de verdade, o certo entre 4 | 24% | 44% |
+| Entre 4, só com o avatar ou o Signbank | 51% | 51% |
+| Entre 4, com exemplo de uma outra pessoa: LIBRAS-EQT-UECE | 89% | 89% |
+| Entre 4, com exemplo de uma outra pessoa: MINDS-Libras | 85% | 89% |
+| Entre 4, a mesma pessoa pela segunda vez | 96% | 97% |
+| Pergunta quando as mãos só sobem e descem | 39% | 38% |
 
-A lista mais do que dobrou, e nesta tabela o acerto caiu no máximo 3 pontos. O que costuma ser dito pesa na escolha: um
-sinal raro só aparece na frente de um comum quando o movimento é bem mais parecido. Os sinais testados mudaram um pouco entre as
-duas versões, porque nomes com o mesmo sentido foram juntados.
+Na troca anterior, da 2026.12.6 para a 2026.12.8, a lista foi de 4.794 para 10.940 sinais. Ela passou a ter 92% dos sinais
+usados nas frases de conversa do VLibrasBD (eram 83%) e 88% dos de todas as frases (eram 70%), e o acerto caiu no máximo
+3 pontos. O que costuma ser dito pesa na escolha: um sinal raro só aparece na frente de um comum quando o movimento é bem
+mais parecido.
 
-O que foi testado e não melhorou: uma rede mais larga, treinar também com sinais recortados das frases do
-LIBRAS-EQT-UECE, descontar os sinais que se parecem com tudo e exigir que a opção mais provável fosse também a mais
-parecida.
+O que foi testado e não melhorou: uma rede mais larga, descontar os sinais que se parecem com tudo e exigir que a opção
+mais provável fosse também a mais parecida.
 
 ## Custo no servidor
 
@@ -341,10 +370,11 @@ O servidor faz uma leitura vazia ao iniciar (`LibrasSignWarmUp`), porque a prime
   corte não viu como um sinal só ficam fora das tabelas e são contadas à parte.
 - A contagem de sinais vizinhos vem de nove décimos das frases, e os lugares em que os sinais são testados, do outro
   décimo.
+- Nas frases de verdade, quem marcou onde está cada sinal foi o próprio leitor de frases do site. Uma pessoa não conferiu.
 - O servidor e o programa de treino dão a mesma resposta, até a terceira casa, com as redes minúsculas de
   `tests/SignBridge.Tests/Fixtures`.
 
-**O que não foi testado:** pessoas surdas usando o site, conversas espontâneas em Libras e os 8.436 sinais que só o
+**O que não foi testado:** pessoas surdas usando o site, conversas espontâneas em Libras e os 8.418 sinais que só o
 avatar mostra. Para esses não há gravação de ninguém, e o acerto pode ser menor do que o das tabelas.
 
 ## Como desligar
@@ -367,20 +397,26 @@ a pasta que `sign_clips.py` monta e `gloss.csv` é o VLibrasBD.
     python extract_foreign_signs.py bim keypoints_258.zip metadata.zip bim.npz
     python extract_foreign_signs.py usl usl.zip usl.npz
     # Onde cada sinal começa e termina
-    python train_sign_splitter.py train corte-1.pt sinais
-    python sign_clips.py sinais corte-1.pt minds.npz synae.npz signedu.npz signbank.npz world.npz swl.npz bim.npz usl.npz --avatar signs.npz
-    python train_sign_splitter.py train corte.pt sinais --start corte-1.pt --libras avatar signbank synae minds signedu
-    python train_sign_splitter.py export corte.pt ../models/libras-segments.onnx --version 2026.12.1
-    # Com o que cada sinal se parece: dois treinos de teste, os sinais iguais e parecidos, e os dois treinos publicados
+    python train_sign_splitter.py train corte-a.pt sinais
+    python sign_clips.py sinais corte-a.pt minds.npz synae.npz signedu.npz signbank.npz world.npz swl.npz bim.npz usl.npz --avatar signs.npz
+    python train_sign_splitter.py train corte-b.pt sinais --start corte-a.pt --libras avatar signbank synae minds signedu
+    # O mesmo com as frases feitas sem parar: dois treinos de teste e o publicado
+    python cut_sentence_signs.py sinais corte-b.pt ../models/libras-sequence.onnx world.npz
+    python train_sign_splitter.py train corte-0.pt sinais --start corte-b.pt --sentences --libras avatar signbank synae minds signedu --fold 0
+    python train_sign_splitter.py train corte-1.pt sinais --start corte-b.pt --sentences --libras avatar signbank synae minds signedu --fold 1
+    python train_sign_splitter.py train corte.pt sinais --start corte-b.pt --sentences --libras avatar signbank synae minds signedu
+    python train_sign_splitter.py export corte.pt ../models/libras-segments.onnx --version 2026.12.2
+    # Com o que cada sinal se parece: dois treinos de teste, os sinais iguais e parecidos, e os dois treinos publicados.
+    # As redes publicadas treinaram sem sinais/sentences.*, que só entrou na lista.
     python train_sign_matcher.py train run/primeiro-0.pt sinais --fold 0
     python train_sign_matcher.py train run/primeiro-1.pt sinais --fold 1
     python train_sign_matcher.py look iguais.json sinais --runs run/primeiro-0.pt run/primeiro-1.pt
     python train_sign_matcher.py train run/teste-0.pt sinais --alike iguais.json --steps 4000 --fold 0
     python train_sign_matcher.py train run/teste-1.pt sinais --alike iguais.json --steps 4000 --fold 1
-    python evaluate_sign_matcher.py sinais corte.pt gloss.csv --runs run/teste-0.pt run/teste-1.pt
+    python evaluate_sign_matcher.py sinais gloss.csv --runs run/teste-0.pt run/teste-1.pt --splitters corte-0.pt corte-1.pt
     python train_sign_matcher.py train run/a.pt sinais --alike iguais.json --steps 4000 --seed 0
     python train_sign_matcher.py train run/b.pt sinais --alike iguais.json --steps 4000 --seed 1
-    python train_sign_matcher.py export ../models/libras-signs.onnx sinais --runs run/a.pt run/b.pt --version 2026.12.8
+    python train_sign_matcher.py export ../models/libras-signs.onnx sinais --runs run/a.pt run/b.pt --version 2026.12.9
     # O que costuma vir junto
     python count_sign_pairs.py gloss.csv ../models/libras-signs.onnx ../models/libras-context.json.gz --version 2026.12.2
 
