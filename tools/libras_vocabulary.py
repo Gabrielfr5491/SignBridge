@@ -17,6 +17,7 @@ AVATAR = Path(__file__).resolve().parents[1] / "models" / "avatar-signs"
 JOINED = Path(__file__).with_name("joined_sign_names.json")
 TEXTS = Path(__file__).with_name("sign_names.tsv")
 PRIORITY = Path(__file__).with_name("sign_priority.txt")  # signs to record, the most useful in customer service first
+MOVEMENTS = Path(__file__).with_name("movement_names.txt")
 # Words of the first corpus that are not the avatar's sign for that word: "não sei" is a sign of its own, and
 # "crédito", only seen in "cartão de crédito", is the avatar's DINHEIRO.
 SEPARATE = frozenset({"SEI", "CREDITO"})
@@ -26,16 +27,22 @@ SEPARATE = frozenset({"SEI", "CREDITO"})
 def avatar_signs() -> dict[str, str]:
     """Every sign name, and the name used for its movement.
 
-    PAGAR and PAGO are one movement, which no camera can tell apart, so they are one sign for the recogniser:
-    the name that comes first in the recording list, otherwise one that has a text, otherwise the shortest one.
+    PAGAR and PAGO are one movement, which no camera can tell apart, so they are one sign for the recogniser. Its name is
+    the one in ``movement_names.txt``, otherwise the first in the recording list, otherwise one that has a text, otherwise
+    one that ``one_name`` joins to a sign with a text, otherwise the shortest one.
+
+    ``movement_names.txt`` is for the movements with several names that have a text, because the Signbank has another sign
+    for some of them: the avatar does the same for GORILA and MACACO, so its movement is MACACO, and GORILA is a sign
+    that only the Signbank shows.
     """
-    order = {name: i for i, name in enumerate(PRIORITY.read_text(encoding="utf-8").split())}
+    names = (name for file in (MOVEMENTS, PRIORITY) for name in file.read_text(encoding="utf-8").split())
+    order = {name: i for i, name in enumerate(dict.fromkeys(names))}
     texts = names_of_signs()
     movements: dict[tuple[int, ...], list[str]] = {}
     for name, place in json.loads((AVATAR / "signs.json").read_text(encoding="utf-8"))["signs"].items():
         movements.setdefault(tuple(place), []).append(name)
     return {
-        name: min(names, key=lambda n: (order.get(n, len(order)), n not in texts, len(n), n))
+        name: min(names, key=lambda n: (order.get(n, len(order)), n not in texts, one_name(n) not in texts, len(n), n))
         for names in movements.values() for name in names
     }
 
@@ -60,6 +67,7 @@ def one_name(sign: str) -> str:
     return _joined_names().get(sign, sign)
 
 
+@lru_cache(maxsize=1)
 def names_of_signs() -> dict[str, tuple[str, str]]:
     """Portuguese, as written inside a sentence, and English text of every sign."""
     lines = TEXTS.read_text(encoding="utf-8").splitlines()

@@ -10,7 +10,7 @@ Lê frases inteiras enquanto a pessoa sinaliza, sem exigir pausa entre sinais ou
 frase parecida. Por isso a revisão humana antes de confirmar continua obrigatória. **Não é tradução de
 conversa livre** e não foi avaliada por pessoas surdas nem por intérpretes.
 
-Quando nenhuma frase é lida com confiança, o site lê sinal por sinal, numa lista de 4.794, e pergunta à pessoa quando tem
+Quando nenhuma frase é lida com confiança, o site lê sinal por sinal, numa lista de 10.940, e pergunta à pessoa quando tem
 dúvida. Veja [Conversa sinal por sinal](libras-signs.md). As 65 frases de um sinal só, como "Banco", também passam por
 essa lista, e este modelo só [dá uma pista](libras-signs.md#os-dois-modelos-juntos).
 

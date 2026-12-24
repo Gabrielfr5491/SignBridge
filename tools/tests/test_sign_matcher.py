@@ -12,7 +12,8 @@ import torch
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
 from libras_sequence import mirror
-from sign_clips import SignClips, libras_signs, pack
+from libras_vocabulary import JOINED, avatar_signs, one_name
+from sign_clips import SignClips, avatar_movements, libras_signs, pack
 from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
 from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
 from train_sign_matcher import (
@@ -22,10 +23,15 @@ from train_sign_matcher import (
 
 torch.set_num_threads(1)  # faster for networks this small
 SIZE = {"width": 16, "size": 8, "layers": 1, "parts": 2, "part_size": 4}
-# Made below the elbows, where the site takes a hand for a resting one.
-TOO_LOW = {"ATO_SEXUAL", "BARRIGA", "BOLSO", "CINTURA", "FÍGADO", "JOELHO", "MOVIMENTO", "PERNA", "SERVIDOR", "SOFRER",
-           "SOFRIMENTO"}
-FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "SignBridge.Tests" / "Fixtures"
+# Signs of the avatar made below the elbows, where the site takes a hand for a resting one. No camera reads them.
+TOO_LOW = frozenset("""
+    ABALO AJUSTADO ATO_SEXUAL BARRIGA BOLSO CALÇÃO CAMBOJA&PAÍS CINTURA COSTELA CUEIRO DECAIR DIABÉTICO DIPLOMATA
+    DOMÉSTICO EMPREENDER EMPREENDIMENTO FLANCO FÍGADO IMPROVISAR JOELHO OVÁRIO PERNA PINGUIM QUADRIL SEGREGAÇÃO SERVIDOR
+    SERVO SOFRIMENTO TORTURADA TORTURAR ULTRASSONOGRAFIA
+""".split())
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURES = ROOT / "tests" / "SignBridge.Tests" / "Fixtures"
+RECORDING_LIST = ROOT / "frontend" / "src" / "app" / "recording" / "sign-list.json"
 
 
 @pytest.fixture(scope="module")
@@ -97,6 +103,16 @@ def test_a_sign_is_as_close_as_its_closest_example():
     assert similarity.shape == (1, 2) and torch.allclose(direction, examples[[1]])
     assert similarity[0, 1] == pytest.approx(1, abs=0.01)  # the examples are kept in 8 bits
     assert similarity[0, 0] == pytest.approx(float(examples[1] @ examples[2]), abs=0.01)
+
+
+def test_each_sign_is_compared_with_its_own_examples():
+    [encoder] = encoders(1)
+    points = torch.from_numpy(np.stack([moments(movement(k)) for k in range(3)])).float()
+    with torch.no_grad():
+        size = encoder(points.reshape(3, MOMENTS, 54, 3)).shape[1]
+        examples = [torch.nn.functional.normalize(torch.randn(count, size), dim=1) for count in (2, 1, 3, 1, 2)]
+        similarity, direction = SignMatcher([encoder], examples)(points)
+    assert torch.allclose(similarity, torch.stack([(direction @ own.T).amax(1) for own in examples], 1), atol=0.01)
 
 
 def test_a_recording_is_cut_around_the_sign(clips):
@@ -179,6 +195,29 @@ def test_a_sign_of_the_list_keeps_its_name(tmp_path):
     assert [sign for _, sign, _ in libras_signs(tmp_path / "contributed.npz")] == ["ABRIR_MENTE", "OBRIGADO", "ALMOÇAR"]
 
 
+def corpus_of(path: Path, names: str, labels: list[str], **more: list[str]) -> Path:
+    count = len(labels)
+    np.savez(path, frames=np.zeros((count, 162), np.float32), ends=np.arange(1, count + 1),
+             **{key: np.array(values) for key, values in ({names: labels} | more).items()})
+    return path
+
+
+def test_recordings_made_before_get_the_names_of_today(tmp_path):
+    files = ["QUARTO2", "NOTA2", "NOTÍCIA", "PÁSSARO"]
+    signbank = corpus_of(tmp_path / "signbank.npz", "sentences", files, signers=["SIGNBANK 1"] * 4)
+    assert [sign for _, sign, _ in libras_signs(signbank)] == ["QUARTO&CÔMODO", "NOTA", "NOTÍCIA", "AVE"]
+
+    avatar = corpus_of(tmp_path / "avatar.npz", "names", ["NOTA", "IRADO", "RAIVA", "a sign it no longer has"])
+    assert [sign for _, sign, _ in avatar_movements(avatar)] == ["NOTÍCIA", "RAIVA"]
+
+
+@pytest.mark.parametrize(("word", "other"), [
+    ("RAIVA", "IRADO"), ("NOTÍCIA", "NOTA"), ("ENCONTRAR", "ACHAR"), ("DESISTIR", "DEIXAR"), ("EVACUAR", "MERDA"),
+])
+def test_a_movement_is_called_by_the_word_people_use_for_it(word, other):
+    assert avatar_signs()[word] == avatar_signs()[other] == word
+
+
 def test_people_of_the_site_are_examples_but_may_know_another_sign_for_the_word(folder, trained, tmp_path):
     for file in folder.iterdir():
         (tmp_path / file.name).write_bytes(file.read_bytes())
@@ -211,12 +250,34 @@ def test_metadata_refuses_a_sign_nobody_wrote():
 def test_every_sign_the_camera_reads_has_its_texts():
     names = names_of_signs()
     assert len(names) == len(TEXTS.read_text(encoding="utf-8").splitlines())
-    published = onnx.load(TEXTS.parents[1] / "models" / "libras-signs.onnx").metadata_props[0].value
-    assert {sign["gloss"] for sign in json.loads(published)["signs"]} <= set(names)
-    assert not TOO_LOW & set(names)
+    assert {one_name(sign) for sign in avatar_signs().values()} - set(names) == TOO_LOW
     for sign, (portuguese, english) in names.items():
         assert bool(portuguese) == bool(english), sign
         assert portuguese == portuguese.strip() and english == english.strip() and "  " not in portuguese + english, sign
+
+
+def test_two_signs_never_have_the_same_text():
+    texts = [portuguese.lower() for portuguese, _ in names_of_signs().values() if portuguese]
+    assert sorted(set(texts)) == sorted(texts)
+
+
+def test_a_joined_name_stands_for_a_sign_with_texts():
+    names, joined = names_of_signs(), json.loads(JOINED.read_text(encoding="utf-8"))
+    assert set(joined.values()) <= set(names) and not set(joined) & set(names)
+
+
+def test_the_published_model_has_the_signs_and_texts_of_the_list():
+    published = json.loads(onnx.load(ROOT / "models" / "libras-signs.onnx").metadata_props[0].value)["signs"]
+    names = names_of_signs()
+    assert {sign["gloss"]: (sign["pt"], sign["en"]) for sign in published} == {
+        sign: names[sign] for sign in names if all(names[sign])}
+
+
+def test_the_recording_page_asks_for_each_movement_the_camera_reads():
+    names, rows = names_of_signs(), json.loads(RECORDING_LIST.read_text(encoding="utf-8"))
+    movements = {sign for sign in avatar_signs().values() if all(names.get(one_name(sign), ("",)))}
+    assert sorted(sign for sign, _ in rows) == sorted(movements)
+    assert all(text.lower() == names[one_name(sign)][0].lower() for sign, text in rows)
 
 
 def test_the_servers_fixture_is_what_this_program_writes(tmp_path):

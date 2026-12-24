@@ -1,0 +1,424 @@
+# The words of the sign list (tools/sign_names.tsv) by how they behave inside a Portuguese sentence.
+# Written by hand, because neither the sign nor the ending of the word says it. Read by PortugueseWords.cs.
+
+# Said with "estar": "eu estou cansado".
+[estar]
+aberta, aberto, acesa, acostumado, adiantado, afastado, alegre, alterada, amarrado, animado, ansioso, apaixonado,
+apertado, apostilado, apto, assado, assassinado, associada, assustado, ativo, atônito, atrasado, atualizado, ausente,
+autenticado, avaliado, azedo, baseado, bêbado, bem, bravo, calado, calmo, cansado, captado, centralizado, cercado,
+certo, chapado, chateado, cheio, chuvoso, citado, coberto, combinado, comissionado, comutado, condenado, confuso,
+consciente, conseguido, consignado, consolidado, contente, convicto, coroado, correto, cozido, criado, danificado,
+decepcionado, deposto, derivado, desapontado, descalço, descoberto, descrito, desempregado, desenvolvido, desesperado,
+despedido, destruído, desviado, dirigido, disposto, disputada, distraído, dividido, doente, dormente, em acordo,
+em pé, encharcado, ensolarado, entediado, entregue, enviado, errado, escrito, escuro, espancado, espantado,
+estabelecido, estável, estrelado, exausto, exposto, extinto, falsificado, faminto, farto, feliz, ferido, fortalecida,
+fraco, frustrado, fundado, furtado, grávida, guardado, herdado, humilhado, imerso, impaciente, impressionado, inapto,
+inativo, inaugurado, inchado, incluso, incompleto, inconsciente, indeciso, indicado, indisponível, inoperante,
+insatisfeito, inscrito, inseguro, instável, integrado, intemperizado, interligado, interposto, irado, junto, lançado,
+liberado, livre, localizado, lotado, maduro, mal, massacrada, melhor, mencionado, molhado, montado, morno, motivado,
+mudado, nervoso, nu, nublado, observado, ocupado, offline, online, orgulhoso, pálido, parcelado, pego, pensado, pior,
+preocupado, preparada, presente, preso, previsto, processado, pronto, proposto, quebrado, queimado, quente, quieto,
+reconhecida, registrado, relacionado, resfriado, retratado, salgado, salva, satisfeito, seco, seguro, selecionado,
+separado, simplificado, situado, sozinho, subdividido, submerso, sujeito, sujo, surpreso, tocado, tonto, torto,
+trabalhado, tranquilo, triste, ultrapassado, úmido, vazio, vencido, vestido, vigente, vinculado, votado, zangado,
+zonzo
+
+# Said with "estar com": "eu estou com fome".
+[estar com]
+bactéria, calor, catapora, caxumba, chikungunya, ciúme, coceira, covid-19, dengue, diarreia, dor, dor de barriga,
+dor de cabeça, dor de dente, dor no peito, dúvida, enjoo, estresse, falta de ar, febre, febre amarela, fome, frio,
+gripe, infecção, inflamação, influenza, inveja, leptospirose, malária, medo, meningite, nojo, pânico, pneumonia,
+preguiça, raiva, ressaca, rubéola, sarampo, saudade, sede, sintoma, sono, tédio, tuberculose, varicela, varíola,
+vergonha, vírus, vômito, vontade, zika
+
+# Lasts, so it is said with "ter": "eu tenho diabetes".
+[ter]
+AIDS, alcoolismo, alergia, anemia, anorexia, ansiedade, asma, autismo, câncer, cardiopatia, cirrose, coragem,
+deficiência, depressão, diabetes, enxaqueca, esquizofrenia, fobia, glaucoma, hanseníase, hepatite, herpes,
+hipertensão, HIV, insônia, labirintite, leucemia, microcefalia, paciência, paralisia, perda auditiva, poliomielite,
+sífilis, síndrome de Down, sorte, trauma, tumor, úlcera
+
+# Said with "ser": "ele é alto".
+[ser]
+abdominal, abolicionista, abrangente, abrupto, absolutista, absoluto, abstrato, absurdo, abusado, abusivo, acadêmica,
+acadêmico, acessível, ácido, acolhedor, acústico, adequado, adicional, adjacente, administrativo, admirável,
+admissível, adorável, adotivo, aduaneiro, adulto, adverso, aéreo, aeroespacial, aeronáutico, aeroportuário, afetivo,
+afim, afirmativo, afro, ágil, agrário, agressivo, agrícola, agroindustrial, agudo, aleatório, alegórico, alemão,
+alfabético, alfanumérico, alheio, alimentício, alternativo, alto, amador, amarelo, amargo, amável, ambicioso,
+ambidestro, ambiental, americano, amigável, amistoso, amoroso, ampla, amplo, analfabeto, analítico, analógico, anão,
+ancestral, angular, anônimo, anormal, anterior, antigo, antimicrobiano, antiquado, anuente, aparente, apátrida,
+apostólica, apropriado, aquático, aquaviário, árabe, arbitrário, arcaico, ardente, arqueológico, arquitetônico,
+arrogante, artificial, artístico, asiático, áspero, assírio, assistencial, assistiva, associativo, astuto, ateu,
+atlético, atômico, atraente, atrativo, atual, atuarial, audiovisual, auditivo, australiano, autista, automática,
+automobilística, automotivo, automotor, autônoma, autoral, avançado, aventureiro, avícola, avulso, azul, bacana,
+baixo, banal, bancário, barato, barroco, basco, básica, básico, bege, belga, bélico, bem-sucedido, beneficente,
+benéfico, benigno, bibliográfico, bidimensional, bilateral, bilíngue, bimodal, binário, biológico, bissexual,
+bizantino, bizarro, blindado, boliviano, bom, bonito, branco, brasiliense, brilhante, britânico, brutal, bruto, bucal,
+budista, burguês, burocrático, cabeludo, cambial, canaanita, canadense, canhoto, canônico, caótico, capacitado, capaz,
+capilar, capitalista, caprino, carbônico, cardiovascular, careca, carente, carioca, carismático, carnavalesco, caro,
+cartaginês, casado, católico, cego, centenário, cético, chato, chique, chocante, científico, cigano, cilíndrico,
+cinematográfico, cinética, cinza, circulatório, cirílico, cirúrgica, cisgênero, ciumento, cível, cívico, civil,
+civilizado, clandestino, claro, clássico, claustrofóbico, climático, clínico, coerente, cognitivo, coitado,
+colaborativa, colateral, coletiva, coletivo, colonial, coloquial, colorido, comercial, comestível, cominatória,
+compacto, comparativo, comparável, compassivo, compatível, competitivo, complexo, complicado, comportamental,
+composto, comprobatório, computacional, comum, comunista, comunitária, conceitual, conclusivo, concomitante, concreto,
+condicional, confiante, confidencial, conforme, confortável, congênito, conjugal, conjuntivo, consecutivo,
+consequente, conservador, constitucional, constitutivo, constrangedor, consular, contábil, contemporâneo, contencioso,
+continental, contínuo, contraditório, contrário, contundente, convencional, conveniente, cooperativo, cor-de-rosa,
+corajoso, coreano, corporal, corporativo, correcional, corresponsável, corretivo, corrupto, costeira, cotidiano,
+covarde, crescente, criativo, criminal, criminoso, cristalino, cristão, crítico, cronológica, crua, crucial,
+cuidadoso, cultural, cumulativo, curioso, curricular, curto, danado, decepcionante, decimal, declaratório, decorrente,
+deficiente, deficiente físico, definitivo, deliberativo, delicado, demográfico, demorado, denso, dentário, dependente,
+desafiador, desajeitado, desastrado, desastroso, desatento, desconfortável, desconhecido, descritivo, deslumbrante,
+desnecessário, desonesto, destinado, destro, desumano, desvozeado, determinado, diferente, difícil, digestivo,
+digital, digno, dimensional, dinâmico, diplomático, direto, discreto, discursivo, disléxico, distante, distinto,
+distrital, ditatorial, divergente, diverso, divertido, divino, doce, doméstica, dominante, dotado, dourado, dramático,
+drástico, dúctil, duplo, duro, eclesiástico, ecológico, econômico, educacional, educado, educativo, efetivo,
+eficiente, egoísta, elegante, elegível, elementar, eletivo, elétrica, eletrônico, elevado, emblemático, emergencial,
+emergente, emocional, empírico, empresarial, encaracolado, endêmico, engraçado, enorme, envolvente, eólico,
+epidemiológica, episcopal, equatorial, equatoriano, equivalente, erótico, errante, erudito, escultural, espacial,
+especial, especializado, específico, especulativo, esperto, espetacular, espírita, espiritual, espontâneo, esportivo,
+esquisito, essênio, estadual, estampado, estatal, estático, estatístico, estelar, estéril, estoico, estrangeiro,
+estranho, estratégico, estreito, estrutural, estudantil, estudioso, estúpido, etário, eterno, ético, etíope, étnico,
+etnográfica, europeia, europeu, evangélico, evidente, excelente, excêntrico, excepcional, excitante, exclusivo,
+executivo, existencial, existente, exótico, experimental, expiatório, explícito, explosivo, exponencial, expositivo,
+expressa, expressionista, expressivo, exterior, externo, extrajudicial, extraordinário, extrativista, extrema,
+extremo, extrovertido, exuberante, fabuloso, facial, fácil, facultativo, falso, famoso, fanático, fantástico,
+fascinante, fascista, fatal, favorável, favorito, federal, federativa, feio, felino, feminista, feroz, ferroviário,
+fértil, fictício, fiel, filho único, filogenética, financeiro, finito, fino, firme, fiscal, físico, fitossanitário,
+fixo, flexível, floral, fluente, flutuante, fluvial, fofo, formal, formativo, formidável, fotogênico, fotográfica,
+frágil, francês, franciscano, franco, frequente, fresco, fronteiriço, funcional, fundacional, fundamental,
+fundamentalista, fundiária, galego, ganancioso, gasoso, gaúcho, gay, gêmea, genealógica, generalista, genérica,
+generoso, genético, genial, genital, genuíno, geodésico, geográfica, geológico, geométrica, geral, gerencial,
+germânico, gestacional, glacial, global, gnóstico, gordo, gostoso, gótico, gracioso, gradativo, grande, grandioso,
+gratificante, grátis, gratuito, grave, gravimétrico, gravitacional, grego, gregoriano, grisalho, grosseiro, grosso,
+habitacional, habitado, habitual, harmônico, harmonioso, hebraico, hereditário, hermafrodita, heterogêneo,
+heterossexual, híbrido, hídrico, hidromórfico, hilário, hindu, hipotético, histopatológica, histórica, holandês,
+homogêneo, honorário, honorífico, horizontal, horrível, hostil, hoteleira, humanista, humanitário, humano, humilde,
+húngaro, ibérica, icônico, ideal, idêntico, ideológica, idiota, idoso, ignorante, igual, igualitário, ilegal,
+ilegível, ilimitado, ilustre, imanente, imaterial, imaturo, imediato, imobiliário, imoral, imortal, ímpar, imparcial,
+imperativo, imperial, imperialista, implacável, imponente, importado, importante, impossível, impotente,
+imprescindível, impressionante, impressionista, imprevisível, imprudente, impulsivo, imune, imutável, inaceitável,
+inacreditável, inadequado, inato, inaugural, incandescente, incansável, incapaz, incipiente, inclusivo, incompetente,
+incomum, incondicional, inconstitucional, incrível, incurável, indefeso, independente, indesejado, indiano,
+indiferente, indígena, indigno, indireto, individual, industrial, inédito, inercial, inerente, inesperado, inevitável,
+inexistente, inexperiente, inexplicável, inferior, infiel, infinito, inflexível, influente, informal, informativo,
+infravermelho, ingênuo, inglês, íngreme, inicial, injusto, inocente, inofensivo, inovador, inoxidável, inquestionável,
+insalubre, insolúvel, inspirador, institucional, instrumental, insuficiente, insustentável, intangível, integral,
+inteiro, intelectual, inteligente, intencional, intenso, interamericano, interativo, interdisciplinar, interessante,
+interestadual, intermediário, interministerial, intermunicipal, internacional, interno, interplanetário,
+intersetorial, intestinal, íntimo, intruso, intuitivo, inúmero, inútil, inválido, invencível, invisível, involuntário,
+ionizante, irônico, irrecuperável, irrefutável, irregular, irrelevante, irreversível, isento, islâmico, italiano,
+itinerante, japonês, jesuíta, jovem, judeu, judicial, jurídica, jurisdicional, justo, laboratorial, lamentável,
+laranja, largo, latente, lateral, latino, latino-americano, leal, legal, legislativo, legítimo, legível, leigo,
+lésbica, letal, letivo, leve, libanês, liberal, lícito, ligeiro, lilás, limitado, limítrofe, lindo, linear, lírico,
+lisa, literal, literário, local, logístico, logosófico, loiro, longitudinal, longo, louco, lúdico, luterano, machista,
+maciço, macio, macroscópica, maculosa, mágico, magnético, magnífico, magno, magro, maior, maior de idade, majoritário,
+malcriado, maluco, malvado, maravilhoso, marcante, marcial, marginal, marinho, marítimo, marrom, maternal, mau,
+máximo, médico, medieval, médio, memorável, menor, menor de idade, mensal, mentiroso, mercante, meridional,
+metabólico, metálico, metido, metodista, metrológico, metropolitano, mexicano, microscópico, migratório, militar,
+mimado, mineiro, mínimo, minoritário, minúsculo, míope, miserável, mista, místico, miúdo, moderado, moderno, modesto,
+mole, molecular, monetário, mongol, monocromático, monolíngue, monumental, moral, moreno, morfológica, mórmon, mortal,
+motora, motorizado, móvel, muçulmano, mudo, multidisciplinar, multifuncional, multimodal, multinacional, múltiplo,
+multiprofissional, multiusuário, municipal, muscular, mútuo, nacional, nacionalista, nagô, nativo, nato, natural,
+náutico, naval, nazista, necessário, negativo, negligente, negro, neoclássico, neutro, nítido, nobre, nojento,
+nominal, normal, normativo, notável, novo, nuclear, nulo, nutricional, obeso, obrigatório, obstétrica, óbvio,
+ocidental, ocupacional, ofensivo, oficial, oftalmológico, olímpico, ondulado, oneroso, onipotente, opcional,
+operacional, operativo, operatório, oportunista, oportuno, óptico, oral, orbital, orçamentário, ordinal, ordinário,
+orgânica, organizacional, oriental, originário, oriundo, ornamental, ortodoxa, ósseo, otimista, ótimo, otomano, oval,
+pacífico, pacifista, paisagístico, pão-duro, paralímpico, parasitológica, parcial, pardo, parental, participativo,
+partidário, passível, passivo, patriarcal, patronal, paulista, peludo, penal, penitenciário, pentecostal, pequeno,
+perfeito, pericial, periférica, perigosa, perigoso, perito, permanente, perpétua, persa, persistente, personalizado,
+perverso, pesado, pessimista, petista, planetária, plástica, plebeu, plena, pluvial, pluviométrico, pobre, poderoso,
+podre, podzolítico, polar, polêmico, policial, polido, politécnico, polonês, poluente, poluidor, pontual,
+populacional, populoso, portátil, portuária, português, portuguesa, pós-colonial, positivo, possessivo, possível,
+postal, potável, potente, prata, prateado, prático, precário, precioso, precoce, predial, predominante, preferencial,
+preferido, preguiçoso, preliminar, prematuro, preparatório, preponderante, presbiteriano, presencial, preto,
+preventivo, previdenciário, prévio, primário, primitivo, primordial, principal, prioritário, privado, privilegiado,
+proativo, procedente, processual, proconsular, produtivo, profissional, profissionalizante, profundo, progressista,
+progressivo, proibido, promocional, propenso, proporcional, próprio, protestante, proveniente, provisório, prudente,
+psicológico, psicossocial, psiquiátrico, psíquico, puro, quadrado, quádruplo, qualitativo, quântica, querido, químico,
+racial, racional, racista, radial, radiativo, radical, radioativo, rápido, raro, raso, razoável, real, realista,
+reativo, rebelde, recém-nascido, recente, recíproco, recorrente, recreativo, redondo, reduzido, regional, regulador,
+regular, regulatório, relativo, remanescente, remoto, renal, renascentista, renomado, renovável, repentino,
+reprodutivo, republicano, residencial, residual, resistente, resolutiva, respectivo, respiratório, responsável,
+restrito, resultante, retangular, revisionista, revolucionário, rico, ridículo, rígido, rigoroso, robusto, rodoviário,
+romano, romântico, rosa, roxo, rubro, ruim, rupestre, rural, russo, sábio, sagrado, salubre, sanitário, santo,
+satisfatório, secular, secundário, sedentário, sedutor, seletivo, seleto, selvagem, sem-vergonha, semelhante,
+semestral, semiárido, semipresencial, semiurbano, sênior, sensível, sensorial, sensual, sequencial, sério, sertanejo,
+setentrional, setorial, severo, sexual, sigiloso, significante, significativo, silencioso, silvestre, simbólico,
+simpático, simples, simultânea, sincero, sindical, singular, sinistro, sintético, sintrense, sistemática, soberano,
+sobrenatural, sociais, social, socialista, sociável, societário, socioambiental, socioassistencial, sociocultural,
+socioeconômico, sofisticado, solene, solidário, sólido, solitário, solteiro, sonora, sonoro, sorológico, sortudo,
+soviético, suave, súbito, subjetivo, sublime, subnacional, subsequente, subsidiário, subterrâneo, subtropical,
+sucessivo, suficiente, sugestivo, sunita, superficial, superior, suposto, supremo, surdo, surdocego, suscetível,
+suspeito, sustentável, tácita, tagarela, talentoso, taxonômica, técnico, tecnológico, teimoso, televisiva, temporário,
+teórico, terapêutico, terceirizado, terciário, térmica, térreo, terrestre, territorial, terrível, têxtil, textual,
+tímido, típico, titular, tolo, tóxico, tradicional, trágico, transcendente, transexual, transgênero, transgênico,
+transitório, transparente, transversal, tribal, tributário, tricolor, tridimensional, trilíngue, tripartite, triplo,
+trivial, tropical, tupi, turco, turístico, tutelar, unânime, unicelular, único, unitário, urbano, urgente, usado,
+usual, útil, vago, vaidoso, valente, válido, valioso, variado, variável, vasto, vegano, vegetariano, velho, veloz,
+ventilatório, verbal, verdadeiro, verde, verde-claro, verde-escuro, vermelho, versátil, vertebrado, vertical, vesgo,
+viário, viável, viciado, violento, viquingue, virtual, visceral, visigodo, visível, visual, vital, vitalício, viúvo,
+vocacional, vocal, vozeado, vulgar, vulnerável, xiita, zarolho
+
+# People by what they do or are, also said with "ser": "ela é professora".
+[person]
+acionista, acrobata, administrador, adolescente, adversário, advogado, afilhado, agente, agricultor, aliado,
+almirante, alpinista, aluno, amante, ambientalista, ambulante, amiga, amigo, analista, anarquista, anfitrião,
+animador, aniversariante, anjo, antagonista, antecessor, antropólogo, apanhador, apoiador, apóstolo, apresentador,
+árbitro, arcebispo, arqueiro, arrendatário, artista, assassino, assessor, assinante, astrólogo, astronauta, astrônomo,
+atacante, atendente, atirador, ativista, ator, atriz, auditor, autor, avó, avô, babá, bailarina, baixista, bancário,
+bandeirante, barbeiro, barman, baterista, bebê, beneficiário, bibliotecário, biógrafo, biólogo, bisavô, bisneto,
+bispo, bolsista, bombeiro, botânico, brigadeiro, bruxa, cabeleireiro, caçador, cacique, cadeirante, cadete, caipira,
+calouro, camareiro, caminhoneiro, campeão, candidato, capelão, capitão, cardeal, carpinteiro, cavaleiro, cavalheiro,
+censor, chanceler, chefe, ciclista, cidadão, cientista, cineasta, cirurgião, clérigo, cliente, coautor, cobrador,
+colaborador, colecionador, colonizador, colono, colunista, comadre, combatente, comediante, comentarista, comissário,
+companheiro, competidor, compositor, conde, condestável, condutor, conferencista, cônjuge, conquistador, conselheiro,
+conspirador, cônsul, consulente, consultor, consumidor, contador, contratante, contribuinte, controlador, convidado,
+coordenadora, coreógrafo, coronel, correspondente, corretor, costureira, cowboy, cozinheiro, credor, crente, criador,
+cronista, cuidador, cunhado, curador, cursista, dançarino, declarante, defensor, delegado, demandante, democrata,
+dentista, denunciante, depositário, deputado, descendente, desembargador, despachante, destinatário, detentor, deusa,
+devedor, discente, dissidente, distribuidor, ditador, doador, dono, doutor, doutorando, dramaturgo, educador, eleitor,
+embaixador, empreendedor, empregado, empregador, empresário, encanador, encarregado, enfermeira, enfermeiro,
+engenheiro, enteado, entregador, entusiasta, eremita, escritor, escrivão, escultor, especialista, esposa, esposo,
+estagiário, estilista, estudante, etnólogo, evangélico, evangelista, ex-combatente, examinador, executor, exibidor,
+existencialista, expedidor, explorador, exportador, expositor, extensionista, exterminador, fabricante, facilitador,
+fada, fariseu, farmacêutico, fazendeiro, federalista, ferreiro, fidalgo, filha, filho, finalista, físico,
+fisioterapeuta, formador, fornecedor, fotógrafo, freguês, freira, fulano, funcionário, fundador, galã, garçom,
+garimpeiro, garota, garoto, gêmeos, general, gênio, genro, gerenciador, gerente, ginecologista, goleiro, governador,
+gringo, guarda, guardião, guia, guru, habitante, hacker, herdeiro, herói, hippie, historiador, homem, homologista,
+hóspede, hospedeiro, humorista, idealizador, ilustrador, imame, imigrante, imperador, imperatriz, importador, infanta,
+infrator, ingressante, inimigo, inspetor, instituidor, instrutor, interlocutor, internauta, interpretador, intérprete,
+invasor, inventariante, inventor, investidor, irmão, jardineiro, jogador, jornalista, juiz, jurado, jurista, ladrão,
+lavrador, legionário, legislador, leitor, licenciador, líder, linguista, locatário, locutor, lorde, madrasta, mãe,
+magistrado, major, malandro, manifestante, marajá, marechal, marido, marinheiro, marquês, mártir, matemático,
+mecânico, mediador, médico, menina, menino, mensageiro, mentor, mercador, mercenário, mestre, meteorologista,
+microempreendedor, migrante, milionário, militante, militar, ministro, miss, missionário, modernista, monge,
+monsenhor, montador, morador, mordomo, motorista, mulher, músico, mutante, mutuário, namorado, narrador, naturalista,
+navegador, navegante, nerd, neta, neto, noiva, noivo, notário, nutricionista, obtentor, oficial, operador, operário,
+opositor, opressor, orador, órfão, organizador, orientador, outorgante, ouvinte, padeiro, padrasto, padre, padrinho,
+padroeiro, pai, palestrante, palhaço, papa, parceiro, parecerista, parente, participante, passageiro, pastor, patrão,
+patriarca, patrocinador, patrono, pedestre, pensador, pensionista, perdedor, peregrino, permissionária, pescador,
+piloto, pintor, pioneiro, pirata, pleiteante, poeta, policial, portador, porteiro, postulante, praticante, precursor,
+predecessor, prefeito, presidente, presidiário, prestador, pretendente, pretor, prima, primo, príncipe, prisioneiro,
+procurador, produtor, professor, profeta, programador, proletário, promotor, proponente, protagonista, protestante,
+protetor, provedor, psicanalista, psicólogo, psicopata, psiquiatra, publicitário, quadrigêmeos, quilombola, químico,
+rabino, radialista, radioamador, radiologista, rainha, rapaz, rapper, realizador, recepcionista, refém, refugiado,
+regente, rei, reitor, relator, remetente, repetidor, repórter, representante, requerente, reservista, residente,
+revendedor, romancista, roteirista, sacerdote, sargento, secretário, segurador, senador, senhor, senhora, servidor,
+signatário, simpatizante, sobrevivente, sobrinho, sócio, sociólogo, sogra, sogro, soldado, solicitante, sucessor,
+súdito, superintendente, supervisor, suplente, tabelião, taxista, técnico, telespectador, tenente, tenista, teólogo,
+terrorista, tesoureiro, tio, titular, torcedor, tradutor, traidor, treinador, tribuno, tricampeão, trigêmeos,
+tropeiro, turista, tutor, universitário, usuário, utilizador, vampiro, vândalo, vaqueiro, vassalo, vereador, veterano,
+veterinário, vice-presidente, vidente, vigário, vigilante, vilão, visitante, vítima, viúva, vizinho, voluntário,
+xerife, zagueiro, zelador
+
+# People, but not said of somebody: "a família", "essa pessoa".
+[people]
+brasileiros, comunidade, criança, crianças, equipe, família, grupo, jovens, pais, participantes, pesquisadores,
+pessoa, plural, polícia, povo, público, turma
+
+# Said with "estar" when nothing else is said of somebody: "eu estou aqui".
+[where]
+acima, aí, ali, aqui, atrás, dentro, em frente, embaixo, fora, lá, longe, perto
+
+# Only people are like this, so it is about who does it: "eu trabalho no banco, estou cansado".
+[feeling]
+alegre, ansioso, apaixonado, assustado, atrasado, bêbado, bravo, calmo, cansado, chateado, confuso, contente,
+decepcionado, desapontado, descalço, desempregado, desesperado, doente, entediado, espantado, exausto, faminto, feliz,
+frustrado, grávida, humilhado, impaciente, inconsciente, indeciso, insatisfeito, irado, nervoso, ocupado, orgulhoso,
+preocupado, resfriado, satisfeito, sozinho, surpreso, tonto, triste, zangado, zonzo
+
+# Nouns with an article that the ending does not tell: "a mão", "o problema".
+[feminine]
+aguardente, AIDS, alface, amiga, aptidão, arte, árvore, avalanche, avó, babá, base, boa-fé, boate, breve comunicação,
+bruxa, cabine, caminhonete, capital, carne, catástrofe, catedral, central, certidão, chaminé, chance, chave, classe,
+clave, coalizão, colher, comadre, combustão, comunhão, consoante, constante, contramão, coordenação-geral,
+coordenadora, cor, corrente, couve, covid-19, CPI, CPU, creche, credencial, cruz, demo, dengue, desordem, deusa,
+digestão, diretriz, dor, dose, DST, enchente, ênfase, enquete, equipe, escassez, espiral, estante, estirpe, estrofe,
+face, fada, fé, febre, fênix, filial, flor, foice, fome, fonte, foto, foz, frase, fraude, frente, galé, gestão, greve,
+gripe, hanseníase, hashtag, higiene, hortelã, infanta, ingestão, interface, internet, lã, laje, lanchonete, lápide,
+legião, lei, lente, live, luz, má-fé, maçã, macrorregião, mãe, manhã, manicure, mão, maré, marionete, massa, mente,
+mercê, mesorregião, metrópole, microrregião, miss, morte, moto, mountain bike, mulher, multidão, nascente, nave, neta,
+neve, nota, noz, nuance, nuvem, ocasião, opinião, ordem, pá, palavra-chave, pane, parede, parte, pastoral, patente,
+paz, PEC, pele, performance, permissionária, pirâmide, placa-mãe, poligonal, ponte, posse, prece, questão, rã, raiz,
+raquete, razão, ré, rebelião, rede, região, religião, reunião, saúde, sede, semente, semifinal, servidão, síndrome,
+sintaxe, sogra, solidão, sorte, startup, suíte, tag, tangente, tarde, telessaúde, torre, trave, tribo, turnê, TV,
+união, UTI, van, vertente, vez, vice-versa, vítima, vitrine, viúva, vogal, voz, web, webcam
+
+[masculine]
+acrobata, apetite, artesão, astronauta, avestruz, azeite, bioma, brasão, caixão, califa, carisma, chá, cineasta,
+cinema, cinquenta, citoplasma, clima, coma, cometa, convite, cookie, copo-de-leite, coração, crachá, cronograma,
+delta, democrata, dez, dia, diafragma, diagrama, dilema, diploma, dogma, drama, ecocardiograma, ecossistema, enigma,
+entusiasta, eremita, esperma, esquema, estigma, fantasma, fisioterapeuta, fluxograma, fonema, frade, galã, gambá,
+gameta, genoma, glaucoma, gorila, grafite, guaraná, guarda, guarda-chuva, guarda-roupa, guia, hippie, idioma,
+internauta, leite, limite, mapa, maracujá, marajá, meio-dia, morfema, nada, noventa, oitenta, panorama, papa,
+paradigma, parasita, patriarca, personagem, pijama, pirata, plasma, poema, poeta, pós-guerra, primata, problema,
+profeta, programa, psicopata, psiquiatra, quarenta, samba, satélite, sessenta, setenta, sigma, sintoma, sistema, site,
+sofá, sutiã, tapa, telegrama, tema, teorema, tíquete-alimentação, titã, trâmite, trauma, trinta, urubu, web design
+
+# One thing, although it ends in s: "o ônibus".
+[ending in s]
+ambos, antes, arco-íris, atlas, atrás, bis, bônus, brócolis, burguês, cais, campus, caos, corpus, demais, depois,
+dezesseis, diabetes, dois, freguês, gás, herpes, https, jeans, lápis, mais, marquês, menos, mês, micro-ondas, miss,
+ônibus, ônus, país, pâncreas, paraquedas, pênis, pilates, pires, porta-copos, porta-malas, seis, sífilis, simples,
+status, tênis, três, viés, vírus
+
+# With "muito" and "quanto" they stay as they are: "muita água", "quanto tempo".
+[uncountable]
+açúcar, água, ajuda, álcool, ar, areia, arroz, atenção, autoridade, azeite, barulho, café, carinho, carne, cerveja,
+chá, chocolate, chuva, confiança, coragem, crédito, cuidado, dinheiro, educação, energia, espaço, esperança,
+experiência, farinha, feijão, força, frango, fumaça, gás, gasolina, informação, internet, leite, liberdade, lixo, luz,
+macarrão, manteiga, material, mel, música, neve, óleo, paciência, papel, paz, peixe, pimenta, poluição, preconceito,
+público, refrigerante, respeito, roupa, sal, salada, sangue, saúde, silêncio, sol, sopa, sorte, suco, tempo, terra,
+trabalho, tranquilidade, trânsito, vento, vinho, violência
+
+# "Eu trabalho no banco", "onde fica o banheiro".
+[place]
+abrigo, academia, acampamento, açude, aeroporto, agência, albergue, aldeia, alfândega, alojamento, ambulatório, andar,
+apartamento, arena, arquibancada, asilo, assentamento, auditório, avenida, bairro, balcão, banco, banheiro, bar,
+barragem, biblioteca, boate, cabana, cachoeira, cadeia, caixa, calçada, câmara, campo, campo de futebol, campus,
+cantina, capital, cartório, casa, castelo, catedral, cemitério, central de atendimento, centro, céu, chácara,
+churrascaria, cidade, cinema, circo, clínica, clube, colégio, comarca, comunidade, condomínio, congresso, consulado,
+consultório, continente, corredor, correios, costa, cozinha, creche, curral, delegacia, departamento, depósito,
+deserto, distrito, dormitório, editora, elevador, embaixada, emergência, emissora, empresa, entrada, escada, escola,
+escritório, esquina, estação, estação de trem, estação rodoviária, estádio, estádio de futebol, estado, estrada,
+estúdio, fábrica, faculdade, farmácia, favela, fazenda, feira, filial, floresta, fórum, fronteira, galpão, garagem,
+ginásio, gráfica, guichê, horta, hospital, hotel, igreja, ilha, inferno, interior, jardim, laboratório, lago, lagoa,
+lanchonete, lavanderia, leste, litoral, livraria, lobby, loja, loteamento, lotérica, lua, mansão, mar, maternidade,
+matriz, mercado, mesquita, mina, ministério, moradia, morro, motel, mundo, município, museu, nordeste, norte, oeste,
+oficina, padaria, país, parada de ônibus, paraíso, parque, passarela, pátio, pavilhão, pedágio, pensão, periferia,
+piscina, pista, ponte, ponto, ponto de ônibus, porão, portaria, porto, posto, posto de saúde, pousada, praça, praia,
+prédio, prefeitura, prisão, província, quadra, quartel, quarto, quilombo, quintal, quiosque, recepção, refeitório,
+refinaria, região, reitoria, represa, residência, restaurante, rio, roça, rodovia, rodoviária, rua, saída, sala,
+sala de espera, sala de jantar, sala de recursos, sala de visita, salão, secretaria, sede, senado, setor, shopping,
+sinagoga, sindicato, sítio, sobrado, sudeste, sudoeste, sul, supermercado, teatro, templo, terminal, terraço,
+terreiro, terreno, território, tribunal, túnel, universidade, urgência, usina, UTI, varanda, vestiário, viaduto, vila,
+zona, zoológico
+
+# "Eu vou de ônibus".
+[vehicle]
+ambulância, avião, barco, bicicleta, caminhão, carro, helicóptero, metrô, moto, navio, ônibus, táxi, trator, trem,
+Uber, van
+
+# "Eu mãe doente" is about my mother.
+[relative]
+amigo, avó, avô, bebê, bisneto, chefe, cunhado, enteado, esposa, esposo, família, filha, filho, genro, irmão,
+madrasta, mãe, marido, namorado, neto, noiva, noivo, padrasto, pai, pais, prima, primo, sobrinho, sogro, tio, vizinho
+
+# Asked with "qual": "qual é o preço".
+[price]
+dívida, juros, mensalidade, multa, preço, salário, tarifa, taxa, total, valor
+
+# Said before or after the sentence, set apart by a comma.
+[courtesy]
+adeus, alô, até amanhã, bem-vindo, boa noite, boa sorte, boa tarde, boa viagem, bom dia, com licença, de nada,
+desculpa, é mesmo, graças a Deus, licença, obrigado, oi, ok, olá, parabéns, por favor, prazer em conhecer, sim, tchau,
+tudo bem, uau
+
+# Said as they are.
+[whole sentence]
+aqui dá pé, aqui não, azar o seu, eu te amo, faltou, faltou comunicar, nada a ver, parede tem ouvidos, se cuida,
+se vira, tanto faz, te amo, vamos
+
+# When, how often or how. They take no part in who does what.
+[adverb]
+à direita, a noite toda, à prova de bala, à toa, à vista, à vontade, afinal, agora, aham, ainda, ainda não, além,
+aliás, amanhã, amém, ano passado, ano que vem, anteontem, antes, ao vivo, aquém, às vezes, até hoje, através, breve,
+cara a cara, caramba, cedo, comigo, confira, conosco, contigo, cujo, daqui, de fato, de novo, de repente, demais,
+demasiado, depois, depois de amanhã, devagar, dia da semana, diante, dois anos, dois dias, dois meses, domingo,
+duas horas, duas semanas, duas vezes, em breve, em detalhe, em seguida, enfim, et, et al., etc, ex, extra,
+face a face, faz tempo, fim de semana, frente a frente, futuro, hoje, hora em ponto, horas e horas, ido, in natura,
+inclusive, invés, já, já foi, lato sensu, madrugada, mais ou menos, mais tarde, manhã, me, meia hora, mesmo,
+muitas horas, muitas vezes, muito tempo, não apenas, noite, novamente, nunca, nunca mais, o dia todo, oba, on line,
+ontem, outra vez, para frente, para mim, passado, pela ordem, ponto a ponto, por acaso, por morte, pouco tempo, pré,
+primeira vez, pró, quão, quarta-feira, quase, quatro anos, quatro horas, quatro meses, quatro semanas, quinta-feira,
+recém, sábado, segunda vez, segunda-feira, semi, sempre, sensu, sequer, sexta-feira, si, só, somente, stricto sensu,
+sub, tal, talvez, também, tampouco, tanta, tarde, terça-feira, toda hora, toda vez, todo ano, todo dia, trás,
+três anos, três dias, três horas, três meses, três semanas, três vezes, ufa, ultra, um ano, várias vezes, versus,
+vice-versa
+
+# Join two clauses.
+[before a clause]
+assim, caso, embora, enquanto, então, mas, nem, ou, pois, por conseguinte, por isso, porém, portanto, se, todavia
+
+# Come before a noun, which then takes no other preposition.
+[before a noun]
+após, até, com, conforme, contra, desde, devido a, durante, em direção a, entre, exceto, mediante, para, pelo,
+perante, por, por causa de, sem, sob, sobre
+
+# Stand for a person or a thing, so they take no article.
+[points at]
+algo, alguém, aquilo, cada um, ele mesmo, isso, isto, mais alguém, nada, ninguém, si mesmo, tudo
+
+# Begin like a verb, but are things.
+[not a verb]
+ar puro, celular na parede, líder de partido, líder do governo, líder dos partidos, nascer do sol,
+parecer da comissão, poder executivo, poder público, pôr do sol, por morte, prazer sexual
+
+# Things, although they are written like names.
+[written in capitals]
+AIDS, Bluetooth, CD, CEO, CEP, CNPJ, CPF, CPI, CPU, Darf, DJ, DNA, DST, DVD, GIF, GPS, HIV, JPEG, LED, PDF, PEC, Pix,
+QR code, RG, RNA, TCC, TV, USB, UTI, VIP, Wi-Fi, XML
+
+# Names with an article: "no Brasil", "para o INSS", "na Bahia". A first word alone stands for all that begin with it.
+[names with o]
+Acre, Afeganistão, Alasca, Alcorão, Alentejo, Algarve, Amapá, Amazonas, Android, Apocalipse, Arquivo, Ártico,
+Atlântico, Avaí, Azerbaijão, Banco, Botafogo, Bradesco, Brasil, Burundi, Cadastro, Cade, Cairo, Calvário, Canadá,
+Caribe, Carrefour, Cazaquistão, Ceará, Cefet, Centro, Chade, Chile, Chrome, CNEN, CNPq, Coaf, Colorado, Comitê, Congo,
+Congresso, Conselho, Corinthians, CRAS, CREAS, Departamento, Dia, Diário, Distrito Federal, DNIT, DNOCS, Dropbox,
+Egito, Encceja, ENEM, Equador, Espírito Santo, Esporte Clube São José, Excel, Facebook, Flamengo, Fluminense, FNDE,
+Fundo, Gmail, Google, Grêmio, Haiti, Havaí, Holocausto, Hotmail, IBC, IBGE, Ibirapuera, Ibope, Ibram, ICMBio, Iêmen,
+IF, Ifes, Iluminismo, Incra, Inep, INES, Inmetro, INPA, INPI, INSS, Instagram, Instituto, Inter, Internacional,
+Internet Explorer, IPHAN, IPI, Irã, Iraque, IRPJ, Itaú, ITI, Japão, Kosovo, Laboratório, Laos, Lattes, Líbano, Linux,
+Malawi, Maracanã, Maranhão, Marrocos, Mato Grosso, Mato Grosso do Sul, McDonald's, MCTI, Mediterrâneo, Mercosul,
+Messenger, México, Microsoft Excel, Microsoft Office Word, Microsoft Windows, Microsoft Windows Vista, Ministério,
+MMA, Moodle, MRE, Museu, Niger, Nobel, Oscar, Palácio, Panamá, Pantanal, Paquistão, Pará, Paraguai, Paraná, Partido,
+Peru, Photoshop, Piauí, PIB, Planalto, Poder, PowerPoint, Programa, Quênia, Registro, Reino Unido, Renascimento,
+Rio de Janeiro, Rio Grande do Norte, Rio Grande do Sul, Saci, SAMU, SBT, Sedex, Senado, SENAI, Senegal, Sepex, Serpro,
+Serviço, Sistema, Skype, Subway, Sudão, Superior, Supremo, SUS, TCU, Tejo, Telegram, Texas, Tietê, Titanic, Tocantins,
+Twitter, Uber, Unibanco, UOL, Uruguai, Vasco, Vaticano, Vietnã, VLibras, WhatsApp, Windows, Word, YouTube
+
+[names with a]
+África, Agência, AGU, Albânia, Alemanha, Amazon, Amazônia, América, ANAC, Anatólia, Aneel, ANM, ANP, ANPD, Antártida,
+ANTT, APAE, Apple, Arábia, Argélia, Argentina, Armênia, Ásia, Austrália, Áustria, Autoridade, Babilônia, Bahia, Band,
+Bélgica, Bíblia, BMW, Bolívia, Bolsa, Bósnia e Herzegovina, Broadway, Bulgária, Califórnia, Câmara, Carteira,
+Casa Civil, CGU, China, Claro, CLT, Coca-Cola, Colômbia, CONMEBOL, Controladoria-Geral, Copa, Coreia, Costa do Marfim,
+Costa Rica, Croácia, Cruz Vermelha, CVM, Defensoria, Dinamarca, Disney, EAD, EBC, Ebserh, Enap, EPE, Eritreia,
+Escócia, Escola, Eslováquia, Eslovênia, Espanha, Esplanada, Estônia, Etiópia, Europa, Fenícia, Fiat, FIFA, Finlândia,
+Fiocruz, Ford, França, FUNAG, Funai, Fundação, FURG, Gâmbia, Geórgia, Grã-Bretanha, Grécia, Groenlândia, Guatemala,
+Guerra, Guiana, Holanda, Hungria, Idade, Igreja, Imprensa, Índia, Indonésia, Irlanda, Islândia, Itália, Iugoslávia,
+Jamaica, Jordânia, Kombi, Lagoa da Conceição, Lapa, Lei, Letônia, Líbia, Lituânia, LOA, Macedônia, Malásia,
+Mesopotâmia, Microsoft, Mongólia, NBA, Nestlé, Netflix, Nicarágua, Nigéria, Nike, Normandia, Noruega, Nova Zelândia,
+Oktoberfest, ONU, Organização, Palestina, Paraíba, Páscoa, Petrobras, PGFN, Polícia, Polônia, Previc, PRF,
+Procuradoria-Geral, PUC, Quaresma, Rádio, Receita, Rede, República, RFB, Romênia, Rússia, Samsung, Secretaria,
+Segunda Guerra Mundial, Sérvia, Síria, SUDAM, SUDECO, SUDENE, Suécia, SUFRAMA, Suíça, Suméria, Superintendência,
+Tailândia, Tijuca, TIM, Tunísia, Turquia, TV Brasil, TV Câmara, Ucrânia, Ufac, Ulbra, UnB, UNESCO, União, Unicamp,
+Unifal, UNIFAP, UNIFEI, Unifesp, Unifesspa, Unimed, UNIPAMPA, UNIVASF, Universidade, UTFPR, Venezuela, Via Láctea,
+Wikipédia
+
+[names with os]
+Estados Unidos
+
+[names with as]
+Bahamas, Filipinas, Lojas Americanas
+
+[month]
+abril, agosto, dezembro, fevereiro, janeiro, julho, junho, maio, março, novembro, outubro, setembro
+
+# The list writes these for a woman or a feminine noun: "aberta" of "aberto".
+[written in the feminine]
+aberta, acadêmica, acesa, alterada, ampla, apostólica, assistiva, associada, automática, automobilística, autônoma,
+básica, cinética, cirúrgica, colaborativa, coletiva, cominatória, comunitária, costeira, cronológica, crua, disputada,
+doméstica, elétrica, epidemiológica, etnográfica, europeia, expressa, extrema, federativa, filogenética, fortalecida,
+fotográfica, fundiária, gêmea, genealógica, genérica, geográfica, geométrica, histopatológica, histórica, hoteleira,
+ibérica, ideológica, jurídica, lisa, macroscópica, maculosa, massacrada, mista, morfológica, motora, obstétrica,
+orgânica, ortodoxa, parasitológica, periférica, perigosa, perpétua, planetária, plástica, plena, portuária,
+portuguesa, preparada, quântica, reconhecida, resolutiva, salva, simultânea, sistemática, sonora, tácita, taxonômica,
+televisiva, térmica
+
+# English words that only take an s: "banners".
+[plural with s]
+banner, browser, char, container, cover, designer, driver, encoder, freezer, hacker, hiper, laser, mister, player,
+rapper, scanner

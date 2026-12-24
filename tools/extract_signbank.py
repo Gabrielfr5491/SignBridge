@@ -5,7 +5,7 @@
 Libras Signbank (UFSC): Quadros, R. Libras Signbank. Versão 2.0. 2023. https://signbank.libras.ufsc.br, CC BY-NC-SA 4.0.
 About 3,000 signs, one video of each by a deaf signer. This reads the copy in huggingface.co/datasets/MALTA-Lab/MALTA_LIBRAS
 (only the folder ufsc_v2), 32 pictures per sign, one file at a time and keeps only the coordinates, which stay out of Git
-(tools/data/ is ignored).
+(tools/data/ is ignored). A recording keeps the name of its file; sign_clips.py gives it the name of the list.
 """
 
 from __future__ import annotations
@@ -25,18 +25,32 @@ from typing import Iterable
 import numpy as np
 import torch
 
-from libras_vocabulary import avatar_signs, avatar_words
+from libras_vocabulary import avatar_signs, avatar_words, names_of_signs, one_name
 
 REPOSITORY = "https://huggingface.co/{}datasets/MALTA-Lab/MALTA_LIBRAS/{}"
 FOLDER = "malta_libras_complete/ufsc_v2"  # the other folders have no licence of their own
 SIDE = 720  # the pictures are 16:9 squeezed into a square; the signer is in the middle
 FEWEST = 16  # pictures with a visible body
+# Words whose video shows another sense than the avatar's sign of that name: "quarto" is the bedroom, not the fourth.
+SENSES = {
+    "ABAIXAR": "ABAIXAR&OBJETO", "BALANÇAR": "BALANÇAR&BALANÇO", "COLAR": "GRUDAR", "COMPANHIA": "ACOMPANHAR",
+    "ESPÍRITO_SANTO": "ESPÍRITO_SANTO&ESTADO", "FECHAR": "FECHAR&PORTA", "MONITOR": "MONITOR&ASSISTENTE",
+    "NATAL": "NATAL&CIDADE", "PROVAR": "COMPROVAR", "QUARTO": "QUARTO&CÔMODO", "RELACIONAR": "RELACIONAR&COMPARAR",
+    "SACAR": "SACAR&DINHEIRO", "SEGURANÇA": "SEGURA", "SEMINÁRIO": "SEMINÁRIO&RELIGIÃO",
+}
 
 
 def sign_name(file: str) -> str:
-    """The avatar's name of the sign when it has one. "CASA2" is another way of signing CASA."""
-    signs, words = avatar_signs(), avatar_words()
+    """The name in the list of the sign in a file: "CASA2" is another way of signing CASA.
+
+    A word with a text of its own is a sign of its own. Otherwise it is the avatar's sign for the word, if there is one.
+    """
     name = re.sub(r"\d+$", "", unicodedata.normalize("NFC", file)).replace("-", "_").replace(" ", "_").strip("_").upper()
+    if name in SENSES:
+        return SENSES[name]
+    if one_name(name) in names_of_signs():
+        return name
+    signs, words = avatar_signs(), avatar_words()
     word = words.get(name) or words.get(name.replace("_", " "))
     return signs.get(name) or (signs.get(word, word) if word else name)
 
@@ -78,7 +92,7 @@ def read(path: str, model: Path) -> tuple[np.ndarray, str] | None:
             frames.append(normalize_anatomical_frame(body, *hands))
     if len(frames) < FEWEST:
         return None
-    return np.array(frames, np.float32).reshape(-1, 162), sign_name(Path(path).stem)
+    return np.array(frames, np.float32).reshape(-1, 162), Path(path).stem
 
 
 def main() -> None:
@@ -94,7 +108,7 @@ def main() -> None:
     frames, names = zip(*clips)
     np.savez_compressed(args.corpus, frames=np.concatenate(frames), ends=np.cumsum([len(f) for f in frames]),
                         sentences=np.array(names), signers=np.array(["SIGNBANK 1"] * len(names)))
-    print(f"{len(names)} recordings, {len(set(names))} signs")
+    print(f"{len(names)} recordings, {len({sign_name(name) for name in names})} signs")
 
 
 if __name__ == "__main__":

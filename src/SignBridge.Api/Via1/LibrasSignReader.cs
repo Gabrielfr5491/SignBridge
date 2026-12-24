@@ -37,7 +37,7 @@ public sealed class LibrasSignReader
     private readonly Dictionary<string, int> _texts = new(StringComparer.Ordinal); // Portuguese, as written in a sentence
     private readonly Dictionary<string, string> _words = new(StringComparer.Ordinal); // by their letters, without accents
     private readonly int[] _contextIds;
-    private readonly string[] _searchable; // Portuguese texts without accents
+    private readonly (string Word, string Text)[] _searchable; // Portuguese, without accents: without its note and all of it
 
     /// <param name="splitter">Without it, everything between raising and lowering the hands is one sign.</param>
     /// <param name="context">Without it, only what a sign looks like counts.</param>
@@ -65,7 +65,7 @@ public sealed class LibrasSignReader
         }
 
         _contextIds = [.. signs.Select(s => context?.Find(s.Gloss) ?? LibrasSignContext.Unknown)];
-        _searchable = [.. signs.Select(static s => WithoutAccents(s.Pt))];
+        _searchable = [.. signs.Select(static s => (WithoutAccents(LibrasWord.WithoutNote(s.Pt)), Searched(s.Pt)))];
     }
 
     public LibrasSignSettings Settings => _matcher.Settings;
@@ -215,21 +215,24 @@ public sealed class LibrasSignReader
         })];
     }
 
-    /// <summary>Signs whose Portuguese text starts with what was typed, then those with a word that does.</summary>
+    /// <summary>
+    /// Every sign for the word that was typed, then those whose Portuguese text starts with it, then those with another word
+    /// that does.
+    /// </summary>
     public IReadOnlyList<Via1SignSuggestion> Find(string typed, bool english)
     {
-        string wanted = WithoutAccents(typed.Trim());
+        string wanted = Searched(typed.Trim());
         if (wanted.Length == 0)
         {
             return [];
         }
 
         return [.. _searchable
-            .Select((text, sign) => (sign, text, place: Place(text, wanted)))
-            .Where(static found => found.place < 3)
-            .OrderBy(static found => found.place)
+            .Select((known, sign) => (sign, known.Text, Place: Place(known.Word, known.Text, wanted)))
+            .Where(static found => found.Place < 3)
+            .OrderBy(static found => found.Place)
             .ThenByDescending(found => Common(found.sign))
-            .ThenBy(static found => found.text.Length)
+            .ThenBy(static found => found.Text.Length)
             .Take(MostFound)
             .Select(found => Suggestion(found.sign, english))];
     }
@@ -272,8 +275,10 @@ public sealed class LibrasSignReader
 
     private double Common(int sign) => _context?.Follow(LibrasSignContext.Unknown, _contextIds[sign]) ?? 0;
 
-    private static int Place(string text, string wanted) =>
-        text == wanted ? 0
+    private static string Searched(string text) => WithoutAccents(text).Replace("(", "").Replace(")", "");
+
+    private static int Place(string word, string text, string wanted) =>
+        word == wanted || text == wanted ? 0
         : text.StartsWith(wanted, StringComparison.Ordinal) ? 1
         : text.Contains(' ' + wanted, StringComparison.Ordinal) ? 2
         : 3;
