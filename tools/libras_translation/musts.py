@@ -37,6 +37,8 @@ GO = {"vou", "vai", "vamos", "vão", "vá", "ir"}
 PLACES = {
     "ao", "à", "aos", "às", "para", "com", "lá", "aí", "ali", "aqui", "embora", "hoje", "amanhã", "agora", "sozinho", "sozinha",
 }  # fmt: skip
+ENDING = re.compile("acab(a|am|ou|aram|ava|avam|aria|ariam|ará|arão)")
+HELPED = re.compile("de|por|se|não|.+ndo")  # "acabou de sair", "acabou ficando": what counts is the other verb
 HAVING = {
     "tem", "têm", "tenho", "temos", "tinha", "tinham", "tive", "teve", "tivemos", "tiveram", "terá", "terão", "teria", "ter",
     "tenha", "tenham", "tiver", "tiverem", "tivesse", "há", "havia", "houve", "haverá", "haver", "haja", "houver", "existe",
@@ -173,8 +175,8 @@ def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
 def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str]) -> list[frozenset[int]]:
     """`droppable` are the words that people often leave out (`kept.py`). So is what comes after ", não". They also leave out
     most of the "se", but not the ones of a condition, "se doer, me avise", most of the "até", but not "até as 18 horas", and
-    most of the "vai", but not "vai lá". A word whose sign depends on the words around always has to be said, and one sign
-    says two words: ANO&IDADE is all of "anos de idade". `musts` has the rule of the "não"."""
+    most of the "vai" and "acabou", but not "vai lá" nor "o gás acabou". A word whose sign depends on the words around always
+    has to be said, and one sign says two words: ANO&IDADE is all of "anos de idade". `musts` has the rule of the "não"."""
     plain = [word.lower() for word in words]
     end = next((at for at, word in enumerate(plain) if word == "não" and _is_tag(plain, at)), len(words))
     out = []
@@ -184,7 +186,7 @@ def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str
             out += [frozenset(own)] if own else []
         elif word.isalpha() and plain[at - 1] != "não" and any(found[at].options):
             of_verb = directed(plain, at - 1, found[at].options)
-            if word.lower() in droppable and found[at].itself is not None and not of_verb and not _goes(plain, at - 1):
+            if word.lower() in droppable and found[at].itself is not None and not of_verb and not _means_itself(plain, at - 1):
                 continue
             known = {slot: option for slot, option in enumerate(found[at].options) if option}
             clear = {slot for slot, option in known.items() if option in of_verb or _says(option)}
@@ -211,9 +213,11 @@ def _of_other_words(words: Sequence[str], found: Sequence[Row], at: int) -> set[
     }
 
 
-def _goes(words: Sequence[str], at: int) -> bool:
-    """ "Vai lá" and "vamos!" go somewhere; "vai chover" does not."""
+def _means_itself(words: Sequence[str], at: int) -> bool:
+    """ "Vai lá" and "vamos!" go somewhere, and "o gás acabou" is over. "Vai chover" and "acabou de sair" only say when."""
     after = words[at + 1] if at + 1 < len(words) else ""
+    if ENDING.fullmatch(words[at]):
+        return not HELPED.fullmatch(after)
     return words[at] in GO and (after in PLACES or not after[:1].isalnum())
 
 

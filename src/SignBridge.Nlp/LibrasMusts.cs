@@ -256,8 +256,9 @@ public static partial class LibrasMusts
     /// <summary>
     /// The words that people nearly always sign. What comes after the ", não" of a tag question can go. People also leave out
     /// most of the "se", but not the ones of a condition, "se doer, me avise", most of the "até", but not "até as 18 horas", and
-    /// most of the "vai", but not "vai lá". A word whose sign depends on the words around always has to be said, and one sign
-    /// says two words: ANO&amp;IDADE is all of "anos de idade". <see cref="Of"/> has the rule of the "não".
+    /// most of the "vai" and "acabou", but not "vai lá" nor "o gás acabou". A word whose sign depends on the words around always
+    /// has to be said, and one sign says two words: ANO&amp;IDADE is all of "anos de idade". <see cref="Of"/> has the rule of
+    /// the "não".
     /// </summary>
     internal static IEnumerable<HashSet<int>> Shoulds(
         IReadOnlyList<string> tokens, WordChoices[] places, Func<string, bool> isDroppable)
@@ -276,7 +277,7 @@ public static partial class LibrasMusts
             else if (char.IsLetter(words[at - 1][0]) && words[at - 1] != No && places[at].Signs.Count > 0)
             {
                 List<SignChoice> directed = Directed(words, at - 1, places[at].Signs);
-                bool canGo = places[at].Itself >= 0 && directed.Count == 0 && !Goes(words, at - 1);
+                bool canGo = places[at].Itself >= 0 && directed.Count == 0 && !MeansItself(words, at - 1);
                 if (canGo && isDroppable(words[at - 1]))
                 {
                     continue;
@@ -411,11 +412,15 @@ public static partial class LibrasMusts
         };
     }
 
-    /// <summary>"Vai lá" and "vamos!" go somewhere; "vai chover" does not.</summary>
-    private static bool Goes(string[] words, int at)
+    /// <summary>
+    /// "Vai lá" and "vamos!" go somewhere, and "o gás acabou" is over. "Vai chover" and "acabou de sair" only say when.
+    /// </summary>
+    private static bool MeansItself(string[] words, int at)
     {
         string after = at + 1 < words.Length ? words[at + 1] : ".";
-        return Go.Contains(words[at]) && (AfterGo.Contains(after) || !SentenceParts.IsWord(after));
+        return Ending().IsMatch(words[at])
+            ? !Helped().IsMatch(after)
+            : Go.Contains(words[at]) && (AfterGo.Contains(after) || !SentenceParts.IsWord(after));
     }
 
     /// <summary>The pick of the word as it is, when it can be shown.</summary>
@@ -477,4 +482,11 @@ public static partial class LibrasMusts
     // "Quando chegar", "quando ele for".
     [GeneratedRegex(@"^(\w+[aei]r(em|mos)?|for(em)?)$")]
     private static partial Regex InTheFuture();
+
+    [GeneratedRegex("^acab(a|am|ou|aram|ava|avam|aria|ariam|ará|arão)$")]
+    private static partial Regex Ending();
+
+    // "Acabou de sair", "acabou ficando": what counts is the other verb.
+    [GeneratedRegex("^(de|por|se|não|.+ndo)$")]
+    private static partial Regex Helped();
 }

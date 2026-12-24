@@ -419,7 +419,7 @@ def should_say(candidates, sentence: str) -> list[int]:
 
     words = tokens(sentence)
     found = rows_of(words, candidates.of_sentence(words), {}, candidates.with_sense(words))
-    needed = shoulds(words, found, {"tem", "de", "vai", "vamos", "até", "ter"})
+    needed = shoulds(words, found, {"tem", "de", "vai", "vamos", "até", "ter", "acabou", "acabaram"})
     return [max(picks) // WIDE for picks in needed]
 
 
@@ -502,6 +502,21 @@ def test_a_sign_that_people_hardly_used_for_a_word_does_not_say_it():
 )  # fmt: skip
 def test_going_somewhere_is_said_and_what_is_going_to_happen_is_not(candidates, sentence, places):
     assert should_say(candidates, sentence) == places
+
+
+@pytest.mark.parametrize(
+    ("sentence", "places"),
+    [
+        ("o logo acabou", [2, 3]), ("acabou, volte logo", [1, 4]), ("acabaram os médicos", [1, 3]), ("acabou com a febre", [1, 4]),
+        ("acabou de ter febre", [4]), ("acabou por ter febre", [4]), ("acabou tendo febre", [2, 3]), ("acabou não ter febre", [4]),
+    ],
+)  # fmt: skip
+def test_what_is_over_is_said_and_what_has_just_happened_is_not(tables, sentence, places):
+    from candidates import Candidates, Dictionary, Tables
+
+    over = {word: [(MOVEMENTS["ATÉ"], 0.9, 2.0)] for word in ("acabou", "acabaram")}
+    lists = Candidates(Tables(tables.form | over, tables.lemma, tables.phrase), Dictionary(MOVEMENTS, tables.uses, {}), {})
+    assert should_say(lists, sentence) == places
 
 
 def test_a_condition_should_keep_its_if(candidates):
