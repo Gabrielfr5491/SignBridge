@@ -6,6 +6,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="portuguese-words.txt" LogicalName="portuguese-words.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\SignBridge.Core\SignBridge.Core.csproj" />
   </ItemGroup>
 </Project>
