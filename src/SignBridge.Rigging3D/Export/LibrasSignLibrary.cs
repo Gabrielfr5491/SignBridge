@@ -10,13 +10,13 @@ namespace SignBridge.Rigging3D.Export;
 
 /// <summary>
 /// Real Libras signs retargeted from the VLibras dictionary to <c>brunette-t.glb</c> (see <c>docs/avatar-signs.md</c>).
-/// Each sign is stored compressed in <c>models/avatar-signs/signs.bin</c> and turned into a validated GLB on demand.
+/// Each sign is stored compressed in <c>models/avatar-signs/signs.bin</c>, and is read and turned into a validated GLB on demand.
 /// </summary>
 public sealed class LibrasSignLibrary
 {
-    private const int SupportedFormat = 1;
+    private const int SupportedFormat = 2;
 
-    private readonly byte[] _blob;
+    private readonly string _blobPath;
     private readonly string[] _bones;
     private readonly string[] _faceChannels;
     private readonly float _quant;
@@ -24,14 +24,20 @@ public sealed class LibrasSignLibrary
     private readonly FrozenDictionary<string, string> _signByConcept;
     private readonly FrozenDictionary<string, string> _directionalSignByConcept;
 
-    private LibrasSignLibrary(PackHeader header, byte[] blob)
+    private LibrasSignLibrary(PackHeader header, string blobPath)
     {
         if (header.Format != SupportedFormat)
         {
             throw new InvalidDataException($"Unsupported avatar sign pack format {header.Format}.");
         }
 
-        _blob = blob;
+        long expected = header.Signs.Values.Max(static entry => (long)entry[0] + entry[1]);
+        if (new FileInfo(blobPath) is not { Exists: true } blob || blob.Length != expected)
+        {
+            throw new InvalidDataException($"'{blobPath}' does not match its header; {expected} bytes were expected.");
+        }
+
+        _blobPath = blobPath;
         _bones = header.Bones;
         _faceChannels = header.Face;
         _quant = header.Quant;
@@ -56,7 +62,7 @@ public sealed class LibrasSignLibrary
     {
         PackHeader header = JsonSerializer.Deserialize<PackHeader>(File.ReadAllText(headerPath), JsonSerializerOptions.Web)
             ?? throw new InvalidDataException($"Avatar sign pack header '{headerPath}' is empty.");
-        return new LibrasSignLibrary(header, File.ReadAllBytes(blobPath));
+        return new LibrasSignLibrary(header, blobPath);
     }
 
     public bool Contains(string signName) => _signs.ContainsKey(signName);
@@ -89,8 +95,14 @@ public sealed class LibrasSignLibrary
             return null;
         }
 
-        using MemoryStream compressed = new(_blob, entry.Offset, entry.Length, writable: false);
-        using ZLibStream inflater = new(compressed, CompressionMode.Decompress);
+        byte[] compressed = new byte[entry.Length];
+        using (FileStream blob = File.OpenRead(_blobPath))
+        {
+            blob.Position = entry.Offset;
+            blob.ReadExactly(compressed);
+        }
+
+        using ZLibStream inflater = new(new MemoryStream(compressed), CompressionMode.Decompress);
         using MemoryStream inflated = new();
         inflater.CopyTo(inflated);
         return AvatarAnimationBuilder.BuildGlb(Decode(signName, inflated.ToArray()));
@@ -108,7 +120,16 @@ public sealed class LibrasSignLibrary
             throw new InvalidDataException($"Avatar sign '{signName}' has {boneCount} bones; expected {_bones.Length}.");
         }
 
-        int position = 8;
+        ReadOnlySpan<byte> still = data.Slice(8, boneCount);
+        int valueCount = 0;
+        foreach (byte isStill in still)
+        {
+            valueCount += (isStill == 1 ? 1 : frameCount) * 4;
+        }
+
+        ReadOnlySpan<byte> low = data.Slice(8 + boneCount, valueCount);
+        ReadOnlySpan<byte> high = data.Slice(8 + boneCount + valueCount, valueCount);
+        int next = 0;
         Dictionary<string, Quaternion>[] poses = new Dictionary<string, Quaternion>[frameCount];
         for (int frame = 0; frame < frameCount; frame++)
         {
@@ -116,16 +137,21 @@ public sealed class LibrasSignLibrary
         }
 
         float[] components = new float[frameCount * 4];
-        foreach (string bone in _bones)
+        for (int bone = 0; bone < boneCount; bone++)
         {
-            int stored = data[position++] == 1 ? 1 : frameCount;
+            int stored = still[bone] == 1 ? 1 : frameCount;
             for (int axis = 0; axis < 4; axis++)
             {
+                // The first value, the first step, and then how much each step differs from the one before.
                 int value = 0;
+                int step = 0;
                 for (int frame = 0; frame < stored; frame++)
                 {
-                    value += BinaryPrimitives.ReadInt16LittleEndian(data[position..]);
-                    position += 2;
+                    int folded = low[next] | (high[next] << 8);
+                    next++;
+                    int change = (folded >> 1) ^ -(folded & 1);
+                    step = frame < 2 ? change : step + change;
+                    value += step;
                     components[(frame * 4) + axis] = value / _quant;
                 }
             }
@@ -133,11 +159,12 @@ public sealed class LibrasSignLibrary
             for (int frame = 0; frame < frameCount; frame++)
             {
                 int at = Math.Min(frame, stored - 1) * 4;
-                poses[frame][bone] = Quaternion.Normalize(
+                poses[frame][_bones[bone]] = Quaternion.Normalize(
                     new Quaternion(components[at], components[at + 1], components[at + 2], components[at + 3]));
             }
         }
 
+        int position = 8 + boneCount + (valueCount * 2);
         int channelCount = data[position++];
         Dictionary<string, IReadOnlyList<float>> face = new(channelCount, StringComparer.Ordinal);
         for (int channel = 0; channel < channelCount; channel++)

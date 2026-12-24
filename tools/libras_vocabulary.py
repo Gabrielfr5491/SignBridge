@@ -27,14 +27,15 @@ def avatar_signs() -> dict[str, str]:
     """Every sign name, and the name used for its movement.
 
     PAGAR and PAGO are one movement, which no camera can tell apart, so they are one sign for the recogniser:
-    the name that comes first in the recording list, otherwise the shortest one.
+    the name that comes first in the recording list, otherwise one that has a text, otherwise the shortest one.
     """
     order = {name: i for i, name in enumerate(PRIORITY.read_text(encoding="utf-8").split())}
+    texts = names_of_signs()
     movements: dict[tuple[int, ...], list[str]] = {}
     for name, place in json.loads((AVATAR / "signs.json").read_text(encoding="utf-8"))["signs"].items():
         movements.setdefault(tuple(place), []).append(name)
     return {
-        name: min(names, key=lambda n: (order.get(n, len(order)), len(n), n))
+        name: min(names, key=lambda n: (order.get(n, len(order)), n not in texts, len(n), n))
         for names in movements.values() for name in names
     }
 

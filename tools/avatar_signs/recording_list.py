@@ -26,13 +26,19 @@ SENTENCES = [FRONT / "atendimento/phrase-bank.ts", FRONT / "atendimento/live-top
 MIGRATION = ROOT / "supabase/migrations/202612220001_recordings.sql"
 VERBS = {"AJUDAR": "ajudo", "AVISAR": "aviso", "DAR": "dou para", "PERGUNTAR": "pergunto para"}
 VERBS_TO_ME = {"AJUDAR": "me ajuda", "AVISAR": "me avisa", "DAR": "me dá", "PERGUNTAR": "me pergunta"}
+PEOPLE = {"1S": "eu", "2S": "você", "3S": "ele", "1P": "nós", "2P": "vocês", "3P": "eles"}
 
 
 def label(name: str) -> str:
-    direction = re.fullmatch(r"([12])S_(\w+)_[12]S", name)
+    direction = re.fullmatch(r"([123][SP])_(\w+)_([123][SP])", name)
     if direction:
-        person, verb = direction.groups()
-        return f"Eu {VERBS[verb]} você" if person == "1" else f"Você {VERBS_TO_ME[verb]}"
+        person, verb, other = direction.groups()
+        if (person, other) == ("1S", "2S") and verb in VERBS:
+            return f"Eu {VERBS[verb]} você"
+        if (person, other) == ("2S", "1S") and verb in VERBS_TO_ME:
+            return f"Você {VERBS_TO_ME[verb]}"
+        to = "mim" if other == "1S" else PEOPLE[other]
+        return f"{verb.replace('_', ' ').capitalize()} ({PEOPLE[person]} para {to})"
     word, *context = name.replace("_", " ").split("&")
     if re.search(r"[AEIOUÁÂÃÉÊÍÓÔÕÚ]", word) and len(word) > 1:
         word = word.capitalize()
