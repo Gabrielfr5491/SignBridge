@@ -75,7 +75,6 @@ tchauzinho | TCHAU
 cadê | ONDE
 moça / moço / dona | VOCÊ
 senhor / senhora | VOCÊ
-a gente | NÓS
 aonde | ONDE
 necessário / necessária / necessários / necessárias / tem que / tenho que / temos que / têm que | PRECISAR
 experimente / experimenta / prove / prova | PROVAR&EXPERIMENTAR
@@ -87,3 +86,24 @@ atrasou / atrasada / atrasado | ATRASADO
 correto / correta / certinho | CERTO
 instante / instantinho / momentinho | MOMENTO
 bastante | MUITO
+passando mal / passar mal / passa mal / passou mal / passei mal | MAL_ESTAR
+alérgico / alérgica / alérgicos / alérgicas | ALERGIA
+bebida alcoólica / bebidas alcoólicas | BEBIDA&ALCOÓLICA
+no fundo / nos fundos / lá no fundo / ao fundo | FUNDO&ATRÁS
+em falta | ACABAR&ESGOTAR
+que pena | PENA&COMPAIXÃO
+meus pêsames / meus sentimentos / sinto muito pela sua perda | PÊSAMES
+te amo / eu te amo / eu amo você / amo você | EU_TE_AMO
+todos os dias / todo dia | TODO_DIA
+final de semana | FIM_DE_SEMANA
+a pé | ANDAR&CAMINHAR
+valeu | OBRIGADO
+bora | VAMOS
+beleza / está bem / está certo | OK
+peraí / perai / pera aí / pera ai | ESPERAR
+sei lá / não faço ideia | NÃO_SABER
+quem sabe | TALVEZ
+já te chamo/já chamo/já te chama/já chama/já te atendo/já atendo/já estou chegando/já está chegando/já volto/já volta/já vem/já trago | LOGO
+aceita um/aceita uma | QUERER
+sistema voltou/sistema já voltou | FUNCIONAR
+de onde você é/você é de onde/de onde vocês são/de onde ele é/de onde ela é/de onde eles são | NASCER

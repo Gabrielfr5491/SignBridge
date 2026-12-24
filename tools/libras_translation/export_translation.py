@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import re
 import struct
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -149,7 +150,8 @@ class Lexicon:
     """The candidates as bytes. Keys are 64-bit hashes in order, so that the site finds a word without loading any text.
 
     `names` are the signs of the avatar. Of the names that show the same movement, people read the one closest to the word
-    they wrote: "banheiro" is BANHEIRO, even if SANITÁRIO is the one used most.
+    they wrote, with verbs in the infinitive: "banheiro" is BANHEIRO, even if SANITÁRIO is the one used most, and "quero" is
+    QUERER.
     """
 
     def __init__(self, translator: Translator, names: Iterable[str]):
@@ -241,7 +243,10 @@ class Lexicon:
 
 def _forms(written: str) -> list[str]:
     word = written.upper().replace(" ", "_")
-    return [word] if "_" in word or not word else [word, lemma(written).upper()]
+    if "_" in word or not word:
+        return [word]
+    base = lemma(written).upper()
+    return [base, word] if re.search(r".[AEIOÔ]R$", base) else [word, base]
 
 
 def main() -> None:

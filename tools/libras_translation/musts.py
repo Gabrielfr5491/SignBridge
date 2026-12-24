@@ -68,7 +68,7 @@ def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str
     out = []
     for at, word in enumerate(words[:end], 1):
         if word.isalpha() and any(found[at].options) and word.lower() not in droppable:
-            slots = {slot for slot, option in enumerate(found[at].options) if option} | {found[at].itself}
+            slots = {slot for slot, option in enumerate(found[at].options) if option} | {found[at].itself} - {None}
             out.append(frozenset({at * SLOTS + slot for slot in slots} | _around(found, at)))
     return out
 

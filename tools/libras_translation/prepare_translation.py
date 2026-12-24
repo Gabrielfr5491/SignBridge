@@ -66,7 +66,9 @@ def encode(job: tuple[int | None, list[str]]):
             wanted = targets(text, found, [(sign, movements[sign]) for sign in pair.signs])
             lost[part, "all"] += len(pair.signs)
             lost[part, "lost"] += len(pair.signs) - len(wanted)
-            if not wanted:
+            # half of one of our sentences would teach the network to leave words out
+            if not wanted or (part == "service" and len(wanted) < len(pair.signs)):
+                lost[part, "left out"] += 1
                 continue
             at = []
             for one in found:
@@ -141,7 +143,10 @@ def main() -> None:
             tables = part_tables or tables
             print(f"{', '.join(part)}: {len(part_ids)} kinds of word, {time.time() - start:.0f} s", flush=True)
     for name in ("train", "dev", "test", "service"):
-        print(f"{name}: {len(merged[name])}, {lost[name, 'lost'] / lost[name, 'all']:.1%} of the signs cannot be picked")
+        print(
+            f"{name}: {len(merged[name])} and {lost[name, 'left out']} left out, "
+            f"{lost[name, 'lost'] / lost[name, 'all']:.1%} of the signs cannot be picked"
+        )
     vocabulary, features = shared["vocabulary"], np.concatenate(features)
     with open(args.out / "examples.pkl", "wb") as file:
         pickle.dump(dict(merged) | {"ids": np.concatenate(ids), "features": features}, file)

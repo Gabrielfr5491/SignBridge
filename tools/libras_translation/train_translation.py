@@ -2,7 +2,9 @@
 
     python tools/libras_translation/train_translation.py --data DIR --out model.pt
 
-`DIR` comes from `prepare_translation.py`. Goes on from `model.pt.state` when it exists. About 50 minutes on 4 cores.
+`DIR` comes from `prepare_translation.py`. Goes on from `model.pt.state` when it exists. About 7 minutes an epoch on 4 cores.
+After changing the sentences or the expressions, `--start OLD --epochs 2 --rate 6e-4` takes an earlier round, with its model.pt
+and its lexicon.pkl, as the beginning.
 """
 
 from __future__ import annotations
@@ -17,11 +19,12 @@ from pathlib import Path
 import numpy as np
 import torch
 from candidates import SLOTS
+from dataset import RARE_SIGN
 from picker import Picker
 from torch.nn import functional as F
 
 # How often a sentence of each kind is read in an epoch. The site hears conversations; the corpus is mostly government text.
-TIMES = {0: 0.7, 1: 1.0, 2: 2.0, 3: 0.6}
+TIMES = {0: 0.7, 1: 1.0, 2: 2.0, 3: 1.5}
 
 
 class Examples:
@@ -111,10 +114,22 @@ def dev_loss(net: Picker, examples: Examples, rows: Sequence[tuple], room: int) 
     return total / count
 
 
+def carry_over(weights: dict[str, torch.Tensor], before: dict, now: dict) -> dict[str, torch.Tensor]:
+    """The weights of an earlier round, `before`, for the words and the signs that the lexicon has `now`."""
+    of_name = {before["names"][sign]: at for sign, at in before["vocabulary"].signs.items()}
+    signs = {at: of_name.get(now["names"][sign], RARE_SIGN) for sign, at in now["vocabulary"].signs.items()}
+    words = {at: before["vocabulary"].words.get(word, 0) for word, at in now["vocabulary"].words.items()}
+    moved = dict(weights)
+    for name, places in (("word.weight", words), ("sign.weight", signs)):
+        moved[name] = weights[name][[places.get(at, at) for at in range(max(places) + 1)]]
+    return moved
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--data", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--start", type=Path, help="the folder of an earlier round")
     parser.add_argument("--epochs", type=int, default=9)
     parser.add_argument("--room", type=int, default=6000)
     parser.add_argument("--rate", type=float, default=1.2e-3)
@@ -128,9 +143,13 @@ def main() -> None:
 
     examples = Examples(args.data / "examples.pkl")
     with open(args.data / "lexicon.pkl", "rb") as file:
-        vocabulary = pickle.load(file)["vocabulary"]
+        lexicon = pickle.load(file)
+    vocabulary = lexicon["vocabulary"]
     rows = examples.parts["train"] + examples.parts["service"]
     net = Picker(len(vocabulary.words) + 1, len(vocabulary.signs) + 3)
+    if args.start:
+        with open(args.start / "lexicon.pkl", "rb") as file:
+            net.load_state_dict(carry_over(torch.load(args.start / "model.pt")["weights"], pickle.load(file), lexicon))
     print(f"{sum(p.numel() for p in net.parameters()) / 1e6:.1f} M weights", flush=True)
     optimizer = torch.optim.AdamW(net.parameters(), lr=args.rate, betas=(0.9, 0.98), weight_decay=0.01)
     smooth = {name: value.detach().clone() for name, value in net.state_dict().items()}  # the average that is kept

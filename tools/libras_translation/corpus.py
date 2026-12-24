@@ -19,6 +19,7 @@ from pathlib import Path
 
 DICTIONARY = "PM-Monte/libras-livre-sinais"
 REVISION = "e4d6db7cb993c70c51722b943be5c868ee8d5600"
+DIFFERENT = Path(__file__).with_name("different_movements.txt")
 DIRECTION = re.compile(r"([123][SP])_(.+)_([123][SP])")
 TALK = re.compile(
     r"\b(eu|você|vocês|nós|me|te|meu|minha|seu|sua|posso|pode|quero|quer|preciso|precisa|tenho|tem|estou|está|vou|vai|"
@@ -64,16 +65,19 @@ def fold_of(text: str, folds: int) -> int:
 class Movements:
     """Which names of the dictionary show the same movement."""
 
-    def __init__(self, keys: dict[str, list]):
+    def __init__(self, keys: dict[str, list], different: Iterable[Iterable[str]] = ()):
+        """`different` groups names that have the key of others and yet a movement of their own."""
+        apart = {name: group for group, names in enumerate(different) for name in names}
         ids: dict[tuple, int] = {}
-        self.of_name = {name: ids.setdefault(tuple(key), len(ids)) for name, key in keys.items()}
+        self.of_name = {name: ids.setdefault((*key, apart.get(name)), len(ids)) for name, key in keys.items()}
 
     @classmethod
-    def load(cls, cache: Path) -> Movements:
+    def load(cls, cache: Path, different: Path | None = DIFFERENT) -> Movements:
         path = cache / "movement.json"
         if not path.exists():
             path.write_text(json.dumps(movement_keys(cache), ensure_ascii=False), encoding="utf-8")
-        return cls(json.loads(path.read_text(encoding="utf-8")))
+        lines = different.read_text(encoding="utf-8").splitlines() if different else []
+        return cls(json.loads(path.read_text(encoding="utf-8")), [line.split() for line in lines])
 
     def __getitem__(self, name: str) -> int | None:
         """The movement of a name; a direction the dictionary does not have counts as the plain verb."""
@@ -85,7 +89,7 @@ class Movements:
 
 def movement_keys(cache: Path) -> dict[str, list]:
     """Tells equal movements without downloading 23,360 clips: two of them have the same size, once the bytes of the name
-    are taken away, and the same duration."""
+    are taken away, and the same duration. `compare_clips.py` finds the few that are different all the same."""
     manifest_url = f"https://huggingface.co/datasets/{DICTIONARY}/resolve/{REVISION}/manifest.json"
     manifest_path = cache / "manifest.json"
     if not manifest_path.exists():

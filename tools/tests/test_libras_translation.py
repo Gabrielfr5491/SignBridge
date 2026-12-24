@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import collections
+import json
 import random
 import re
 import sys
@@ -11,6 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "libras_translation"))
 
 pytest.importorskip("numpy")
+from compare_clips import movements_in
 from corpus import Movements, for_test
 from service_sentences import SLOT, SLOTS, fill, sentences, templates
 from text_tokens import tokens
@@ -42,6 +44,28 @@ TALKS = [
 @pytest.mark.parametrize(("text", "expected"), EXAMPLES)
 def test_tokens_are_the_ones_the_server_reads(text, expected):
     assert " ".join(tokens(text)) == expected
+
+
+def test_names_whose_clips_differ_are_different_movements():
+    keys = {"RG": [90, 2.0], "IDENTIDADE": [90, 2.0], "HIPOPÓTAMO": [90, 2.0], "ZOOLÓGICO": [70, 1.0]}
+    movements = Movements(keys, different=[["HIPOPÓTAMO"]])
+    assert movements["RG"] == movements["IDENTIDADE"]
+    assert len({movements[name] for name in ("RG", "HIPOPÓTAMO", "ZOOLÓGICO")}) == 3
+
+
+def test_clips_of_one_movement_differ_only_by_rounding(tmp_path):
+    turned = {"name": "Hand", "values": [0.0, 0.5, 0.25]}
+    clips = {
+        "a": [turned],
+        "b": [turned | {"values": [0.0, 0.5001, 0.25]}],
+        "c": [turned | {"values": [0.0, 0.6, 0.25]}],
+        "d": [turned | {"name": "Head"}],
+        "e": [turned | {"values": [0.0, 0.5]}],
+    }
+    paths = [tmp_path / name for name in clips]
+    for path in paths:
+        path.write_text(json.dumps({"tracks": clips[path.name]}), encoding="utf-8")
+    assert movements_in(paths) == [0, 0, 1, 2, 3]
 
 
 def test_copies_of_a_sentence_stay_on_the_same_side_of_the_split():
@@ -311,6 +335,29 @@ def test_names_shown_are_the_closest_to_the_word_that_was_written(translator):
     lexicon = Lexicon(translator, ["MÉDICO", "DOUTOR", "NÃO_TER"])
     assert [lexicon.name(MOVEMENTS["MÉDICO"], word) for word in ("médico", "doutores", "clínico")] == ["MÉDICO", "DOUTOR", "MÉDICO"]
     assert lexicon.name(MOVEMENTS["NÃO_TER"], "não tenho") == "NÃO_TER"
+
+
+def test_verbs_are_shown_in_the_infinitive():
+    pytest.importorskip("onnxruntime")
+    from export_translation import _forms
+
+    assert _forms("quero") == ["QUERER", "QUERO"]
+    assert _forms("bancos") == ["BANCOS", "BANCO"]
+    assert _forms("bom dia") == ["BOM_DIA"]
+
+
+def test_a_new_round_keeps_what_was_learned_about_each_word_and_sign():
+    torch = pytest.importorskip("torch")
+    from dataset import RARE_SIGN, Vocabulary
+    from train_translation import carry_over
+
+    before = {"names": {10: "MÉDICO", 11: "FEBRE"}, "vocabulary": Vocabulary({"médico": 1, "febre": 2}, {10: 3, 11: 4})}
+    now = {"names": {7: "FEBRE", 8: "DOR"}, "vocabulary": Vocabulary({"febre": 1, "dor": 2}, {7: 3, 8: 4})}
+    weights = {"word.weight": torch.arange(3.0)[:, None], "sign.weight": torch.arange(5.0)[:, None], "end": torch.ones(2)}
+    moved = carry_over(weights, before, now)
+    assert moved["word.weight"].flatten().tolist() == [0, 2, 0]
+    assert moved["sign.weight"].flatten().tolist() == [0, 1, 2, 4, RARE_SIGN]
+    assert moved["end"] is weights["end"]
 
 
 def test_the_exported_files_score_like_the_network(translator, tmp_path):
