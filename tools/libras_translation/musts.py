@@ -1,13 +1,14 @@
 """What a translation can never leave out: numbers, names, words without a sign, negations and the question word.
 
 Each one is a set of picks, and the translation has to have one of them. In VLibrasBD people keep 97% of the negations and
-95 to 99% of the question words. `LibrasMusts.cs` follows the same rules.
+95 to 99% of the question words. `shoulds` are the other words that people nearly always sign: a translation without one of
+them is only used when no better one is found. `LibrasMusts.cs` follows the same rules.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Container, Sequence
 
 from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, words_of
 from dataset import Row
@@ -17,6 +18,7 @@ NEGATIVE_WORDS = {
 }  # fmt: skip
 ALWAYS_ASK = {"qual", "quais", "quem", "onde", "aonde", "quanto", "quanta", "quantos", "quantas"}
 ASK_AT_THE_START = {"quando", "como", "porque"}
+AFTER_WHAT = {"hora", "horas", "dia", "dias"}  # "que horas são" asks even without a question mark, and "que bom" does not
 NEGATIVE_SIGN = re.compile(r"(NÃO|NUNCA|JAMAIS|NEM|SEM|NADA|NINGUÉM|NENHUM|NENHUMA|AINDA_NÃO|DE_NADA)($|[_&(])")
 CLEAR = grade(0.1)  # people used the sign for that word at least one time in ten
 PROOFS = [FEATURES.index(name) for name in ("form", "lemma", "phrase")]
@@ -57,6 +59,18 @@ def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
         of_word = {at * SLOTS + slot for at in question for slot, option in enumerate(found[at].options) if option}
         out.append(of_word.union(*(_around(found, at) for at in question)))
     return [frozenset(picks) for picks in out if picks]
+
+
+def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str]) -> list[frozenset[int]]:
+    """`droppable` are the words that people often leave out (`kept.py`). So is what comes after ", não"."""
+    plain = [word.lower() for word in words]
+    end = next((at for at, word in enumerate(plain) if word == "não" and _is_tag(plain, at)), len(words))
+    out = []
+    for at, word in enumerate(words[:end], 1):
+        if word.isalpha() and any(found[at].options) and word.lower() not in droppable:
+            slots = {slot for slot, option in enumerate(found[at].options) if option} | {found[at].itself}
+            out.append(frozenset({at * SLOTS + slot for slot in slots} | _around(found, at)))
+    return out
 
 
 def _around(found: Sequence[Row], at: int, only: Callable[[str], bool] = lambda name: True) -> set[int]:
@@ -108,6 +122,9 @@ def question_at(words: Sequence[str]) -> tuple[int, ...]:
             continue
         if word in {"o", "por"} and words[i + 1 : i + 2] == ["que"]:
             return i + 1, i + 2
-        if word in ASK_AT_THE_START or (word == "que" and i == 0 and words[1:2] != ["tal"]):
+        following = words[i + 1] if i + 1 < len(words) else ""
+        if word == "que" and i == 0 and (following != "tal" if asks else following in AFTER_WHAT):
+            return (i + 1,)
+        if word in ASK_AT_THE_START:
             return (i + 1,)
     return ()

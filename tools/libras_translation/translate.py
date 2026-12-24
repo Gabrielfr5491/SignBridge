@@ -19,13 +19,14 @@ from accents import Accents
 from candidates import LONGEST, SLOTS, Candidates, Dictionary, normal, read_expressions, words_of
 from corpus import Movements
 from dataset import GRAMS, Row, Vocabulary, grams, rows_of, shape
-from musts import musts, without_invented_negations
+from kept import Seen, droppable
+from musts import musts, shoulds, without_invented_negations
 from picker import Picker
 from text_tokens import fold, tokens
 
 CACHE = Path.home() / ".cache/signbridge-avatar-signs"
 BEAM = 3
-INSISTENCE = 3.0  # added to the score of what the first search left out
+INSISTENCE = 4.0  # what it costs to go past something that has to be said
 LENGTH_PENALTY = 0.7
 COMMON_WORDS = 120_000
 
@@ -46,12 +47,14 @@ class Pick:
 
 @dataclass
 class Translation:
-    """`complete` says that numbers, names, negations and the question word are all there."""
+    """`complete` says that numbers, names, negations and the question word are all there, and `dropped` how many of the
+    other words that people nearly always sign are not."""
 
     tokens: list[str]
     picks: list[Pick]
     score: float
     complete: bool
+    dropped: int = 0
 
     @property
     def names(self) -> list[str]:
@@ -59,11 +62,12 @@ class Translation:
 
 
 class Translator:
-    """`words` are the ones whose candidates go to the site."""
+    """`words` are the ones whose candidates go to the site, and `seen` how often people signed each one (`kept.py`)."""
 
-    def __init__(self, net: Picker, vocabulary: Vocabulary, candidates: Candidates, words: set[str]):
+    def __init__(self, net: Picker, vocabulary: Vocabulary, candidates: Candidates, words: set[str], seen: Seen):
         self.net, self.vocabulary, self.candidates, self.words = net.eval(), vocabulary, candidates, words
         self.accents = Accents.of_words(words)
+        self.droppable = droppable(words, seen)
 
     @classmethod
     def load(cls, model: Path, lexicon: Path, pack: Path | None = None) -> Translator:
@@ -82,21 +86,21 @@ class Translator:
         words = {normal(word) for word in wordfreq.top_n_list("pt", COMMON_WORDS) if word.isalpha()}
         words |= {word.lower() for word in dictionary.by_word} | set(data["vocabulary"].words)
         words |= {word for word in data["tables"].form if word and word.isalpha()}
-        return cls(net, data["vocabulary"], candidates, words)
+        return cls(net, data["vocabulary"], candidates, words, data["seen"])
 
     @torch.no_grad()
     def __call__(self, sentences: Sequence[str], beam: int = BEAM, together: int = 48) -> list[list[Translation]]:
-        """The best translations of each sentence: the complete ones first, and then by score."""
+        """The best translations of each sentence: the complete ones first, then the ones that drop less, and then by score."""
         read = [self.accents.restore(tokens(sentence)[:LONGEST]) for sentence in sentences]
         out: list[list[Translation]] = [[] for _ in sentences]
         order = sorted((i for i, words in enumerate(read) if words), key=lambda i: len(read[i]))
-        # What the best translations leave out is searched for once more, with insistence.
+        # When the best translation leaves something out, a second search makes that expensive.
         for insistence in (0.0, INSISTENCE):
-            order = [i for i in order if not (out[i] and out[i][0].complete)]
+            order = [i for i in order if not (out[i] and out[i][0].complete and not out[i][0].dropped)]
             for start in range(0, len(order), together):
                 group = order[start : start + together]
                 for i, found in zip(group, self._search([read[i] for i in group], beam, insistence)):
-                    out[i] = sorted(found + out[i], key=lambda one: not one.complete)
+                    out[i] = sorted(found + out[i], key=_loss)
         return out
 
     def rows(self, words: list[str]) -> list[Row]:
@@ -106,6 +110,8 @@ class Translator:
     def _search(self, sentences: list[list[str]], beam: int, insistence: float) -> list[list[Translation]]:
         found = [self.rows(words) for words in sentences]
         needed = [musts(words, rows) for words, rows in zip(sentences, found)]
+        never = [len(one) for one in needed]
+        needed = [one + shoulds(words, rows, self.droppable) for one, words, rows in zip(needed, sentences, found)]
         inputs = self._inputs(sentences, found)
         mask = inputs[-1]
         sentence = self.net.encode(*inputs)
@@ -117,24 +123,34 @@ class Translator:
         picked = torch.zeros(b * beam, 1, dtype=torch.long)
         done = torch.zeros(b * beam, dtype=torch.bool)
         need = torch.zeros(b, max(map(len, needed)), last + 1, dtype=torch.bool)  # which picks say each thing
+        until = torch.zeros(need.shape[:2], dtype=torch.long)  # the last word that can say it
         for i, one in enumerate(needed):
             for j, picks in enumerate(one):
                 need[i, j, list(picks)] = True
+                until[i, j] = max(picks) // SLOTS
+        always = (torch.arange(need.shape[1]) < torch.tensor(never)[:, None]).repeat_interleave(beam, 0)
         need = need.repeat_interleave(beam, 0)
+        # Going past the word, to a later one or to the end, costs; saying it after all gives that back.
+        passes = (torch.arange(last + 1) // SLOTS > until.repeat_interleave(beam, 0)[:, :, None]) & ~need
+        left = need.any(2)
+        paid = torch.zeros_like(left)
         for _ in range(int(n * 1.3) + 3):
             chance = self.net.decode(sentence, picked, mask)[:, -1].float()
             said = torch.zeros(b * beam, last + 2, dtype=torch.bool).scatter_(1, picked, True)[:, 1:]
-            if insistence:
-                left = need & ~(need & said[:, None]).any(2, keepdim=True)
-                chance = chance + insistence * left.any(1)
-                chance[:, last].masked_fill_(left.any(2).any(1), -1e9)
             chance = chance.masked_fill(said, -1e9).log_softmax(-1)
+            if insistence:
+                cost = ((left & ~paid)[:, :, None] & passes).sum(1) - ((left & paid)[:, :, None] & need).int().sum(1)
+                chance = chance - insistence * cost
+                chance[:, last].masked_fill_((left & always).any(1), -1e9)
             chance[done] = -1e9
             chance[done, last] = 0
             scores, best = (scores.view(-1, 1) + chance).view(b, -1).topk(beam, 1)
             source = (best // (last + 1) + torch.arange(b)[:, None] * beam).view(-1)
             place = (best % (last + 1)).view(-1)
             picked = torch.cat([picked[source], torch.where(place == last, 0, place + 1)[:, None]], 1)
+            chosen = place[:, None, None].expand(-1, need.shape[1], 1)
+            paid = paid[source] | passes.gather(2, chosen)[:, :, 0]
+            left = left[source] & ~need.gather(2, chosen)[:, :, 0]
             done = done[source] | (place == last)
             if done.all():
                 break
@@ -146,9 +162,11 @@ class Translator:
             for j in range(beam):
                 places = [at - 1 for at in picked[i * beam + j, 1:].tolist() if at]
                 if scores[i, j] > -1e6:
-                    complete = all(picks.intersection(places) for picks in needed[i])
-                    options.append(Translation(words, self._picks(words, found[i], places), float(scores[i, j]), complete))
-            out.append(sorted(options, key=lambda option: (not option.complete, -option.score)))
+                    lost = [not picks.intersection(places) for picks in needed[i]]
+                    complete, dropped = not any(lost[: never[i]]), sum(lost[never[i] :])
+                    picks = self._picks(words, found[i], places)
+                    options.append(Translation(words, picks, float(scores[i, j]), complete, dropped))
+            out.append(sorted(options, key=lambda option: (*_loss(option), -option.score)))
         return out
 
     def _inputs(self, sentences: list[list[str]], found: list[list[Row]]):
@@ -179,6 +197,10 @@ class Translator:
                 word = words[place - 1]
                 out.append(Pick(place, slot, "1" if word.lower() in {"um", "uma"} else fold(word).upper(), None))
         return out
+
+
+def _loss(one: Translation) -> tuple[bool, int]:
+    return not one.complete, one.dropped
 
 
 def main() -> None:

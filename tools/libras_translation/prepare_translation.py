@@ -12,6 +12,7 @@ import argparse
 import collections
 import multiprocessing
 import pickle
+import random
 import time
 from pathlib import Path
 
@@ -19,12 +20,14 @@ import numpy as np
 from candidates import LONGEST, SLOTS, Candidates, Dictionary, learn_tables, normal, read_expressions
 from corpus import Movements, Pair, fold_of, for_test, read
 from dataset import Vocabulary, grams, rows, shape, targets
+from kept import count
 from service_sentences import sentences
 from text_tokens import tokens
 
 FOLDS = 5
 HELD_BACK = 3000  # sentences of the training half that only choose when to stop
 KINDS = ("government", "other", "conversation", "service")
+GOVERNMENT_SENTENCES = 15_000  # enough of them to see which words people leave out
 CACHE = Path.home() / ".cache/signbridge-avatar-signs"
 SPELLED_WORDS = Path(__file__).resolve().parents[1] / "spelled_words.txt"
 FIRST_NAMES = """
@@ -139,12 +142,16 @@ def main() -> None:
             print(f"{', '.join(part)}: {len(part_ids)} kinds of word, {time.time() - start:.0f} s", flush=True)
     for name in ("train", "dev", "test", "service"):
         print(f"{name}: {len(merged[name])}, {lost[name, 'lost'] / lost[name, 'all']:.1%} of the signs cannot be picked")
-    vocabulary = shared["vocabulary"]
+    vocabulary, features = shared["vocabulary"], np.concatenate(features)
     with open(args.out / "examples.pkl", "wb") as file:
-        pickle.dump(dict(merged) | {"ids": np.concatenate(ids), "features": np.concatenate(features)}, file)
+        pickle.dump(dict(merged) | {"ids": np.concatenate(ids), "features": features}, file)
+    government = [one for one in merged["train"] if KINDS[one[-1]] == "government"]
+    others = [one for one in merged["train"] if KINDS[one[-1]] != "government"]
+    some = random.Random(0).sample(government, min(len(government), GOVERNMENT_SENTENCES))
     with open(args.out / "lexicon.pkl", "wb") as file:
         pickle.dump(
             {"tables": tables, "uses": shared["uses"], "names": shared["names"], "vocabulary": vocabulary,
+             "seen": count(others + some, features, vocabulary),
              "texts": {"test": [(pair.text, pair.signs, pair.kind) for pair in test]}},
             file,
         )  # fmt: skip

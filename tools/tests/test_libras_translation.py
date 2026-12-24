@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import collections
 import random
 import re
 import sys
@@ -184,6 +185,51 @@ def test_numbers_names_negations_and_the_question_cannot_be_left_out(candidates)
     assert said(candidates, "De nada") == [{"DE_NADA", "NADA"}]
 
 
+def test_words_that_people_often_leave_out_are_not_insisted_on():
+    pytest.importorskip("simplemma")
+    from kept import droppable
+
+    seen = {"de": (80, 100), "banheiro": (2, 100), "estou": (9, 10), "está": (60, 100), "bolsa": (0, 3)}
+    words = ["de", "banheiro", "estou", "estavam", "bolsa", "crachá"]
+    assert droppable(words, seen) == {"de", "estou", "estavam"}, "a new word counts as the other forms of it"
+
+
+def test_what_people_leave_out_is_counted_word_by_word(tables):
+    np = pytest.importorskip("numpy")
+    from candidates import Candidates, Dictionary
+    from dataset import Vocabulary, rows, targets
+    from kept import count
+
+    vocabulary = Vocabulary.of([text.split() for text, _ in TALKS], tables.uses, least=1)
+    candidates = Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), {("não", "tem"): signs("NÃO_TER")})
+    features, examples = [], []
+    for text, translation in [("você tem febre", "VOCÊ FEBRE"), ("não tem febre", "NÃO_TER FEBRE")]:
+        words = tokens(text)
+        of_word = rows(words, candidates, vocabulary.signs)
+        wanted = targets(words, of_word, [(name, MOVEMENTS[name]) for name in translation.split()])
+        ids = [vocabulary.words[word] for word in words]
+        examples.append((ids, None, None, [len(features) + i for i in range(len(of_word))], wanted, 0))
+        features += [row.features for row in of_word]
+    counted = count(examples, np.array(features), vocabulary)
+    assert counted == {"você": (0, 1), "tem": (1, 2), "febre": (0, 2), "não": (0, 1)}, "NÃO_TER says both words"
+
+
+def should_say(candidates, sentence: str) -> list[int]:
+    from candidates import SLOTS as WIDE
+    from dataset import rows_of
+    from musts import shoulds
+
+    words = tokens(sentence)
+    needed = shoulds(words, rows_of(words, candidates.of_sentence(words), {}), {"tem", "de"})
+    return [max(picks) // WIDE for picks in needed]
+
+
+def test_the_other_words_with_a_sign_should_be_said_too(candidates):
+    assert should_say(candidates, "Você tem febre hoje?") == [1, 3, 4]
+    assert should_say(candidates, "Gabriela tem 39 de febre") == [5], "names and numbers have a stronger rule"
+    assert should_say(candidates, "Você tem febre, não tem?") == [1, 3], "a tag question adds nothing"
+
+
 def test_a_sentence_that_denies_nothing_gets_no_negative_sign(candidates):
     from musts import without_invented_negations
 
@@ -208,7 +254,7 @@ def translator(candidates, tables):
     vocabulary = Vocabulary.of([text.split() for text, _ in TALKS], tables.uses, least=1)
     sizes = {"size": 32, "heads": 2, "inner": 48, "readers": 1, "pickers": 2, "small": 16}
     net = Picker(len(vocabulary.words) + 1, len(vocabulary.signs) + 3, **sizes)
-    return Translator(net, vocabulary, candidates, {word for text, _ in TALKS for word in text.split()})
+    return Translator(net, vocabulary, candidates, {word for text, _ in TALKS for word in text.split()}, {"tem": (9, 10)})
 
 
 def test_what_the_first_search_leaves_out_is_searched_for_once_more(translator):
@@ -218,6 +264,53 @@ def test_what_the_first_search_leaves_out_is_searched_for_once_more(translator):
     assert second[0].complete and {"GABRIELA", "39"} <= set(second[0].names)
     assert last[0].complete and "NÃO_TER" in last[0].names
     assert nothing == []
+
+
+class InOrder:
+    """Stands for the network: it says the words in the order they are written, but would rather skip the one at `skipped`."""
+
+    def __init__(self, skipped: int):
+        self.skipped = skipped
+
+    def eval(self):
+        return self
+
+    def encode(self, *inputs):
+        return collections.namedtuple("Read", "words")(inputs[0])
+
+    def decode(self, sentence, picked, mask):
+        import torch
+        from candidates import SLOTS as WIDE
+
+        end = mask.shape[1] + 1
+        scores = torch.full((*picked.shape, end * WIDE + 1), -30.0)
+        for one, last in enumerate(picked[:, -1].tolist()):
+            place = (last - 1) // WIDE + 1 if last else 1
+            place += place == self.skipped
+            scores[one, -1, self.skipped * WIDE] = -3.0
+            scores[one, -1, place * WIDE] = 0.0
+        return scores
+
+
+def test_a_word_that_was_left_out_comes_back_in_its_place(translator):
+    from translate import INSISTENCE, Translator
+
+    hurried = Translator(InOrder(skipped=2), translator.vocabulary, translator.candidates, translator.words, {})
+
+    def likeliest(insistence: float) -> list[str]:
+        return max(hurried._search([tokens("você febre hoje")], 3, insistence)[0], key=lambda one: one.score).names
+
+    assert likeliest(0.0) == ["VOCÊ", "HOJE"]
+    assert likeliest(INSISTENCE) == ["VOCÊ", "FEBRE", "HOJE"]
+
+
+def test_names_shown_are_the_closest_to_the_word_that_was_written(translator):
+    pytest.importorskip("onnxruntime")
+    from export_translation import Lexicon
+
+    lexicon = Lexicon(translator, ["MÉDICO", "DOUTOR", "NÃO_TER"])
+    assert [lexicon.name(MOVEMENTS["MÉDICO"], word) for word in ("médico", "doutores", "clínico")] == ["MÉDICO", "DOUTOR", "MÉDICO"]
+    assert lexicon.name(MOVEMENTS["NÃO_TER"], "não tenho") == "NÃO_TER"
 
 
 def test_the_exported_files_score_like_the_network(translator, tmp_path):

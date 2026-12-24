@@ -1,11 +1,13 @@
 """Writes what the site needs to say Portuguese sentences with signs: the network, in two ONNX files, and the candidates.
 
     python tools/libras_translation/export_translation.py --model model.pt --lexicon lexicon.pkl \
-        --pack models/avatar-signs/signs.json --out models/avatar-translation --version 2026.12.1
+        --pack models/avatar-signs/signs.json --out models/avatar-translation --version 2026.12.1 \
+        --examples tests/SignBridge.Tests/Fixtures/libras-translations.tsv
 
 `reader.onnx` runs once per sentence and `picker.onnx` once per sign, for all the sentences of the beam at the same time.
 `lexicon.bin.gz` has the candidates of every common word, already computed, with only the signs the avatar has.
-`LibrasTranslator.cs` reads the three.
+`LibrasTranslator.cs` reads the three. `--examples` writes the translation next to each sentence of that file: the tests check
+that the server gives the same ones.
 """
 
 from __future__ import annotations
@@ -20,16 +22,17 @@ from pathlib import Path
 import numpy as np
 import onnx
 import torch
-from accents import Accents
-from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Candidates, Option, grade
-from dataset import RARE_SIGN, Vocabulary
+from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, lemma, normal
+from dataset import RARE_SIGN
+from musts import denies
 from onnxruntime.quantization import QuantType, quantize_dynamic
 from picker import FARTHEST, Picker
 from torch import nn
 from torch.nn import functional as F
-from translate import Translator
+from translate import Translation, Translator
 
 MAGIC, FORMAT = b"SBLT", 1
+DROPPABLE = 1 << 15
 OPSET = 17
 FROM_READER = ("places", "signs_read", "keys", "prior", "empty", "needed", "words_read")
 
@@ -143,19 +146,34 @@ def fnv1a64(text: str) -> int:
 
 
 class Lexicon:
-    """The candidates as bytes. Keys are 64-bit hashes in order, so that the site finds a word without loading any text."""
+    """The candidates as bytes. Keys are 64-bit hashes in order, so that the site finds a word without loading any text.
 
-    def __init__(self, candidates: Candidates, vocabulary: Vocabulary, accents: Accents):
-        self.candidates, self.vocabulary, self.accents = candidates, vocabulary, accents
-        self.places: dict[int, int] = {}
+    `names` are the signs of the avatar. Of the names that show the same movement, people read the one closest to the word
+    they wrote: "banheiro" is BANHEIRO, even if SANITÁRIO is the one used most.
+    """
 
-    def place(self, movement: int) -> int:
-        return self.places.setdefault(movement, len(self.places))
+    def __init__(self, translator: Translator, names: Iterable[str]):
+        candidates = translator.candidates
+        self.candidates, self.vocabulary, self.accents = candidates, translator.vocabulary, translator.accents
+        self.droppable = translator.droppable
+        self.names: dict[int, list[str]] = {}
+        for name in sorted(names, key=lambda name: ("(" in name, "&" not in name, len(name), name)):
+            self.names.setdefault(candidates.dictionary.movements.of_name[name], []).append(name)
+        self.shown: dict[tuple[int, str], int] = {}  # places of the names, in the order they appear
+
+    def place(self, movement: int, written: str = "") -> int:
+        return self.shown.setdefault((movement, self.name(movement, written)), len(self.shown))
+
+    def name(self, movement: int, written: str) -> str:
+        names = self.names[movement]
+        usual = self.candidates.dictionary.names[movement]
+        closest = next((name for form in _forms(written) for name in names if name.split("&")[0] == form), None)
+        return closest or (usual if usual in names else names[0])
 
     def write(self, words: Iterable[str]) -> bytes:
         tables, dictionary = self.candidates.tables, self.candidates.dictionary
-        nothing = self._options(self.candidates.of_nothing)
-        of_word = {word: self._options(self.candidates.of_word(word)) for word in sorted(set(words))}
+        nothing = self._options("", self.candidates.of_nothing)
+        of_word = {word: self._options(word, self.candidates.of_word(word)) for word in sorted(set(words))}
         of_word = {word: found for word, found in of_word.items() if found or word in self.vocabulary.words}
         exact: dict[str, list[tuple[int, float]]] = {}
         for run, movements in self.candidates.expressions.items():
@@ -165,22 +183,28 @@ class Lexicon:
         folded = {" ".join(run): [(movement, 1.0) for movement, _ in entries[:2]] for run, entries in dictionary.by_phrase.items()}
         parts = [
             struct.pack("<I", len(nothing) // (2 + len(FEATURES))) + nothing,
-            self._keyed(of_word, [struct.pack("<H", self.vocabulary.words.get(word, 0)) for word in of_word], 2 + len(FEATURES)),
-            self._keyed({run: self._chances(options) for run, options in exact.items()}, None, 3),
-            self._keyed({run: self._chances(options) for run, options in folded.items()}, None, 3),
+            self._keyed(of_word, [self._number(word) for word in of_word], 2 + len(FEATURES)),
+            self._keyed({run: self._chances(run, options) for run, options in exact.items()}, None, 3),
+            self._keyed({run: self._chances(run, options) for run, options in folded.items()}, None, 3),
             self._accents(),
         ]
         head = MAGIC + struct.pack("<IIII", FORMAT, SLOTS, len(FEATURES), LONGEST_PHRASE)
-        return head + self._movements() + b"".join(parts)
+        return head + self._names() + b"".join(parts)
 
-    def _options(self, options: Sequence[Option]) -> bytes:
+    def _number(self, word: str) -> bytes:
+        """How the network numbers the word, with the highest bit set when a translation may drop it."""
+        return struct.pack("<H", self.vocabulary.words.get(word, 0) | DROPPABLE * (word in self.droppable))
+
+    def _options(self, word: str, options: Sequence[Option]) -> bytes:
         return b"".join(
-            struct.pack("<H", self.place(option.movement)) + bytes(np.round(np.array(option.features) * 255).astype(np.uint8))
+            struct.pack("<H", self.place(option.movement, word)) + bytes(np.round(np.array(option.features) * 255).astype(np.uint8))
             for option in options
         )
 
-    def _chances(self, options: Sequence[tuple[int, float]]) -> bytes:
-        return b"".join(struct.pack("<HB", self.place(movement), round(chance * 255)) for movement, chance in options)
+    def _chances(self, run: str, options: Sequence[tuple[int, float]]) -> bytes:
+        return b"".join(
+            struct.pack("<HB", self.place(movement, run), round(chance * 255)) for movement, chance in options
+        )
 
     @staticmethod
     def _keyed(values: dict[str, bytes], extra: list[bytes] | None, size: int) -> bytes:
@@ -195,13 +219,17 @@ class Lexicon:
             + (b"".join(extra[i] for i in order) if extra else b"") + b"".join(ordered)
         )  # fmt: skip
 
-    def _movements(self) -> bytes:
-        out = [struct.pack("<I", len(self.places))]
-        for movement in self.places:
-            name = self.candidates.dictionary.names[movement].encode()
+    def _names(self) -> bytes:
+        """For each name: its movement, how the network numbers it, how much people use it, whether it denies, the text."""
+        out = [struct.pack("<I", len(self.shown))]
+        movements: dict[int, int] = {}
+        for movement, name in self.shown:
             use = self.candidates._option(movement, "", {}, sense=False).features[FEATURES.index("use")]
             sign = self.vocabulary.signs.get(movement, RARE_SIGN)
-            out.append(struct.pack("<HBB", sign, round(use * 255), len(name)) + name)
+            negative = denies(self.candidates.dictionary.names[movement])
+            text = name.encode()
+            same = movements.setdefault(movement, len(movements))
+            out.append(struct.pack("<HHBBB", same, sign, round(use * 255), negative, len(text)) + text)
         return b"".join(out)
 
     def _accents(self) -> bytes:
@@ -211,6 +239,11 @@ class Lexicon:
         return b"".join(out)
 
 
+def _forms(written: str) -> list[str]:
+    word = written.upper().replace(" ", "_")
+    return [word] if "_" in word or not word else [word, lemma(written).upper()]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", type=Path, required=True)
@@ -218,18 +251,33 @@ def main() -> None:
     parser.add_argument("--pack", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--version", required=True)
+    parser.add_argument("--examples", type=Path)
     args = parser.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     translator = Translator.load(args.model, args.lexicon, args.pack)
     sizes = translator.net.sizes
     settings = {"version": args.version, "layers": sizes["pickers"], "heads": sizes["heads"], "size": sizes["size"]}
     export_network(translator.net, args.out, settings)
-    lexicon = Lexicon(translator.candidates, translator.vocabulary, translator.accents)
+    names = json.loads(args.pack.read_text(encoding="utf-8"))["signs"]
+    lexicon = Lexicon(translator, names)
     content = lexicon.write(translator.words)
     (args.out / "lexicon.bin.gz").write_bytes(gzip.compress(content, 9, mtime=0))
     for path in sorted(args.out.iterdir()):
         print(f"{path.name}: {path.stat().st_size / 1e6:.1f} MB")
-    print(f"{len(translator.words)} words, {len(lexicon.places)} movements, {len(content) / 1e6:.1f} MB of candidates in memory")
+    print(f"{len(translator.words)} words, {len(lexicon.shown)} signs, {len(content) / 1e6:.1f} MB of candidates in memory")
+    if args.examples:
+        sentences = [line.split("\t")[0] for line in args.examples.read_text(encoding="utf-8").splitlines()]
+        lines = [f"{text}\t{said(found[0], lexicon)}\n" for text, found in zip(sentences, translator(sentences))]
+        args.examples.write_text("".join(lines), encoding="utf-8")
+
+
+def said(translation: Translation, lexicon: Lexicon) -> str:
+    """The signs, and the words shown as they are after "=". Empty when the translation loses something."""
+    names = []
+    for pick in translation.picks if translation.complete else []:
+        written = " ".join(map(normal, translation.tokens[pick.place - 1 : pick.place - 1 + pick.words] if pick.place else []))
+        names.append(f"={translation.tokens[pick.place - 1]}" if pick.movement is None else lexicon.name(pick.movement, written))
+    return " ".join(names)
 
 
 if __name__ == "__main__":
