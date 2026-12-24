@@ -105,6 +105,16 @@ def test_a_sign_is_as_close_as_its_closest_example():
     assert similarity[0, 0] == pytest.approx(float(examples[1] @ examples[2]), abs=0.01)
 
 
+def test_each_sign_is_compared_with_its_own_examples():
+    [encoder] = encoders(1)
+    points = torch.from_numpy(np.stack([moments(movement(k)) for k in range(3)])).float()
+    with torch.no_grad():
+        size = encoder(points.reshape(3, MOMENTS, 54, 3)).shape[1]
+        examples = [torch.nn.functional.normalize(torch.randn(count, size), dim=1) for count in (2, 1, 3, 1, 2)]
+        similarity, direction = SignMatcher([encoder], examples)(points)
+    assert torch.allclose(similarity, torch.stack([(direction @ own.T).amax(1) for own in examples], 1), atol=0.01)
+
+
 def test_a_recording_is_cut_around_the_sign(clips):
     index = np.arange(len(clips.signs))
     (low, high), (first, last) = clips.raised.T, clips.itself.T

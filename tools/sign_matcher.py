@@ -10,6 +10,7 @@ the 162 values is computed inside the exported graph.
 
 from __future__ import annotations
 
+from itertools import groupby
 from typing import Sequence
 
 import numpy as np
@@ -226,21 +227,24 @@ class SignMatcher(nn.Module):
     def __init__(self, encoders: Sequence[SignEncoder], examples: Sequence[torch.Tensor]) -> None:
         super().__init__()
         self.encoders = nn.ModuleList(encoders)
-        directions = torch.cat(list(examples))
+        # Signs with the same number of examples are together: finding the closest example of every sign reads the table
+        # once, in order. Most signs have one example, and a few have many.
+        order = sorted(range(len(examples)), key=lambda sign: len(examples[sign]))
+        self.groups = [(count, len(list(signs))) for count, signs in groupby(len(examples[sign]) for sign in order)]
+        self.register_buffer("place", torch.argsort(torch.tensor(order)))  # of each sign, after grouping them
+        directions = torch.cat([examples[sign] for sign in order])
         largest = directions.abs().amax(1, keepdim=True).clamp_min(1e-6)
         self.register_buffer("examples", (directions / largest * self.STEPS).round().to(torch.int8))
         self.register_buffer("largest", largest / self.STEPS)
-        # Which examples each sign has. Signs with fewer repeat their own, so the maximum is one operation.
-        most, first, places = max(len(e) for e in examples), 0, []
-        for own in examples:
-            places.append(first + torch.arange(most) % len(own))
-            first += len(own)
-        self.register_buffer("places", torch.stack(places))
 
     def forward(self, frames: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         directions = embed(self.encoders, frames.reshape(-1, MOMENTS, 54, 3))
         examples = self.examples.to(directions.dtype) * self.largest
-        return (directions @ examples.T)[:, self.places].amax(-1), directions
+        similarity, first, closest = directions @ examples.T, 0, []
+        for count, signs in self.groups:
+            closest.append(similarity[:, first : first + signs * count].reshape(-1, signs, count).amax(-1))
+            first += signs * count
+        return torch.cat(closest, 1)[:, self.place], directions
 
 
 def embed(encoders: Sequence[nn.Module], points: torch.Tensor) -> torch.Tensor:

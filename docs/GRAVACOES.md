@@ -48,7 +48,7 @@ Para tirar uma frase da lista sem apagar as gravações: `update sb_private.phra
 
 A lista começa com 40 frases curtas de atendimento e 6 conversas de três frases seguidas. Cada rodada tem 8 itens. Primeiro vêm os itens mais perto de 7 pessoas, porque nos testes o ganho por sinal foi claro até 7 pessoas ([ml/libras-sequence.md](ml/libras-sequence.md)). Uma pessoa conta para um item depois de 3 gravações não recusadas.
 
-O botão **Pedir mais 100 sinais do avatar** abre os próximos sinais de `sign-list.json`. São os 10.843 movimentos da biblioteca do avatar, cada um uma vez só. A ordem começa por `tools/sign_priority.txt`, os sinais de atendimento, e é gerada por `tools/avatar_signs/recording_list.py`. Abra poucos por vez: cem sinais com 7 pessoas ensinam mais do que mil sinais com uma.
+O botão **Pedir mais 100 sinais do avatar** abre os próximos sinais de `sign-list.json`. São 10.786 dos 10.843 movimentos da biblioteca do avatar, cada um uma vez só: ficam de fora os que a câmera não consegue ler e as ofensas. A ordem começa por `tools/sign_priority.txt`, os sinais de atendimento, e é gerada por `tools/avatar_signs/recording_list.py`. Abra poucos por vez: cem sinais com 7 pessoas ensinam mais do que mil sinais com uma.
 
 Antes de gravar um sinal, a pessoa vê o avatar. Quem usa outro sinal para a mesma palavra pula. Os sinais do avatar e as frases ainda precisam da revisão de uma pessoa surda ([PENDENTE_VALIDACAO.md](PENDENTE_VALIDACAO.md)).
 
