@@ -6,8 +6,8 @@ namespace SignBridge.Nlp;
 
 /// <summary>
 /// Splits a Portuguese sentence into words, numbers and punctuation. Money, hours, dates, percentages and written numbers
-/// get one form: "R$ 12,50" becomes "12 reais e 50 centavos". Same rules as <c>tools/libras_translation/text_tokens.py</c>,
-/// which prepares the sentences <c>LibrasTranslator</c> learns from.
+/// get one form: "R$ 12,50" becomes "12 reais e 50 centavos". So do the short forms people type on a phone, like "vc". Same
+/// rules as <c>tools/libras_translation/text_tokens.py</c>, which prepares the sentences <c>LibrasTranslator</c> learns from.
 /// </summary>
 public static partial class PortugueseTokens
 {
@@ -46,6 +46,20 @@ public static partial class PortugueseTokens
     private static readonly string[] Ordinals =
         ["primeir", "segund", "terceir", "quart", "quint", "sext", "sétim", "oitav", "non", "décim"];
 
+    private static readonly Dictionary<string, string> ShortForms = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["vc"] = "você", ["vcs"] = "vocês", ["cê"] = "você", ["tá"] = "está", ["tô"] = "estou", ["pra"] = "para",
+        ["pro"] = "para", ["pras"] = "para", ["pros"] = "para", ["obg"] = "obrigado", ["pq"] = "porque", ["hj"] = "hoje",
+        ["tb"] = "também", ["tbm"] = "também", ["td"] = "tudo", ["blz"] = "beleza", ["msg"] = "mensagem",
+        ["qd"] = "quando", ["qdo"] = "quando", ["qto"] = "quanto", ["qtos"] = "quantos", ["ñ"] = "não",
+    };
+
+    /// <summary>"Um minuto" is one minute; "um documento" is any document.</summary>
+    private static readonly HashSet<string> Counted = new(StringComparer.Ordinal)
+    {
+        "minuto", "hora", "semana", "mes", "ano", "real", "centavo", "comprimido", "capsula", "dose", "gota",
+    };
+
     /// <summary>What a number already has, so that 40 takes 5 but not 15, and 100 takes 15.</summary>
     private enum Part
     {
@@ -71,7 +85,7 @@ public static partial class PortugueseTokens
         text = Decimals().Replace(text, "$1 vírgula $2");
         text = Ordinal().Replace(text, WriteOrdinal);
         text = Percent().Replace(text, " porcento ");
-        return JoinNumbers([.. Token().Matches(text).Select(static match => match.Value)]);
+        return JoinEach(JoinNumbers([.. Token().Matches(text).Select(static match => LongForm(match.Value))]));
     }
 
     /// <summary>The word without accents, in lower case.</summary>
@@ -141,9 +155,40 @@ public static partial class PortugueseTokens
 
     private static string OnlyDigits(Match match) => string.Concat(match.Value.Where(char.IsAsciiDigit));
 
+    private static string LongForm(string word) =>
+        !ShortForms.TryGetValue(word, out string? full) ? word
+        : char.IsUpper(word[0]) ? char.ToUpperInvariant(full[0]) + full[1..]
+        : full;
+
     private static int Number(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
 
-    /// <summary>Written numbers as digits. A lone "um" or "uma" is usually an article and stays a word.</summary>
+    /// <summary>"De 8 em 8 horas" is "a cada 8 horas".</summary>
+    private static List<string> JoinEach(List<string> words)
+    {
+        List<string> joined = new(words.Count);
+        int at = 0;
+        while (at < words.Count)
+        {
+            if (at + 3 < words.Count && char.IsAsciiDigit(words[at + 1][0]) && words[at + 1] == words[at + 3]
+                && words[at].Equals("de", StringComparison.OrdinalIgnoreCase)
+                && words[at + 2].Equals("em", StringComparison.OrdinalIgnoreCase))
+            {
+                joined.Add(char.IsUpper(words[at][0]) ? "A" : "a");
+                joined.Add("cada");
+                joined.Add(words[at + 1]);
+                at += 4;
+            }
+            else
+            {
+                joined.Add(words[at]);
+                at++;
+            }
+        }
+
+        return joined;
+    }
+
+    /// <summary>Written numbers as digits. A lone "um" or "uma" is a number before a unit, and otherwise an article.</summary>
     private static List<string> JoinNumbers(string[] words)
     {
         string[] plain = [.. words.Select(Fold)];
@@ -152,7 +197,7 @@ public static partial class PortugueseTokens
         while (start < words.Length)
         {
             (int value, int end) = NumberAt(plain, start);
-            if (end == start || (end == start + 1 && plain[start] is "um" or "uma"))
+            if (end == start || (end == start + 1 && plain[start] is "um" or "uma" && !IsOne(plain, start)))
             {
                 joined.Add(words[start]);
                 start++;
@@ -165,6 +210,13 @@ public static partial class PortugueseTokens
         }
 
         return joined;
+    }
+
+    private static bool IsOne(string[] plain, int at)
+    {
+        string next = at + 1 < plain.Length ? plain[at + 1] : string.Empty;
+        string afterNext = at + 2 < plain.Length ? plain[at + 2] : string.Empty;
+        return Counted.Contains(next) || (next == "vez" && afterNext is "por" or "ao" or "a" or "cada");
     }
 
     /// <summary>The number and the position after it, which is <paramref name="start"/> when there is no number there.</summary>

@@ -1,8 +1,8 @@
 """Splits a Portuguese sentence into words, numbers and punctuation.
 
 Money, hours, dates, percentages and written numbers get one form, the one VLibrasBD signs: "R$ 12,50" becomes
-"12 reais e 50 centavos". `PortugueseTokens.cs` follows the same rules, and `tests/SignBridge.Tests/Fixtures/portuguese-tokens.tsv`
-keeps the two together.
+"12 reais e 50 centavos". So do the short forms people type on a phone, like "vc". `PortugueseTokens.cs` follows the same
+rules, and `tests/SignBridge.Tests/Fixtures/portuguese-tokens.tsv` keeps the two together.
 """
 
 from __future__ import annotations
@@ -30,7 +30,16 @@ MONTHS = (
     "dezembro",
 )  # fmt: skip
 ORDINALS = ("primeir", "segund", "terceir", "quart", "quint", "sext", "sétim", "oitav", "non", "décim")
-TOKEN = re.compile(r"[0-9]+|[^\W\d_]+|[?!.,;:]")
+SHORT_FORMS = {
+    "vc": "você", "vcs": "vocês", "cê": "você", "tá": "está", "tô": "estou", "pra": "para", "pro": "para", "pras": "para",
+    "pros": "para", "obg": "obrigado", "pq": "porque", "hj": "hoje", "tb": "também", "tbm": "também", "td": "tudo",
+    "blz": "beleza", "msg": "mensagem", "qd": "quando", "qdo": "quando", "qto": "quanto", "qtos": "quantos", "ñ": "não",
+}  # fmt: skip
+# "um minuto" is one minute; "um documento" is any document.
+COUNTED = {
+    "minuto", "hora", "semana", "mes", "ano", "real", "centavo", "comprimido", "capsula", "dose", "gota",
+}  # fmt: skip
+TOKEN = re.compile(r"[0-9]+|[^\W\d_¹²³¼½¾]+|[?!.,;:]")
 
 
 def fold(text: str) -> str:
@@ -87,22 +96,46 @@ def tokens(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)
     for pattern, replacement in RULES:
         text = pattern.sub(replacement, text)
-    return _join_numbers(TOKEN.findall(text))
+    return _each(_join_numbers([_long_form(word) for word in TOKEN.findall(text)]))
+
+
+def _long_form(word: str) -> str:
+    full = SHORT_FORMS.get(word.lower())
+    return word if full is None else full.capitalize() if word[0].isupper() else full
+
+
+def _each(words: list[str]) -> list[str]:
+    """ "De 8 em 8 horas" is "a cada 8 horas"."""
+    out, at = [], 0
+    while at < len(words):
+        run = [word.lower() for word in words[at : at + 4]]
+        if len(run) == 4 and run[0] == "de" and run[2] == "em" and run[1] == run[3] and run[1][0].isdigit():
+            out += ["A" if words[at][0].isupper() else "a", "cada", words[at + 1]]
+            at += 4
+        else:
+            out.append(words[at])
+            at += 1
+    return out
 
 
 def _join_numbers(words: list[str]) -> list[str]:
-    """Written numbers as digits. A lone "um" or "uma" is usually an article and stays a word."""
+    """Written numbers as digits. A lone "um" or "uma" is a number before a unit, and otherwise an article."""
     plain = [fold(word).lower() for word in words]
     out, start = [], 0
     while start < len(words):
         value, end = _number_at(plain, start)
-        if end == start or (end == start + 1 and plain[start] in {"um", "uma"}):
+        if end == start or (end == start + 1 and plain[start] in {"um", "uma"} and not _is_one(plain, start)):
             out.append(words[start])
             start += 1
         else:
             out.append(str(value))
             start = end
     return out
+
+
+def _is_one(plain: list[str], at: int) -> bool:
+    after = plain[at + 1 : at + 3]
+    return after[:1] and after[0] in COUNTED or after in (["vez", "por"], ["vez", "ao"], ["vez", "a"], ["vez", "cada"])
 
 
 def _number_at(plain: list[str], start: int) -> tuple[int, int]:
