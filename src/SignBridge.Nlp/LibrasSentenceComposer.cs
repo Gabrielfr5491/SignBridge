@@ -183,10 +183,11 @@ public static class LibrasSentenceComposer
     private static (string Text, bool Asks, PortuguesePerson? Who) Clause(
         List<SignWord> words, PortuguesePerson? before, PortugueseTense? first)
     {
+        bool asksLast = words.Count > 0 && words[^1].Role == SignRole.Question;
         string question = LibrasQuestion.Take(words);
         (bool past, bool future, bool onlyInTheVerb) = SignWordOrder.Times(words);
         SignWordOrder.Arrange(words, question);
-        if (LibrasQuestion.WithoutAVerb(question, words) is { } known)
+        if (LibrasQuestion.WithoutAVerb(question, words, asksLast) is { } known)
         {
             return (known, true, null);
         }

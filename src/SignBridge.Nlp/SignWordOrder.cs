@@ -67,6 +67,22 @@ internal static class SignWordOrder
         "conta falta número data horário hora copo garrafa pacote comprovante cópia foto exame resultado recibo boleto aula curso "
         + "prova professor professora intérprete livro certidão senha chave vaga fila nome endereço telefone lista tipo");
 
+    /// <summary>What a professional does or signs: "consulta médica", "suporte técnico", but "casa do médico".</summary>
+    private static readonly FrozenSet<string> OfAProfession = Set(
+        "ação agência apoio área assistência atendimento atestado atividade base boletim carreira conhecimento consulta conta "
+        + "cooperação curso dado deficiência diário documento educação elemento empréstimo ensino equipe escola esforço exame "
+        + "exercício extrato feriado formação igreja inquérito justiça laudo língua norma nota ocorrência operação parecer "
+        + "perícia plano problema produto reação receita regime relatório serviço site substância suporte termo tratamento visita");
+
+    /// <summary>"Remédio" and "dor" make "remédio para dor".</summary>
+    private static readonly FrozenDictionary<string, string> BeforeAnIllness = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["para"] = "remédio pomada xarope injeção tratamento chá",
+        ["contra"] = "vacina",
+        ["de"] = "exame teste sintoma crise caso diagnóstico consulta",
+    }.SelectMany(static group => group.Value.Split(' ').Select(word => (word, group.Key)))
+        .ToFrozenDictionary(static pair => pair.word, static pair => pair.Key, StringComparer.Ordinal);
+
     /// <summary>Somebody is helped, called or waited for, so a person right before the verb may receive it.</summary>
     private static readonly FrozenSet<string> DoneToSomebody = Set(
         "ajudar procurar chamar querer precisar ver visitar conhecer esperar encontrar amar gostar respeitar contratar buscar "
@@ -87,6 +103,12 @@ internal static class SignWordOrder
         "semana mês ano dia século hora minuto manhã tarde noite madrugada domingo segunda-feira terça-feira quarta-feira "
         + "quinta-feira sexta-feira sábado");
 
+    /// <summary>These still take an article: "no quinto andar".</summary>
+    private static readonly FrozenSet<string> InOrder = Set(
+        "primeiro segundo terceiro quinto sexto sétimo oitavo nono décimo penúltimo último próximo");
+
+    private static readonly FrozenSet<string> Pointing = Set("este esse aquele outro último próximo primeiro");
+
     /// <summary>"Cheguei às 3 horas", but "esperei 3 horas".</summary>
     private static readonly FrozenSet<string> AtAnHour = Set(
         "chegar sair ir vir voltar entrar acordar dormir começar terminar abrir fechar marcar almoçar jantar viajar encontrar");
@@ -106,7 +128,7 @@ internal static class SignWordOrder
     {
         Homes(words, question);
         Relatives(words);
-        Owners(words);
+        Owners(words, question);
         Durations(words);
         Degrees(words);
         Descriptions(words);
@@ -126,8 +148,13 @@ internal static class SignWordOrder
             SignWord word = words[i];
             SignWord? next = i + 1 < words.Count ? words[i + 1] : null;
             bool after = i > 0 && words[i - 1].Role is SignRole.BeforeANoun or SignRole.Which or SignRole.Owner;
-            if (word.Role == SignRole.Which && next is not null && TimeUnits.Contains(next.Text) && !SignWordReader.IsNumber(word.Text)
-                && word.Head is "este" or "esse" or "aquele" or "todo" or "outro" or "próximo" or "cada")
+            if (NearTime(words, i) is { } near)
+            {
+                words[i] = verb && !after ? new(SignRole.Adverb, PortugueseVerbLinks.At(near.Time)) : near.Time;
+                words.RemoveRange(i + 1, near.Signs - 1);
+            }
+            else if (word.Role == SignRole.Which && next is not null && TimeUnits.Contains(next.Text) && !SignWordReader.IsNumber(word.Text)
+                && word.Head is "este" or "esse" or "aquele" or "todo" or "outro" or "cada")
             {
                 bool feminine = PortugueseAgreement.IsFeminine(next.Text);
                 words[i] = new(SignRole.Adverb, $"{PortugueseAgreement.Agree(word.Head, feminine, plural: false)} {next.Text}");
@@ -150,6 +177,26 @@ internal static class SignWordOrder
                 }
             }
         }
+    }
+
+    /// <summary>"PRÓXIMA SEMANA" and "SEMANA PRÓXIMA" are "próxima semana", and "ÚLTIMO 3 MÊS" is "últimos 3 meses".</summary>
+    private static (SignWord Time, int Signs)? NearTime(List<SignWord> words, int i)
+    {
+        SignWord? Unit(int at) => at < words.Count && words[at].Role is SignRole.Thing or SignRole.Adverb && TimeUnits.Contains(words[at].Text)
+            ? SignWord.Noun(SignRole.Thing, words[at].Text)
+            : null;
+        bool Near(int at) => at < words.Count && words[at] is { Role: SignRole.Which, Head: "próximo" or "último" };
+        if (Near(i) && Unit(i + 1) is { } unit)
+        {
+            return (Join(words[i], unit), 2);
+        }
+
+        if (Near(i) && words.Count > i + 1 && words[i + 1].Role == SignRole.Which && Unit(i + 2) is { } counted)
+        {
+            return (Join(words[i], Join(words[i + 1], counted) with { Determined = false }), 3);
+        }
+
+        return Unit(i) is { } first && Near(i + 1) ? (Join(words[i + 1], first), 2) : null;
     }
 
     private static string? When(string text) =>
@@ -195,6 +242,11 @@ internal static class SignWordOrder
                 past |= text == "passado";
                 future |= text == "futuro";
             }
+            else if (NearTime(words, i) is { } near)
+            {
+                past |= near.Time.Text.StartsWith("últim", StringComparison.Ordinal);
+                future |= near.Time.Text.StartsWith("próxim", StringComparison.Ordinal);
+            }
             else if (words[i].Role == SignRole.Adverb)
             {
                 bool since = i > 0 && words[i - 1].Role == SignRole.BeforeANoun; // "desde ontem"
@@ -233,10 +285,12 @@ internal static class SignWordOrder
     {
         for (int i = 0; i + 2 < words.Count; i++)
         {
-            if (words[i] is { Role: SignRole.Subject, Inside: false, Text: "eu" or "você" or "nós" } owner
-                && words[i + 1] is { IsNoun: true, Determined: false } relative && PortugueseWords.Relatives.Contains(relative.Text)
-                && (words[i + 2].Describes
-                    || (words[i + 2].Role == SignRole.Action && !DoneToRelatives.Contains(words[i + 2].Text))))
+            int next = words.FindIndex(i + 1, static word => word.Role != SignRole.Which); // "EU 2 FILHO DOENTE"
+            int after = next < 0 ? -1 : words.FindIndex(next + 1, static word => word.Role != SignRole.Which);
+            if (after > 0 && words[i] is { Role: SignRole.Subject, Inside: false, Text: "eu" or "você" or "nós" } owner
+                && words[next] is { IsNoun: true, Determined: false } relative && PortugueseWords.Relatives.Contains(relative.Text)
+                && (words[after].Role is SignRole.Quality or SignRole.Person
+                    || (words[after].Role == SignRole.Action && !DoneToRelatives.Contains(words[after].Text))))
             {
                 words[i] = new(SignRole.Owner, owner.Text switch { "eu" => "meu", "você" => "seu", _ => "nosso" });
             }
@@ -263,8 +317,15 @@ internal static class SignWordOrder
     }
 
     /// <summary>"NOME MEU" is "meu nome", "FILHO DOIS" is "dois filhos", and what stands alone points at a thing.</summary>
-    private static void Owners(List<SignWord> words)
+    private static void Owners(List<SignWord> words, string question)
     {
+        // "EU CONSULTA QUANDO" asks about my appointment.
+        if (question is "onde" or "quando" or "qual" or "cadê" && words is [{ Role: SignRole.Subject, Text: "eu" or "você" } asker, _, ..]
+            && words.Skip(1).All(static word => word.Role is SignRole.Thing or SignRole.Which) && !words[^1].IsPlace)
+        {
+            words[0] = new(SignRole.Owner, asker.Text == "eu" ? "meu" : "seu");
+        }
+
         for (int i = 0; i + 1 < words.Count; i++)
         {
             // "EU NOME ANA" and "NOME VOCÊ QUAL".
@@ -285,8 +346,17 @@ internal static class SignWordOrder
                 continue;
             }
 
-            SignWord? next = i + 1 < words.Count ? AsThing(words[i + 1]) : null;
+            if (OfWhichThere(words, i) is { } counted)
+            {
+                words[i] = counted;
+                words.RemoveRange(i + 1, 2);
+                continue;
+            }
+
             SignWord? before = i > 0 ? words[i - 1] : null;
+            SignWord? next = i + 1 < words.Count
+                ? before is { Role: SignRole.Thing or SignRole.Person or SignRole.Subject } ? AsThing(words[i + 1]) : AsThingOf(words[i], words[i + 1])
+                : null;
             bool nextIsNoun = next is { Role: SignRole.Thing or SignRole.Person }
                 && (!next.Determined || (words[i].Head == "todo" && next.Determined));
             bool beforeIsNoun = before is { Role: SignRole.Thing or SignRole.Person, Determined: false };
@@ -304,6 +374,10 @@ internal static class SignWordOrder
             {
                 words[i - 1] = Join(words[i], before!);
                 words.RemoveAt(i--);
+            }
+            else if (InOrder.Contains(words[i].Head) && next is null && before is not null && IsSomebody(before))
+            {
+                words[i] = new(SignRole.Quality, $"o {words[i].Head}") { Linking = "ser" }; // "eu sou o próximo"
             }
             else
             {
@@ -333,6 +407,34 @@ internal static class SignWordOrder
             ? SignWord.Noun(SignRole.Thing, name)
             : word;
 
+    /// <summary>"MEU 2 FILHO" and "MEU FILHO 2" are "meus 2 filhos", and "ÚLTIMO 3 MÊS" is "últimos 3 meses".</summary>
+    private static SignWord? OfWhichThere(List<SignWord> words, int i)
+    {
+        if (i + 2 >= words.Count || !(words[i].Role == SignRole.Owner || Pointing.Contains(words[i].Head)))
+        {
+            return null;
+        }
+
+        bool after = words[i + 1].Role != SignRole.Which && words[i + 2].Role == SignRole.Which && !Numbered.Contains(words[i + 1].Text)
+            && !(i + 3 < words.Count && words[i + 3].Role is SignRole.Thing or SignRole.Person);
+        SignWord which = after ? words[i + 2] : words[i + 1];
+        SignWord noun = after ? words[i + 1] : AsThingOf(words[i + 1], words[i + 2]);
+        return which.Role == SignRole.Which && (words[i].Role == SignRole.Owner || SignWordReader.IsNumber(which.Text) || which.Head == "dois")
+            && noun is { Role: SignRole.Thing or SignRole.Person, Determined: false }
+            ? Join(words[i], Join(which, noun) with { Determined = false })
+            : null;
+    }
+
+    /// <summary>"2 SURDO" is "2 surdos", and "MEU MEDO" is "meu medo".</summary>
+    private static SignWord AsThingOf(SignWord which, SignWord word)
+    {
+        bool counts = which.Role == SignRole.Which
+            && (SignWordReader.IsNumber(which.Text) || which.Head is "algum" or "nenhum" || (which.Plural && which.Head != "todo"));
+        return word is { Role: SignRole.Quality, Degree: "" } && (word.IsHad || counts)
+            ? SignWord.Noun(SignRole.Thing, word.Text)
+            : AsThing(word);
+    }
+
     private static SignWord Join(SignWord which, SignWord noun)
     {
         bool plural = noun.Plural || which.Plural;
@@ -350,7 +452,7 @@ internal static class SignWordOrder
             Text = $"{agreed} {text}",
             Plural = plural,
             Person = plural ? PortuguesePerson.They : noun.Person,
-            Determined = true,
+            Determined = !InOrder.Contains(which.Head),
         };
     }
 
@@ -430,18 +532,37 @@ internal static class SignWordOrder
         {
             SignWord noun = words[i];
             SignWord word = words[i + 1];
-            if (noun.Role is not (SignRole.Thing or SignRole.Person) || !word.Describes || PortugueseWords.Where.Contains(word.Text)
-                || (noun.Role == SignRole.Thing && PortugueseWords.Feelings.Contains(word.Text)
-                    && !PortugueseWords.People.Contains(noun.Head)))
+            if (noun.Role is not (SignRole.Thing or SignRole.Person) || PortugueseWords.Where.Contains(word.Text)
+                || !(word.Role == SignRole.Quality || IsOfAProfession(noun, word)))
             {
                 continue;
+            }
+
+            if (noun.Role == SignRole.Thing && !PortugueseWords.People.Contains(noun.Head))
+            {
+                string? link = word.IsHad ? BeforeAnIllness.GetValueOrDefault(noun.Head)
+                    : word.Text == "surdo" && (noun.IsPlace || noun.Head is "associação" or "federação" or "instituto") ? "de"
+                    : null;
+                if (link is not null)
+                {
+                    string what = word.IsHad ? word.Text : PortugueseAgreement.InPluralOf(word.Text); // "escola de surdos"
+                    words[i] = noun with { Text = $"{noun.Text} {link} {what}" };
+                    words.RemoveAt(i + 1);
+                    i--;
+                    continue;
+                }
+
+                if (PortugueseWords.Feelings.Contains(word.Text) || (word.IsHad && word.Text != "frio"))
+                {
+                    continue; // a thing is not tired and has no fever
+                }
             }
 
             bool afterVerb = words.Take(i).LastOrDefault(static other => other.Role is not (SignRole.Adverb or SignRole.HowMuch or SignRole.Not))
                 is { Role: SignRole.Action or SignRole.BeforeANoun };
             bool verbLater = words.Skip(i + 2).Any(static other => other.Role == SignRole.Action);
             bool alone = !noun.Determined && !words.Exists(static other => other.Role is SignRole.Not or SignRole.Subject or SignRole.Action);
-            if (afterVerb || (verbLater && word.Linking != "estar com" && (word.Linking == "ser" || !noun.Determined)) || alone)
+            if (afterVerb || (verbLater && !word.IsHad && (word.Linking is "ser" or "" || !noun.Determined)) || alone)
             {
                 words[i] = noun with { Text = $"{noun.Text} {Describe(word, noun)}" };
                 words.RemoveAt(i + 1);
@@ -450,11 +571,16 @@ internal static class SignWordOrder
         }
     }
 
+    /// <summary>"Consulta médica", unless the doctor does something: "documento, o médico assina".</summary>
+    private static bool IsOfAProfession(SignWord noun, SignWord word) =>
+        noun.Role == SignRole.Thing && word is { Role: SignRole.Person, Determined: false } && OfAProfession.Contains(noun.Head)
+        && PortugueseWords.Lasting.Contains(word.Text);
+
     /// <summary>"Muito cansada", "com muita fome": the word as it is said of this one.</summary>
     public static string Describe(SignWord word, SignWord about)
     {
         bool cold = word.Text is "frio" && about.Role == SignRole.Thing && !PortugueseWords.People.Contains(about.Head);
-        if (word.Linking == "estar com" && !cold)
+        if (word.IsHad && !cold)
         {
             string much = word.Degree is "muito" or "pouco"
                 ? PortugueseAgreement.Agree(word.Degree, PortugueseAgreement.IsFeminine(word.Text), plural: false)
@@ -480,9 +606,10 @@ internal static class SignWordOrder
                 words[i] = part with { Text = $"{part.Text} {PortugueseVerbLinks.Join("de", whole, article)}" };
                 words.RemoveAt(i + 1);
             }
-            else if (part is { Role: SignRole.Quality, Text: "dor" } && whole.Role == SignRole.Thing && Pain(whole.Text) is { } place)
+            else if (part.Head == "dor" && part.Text.EndsWith("dor", StringComparison.Ordinal) && whole.Role == SignRole.Thing
+                && Pain(whole.Text) is { } place)
             {
-                words[i] = part with { Text = $"dor {place}" };
+                words[i] = part with { Text = $"{part.Text} {place}" };
                 words.RemoveAt(i + 1);
             }
         }
@@ -551,6 +678,9 @@ internal static class SignWordOrder
         word.Role is SignRole.Person or SignRole.Name || PortugueseWords.People.Contains(word.Head) || PortugueseWords.Relatives.Contains(word.Head)
         || word is { Role: SignRole.Subject, Inside: false };
 
+    /// <summary>"Nome", "endereço": everybody has one, so it is asked with "qual".</summary>
+    public static bool IsAboutSomebody(SignWord word) => AboutSomebody.Contains(word.Text);
+
     /// <summary>"EU AJUDAR VOCÊ": a pronoun after the verb receives it, unless it does something of its own.</summary>
     private static void Receivers(List<SignWord> words)
     {
@@ -588,14 +718,21 @@ internal static class SignWordOrder
     private static void ThingsAfterTheVerb(List<SignWord> words)
     {
         int verb = words.FindIndex(static word => word.Role == SignRole.Action);
-        if (verb < 1 || words[verb] is { Rest.Length: > 0 }
-            || !words.Skip(verb + 1).All(static word => word.IsPlace || word.Role is SignRole.Adverb or SignRole.Not or SignRole.HowMuch))
+        int last = verb;
+        while (last >= 0 && last + 1 < words.Count && words[last + 1] is { Role: SignRole.Action, Receiver: null }
+            && PortugueseVerbLinks.BeforeVerb(words[last].Text) is not null)
+        {
+            last++; // "REMÉDIO EU PRECISAR COMPRAR"
+        }
+
+        if (verb < 1 || words[last] is { Rest.Length: > 0 }
+            || !words.Skip(last + 1).All(static word => word.IsPlace || word.Role is SignRole.Adverb or SignRole.Not or SignRole.HowMuch))
         {
             return;
         }
 
-        SignWord action = words[verb];
-        bool placeAfter = words.Skip(verb + 1).Any(static word => word.IsPlace);
+        SignWord action = words[last];
+        bool placeAfter = words.Skip(last + 1).Any(static word => word.IsPlace);
         int subject = words.FindIndex(0, verb, static word => word.Role == SignRole.Subject);
         int[] nouns = [.. Enumerable.Range(0, verb).Where(i => words[i].IsNoun)];
         if (nouns.Length == 0 || words.Take(verb).Any(static word => word.Role is SignRole.Quality or SignRole.BeforeANoun))
@@ -613,7 +750,7 @@ internal static class SignWordOrder
                 _ => [],
             };
         SignWord[] things = [.. moved.Select(i => words[i])];
-        words.InsertRange(verb + 1, things);
+        words.InsertRange(last + 1, things);
         foreach (int i in moved.Reverse())
         {
             words.RemoveAt(i);
@@ -645,6 +782,14 @@ internal static class SignWordOrder
                 (words[i], words[i + 1]) = (words[i + 1], words[i]);
             }
         }
+    }
+
+    /// <summary>"Dia", "três anos", "vez".</summary>
+    public static bool IsATime(SignWord word)
+    {
+        string last = word.Text.Split(' ')[^1];
+        return last is "vez" or "vezes" or "tempo" || TimeUnits.Contains(last)
+            || TimeUnits.Any(unit => PortugueseAgreement.InPluralOf(unit) == last);
     }
 
     private static FrozenSet<string> Set(string words) => words.Split(' ').ToFrozenSet(StringComparer.Ordinal);

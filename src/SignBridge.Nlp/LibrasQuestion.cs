@@ -122,7 +122,8 @@ internal static class LibrasQuestion
     }
 
     /// <summary>"NOME VOCÊ QUAL", "ONDE BANHEIRO": questions without a verb. Null when they have one.</summary>
-    public static string? WithoutAVerb(string question, IReadOnlyList<SignWord> words)
+    /// <param name="last">The question word came after what it asks about.</param>
+    public static string? WithoutAVerb(string question, IReadOnlyList<SignWord> words, bool last)
     {
         if (question.Length == 0 || words.Any(static word => word.Role is SignRole.Action or SignRole.Quality or SignRole.BeforeANoun))
         {
@@ -136,17 +137,34 @@ internal static class LibrasQuestion
         {
             [] when question is "que horas" => "que horas são",
             [] => question,
+            [{ Role: SignRole.Thing } one] when question is "quanto" && last && MayHaveAPrice(one) => $"{one.Text}, quanto",
             [var one] => AboutOne(question, one),
+            [{ Role: SignRole.Subject } who, { IsPlace: true } place] when question is "onde" => $"{who.Text}, {AboutOne(question, place)}",
+            [var who, var thing] when question is "quanto" or "qual" && IsCommonNoun(thing) && !IsAPrice(who) => AboutTwo(question, who, thing),
+            [var thing, var who] when question is "quanto" or "qual" && IsCommonNoun(thing) => AboutTwo(question, who, thing),
             _ => null,
         };
         return asked is null ? null : $"{asked} {rest}".TrimEnd();
     }
 
+    /// <summary>"SEU FILHO QUANTO ANO" is "quantos anos seu filho tem", and "MÉDICO NOME QUAL" is "qual é o nome do médico".</summary>
+    private static string? AboutTwo(string question, SignWord who, SignWord thing) =>
+        SignWordOrder.IsAboutSomebody(thing) || IsAPrice(thing)
+            ? Which(thing with { Text = $"{thing.Text} {PortugueseVerbLinks.Join("de", who, article: true)}" })
+            : question == "quanto" && SignWordOrder.IsSomebody(who)
+                ? $"{HowMany(thing)} {who.WithArticle} {PortugueseVerb.Conjugate("ter", who.Person, PortugueseTense.Present)}"
+                : null;
+
+    private static bool IsAPrice(SignWord one) => PortugueseWords.Prices.Contains(one.Head) || one.Head == "idade";
+
+    /// <summary>"REMÉDIO QUANTO" may ask how many or how much it costs, so it is left as signed.</summary>
+    private static bool MayHaveAPrice(SignWord one) =>
+        !IsAPrice(one) && !PortugueseWords.People.Contains(one.Head) && !SignWordOrder.IsATime(one);
+
     private static string? AboutOne(string question, SignWord one)
     {
         string named = one.WithArticle;
         string are = PortugueseVerb.Conjugate("ser", one.Person, PortugueseTense.Present);
-        bool price = PortugueseWords.Prices.Contains(one.Head) || one.Head is "idade";
         return question switch
         {
             "quem" => $"quem {are} {named}",
@@ -157,7 +175,7 @@ internal static class LibrasQuestion
             "sobre o quê" => $"sobre o que {are} {named}",
             "cadê" => $"cadê {named}",
             "qual" or "quais" => Which(one),
-            "quanto" when price => Which(one),
+            "quanto" when IsAPrice(one) => Which(one),
             "quanto" when IsCommonNoun(one) => HowMany(one),
             "onde" or "aonde" when IsSomewhere(one) => $"onde {PortugueseVerb.Conjugate("ficar", one.Person, PortugueseTense.Present)} {named}",
             "onde" or "aonde" => $"onde {(one.Role == SignRole.Subject ? $"{one.Text} {Is(one)}" : $"{Is(one)} {named}")}",

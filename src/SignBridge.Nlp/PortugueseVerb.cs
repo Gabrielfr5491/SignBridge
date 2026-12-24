@@ -103,6 +103,7 @@ public static class PortugueseVerb
         ["engolir"] = ["engulo", "engole", "engolimos", "engolem", "engoli", "engoliu", "engolimos", "engoliram"],
         ["polir"] = ["pulo", "pule", "polimos", "pulem", "poli", "poliu", "polimos", "poliram"],
         ["sacudir"] = ["sacudo", "sacode", "sacudimos", "sacodem", "sacudi", "sacudiu", "sacudimos", "sacudiram"],
+        ["reaver"] = ["recupero", "recupera", "reavemos", "recuperam", "reouve", "reouve", "reouvemos", "reouveram"],
         ["consumir"] = ["consumo", "consome", "consumimos", "consomem", "consumi", "consumiu", "consumimos", "consumiram"],
     }.ToFrozenDictionary(StringComparer.Ordinal);
 
@@ -147,8 +148,20 @@ public static class PortugueseVerb
         "sentir", "mentir", "servir", "vestir", "seguir", "conseguir", "repetir", "preferir", "sugerir", "inserir",
         "transferir", "referir", "divertir", "competir", "refletir", "investir", "despir", "aderir", "conferir",
         "consentir", "deferir", "desmentir", "diferir", "ferir", "indeferir", "inferir", "interferir", "proferir",
-        "revestir", "digerir",
+        "revestir", "digerir", "convergir", "divergir",
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>The vowel said the loudest is written with an accent: ajuizar, eu ajuízo.</summary>
+    private static readonly FrozenDictionary<string, string> Loudest = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["aguar"] = "águ",
+        ["ajuizar"] = "ajuíz",
+        ["arruinar"] = "arruín",
+        ["desaguar"] = "deságu",
+        ["enraizar"] = "enraíz",
+        ["enxaguar"] = "enxágu",
+        ["saudar"] = "saúd",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>They end in -iar, but are said like passear: odiar, eu odeio.</summary>
     private static readonly FrozenSet<string> SaidLikePassear = new[]
@@ -290,7 +303,11 @@ public static class PortugueseVerb
 
     private static string EndingInAr(string infinitive, string stem, int form)
     {
-        if (form is 0 or 1 or 3 && (stem.EndsWith('e') || SaidLikePassear.Contains(infinitive)))
+        if (form is 0 or 1 or 3 && Loudest.TryGetValue(infinitive, out string? accented))
+        {
+            stem = accented;
+        }
+        else if (form is 0 or 1 or 3 && (stem.EndsWith('e') || SaidLikePassear.Contains(infinitive)))
         {
             stem = stem.EndsWith('e') ? stem + "i" : stem[..^1] + "ei"; // passear, eu passeio
         }

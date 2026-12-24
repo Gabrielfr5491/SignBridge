@@ -298,6 +298,114 @@ public sealed class LibrasSentenceComposerTests
         ComposeFromTheList(signs).Should().Be(expected);
 
     [Theory]
+    [InlineData("EU PRECISAR NOTA FISCAL", "Eu preciso de nota fiscal.")]
+    [InlineData("EU TER PROBLEMA RESPIRATÓRIO", "Eu tenho problema respiratório.")]
+    [InlineData("EU QUERER ASSISTÊNCIA JURÍDICA", "Eu quero assistência jurídica.")]
+    [InlineData("PROBLEMA JURÍDICA", "Problema jurídico.")]
+    [InlineData("MEU DOCUMENTO ANTIGA", "Meu documento é antigo.")]
+    [InlineData("CASA ANTIGA", "Casa antiga.")]
+    [InlineData("EU QUERER CONSULTA MÉDICO", "Eu quero consulta médica.")]
+    [InlineData("HOSPITAL MÉDICO ATENDER", "No hospital, o médico atende.")]
+    [InlineData("EU ESTUDAR ESCOLA SURDO", "Eu estudo na escola de surdos.")]
+    [InlineData("PROFESSOR SURDO", "Professor surdo.")]
+    [InlineData("ELA LÍDER", "Ela é líder.")]
+    public void Compose_WordsThatDescribeAThing_ShouldFollowIt(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU ALERGIA REMÉDIO", "Eu tenho alergia a remédio.")]
+    [InlineData("MEU MÃE DIABETES", "Minha mãe tem diabetes.")]
+    [InlineData("MEU FILHO ASMA NÃO", "Meu filho não tem asma.")]
+    [InlineData("VOCÊ TER ALERGIA", "Você tem alergia?")]
+    [InlineData("EU ALERGIA MUITO", "Eu tenho muita alergia.")]
+    [InlineData("EU FEBRE", "Eu estou com febre.")]
+    public void Compose_IllnessThatLasts_ShouldBeHad(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU DIFÍCIL ENTENDER", "Para mim é difícil entender.")]
+    [InlineData("ELA FÁCIL APRENDER", "Para ela é fácil aprender.")]
+    [InlineData("DIFÍCIL ENTENDER", "Difícil entender.")]
+    [InlineData("VOCÊ LEVAR DOCUMENTO BANCO", "Você leva documento para o banco.")]
+    [InlineData("AMBULÂNCIA LEVAR HOSPITAL", "A ambulância leva para o hospital.")]
+    [InlineData("REMÉDIO QUANTO", "Remédio, quanto?")]
+    [InlineData("QUANTO REMÉDIO", "Quantos remédios?")]
+    [InlineData("PESSOA QUANTO", "Quantas pessoas?")]
+    [InlineData("TEMPO QUANTO", "Quanto tempo?")]
+    [InlineData("EU QUERER REMÉDIO DOR", "Eu quero remédio para dor.")]
+    [InlineData("EU PRECISAR REMÉDIO PARA DOR_CABEÇA", "Eu preciso de remédio para dor de cabeça.")]
+    [InlineData("VACINA GRIPE", "Vacina contra gripe.")]
+    [InlineData("EXAME DIABETES", "Exame de diabetes.")]
+    [InlineData("CRIANÇA FEBRE", "Criança com febre.")]
+    [InlineData("EU SEM DINHEIRO", "Eu estou sem dinheiro.")]
+    [InlineData("MEU FILHO COM FEBRE", "Meu filho está com febre.")]
+    [InlineData("REMÉDIO EU PRECISAR COMPRAR", "Eu preciso comprar remédio.")]
+    [InlineData("MÉDICO EU QUERER FALAR", "Eu quero falar com o médico.")]
+    [InlineData("BANCO EU PRECISAR IR", "Eu preciso ir para o banco.")]
+    [InlineData("BANCO EU PRECISAR DOCUMENTO", "No banco, eu preciso de documento.")]
+    [InlineData("LIBRAS FÁCIL APRENDER", "Libras é fácil de aprender.")]
+    [InlineData("2 SURDO", "2 surdos.")]
+    [InlineData("NENHUM SURDO", "Nenhum surdo.")]
+    [InlineData("MEU CORAGEM", "Minha coragem.")]
+    [InlineData("EU PRECISAR CORAGEM", "Eu preciso de coragem.")]
+    [InlineData("EU PRECISAR MUITO PACIENTE", "Eu preciso de muita paciência.")]
+    [InlineData("EU PRECISAR URGENTE", "Eu preciso urgente.")]
+    [InlineData("EU GOSTAR DIFERENTE", "Eu gosto de diferente.")]
+    [InlineData("MEU DOR CABEÇA", "Minha dor de cabeça.")]
+    [InlineData("PRÓXIMA SEMANA EU VIAJAR", "Na próxima semana eu vou viajar.")]
+    [InlineData("EU VIAJAR SEMANA PRÓXIMA", "Eu vou viajar na próxima semana.")]
+    [InlineData("SEMANA PRÓXIMA", "Próxima semana.")]
+    [InlineData("CASA QUINTO ANDAR&PRÉDIO", "Casa no quinto andar.")]
+    [InlineData("MEU PRIMEIRO FILHO", "Meu primeiro filho.")]
+    [InlineData("MEU 2 FILHO DOENTE", "Meus 2 filhos estão doentes.")]
+    [InlineData("EU PRÓXIMA", "Eu sou o próximo.")]
+    [InlineData("ELA ÚLTIMO", "Ela é a última.")]
+    [InlineData("PRÓXIMA CONSULTA QUANDO", "Quando é a próxima consulta?")]
+    [InlineData("MEU FILHO 2 DOENTE", "Meus 2 filhos estão doentes.")]
+    [InlineData("ESSE 2 CARRO", "Esses 2 carros.")]
+    [InlineData("EU CONSULTA QUANDO", "Quando é minha consulta?")]
+    [InlineData("VOCÊ CARRO ONDE", "Onde está seu carro?")]
+    [InlineData("EU BANHEIRO ONDE", "Eu, onde fica o banheiro?")]
+    [InlineData("ÚLTIMO 3 MÊS EU TRABALHO MUITO", "Nos últimos 3 meses eu trabalhei muito.")]
+    [InlineData("MEU SALA 3", "Minha sala 3.")]
+    [InlineData("MEU FILHO 3 ANO", "Meu filho tem 3 anos.")]
+    [InlineData("EU 2 FILHO DOENTE", "Meus 2 filhos estão doentes.")]
+    [InlineData("VOCÊ QUANTO ANO", "Quantos anos você tem?")]
+    [InlineData("SEU FILHO QUANTO ANO", "Quantos anos seu filho tem?")]
+    [InlineData("VOCÊ FILHO QUANTO", "Quantos filhos você tem?")]
+    [InlineData("SEU PAI TELEFONE QUAL", "Qual é o telefone do seu pai?")]
+    [InlineData("PREÇO REMÉDIO QUANTO", "Qual é o preço do remédio?")]
+    [InlineData("SE", "Se.")]
+    [InlineData("EU QUERER MAS", "Eu quero, mas.")]
+    public void Compose_WhatOneSignLeavesOut_ShouldBeSaidWithoutGuessing(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU GOSTAR DISSO", "Eu gosto disso.")]
+    [InlineData("EU PRECISAR DESTE DOCUMENTO", "Eu preciso deste documento.")]
+    [InlineData("EU PRECISAR DESSE CARTEIRA", "Eu preciso dessa carteira.")]
+    [InlineData("EU SAIR DAQUI", "Eu saio daqui.")]
+    [InlineData("ELA FALAR DELE", "Ela fala dele.")]
+    [InlineData("DEPENDE", "Depende.")]
+    [InlineData("ISSO DEPENDE", "Isso depende.")]
+    [InlineData("REMÉDIO CONTÉM ÁLCOOL", "O remédio contém álcool.")]
+    [InlineData("APESAR CHUVA EU IR", "Apesar da chuva, eu vou.")]
+    [InlineData("QUINTO ANDAR&PRÉDIO", "Quinto andar.")]
+    public void Compose_WordsMadeOfTwo_ShouldTakeTheRightPlace(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU TER 2 BANNER", "Eu tenho 2 banners.")]
+    [InlineData("EU TER 2 BÊNÇÃO", "Eu tenho 2 bênçãos.")]
+    [InlineData("MEU COLHER", "Minha colher.")]
+    [InlineData("ESSE VAN", "Essa van.")]
+    [InlineData("MEU CHAMINÉ", "Minha chaminé.")]
+    [InlineData("EU TRABALHO 3 ANO", "Eu trabalho 3 anos.")]
+    [InlineData("ANOS_TRÊS EU TRABALHO", "Três anos eu trabalho.")]
+    public void Compose_NounsWhoseEndingDoesNotTell_ShouldStillAgree(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
     [InlineData("EU FECHAR&PORTA", "Eu fecho.")]
     public void Compose_WhatIsInBrackets_ShouldOnlyTellTheSignsApart(string signs, string expected) =>
         ComposeFromTheList(signs).Should().Be(expected);
@@ -355,6 +463,21 @@ public sealed class LibrasSentenceComposerTests
     public void Conjugate_ShouldFollowTheSpellingRules(string infinitive, string i, string you, string past)
     {
         PortugueseVerb.IsInfinitive(infinitive).Should().BeTrue();
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.I, PortugueseTense.Present).Should().Be(i);
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.HeOrYou, PortugueseTense.Present).Should().Be(you);
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.I, PortugueseTense.Past).Should().Be(past);
+    }
+
+    [Theory]
+    [InlineData("ajuizar", "ajuízo", "ajuíza", "ajuizei")]
+    [InlineData("arruinar", "arruíno", "arruína", "arruinei")]
+    [InlineData("saudar", "saúdo", "saúda", "saudei")]
+    [InlineData("causar", "causo", "causa", "causei")]
+    [InlineData("convergir", "convirjo", "converge", "convergi")]
+    [InlineData("reaver", "recupero", "recupera", "reouve")]
+    [InlineData("desaguar", "deságuo", "deságua", "desaguei")]
+    public void Conjugate_VerbsThatFewRulesCover_ShouldBeSaidAsPeopleSayThem(string infinitive, string i, string you, string past)
+    {
         PortugueseVerb.Conjugate(infinitive, PortuguesePerson.I, PortugueseTense.Present).Should().Be(i);
         PortugueseVerb.Conjugate(infinitive, PortuguesePerson.HeOrYou, PortugueseTense.Present).Should().Be(you);
         PortugueseVerb.Conjugate(infinitive, PortuguesePerson.I, PortugueseTense.Past).Should().Be(past);

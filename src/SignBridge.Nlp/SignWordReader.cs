@@ -94,6 +94,13 @@ internal static partial class SignWordReader
             ["qualquer"] = ("qualquer", false),
             ["primeiro"] = ("primeiro", false),
             ["terceiro"] = ("terceiro", false),
+            ["quinto"] = ("quinto", false),
+            ["sexto"] = ("sexto", false),
+            ["sétimo"] = ("sétimo", false),
+            ["oitavo"] = ("oitavo", false),
+            ["nono"] = ("nono", false),
+            ["décimo"] = ("décimo", false),
+            ["penúltimo"] = ("penúltimo", false),
             ["último"] = ("último", false),
             ["próximo"] = ("próximo", false),
             ["um"] = ("um", false),
@@ -113,6 +120,51 @@ internal static partial class SignWordReader
     {
         "muito", "muita", "pouco", "pouca", "um pouco", "bastante", "mais", "menos", "tão", "super",
     }.ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>Without the note they would be a verb or a time: "segundo (tempo)" is another sign.</summary>
+    private static readonly FrozenDictionary<string, SignWord> ByTheWholeText = new Dictionary<string, SignWord>(StringComparer.Ordinal)
+    {
+        ["andar (de prédio)"] = SignWord.Noun(SignRole.Thing, "andar"),
+        ["colar (de pescoço)"] = SignWord.Noun(SignRole.Thing, "colar"),
+        ["segundo"] = new(SignRole.Which, "segundo"),
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>One word in Portuguese that is a preposition and something else: "eu gosto disso".</summary>
+    private static readonly FrozenDictionary<string, (string Preposition, string Word)> WithAPreposition =
+        new Dictionary<string, (string, string)>(StringComparer.Ordinal)
+        {
+            ["daquela"] = ("de", "aquele"),
+            ["daquele"] = ("de", "aquele"),
+            ["daquilo"] = ("de", "aquilo"),
+            ["dele"] = ("de", "ele"),
+            ["desse"] = ("de", "esse"),
+            ["desta"] = ("de", "este"),
+            ["deste"] = ("de", "este"),
+            ["disso"] = ("de", "isso"),
+            ["disto"] = ("de", "isto"),
+            ["naquele"] = ("em", "aquele"),
+            ["nesse"] = ("em", "esse"),
+            ["neste"] = ("em", "este"),
+            ["nisso"] = ("em", "isso"),
+        }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Before a noun these are said with one more word: "apesar da chuva".</summary>
+    private static readonly FrozenDictionary<string, string> BeforeANoun = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["acerca"] = "acerca de",
+        ["apesar"] = "apesar de",
+        ["invés"] = "ao invés de",
+        ["referente"] = "referente a",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>Verbs that the list does not write in the infinitive.</summary>
+    private static readonly FrozenDictionary<string, string> Conjugated = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["basta"] = "bastar",
+        ["contém"] = "conter",
+        ["depende"] = "depender",
+        ["pretende"] = "pretender",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
 
     /// <summary>What the names of the list write with a slip, or say with more than one Portuguese word.</summary>
     private static readonly FrozenDictionary<string, (string Verb, string With)> VerbsBetweenPeople =
@@ -159,6 +211,11 @@ internal static partial class SignWordReader
             return [SignWord.Noun(SignRole.Name, text) with { Spelled = true }];
         }
 
+        if (ByTheWholeText.TryGetValue(sign.Text, out SignWord? word))
+        {
+            return [word];
+        }
+
         Match between = BetweenPeople().Match(sign.Gloss);
         return between.Success ? ReadBetweenPeople(between.Groups, text) : ReadText(text);
     }
@@ -193,6 +250,11 @@ internal static partial class SignWordReader
         if (ReadClosed(text) is { } known)
         {
             return [known];
+        }
+
+        if (WithAPreposition.TryGetValue(text, out var two))
+        {
+            return [new(SignRole.BeforeANoun, two.Preposition), .. ReadText(two.Word)];
         }
 
         if (words.Length > 1)
@@ -250,6 +312,8 @@ internal static partial class SignWordReader
             _ when PortugueseWords.Pointers.Contains(text) => SignWord.Noun(SignRole.Pointer, text) with { Feminine = false },
             _ when PortugueseWords.BeforeAClause.Contains(text) => new(SignRole.BeforeAClause, text),
             _ when PortugueseWords.BeforeANoun.Contains(text) => new(SignRole.BeforeANoun, text),
+            _ when BeforeANoun.TryGetValue(text, out string? before) => new(SignRole.BeforeANoun, before) { Head = text },
+            _ when Conjugated.TryGetValue(text, out string? verb) => new(SignRole.Action, verb),
             _ => null,
         };
     }
@@ -323,9 +387,10 @@ internal static partial class SignWordReader
         return Degrees.Contains(first) ? noun with { Determined = true, Head = words[^1] } : noun; // "muita água"
     }
 
-    /// <summary>The verb between somebody and this word: "eu estou cansado", "eu estou com fome", "eu sou alto".</summary>
+    /// <summary>The verb between somebody and this word: "estou cansado", "estou com fome", "tenho diabetes", "sou alto".</summary>
     private static string Said(string text) =>
         PortugueseWords.Felt.Contains(text) ? "estar com"
+        : PortugueseWords.Had.Contains(text) ? "ter"
         : PortugueseWords.Passing.Contains(text) || PortugueseWords.Where.Contains(text) ? "estar"
         : PortugueseWords.Lasting.Contains(text) ? "ser"
         : "";

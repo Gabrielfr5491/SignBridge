@@ -15,6 +15,9 @@ internal static class PortugueseWords
     /// <summary>"Eu" and "fome" make "eu estou com fome".</summary>
     public static FrozenSet<string> Felt { get; } = Sections["estar com"];
 
+    /// <summary>"Eu" and "diabetes" make "eu tenho diabetes".</summary>
+    public static FrozenSet<string> Had { get; } = Sections["ter"];
+
     /// <summary>"Eu" and "alto" make "eu sou alto".</summary>
     public static FrozenSet<string> Lasting { get; } = Sections["ser"];
 
@@ -33,6 +36,12 @@ internal static class PortugueseWords
     public static FrozenSet<string> Feminine { get; } = Sections["feminine"];
 
     public static FrozenSet<string> Masculine { get; } = Sections["masculine"];
+
+    /// <summary>The list writes them for a woman or a feminine noun: "jurídica".</summary>
+    public static FrozenSet<string> InTheFeminine { get; } = Sections["written in the feminine"];
+
+    /// <summary>English words that only take an s: "banners".</summary>
+    public static FrozenSet<string> PluralWithS { get; } = Sections["plural with s"];
 
     /// <summary>One thing, although it ends in s: "ônibus".</summary>
     public static FrozenSet<string> OneEndingInS { get; } = Sections["ending in s"];

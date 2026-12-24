@@ -66,7 +66,7 @@ internal sealed record SignWord(SignRole Role, string Text)
 
     public bool Plural { get; init; }
 
-    /// <summary>What joins it to somebody: "ser", "estar" or "estar com".</summary>
+    /// <summary>What joins it to somebody: "ser", "estar", "estar com" or "ter".</summary>
     public string Linking { get; init; } = "";
 
     /// <summary>"Muito" in "muito cansado".</summary>
@@ -100,9 +100,8 @@ internal sealed record SignWord(SignRole Role, string Text)
 
     public bool IsPlace => Role == SignRole.Thing && PortugueseWords.Places.Contains(Head);
 
-    /// <summary>"Alto" and "surdo" may come right after a noun: "professor surdo".</summary>
-    public bool Describes => Role == SignRole.Quality
-        || (Role == SignRole.Person && !Determined && PortugueseWords.Lasting.Contains(Text));
+    /// <summary>"Fome" and "diabetes": somebody has it, so after a noun it is said with "com".</summary>
+    public bool IsHad => Linking is "estar com" or "ter";
 
     /// <summary>"O", "a", "os", "as", or nothing for what takes no article.</summary>
     public string Article => Role switch

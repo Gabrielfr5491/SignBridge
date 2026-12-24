@@ -30,7 +30,8 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
 
     /// <summary>Without a subject, these are about a thing or a fact.</summary>
     private static readonly FrozenSet<string> AboutIt = Set(
-        "custar doer faltar funcionar demorar acontecer adiantar chover existir valer caber durar sobrar nevar ventar");
+        "bastar custar depender doer faltar funcionar demorar acontecer adiantar chover existir valer caber durar sobrar nevar "
+        + "ventar");
 
     /// <summary>The same, unless the clause before is about somebody.</summary>
     private static readonly FrozenSet<string> MaybeAboutIt = Set("combinar ser começar terminar poder dever ficar acabar parecer");
@@ -88,7 +89,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
 
     private static readonly FrozenDictionary<string, string> AfterQualities = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["de"] = "medo vergonha saudade raiva orgulhoso cheio nojo inveja ciúme diferente perto longe cansado",
+        ["de"] = "medo vergonha saudade raiva orgulhoso cheio nojo inveja ciúme diferente perto longe cansado oriundo proveniente",
         ["com"] = "feliz satisfeito preocupado chateado bravo ocupado decepcionado insatisfeito animado parecido cuidadoso",
         ["a"] = "alergia alérgico igual acostumado",
         ["para"] = "pronto apto importante",
@@ -169,7 +170,11 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
 
         SayNot();
-        Say(_preposition);
+        if (_preposition.Length > 0)
+        {
+            Say(words.Last(static word => word.Role == SignRole.BeforeANoun).Head); // "apesar", with nothing after it
+        }
+
         Say(_later);
         return string.Join(' ', _said);
     }
@@ -247,9 +252,9 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
             SayLater();
             StartAnother(acts);
         }
-        else if (_said.Count > 0 && _quality is not null)
+        else if (_said.Count > 0 && (_quality is not null || (_noun is not null && !SignWordOrder.IsATime(_noun))))
         {
-            Comma();
+            Comma(); // "apesar da chuva, eu vou", but "três anos eu trabalho"
         }
 
         Say(doer.Text);
@@ -329,7 +334,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
 
         SayLater();
-        string? link = _verb is null || _quality is not null ? BetweenQualityAndVerb.GetValueOrDefault(_quality!.Head)
+        string? link = _verb is null || _quality is not null ? AfterQuality(_quality!)
             : _open ? PortugueseVerbLinks.BeforeVerb(_verb.Text)
             : Purpose(_verb.Text, action.Text);
         if (_verb is not null && _open && PortugueseVerbLinks.TakesDoing(_verb.Text))
@@ -351,6 +356,13 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
             Comma(then ? 1 : 0); // "eu tomo banho, depois como"
             WriteMainVerb(action, i);
         }
+    }
+
+    /// <summary>"Capaz de fazer", "é difícil entender", but "este remédio é difícil de tomar".</summary>
+    private string? AfterQuality(SignWord quality)
+    {
+        string? link = BetweenQualityAndVerb.GetValueOrDefault(quality.Head);
+        return link == "" && _doer is { } doer && !IsAPerson(doer) ? "de" : link;
     }
 
     /// <summary>What goes between a verb that already has its object and the next verb. Null when they are only side by side.</summary>
@@ -463,7 +475,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         return action.ToOneself || AlwaysToOneself.Contains(action.Text)
             || (!aThing && AloneToOneself.Contains(action.Text) && action.Rest.Length == 0
                 && !(next is { IsNoun: true } && (!next.IsPlace || next.Determined)))
-            || (action.Text == "sentir" && next is { Role: SignRole.Quality } && next.Linking != "estar com");
+            || (action.Text == "sentir" && next is { Role: SignRole.Quality, IsHad: false });
     }
 
     private bool ThingNext(int i) => NextWord(i) is { IsNoun: true };
@@ -519,7 +531,20 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     {
         SignWord quality = words[i];
         bool impersonal = _doer is null && _verb is null && _quality is null;
-        if (_waiting)
+        if (_preposition.Length > 0)
+        {
+            LinkBeforeAPreposition(i);
+            Say(_preposition); // "remédio para dor"
+            _preposition = "";
+            Say(Much(quality));
+        }
+        else if (_waiting && ItIsFor(quality, i))
+        {
+            _said[_said.LastIndexOf(_doer!.Text)] = PortugueseVerbLinks.WithPronoun("para", _doer);
+            SayLink("ser", PortuguesePerson.HeOrYou);
+            Say(quality.Text); // "para mim é difícil entender"
+        }
+        else if (_waiting)
         {
             Link(quality, _doer!.Person);
         }
@@ -529,9 +554,9 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
         else if (_quality is not null)
         {
-            Say("e"); // "estou cansado e com fome"
+            Say("e"); // "estou cansado e com fome", "tenho asma e febre"
             SayNot();
-            Say(SignWordOrder.Describe(quality, _doer ?? quality));
+            Say(_verb is { Text: "ter" } && quality.IsHad ? Much(quality) : SignWordOrder.Describe(quality, _doer ?? quality));
         }
         else if (impersonal && (_not || context.Asked.Length > 0 || context.Before is not null || _tense is not null || IsWeather(quality)))
         {
@@ -539,16 +564,39 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
         else
         {
-            bool felt = quality.Linking == "estar com" && quality.Degree is "muito" or "pouco";
-            string much = felt
-                ? PortugueseAgreement.Agree(quality.Degree, PortugueseAgreement.IsFeminine(quality.Text), plural: false)
-                : quality.Degree;
-            Say(much);
-            Say(quality.Text);
+            Say(Much(quality));
         }
 
         _quality = quality;
         _noun = null;
+    }
+
+    /// <summary>"Muita dor", "muito cansado": the word by itself.</summary>
+    private static string Much(SignWord quality)
+    {
+        string much = quality.IsHad && quality.Degree is "muito" or "pouco"
+            ? PortugueseAgreement.Agree(quality.Degree, PortugueseAgreement.IsFeminine(quality.Text), plural: false)
+            : quality.Degree;
+        return $"{much} {quality.Text}".TrimStart();
+    }
+
+    /// <summary>"EU DIFÍCIL ENTENDER" says that understanding is difficult, and not that I am.</summary>
+    private bool ItIsFor(SignWord quality, int i) =>
+        quality.Linking == "ser" && BetweenQualityAndVerb.GetValueOrDefault(quality.Text) == "" && IsAPerson(_doer!)
+        && i + 1 < words.Count && words[i + 1].Role == SignRole.Action;
+
+    /// <summary>"Libras" and "Brasil" are names too, but of nobody.</summary>
+    private static bool IsAPerson(SignWord word) =>
+        SignWordOrder.IsSomebody(word) && word is not { Role: SignRole.Name, Spelled: false };
+
+    /// <summary>"EU SEM DINHEIRO" is "eu estou sem dinheiro", and "EU CONTRA ISSO" is "eu sou contra isso".</summary>
+    private void LinkBeforeAPreposition(int i)
+    {
+        if (_waiting && SignWordOrder.IsSomebody(_doer!) && _preposition is "com" or "sem" or "contra"
+            && !words.Skip(i + 1).Any(static word => word.Role is SignRole.Action or SignRole.Quality))
+        {
+            SayLink(_preposition == "contra" ? "ser" : "estar", _doer!.Person);
+        }
     }
 
     private bool IsWeather(SignWord quality) =>
@@ -559,8 +607,8 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     private void Link(SignWord quality, PortuguesePerson who)
     {
         bool placed = _doer is { IsPlace: true } && PortugueseWords.Where.Contains(quality.Text);
-        SayLink(placed ? "ficar" : quality.Linking == "ser" ? "ser" : "estar", who);
-        Say(SignWordOrder.Describe(quality, _doer ?? quality));
+        SayLink(placed ? "ficar" : quality.Linking is "ser" or "ter" ? quality.Linking : "estar", who);
+        Say(quality.Linking == "ter" ? Much(quality) : SignWordOrder.Describe(quality, _doer ?? quality));
     }
 
     private void SayLink(string verb, PortuguesePerson who)
@@ -587,17 +635,18 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     {
         string verb = _verb!.Text;
         SayNot();
-        if (States.Contains(verb) || AgreesWithTheDoer.Contains(verb))
+        if (States.Contains(verb) || (AgreesWithTheDoer.Contains(verb) && !quality.IsHad))
         {
-            bool bare = quality.Linking == "estar com" && !States.Contains(verb); // "sinto dor"
-            string text = SignWordOrder.Describe(quality, _doer ?? quality);
-            Say(bare ? text["com ".Length..] : text);
+            Say(SignWordOrder.Describe(quality, _doer ?? quality));
+        }
+        else if (quality.IsHad || verb == "gostar")
+        {
+            SignWord thing = SignWord.Noun(SignRole.Thing, quality.Text);
+            Say(PortugueseVerbLinks.WithNoun(verb, thing with { Text = Much(quality), Determined = quality.Degree.Length > 0 }));
         }
         else
         {
-            bool felt = quality.Linking == "estar com" && quality.Degree is "muito" or "pouco";
-            Say(felt ? PortugueseAgreement.Agree(quality.Degree, PortugueseAgreement.IsFeminine(quality.Text), plural: false) : quality.Degree);
-            Say(quality.Text);
+            Say(Much(quality));
         }
 
         _open = false;
@@ -608,6 +657,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         SignWord noun = words[i];
         if (_preposition.Length > 0)
         {
+            LinkBeforeAPreposition(i);
             SayNot();
             Say(PortugueseVerbLinks.WithPreposition(_preposition, noun));
             _preposition = "";
@@ -673,7 +723,10 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
         else
         {
-            Say(noun.Text);
+            bool where = (noun.Head == "andar" && _noun is not null) // "banheiro no segundo andar"
+                || (noun.IsPlace && Enumerable.Range(i + 1, words.Count - i - 1).Any(
+                    other => (words[other].Role == SignRole.Subject || words[other].IsNoun) && SignWordOrder.Acts(words, other)));
+            Say(where ? PortugueseVerbLinks.At(noun) : noun.Text); // "no banco, eu preciso de documento"
             if (noun.Determined || noun.Role is SignRole.Pointer or SignRole.Name)
             {
                 Wait(noun);
@@ -707,7 +760,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
             SayLink("estar", doer.Person);
             Say(PortugueseVerbLinks.At(noun));
         }
-        else if (pronoun && last && IsCounted(noun))
+        else if (somebody && last && IsCounted(noun))
         {
             SayLink("ter", doer.Person); // "eu tenho dois filhos"
             Say(noun.Text);
@@ -748,7 +801,9 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         SayNot();
         if (_quality is not null && AfterQualities.TryGetValue(_quality.Text, out string? link) && !(noun.IsPlace && link == "com"))
         {
-            Say(PortugueseVerbLinks.WithPreposition(link, noun));
+            Say(_quality.Text is "alergia" or "alérgico"
+                ? PortugueseVerbLinks.Join(link, noun, article: false) // "alergia a remédio"
+                : PortugueseVerbLinks.WithPreposition(link, noun));
         }
         else if (noun.IsPlace)
         {
@@ -784,7 +839,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         }
         else if (noun.IsPlace)
         {
-            Say(PortugueseVerbLinks.At(noun));
+            Say(PortugueseVerbLinks.EndsSomewhere(verb) ? PortugueseVerbLinks.WithNoun(verb, noun) : PortugueseVerbLinks.At(noun));
         }
         else
         {

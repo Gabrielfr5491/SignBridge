@@ -81,6 +81,8 @@ internal static class PortugueseAgreement
         ["irmão"] = "irmãos",
         ["mão"] = "mãos",
         ["contramão"] = "contramãos",
+        ["bênção"] = "bênçãos",
+        ["abdômen"] = "abdomens",
         ["órfão"] = "órfãos",
         ["órgão"] = "órgãos",
         ["mal"] = "males",
@@ -101,12 +103,12 @@ internal static class PortugueseAgreement
     public static bool IsFeminine(string noun)
     {
         string first = One(noun.Split(' ')[0]);
-        if (PortugueseWords.Feminine.Contains(first))
+        if (PortugueseWords.Feminine.Contains(first) || PortugueseWords.Feminine.Contains(noun))
         {
             return true;
         }
 
-        bool eitherOne = PortugueseWords.Masculine.Contains(first)
+        bool eitherOne = PortugueseWords.Masculine.Contains(first) || PortugueseWords.Masculine.Contains(noun)
             || (first.EndsWith("ista", StringComparison.Ordinal) && PortugueseWords.Persons.Contains(first));
         return !eitherOne
             && (FeminineEndings.Any(ending => first.EndsWith(ending, StringComparison.Ordinal))
@@ -123,18 +125,23 @@ internal static class PortugueseAgreement
     /// <summary>"Engenheiro civil" becomes "engenheiras civis".</summary>
     public static string Agree(string words, bool feminine, bool plural)
     {
+        string one = EachUntilALink(words, feminine ? Woman : Man);
+        return plural ? EachUntilALink(one, InPlural) : one;
+    }
+
+    /// <summary>"Conta de água" becomes "contas de água".</summary>
+    public static string InPluralOf(string noun) => IsPlural(noun) ? noun : EachUntilALink(noun, InPlural);
+
+    private static string EachUntilALink(string words, Func<string, string> change)
+    {
         string[] each = words.Split(' ');
         for (int i = 0; i < each.Length && !Links.Contains(each[i]); i++)
         {
-            string word = feminine ? Woman(each[i]) : each[i];
-            each[i] = plural ? InPlural(word) : word;
+            each[i] = change(each[i]);
         }
 
         return string.Join(' ', each);
     }
-
-    /// <summary>"Conta de água" becomes "contas de água".</summary>
-    public static string InPluralOf(string noun) => IsPlural(noun) ? noun : Agree(noun, feminine: false, plural: true);
 
     public static string Article(bool feminine, bool plural) => (feminine ? "a" : "o") + (plural ? "s" : "");
 
@@ -158,6 +165,16 @@ internal static class PortugueseAgreement
         : word.EndsWith("ns", StringComparison.Ordinal) ? word[..^2] + "m"
         : word.EndsWith("zes", StringComparison.Ordinal) || word.EndsWith("res", StringComparison.Ordinal) ? word[..^2]
         : word[..^1];
+
+    /// <summary>"Jurídica" becomes "jurídico", for a masculine noun.</summary>
+    private static string Man(string word) => word switch
+    {
+        _ when !PortugueseWords.InTheFeminine.Contains(word) => word,
+        "crua" or "motora" => word[..^1],
+        "europeia" => "europeu",
+        "portuguesa" => "português",
+        _ => word[..^1] + "o",
+    };
 
     private static string Woman(string man)
     {
@@ -196,6 +213,7 @@ internal static class PortugueseAgreement
         return one[^1] switch
         {
             'm' => stem + "ns",
+            'r' when PortugueseWords.PluralWithS.Contains(one) => one + "s",
             'r' or 'z' => one + "es",
             'x' => one,
             'l' when one.EndsWith("al", StringComparison.Ordinal) || one.EndsWith("ul", StringComparison.Ordinal) => stem + "is",

@@ -64,6 +64,9 @@ internal static class PortugueseVerbLinks
 
     public static bool IsGivenToSomebody(string verb) => GivenToSomebody.Contains(verb);
 
+    /// <summary>"Você leva documento para o banco", and not at the bank.</summary>
+    public static bool EndsSomewhere(string verb) => verb is "levar" or "trazer" or "mandar" or "enviar" or "mudar" or "transferir";
+
     /// <summary>The noun as it comes after the verb: "de médico", "o cartão", "para o hospital", "água".</summary>
     public static string WithNoun(string verb, SignWord noun)
     {
@@ -73,6 +76,11 @@ internal static class PortugueseVerbLinks
         if (PortugueseWords.Vehicles.Contains(noun.Text) && verb is "ir" or "vir" or "voltar" or "viajar" or "chegar" or "sair")
         {
             return $"de {noun.Text}";
+        }
+
+        if (noun.IsPlace && EndsSomewhere(verb))
+        {
+            return Join("para", noun, article: !home); // "a ambulância leva para o hospital"
         }
 
         if (verb is "falar" or "conversar" && !somebody && noun.Role != SignRole.Name)
