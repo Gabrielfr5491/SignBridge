@@ -40,11 +40,11 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
 
         items[0].GetProperty("conceptId").GetString().Should().Be("VERB_WANT");
         items[0].GetProperty("gloss").GetString().Should().Be("QUERER");
-        items[0].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/verb_want.glb?locale=LIBRAS-BR");
+        items[0].GetProperty("clipUrl").GetString().Should().Be("/api/clips/signs/QUERER.glb");
 
         items[1].GetProperty("conceptId").GetString().Should().Be("NOUN_WATER");
-        items[1].GetProperty("gloss").GetString().Should().Be("AGUA");
-        items[1].GetProperty("clipUrl").GetString().Should().Be("/api/clips/concepts/noun_water.glb?locale=LIBRAS-BR");
+        items[1].GetProperty("gloss").GetString().Should().Be("ÁGUA");
+        items[1].GetProperty("clipUrl").GetString().Should().Be("/api/clips/signs/%C3%81GUA.glb");
 
         items[2].GetProperty("isFingerspelling").GetBoolean().Should().BeTrue();
         items[2].GetProperty("fingerspellingWord").GetString().Should().Be("GABRIEL");
@@ -55,8 +55,8 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
     }
 
     [Theory]
-    [InlineData("Minha mãe foi ao banco pagar a conta", 6)]
-    [InlineData("Bom dia! Você me ajuda, por favor?", 3)]
+    [InlineData("Minha mãe foi ao banco pagar a conta", 5)]
+    [InlineData("Bom dia! Você me ajuda, por favor?", 4)]
     [InlineData("O telefone da Rosa é 5 1", 4)]
     public async Task PostTextToSign_EveryClipUrl_ShouldServeAClip(string text, int expectedItems)
     {
@@ -184,7 +184,7 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
     }
 
     [Fact]
-    public async Task PostTextToSign_WithAmbiguousAndPartialTimePhrases_ShouldExposeDisambiguationAndUntranslatedSpans()
+    public async Task PostTextToSign_WithAmbiguousWordAndTime_ShouldAskAboutTheWordAndSignTheTime()
     {
         using HttpClient client = _factory.CreateClient();
 
@@ -216,6 +216,8 @@ public sealed class Via2EndpointsIntegrationTests : IClassFixture<WebApplication
         meetingResp.StatusCode.Should().Be(HttpStatusCode.OK);
 
         using JsonDocument meetingDoc = JsonDocument.Parse(await meetingResp.Content.ReadAsStringAsync());
-        meetingDoc.RootElement.GetProperty("untranslatedSpans").GetArrayLength().Should().BeGreaterThan(0);
+        meetingDoc.RootElement.GetProperty("coverageStatus").GetString().Should().Be("COVERED");
+        meetingDoc.RootElement.GetProperty("items").EnumerateArray().Select(static item => item.GetProperty("gloss").GetString())
+            .Should().Equal("REUNIÃO", "1", "4", "HORAS");
     }
 }

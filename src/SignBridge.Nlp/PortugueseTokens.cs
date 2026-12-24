@@ -6,11 +6,14 @@ namespace SignBridge.Nlp;
 
 /// <summary>
 /// Splits a Portuguese sentence into words, numbers and punctuation. Money, hours, dates, percentages and written numbers
-/// get one form: "R$ 12,50" becomes "12 reais e 50 centavos". So do the short forms people type on a phone, like "vc". Same
-/// rules as <c>tools/libras_translation/text_tokens.py</c>, which prepares the sentences <c>LibrasTranslator</c> learns from.
+/// get one form: "R$ 12,50" becomes "12 reais e 50 centavos". So do the short forms people type on a phone, like "vc", and
+/// the ways of speaking of <see cref="PortugueseRewording"/>. Same rules as <c>tools/libras_translation/text_tokens.py</c>,
+/// which prepares the sentences <c>LibrasTranslator</c> learns from.
 /// </summary>
 public static partial class PortugueseTokens
 {
+    private const string ShortDay = @"(?i:(?<!\w)(seg|ter|qua|qui|sex|sab|sáb|dom))";
+
     private static readonly Dictionary<string, int> Units = new(StringComparer.Ordinal)
     {
         ["um"] = 1, ["uma"] = 1, ["dois"] = 2, ["duas"] = 2, ["tres"] = 3, ["quatro"] = 4, ["cinco"] = 5, ["seis"] = 6,
@@ -37,12 +40,6 @@ public static partial class PortugueseTokens
         ["novecentos"] = 900, ["novecentas"] = 900,
     };
 
-    private static readonly string[] Months =
-    [
-        "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro",
-        "dezembro",
-    ];
-
     private static readonly string[] Ordinals =
         ["primeir", "segund", "terceir", "quart", "quint", "sext", "sétim", "oitav", "non", "décim"];
 
@@ -57,7 +54,7 @@ public static partial class PortugueseTokens
         ["agr"] = "agora", ["fds"] = "fim de semana", ["aq"] = "aqui", ["cmg"] = "comigo", ["ngm"] = "ninguém",
         ["nd"] = "nada", ["td"] = "tudo", ["tds"] = "todos", ["mto"] = "muito", ["mt"] = "muito", ["msm"] = "mesmo",
         ["tb"] = "também", ["tbm"] = "também", ["vdd"] = "verdade", ["msg"] = "mensagem", ["tel"] = "telefone",
-        ["cel"] = "celular", ["ñ"] = "não", ["naum"] = "não",
+        ["cel"] = "celular", ["ñ"] = "não", ["naum"] = "não", ["peraí"] = "espera aí", ["perai"] = "espera aí",
     };
 
     /// <summary>"Um minuto" is one minute; "um documento" is any document.</summary>
@@ -91,13 +88,18 @@ public static partial class PortugueseTokens
         text = Decimals().Replace(text, "$1 vírgula $2");
         text = Ordinal().Replace(text, WriteOrdinal);
         text = Percent().Replace(text, " porcento ");
+        text = PercentInWords().Replace(text, "porcento");
         text = Minutes().Replace(text, " minutos ");
+        text = WiFi().Replace(text, "wifi");
         text = WithoutNumber().Replace(text, "sem número");
         text = No().Replace(text, "não");
         text = With().Replace(text, "com ");
         text = Without().Replace(text, "sem ");
         text = To().Replace(text, "para ");
-        return Simplify(JoinNumbers([.. Token().Matches(text).SelectMany(static match => LongForm(match.Value).Split(' '))]));
+        text = ShortDays().Replace(text, static match => match.Groups[1].Value + (match.Groups[2].Value == "/" ? " e " : " a "));
+        text = ShortDayWithDot().Replace(text, "$1");
+        string[] words = [.. Token().Matches(text).SelectMany(static match => LongForm(match.Value).Split(' '))];
+        return PortugueseRewording.Reword(JoinNumbers(words));
     }
 
     /// <summary>The word without accents, in lower case.</summary>
@@ -139,7 +141,7 @@ public static partial class PortugueseTokens
         }
 
         string year = match.Groups[3].Success ? $" de {match.Groups[3].Value}" : string.Empty;
-        return $"{day} de {Months[month - 1]}{year}";
+        return $"{day} de {PortugueseRewording.Months[month - 1]}{year}";
     }
 
     private static string WriteClock(Match match)
@@ -174,37 +176,6 @@ public static partial class PortugueseTokens
         : full;
 
     private static int Number(string digits) => int.Parse(digits, NumberStyles.None, CultureInfo.InvariantCulture);
-
-    /// <summary>"De 8 em 8 horas" is "a cada 8 horas", and "a gente" is "nós".</summary>
-    private static List<string> Simplify(List<string> words)
-    {
-        List<string> simpler = new(words.Count);
-        int at = 0;
-        while (at < words.Count)
-        {
-            bool starts = char.IsUpper(words[at][0]);
-            if (at + 3 < words.Count && char.IsAsciiDigit(words[at + 1][0]) && words[at + 1] == words[at + 3]
-                && Is(at, "de") && Is(at + 2, "em"))
-            {
-                simpler.AddRange([starts ? "A" : "a", "cada", words[at + 1]]);
-                at += 4;
-            }
-            else if (at + 1 < words.Count && Is(at, "a") && Is(at + 1, "gente"))
-            {
-                simpler.Add(starts ? "Nós" : "nós");
-                at += 2;
-            }
-            else
-            {
-                simpler.Add(words[at]);
-                at++;
-            }
-        }
-
-        return simpler;
-
-        bool Is(int place, string word) => words[place].Equals(word, StringComparison.OrdinalIgnoreCase);
-    }
 
     /// <summary>Written numbers as digits. A lone "um" or "uma" is a number before a unit, and otherwise an article.</summary>
     private static List<string> JoinNumbers(string[] words)
@@ -318,8 +289,15 @@ public static partial class PortugueseTokens
     [GeneratedRegex(@"\s?%")]
     private static partial Regex Percent();
 
+    // And not "por cento e vinte reais".
+    [GeneratedRegex(@"(?i:(?<!\w)por cento(?!\w|\s+e\s))", RegexOptions.CultureInvariant)]
+    private static partial Regex PercentInWords();
+
     [GeneratedRegex(@"(?<=[0-9])\s?min(?!\w)")]
     private static partial Regex Minutes();
+
+    [GeneratedRegex(@"(?i:(?<!\w)wi[\s-]?fi(?!\w))", RegexOptions.CultureInvariant)]
+    private static partial Regex WiFi();
 
     [GeneratedRegex(@"(?<!\w)s/n(?!\w)")]
     private static partial Regex WithoutNumber();
@@ -335,6 +313,12 @@ public static partial class PortugueseTokens
 
     [GeneratedRegex(@"(?<!\w)p/")]
     private static partial Regex To();
+
+    [GeneratedRegex(ShortDay + @"\.?\s?([-–/])\s?(?=" + ShortDay + @"(?!\w))", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortDays();
+
+    [GeneratedRegex(ShortDay + @"\.(?=\s?(?:,|a |à |e |até |das ))", RegexOptions.CultureInvariant)]
+    private static partial Regex ShortDayWithDot();
 
     [GeneratedRegex(@"[0-9]+|\p{L}+|[?!.,;:]")]
     private static partial Regex Token();

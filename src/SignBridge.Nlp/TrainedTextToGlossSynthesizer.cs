@@ -12,10 +12,9 @@ internal static partial class TrainedTextToGlossSynthesizer
 {
     private const string No = "NÃO";
 
-    private static readonly FrozenDictionary<string, string> ConceptByGloss = MvpSemanticSeedCatalog.SignVariants
-        .Where(static variant => variant.LanguageCode == SignLocale.Libras)
-        .DistinctBy(static variant => variant.Gloss)
-        .ToFrozenDictionary(static variant => variant.Gloss, static variant => variant.ConceptId, StringComparer.OrdinalIgnoreCase);
+    // The tutor teaches the sign of each concept, so the site offers to practise the ones of the sentence.
+    private static readonly FrozenDictionary<string, string> ConceptByGloss = MvpSemanticSeedCatalog.Concepts
+        .ToFrozenDictionary(GlossOf, static concept => concept.ConceptId, StringComparer.Ordinal);
 
     // Courtesy keeps its smile inside a question: "bom dia, qual é o seu nome?"
     private static readonly FrozenSet<string> CourtesyConcepts =
@@ -115,7 +114,7 @@ internal static partial class TrainedTextToGlossSynthesizer
     private static GlossSequenceItem SignItem(string name, string words, string hint)
     {
         string gloss = GlossOf(name);
-        string? concept = name == "5" ? "NUM_FIVE" : ConceptByGloss.GetValueOrDefault(gloss);
+        string? concept = ConceptByGloss.GetValueOrDefault(gloss);
         string letters = char.IsAsciiDigit(name[0]) && name.Length == 1 ? name : RuleBasedTextToGlossSynthesizer.NormalizeToAsciiLettersUpper(name);
         return new GlossSequenceItem(
             ConceptId: concept ?? $"SIGN_{letters}",
@@ -143,6 +142,16 @@ internal static partial class TrainedTextToGlossSynthesizer
             : name;
         return name.Replace('_', ' ');
     }
+
+    /// <summary>The sign that the avatar has for a concept, as in <c>"concepts"</c> of <c>models/avatar-signs/signs.json</c>.</summary>
+    private static string GlossOf(ConceptNode concept) => concept.ConceptId switch
+    {
+        "NOUN_CHEST" => "PEITO",
+        "NOUN_STOMACH" => "BARRIGA",
+        "NOUN_WORK" => "TRABALHAR",
+        "NUM_FIVE" => "5",
+        _ => concept.SemanticLabelPtBr.Split(" / ")[0].Replace("(a)", string.Empty, StringComparison.Ordinal).ToUpperInvariant(),
+    };
 
     [GeneratedRegex("^([123][SP])_(.+)_([123][SP])$")]
     private static partial Regex Directed();

@@ -1,0 +1,76 @@
+Bom dia, como posso ajudar?	BOM_DIA COMO PODER&POSSIBILIDADE 1S_AJUDAR_2S
+Qual é o seu nome?	QUAL SEU NOME
+Você tem febre?	VOCÊ TER FEBRE
+Onde fica o banheiro?	ONDE BANHEIRO
+Quanto custa?	QUANTO&VALOR CUSTAR
+Não temos troco.	NÃO_TER =troco
+Eu não quero nada.	EU NÃO_QUERER NADA
+Você não pode entrar sem máscara.	VOCÊ NÃO_PODER ENTRAR&DENTRO SEM MÁSCARA
+Volte amanhã às 14:30.	VOLTAR AMANHÃ =14 HORAS =30 MINUTO
+O remédio custa R$ 12,50.	REMÉDIO CUSTAR =12 REAL&MOEDA =50 CENTAVO
+Meu nome é Gabriela.	MEU NOME =Gabriela
+Tome 1 comprimido de 8 em 8 horas.	TOMAR&ÁGUA =1 COMPRIMIDO&REMÉDIO CADA =8 HORAS
+voce precisa de ajuda	VOCÊ PRECISAR AJUDAR
+Você trouxe os documentos?	VOCÊ TRAZER DOCUMENTO&PAPEL
+Aguarde um pouco, por favor.	ESPERAR POUCO POR_FAVOR
+O médico já vai chamar você.	MÉDICO CHAMAR&CONVOCAR VOCÊ
+Preciso do seu CPF e do seu RG.	PRECISAR SEU CPF SEU RG
+Quem está com dor de cabeça?	QUEM DOR&CABEÇA
+Por que você faltou ontem?	PORQUE VOCÊ FALTAR&COISA ONTEM
+Obrigado, até amanhã!	OBRIGADO&AGRADECIMENTO ATÉ AMANHÃ
+Eu te ajudo.	1S_AJUDAR_2S
+Você pode me mostrar o cartão?	VOCÊ PODER&POSSIBILIDADE 2S_MOSTRAR_1S CARTÃO
+A farmácia fecha às 22h.	FARMÁCIA FECHAR&PORTA =22 HORAS
+Sente-se aqui, por favor.	SENTAR AQUI POR_FAVOR
+Desculpe, não entendi.	DESCULPAR NÃO_ENTENDER
+Você quer água ou café?	VOCÊ QUERER ÁGUA OU CAFÉ
+Assine aqui.	ASSINAR AQUI
+A consulta é na sala 5.	CONSULTAR&MÉDICO SALA&COMUM =5
+Há quantos dias você está com tosse?	QUANTO&QUANTIDADE DIAS VOCÊ TER TOSSE
+Não se preocupe.	NÃO_PREOCUPAR
+Não toque, está quente.	NÃO_TOCAR QUENTE
+Me avise quando ele chegar.	QUANDO ELE CHEGAR 2S_AVISAR_1S
+Vou te ligar mais tarde.	1S_LIGAR_2S DEPOIS
+Eu também jogo futebol.	EU TAMBÉM JOGAR&JOGO FUTEBOL
+Se a febre não baixar, volte aqui.	SE FEBRE NÃO BAIXAR&DIMINUIR VOLTAR AQUI
+Se doer, me avise.	SE DOER 2S_AVISAR_1S
+Funciona de segunda a sexta, das 8 às 18h.	FUNCIONAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA =8 ATÉ =18 HORAS
+Tem troco para uma nota de 50?	TER =troco CÉDULA =50
+Não consigo baixar o arquivo.	NÃO_CONSEGUIR BAIXAR&ARQUIVO ARQUIVO
+Pode apagar a luz?	PODER&POSSIBILIDADE APAGAR&LUZ
+Vai lá amanhã.	IR LÁ AMANHÃ
+Tem 10 por cento de desconto.	TER =10 PORCENTAGEM DESCONTO
+Mal consigo andar.	QUASE NÃO_CONSEGUIR ANDAR&CAMINHAR
+Não vão embora.	NÃO_IR
+Você não devia ter mentido.	VOCÊ NÃO_DEVER MENTIR
+Quero um suco de laranja.	QUERER SUCO LARANJA&FRUTA
+O gerente não está.	GERENTE AQUI NÃO
+É na sala B.	SALA&COMUM B
+Respire fundo.	RESPIRAR FUNDO&PROFUNDO
+Você tem que assinar este papel.	VOCÊ PRECISAR ASSINAR PAPEL&ESCREVER
+Meus pais não ouvem.	MEUS PAI MÃE NÃO_OUVIR
+A consulta ficou para o mês que vem.	CONSULTAR&MÉDICO PRÓXIMO&SEGUINTE MÊS
+Não estou a fim de sair.	NÃO_QUERER SAIR
+Não estou em casa.	EU CASA NÃO
+Não estou cansado.	EU CANSADO NÃO
+Não estou achando meu cartão.	EU NÃO_ENCONTRAR MEU CARTÃO
+Qual é a senha do wi-fi?	QUAL SENHA WIFI
+Quero abrir uma conta.	QUERER ABRIR&COMEÇAR CONTA&BANCÁRIA
+A conta, por favor.	CONTA&PAGAR POR_FAVOR
+Dá para parcelar?	PODER&POSSIBILIDADE PARCELAR
+vc pode me ajudar pfv	VOCÊ PODER&POSSIBILIDADE 2S_AJUDAR_1S POR_FAVOR
+O ônibus já passou?	ÔNIBUS JÁ PASSAR&CARRO
+Você vai, não vai?	VOCÊ IR NÃO_IR
+Espere a sua vez.	ESPERAR SUA VEZ
+Fui assaltado ontem.	EU ASSALTAR ONTEM
+Quero meu dinheiro de volta.	QUERER MEU DINHEIRO DEVOLVER
+Minha filha tem 3 anos.	MINHA FILHA TER =3 ANO&IDADE
+A Receita Federal bloqueou o meu CPF.	RECEITA_FEDERAL BLOQUEAR MEU CPF
+Ligue o ventilador, por favor.	LIGAR&TV VENTILADOR POR_FAVOR
+Ninguém atendeu o telefone.	NINGUÉM ATENDER&TELEFONE
+Eu nasci em 1988.	EU NASCER&PESSOA ANO&DATA =1988
+A aula começa às oito.	AULA COMEÇAR =8 HORA
+Meus pais se separaram quando eu tinha dez anos.	MEUS PAI MÃE SEPARAR QUANDO EU TER =10 ANO&IDADE
+Passe no caixa, por favor.	IR CAIXA POR_FAVOR
+Passei na prova!	PASSAR&CONSEGUIR PROVA&AVALIAÇÃO
+Pode passar o cartão.	PODER&POSSIBILIDADE PAGAR CARTÃO

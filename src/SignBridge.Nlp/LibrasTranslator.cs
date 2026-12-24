@@ -32,9 +32,6 @@ public sealed class LibrasTranslator : IDisposable
 {
     public const int LongestSentence = 60;
     private const string MetadataKey = "signbridge";
-    private const int Beam = 3;
-    private const double LengthPenalty = 0.7;
-    private const double Insistence = 4; // what it costs to go past something that has to be said
     private const int Letters = 16;
     private const int LetterBuckets = 1 << 13;
     private const int ItselfSign = 2;
@@ -113,11 +110,12 @@ public sealed class LibrasTranslator : IDisposable
         }
 
         IReadOnlyList<string> tokens = _choices.RestoreAccents(written);
-        WordChoices[] places = LibrasMusts.WithoutInventedNegations(tokens, _choices.For(tokens));
+        FixedWord?[] fixedWords = [.. Enumerable.Range(0, tokens.Count).Select(at => rule?.Invoke(tokens, at))];
+        WordChoices[] places = _choices.For(tokens, at => fixedWords[at] is not null);
         List<HashSet<int>> musts = [];
         for (int at = 0; at < tokens.Count; at++)
         {
-            if (rule?.Invoke(tokens, at) is not { } word)
+            if (fixedWords[at] is not { } word)
             {
                 continue;
             }
@@ -135,27 +133,20 @@ public sealed class LibrasTranslator : IDisposable
             }
         }
 
+        places = LibrasMusts.Fullest(tokens, LibrasMusts.WithoutInventedNegations(tokens, places));
         musts.AddRange(LibrasMusts.Of(tokens, places));
+        LibrasSearch search = new(tokens, places, musts, LibrasMusts.Shoulds(tokens, places, _choices.IsDroppable));
         using RunOptions run = new();
         using IDisposableReadOnlyCollection<OrtValue> read = Read(run, tokens, places);
 
-        Need[] needs =
-        [
-            .. musts.Select(static picks => new Need(picks, IsMust: true)),
-            .. LibrasMusts.Shoulds(tokens, places, _choices.IsDroppable).Select(static picks => new Need(picks, IsMust: false)),
-        ];
-
         // When every translation it finds leaves something out, a second search makes that expensive.
-        Hypothesis best = Search(run, read, places.Length, tokens.Count, needs, insistence: 0).MinBy(LossOf)!;
-        if (LossOf(best) > 0)
+        Hypothesis best = Search(run, read, search, insists: false).MinBy(search.LossOf)!;
+        if (search.LossOf(best) > 0)
         {
-            best = Search(run, read, places.Length, tokens.Count, needs, Insistence).Append(best).MinBy(LossOf)!;
+            best = Search(run, read, search, insists: true).Append(best).MinBy(search.LossOf)!;
         }
 
-        return LossOf(best) < needs.Length + 1 ? new LibrasTranslation(tokens, SignsOf(best, places)) : null;
-
-        // Losing one of the musts is worse than losing all the rest.
-        int LossOf(Hypothesis one) => needs.Sum(need => one.Says(need) ? 0 : need.IsMust ? needs.Length + 1 : 1);
+        return search.KeepsTheMusts(best) ? new LibrasTranslation(tokens, SignsOf(best, places)) : null;
     }
 
     public void Dispose()
@@ -180,15 +171,10 @@ public sealed class LibrasTranslator : IDisposable
     ];
 
     /// <summary>Beam search: keeps the most likely beginnings and makes each one longer, a sign at a time.</summary>
-    private List<Hypothesis> Search(
-        RunOptions run,
-        IDisposableReadOnlyCollection<OrtValue> read,
-        int places,
-        int words,
-        Need[] needs,
-        double insistence)
+    private IEnumerable<Hypothesis> Search(
+        RunOptions run, IDisposableReadOnlyCollection<OrtValue> read, LibrasSearch search, bool insists)
     {
-        List<Hypothesis> beam = [new([], 0, Done: false, LastWord: 0, new long[places], new bool[needs.Length])];
+        List<Hypothesis> beam = [search.Start];
         long[] pastShape = [2 * _settings.Layers, 1, _settings.Heads, 0, _settings.Size / _settings.Heads];
         using OrtValue nothing = OrtValue.CreateAllocatedTensorValue(OrtAllocator.DefaultInstance, TensorElementType.Float, pastShape);
         OrtValue past = nothing;
@@ -196,15 +182,14 @@ public sealed class LibrasTranslator : IDisposable
         IDisposableReadOnlyCollection<OrtValue>? before = null;
         try
         {
-            int most = (int)(words * 1.3) + 3;
-            for (int step = 0; step < most && beam.Exists(static one => !one.Done); step++)
+            for (int step = 0; step < search.MostSigns && beam.Exists(static one => !one.Done); step++)
             {
                 List<Hypothesis> open = beam.FindAll(static one => !one.Done);
                 IDisposableReadOnlyCollection<OrtValue> after = Pick(run, read, open, source, past);
                 before?.Dispose();
                 before = after;
                 past = after[1];
-                beam = Best(beam, open, after[0].GetTensorDataAsSpan<float>(), needs, insistence);
+                beam = search.GoOn(beam, open, after[0].GetTensorDataAsSpan<float>(), insists);
                 source = [.. beam.Where(static one => !one.Done).Select(static one => (long)one.Source)];
             }
         }
@@ -213,87 +198,7 @@ public sealed class LibrasTranslator : IDisposable
             before?.Dispose();
         }
 
-        return [.. beam.OrderByDescending(static one => one.Score / Math.Pow(one.Picks.Length + 1, LengthPenalty))];
-    }
-
-    private static List<Hypothesis> Best(
-        List<Hypothesis> beam,
-        List<Hypothesis> open,
-        ReadOnlySpan<float> scores,
-        Need[] needs,
-        double insistence)
-    {
-        int answers = scores.Length / open.Count;
-        List<(double Score, Hypothesis From, int Source, int Answer)> best = new(Beam + 1);
-        foreach (Hypothesis done in beam.Where(static one => one.Done))
-        {
-            Keep(done.Score, done, 0, -1);
-        }
-
-        for (int i = 0; i < open.Count; i++)
-        {
-            Hypothesis one = open[i];
-            float[] row = scores.Slice(i * answers, answers).ToArray();
-            foreach (int pick in one.Picks)
-            {
-                row[pick] = float.NegativeInfinity;
-            }
-
-            double highest = row.Max();
-            double all = highest + Math.Log(row.Sum(score => Math.Exp(score - highest)));
-            for (int answer = 0; answer < answers; answer++)
-            {
-                double score = one.Score + row[answer] - all;
-                if (insistence > 0 && score > double.NegativeInfinity)
-                {
-                    score -= insistence * CostOf(one, answer, answers - 1, needs);
-                }
-
-                Keep(score, one, i, answer);
-            }
-        }
-
-        return [.. best.Select(next => next.Answer < 0 ? next.From : next.From.With(next.Answer, next.Score, next.Source, answers - 1, needs))];
-
-        void Keep(double score, Hypothesis from, int source, int answer)
-        {
-            if (best.Count == Beam && score <= best[^1].Score)
-            {
-                return;
-            }
-
-            int at = best.FindIndex(other => score > other.Score);
-            best.Insert(at < 0 ? best.Count : at, (score, from, source, answer));
-            if (best.Count > Beam)
-            {
-                best.RemoveAt(Beam);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Going past a word that has to be said, to a later one or to the end, costs. Saying it after all gives that back.
-    /// </summary>
-    private static double CostOf(Hypothesis one, int answer, int end, Need[] needs)
-    {
-        double cost = 0;
-        for (int i = 0; i < needs.Length; i++)
-        {
-            if (one.Says(needs[i]))
-            {
-                continue;
-            }
-
-            if (answer == end && needs[i].IsMust)
-            {
-                return double.PositiveInfinity;
-            }
-
-            bool says = needs[i].Picks.Contains(answer);
-            cost += one.Paid[i] ? (says ? -1 : 0) : needs[i].IsPassedBy(answer) ? 1 : 0;
-        }
-
-        return cost;
+        return LibrasSearch.InOrder(beam);
     }
 
     private IDisposableReadOnlyCollection<OrtValue> Read(RunOptions run, IReadOnlyList<string> tokens, WordChoices[] places)
@@ -356,7 +261,7 @@ public sealed class LibrasTranslator : IDisposable
     /// <summary>Pieces of 3 to 5 letters, so that a word never seen looks like its relatives.</summary>
     private static long[] LettersOf(string token)
     {
-        string text = $"<{(char.IsAsciiDigit(token[0]) ? "0" : token.ToLowerInvariant())}>";
+        string text = $"<{LibrasSignChoices.Normal(token)}>";
         long[] pieces = new long[Letters];
         int found = 0;
         for (int size = 3; size <= 5; size++)
@@ -385,39 +290,4 @@ public sealed class LibrasTranslator : IDisposable
         : at == 0 ? 1 : 2;
 
     private sealed record NetworkSettings(string Version, int Layers, int Heads, int Size);
-
-    /// <summary>Something that has to be said: one of these picks says it.</summary>
-    /// <param name="IsMust">Without it there is no translation.</param>
-    private sealed record Need(HashSet<int> Picks, bool IsMust)
-    {
-        private readonly int _lastPlace = Picks.Max() / Slots;
-
-        public bool IsPassedBy(int answer) => answer / Slots > _lastPlace && !Picks.Contains(answer);
-    }
-
-    /// <summary>The beginning of a translation.</summary>
-    /// <param name="Picks">Places of the picks, counted over all the slots of all the words.</param>
-    /// <param name="LastWord">The last place that gave a sign, other than "no word".</param>
-    /// <param name="Times">How many signs each place gave.</param>
-    /// <param name="Paid">Which needs it went past.</param>
-    /// <param name="Source">Which of the beginnings of the step before it goes on from.</param>
-    private sealed record Hypothesis(
-        int[] Picks, double Score, bool Done, int LastWord, long[] Times, bool[] Paid, int Source = 0)
-    {
-        public bool Says(Need need) => Array.Exists(Picks, need.Picks.Contains);
-
-        public Hypothesis With(int answer, double score, int source, int end, Need[] needs)
-        {
-            if (answer == end)
-            {
-                return this with { Score = score, Done = true };
-            }
-
-            int place = answer / Slots;
-            long[] times = [.. Times];
-            times[place]++;
-            bool[] paid = [.. Paid.Select((was, i) => was || needs[i].IsPassedBy(answer))];
-            return new Hypothesis([.. Picks, answer], score, false, place == 0 ? LastWord : place, times, paid, source);
-        }
-    }
 }
