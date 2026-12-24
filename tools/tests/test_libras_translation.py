@@ -213,6 +213,8 @@ def test_a_sense_that_the_avatar_cannot_sign_changes_nothing(tables, tmp_path):
         ("(febre _,não) baixar,baixou", ["febre [baixar]", "febre [baixou]", "febre não [baixar]", "febre não [baixou]"]),
         ("apagar a,_ luz", ["[apagar a luz]", "[apagar luz]"]),
         ("conta (de luz,água)", ["[conta] de luz", "[conta] de água"]),
+        ("(a) conta (, por favor)", ["a [conta] , por favor"]),
+        ("acabou (.,!)", ["[acabou] .", "[acabou] !"]),
     ],
 )
 def test_a_pattern_stands_for_every_run_of_its_words(pattern, expected):
@@ -370,6 +372,12 @@ def test_an_expression_with_a_number_does_not_say_the_number():
     assert said(lists, "1 febre") == [{"1", "FEBRE"}], "only 1 is said by the thing itself"
 
 
+def test_the_letter_of_a_size_or_a_room_is_said_and_an_article_is_not(candidates):
+    assert said(candidates, "A sala A") == [{"sala"}, {"A"}]
+    assert said(candidates, "A sala é o médico") == [{"sala"}]
+    assert said(candidates, "E o médico? A febre? É O MÉDICO E A FEBRE") == []
+
+
 def test_words_that_people_often_leave_out_are_not_insisted_on():
     from kept import droppable
 
@@ -441,6 +449,28 @@ def test_two_words_with_the_same_sign_are_said_by_one(candidates):
     assert places("febre febril") == [{1, 2}, {1, 2}]
     assert places("febre febre") == [{1}, {2}]
     assert places("dona acordo") == [{1, 2}, {2}], "VOCÊ comes with that verb, and does not say it"
+
+
+def test_a_run_of_words_does_not_say_the_one_that_people_sign_apart():
+    """ "Suco de laranja" is learned as the fruit, and not the color, but the juice has a sign of its own."""
+    from candidates import SLOTS as WIDE
+    from candidates import Candidates, Dictionary, Tables, signed_apart
+    from dataset import rows_of
+    from musts import shoulds
+
+    fever, doctor, you, bye = (MOVEMENTS[name] for name in ("FEBRE", "MÉDICO", "VOCÊ", "TCHAU"))
+    form = {"febre": [(fever, 0.9, 9.0)], "médico": [(doctor, 0.9, 9.0)], "logo": [(you, 0.05, 1.0)]}
+    phrase = {("febre", "de", "médico"): [(doctor, 1.0, 3.0)], ("até", "logo"): [(bye, 1.0, 3.0)]}
+    talks = [(["febre", "de", "médico"], [fever, doctor])] * 3 + [(["febre", "de", "médico"], [doctor])]
+    tables = Tables(form, {}, phrase)
+    tables.apart = signed_apart([*talks, (["até", "logo"], [bye]), (["até", "logo"], [bye, you])], tables)
+    assert tables.apart == {(("febre", "de", "médico"), doctor): 0b001}, "the first word, 3 times in 4"
+    lists = Candidates(tables, Dictionary(MOVEMENTS, collections.Counter(), {}), {})
+    words = tokens("febre de médico")
+    found = rows_of(words, lists.of_sentence(words), {})
+    picks = [{(pick // WIDE, found[pick // WIDE].options[pick % WIDE]) for pick in one} for one in shoulds(words, found, {"de"})]
+    said_by = [{(place, option.name) for place, option in one if option} for one in picks]
+    assert said_by == [{(1, "FEBRE")}, {(1, "MÉDICO"), (3, "MÉDICO")}]
 
 
 def test_a_sign_that_people_hardly_used_for_a_word_does_not_say_it():
@@ -600,6 +630,30 @@ def test_no_sign_that_denies_comes_from_no_word(candidates):
     options = candidates.of_sentence(words)
     options[0] = [Option(MOVEMENTS[name], name, (0.0,) * 14) for name in ("NÃO_TER", "HOJE")]
     assert [option.name for option in without_invented_negations(words, options)[0]] == ["HOJE"]
+
+
+@pytest.mark.parametrize(
+    ("sentence", "names"),
+    [
+        ("Ajude hoje.", "HOJE"),
+        ("Por favor, não ajude.", "HOJE"),
+        ("Então ajude!", "HOJE"),
+        ("Ajudo hoje.", "EU HOJE"),
+        ("Ajudar cedo", "EU HOJE"),
+        ("Hoje ajude", "EU HOJE"),
+        ("...", "EU HOJE"),
+    ],
+)
+def test_a_command_is_not_about_who_speaks(candidates, sentence, names):
+    from candidates import Option
+    from musts import without_invented_speaker
+
+    words = tokens(sentence)
+    options = candidates.of_sentence(words)
+    options[0] = [Option(MOVEMENTS[name], name, (0.0,) * 14) for name in ("EU", "HOJE")]
+    kept = without_invented_speaker(words, options)
+    assert " ".join(option.name for option in kept[0]) == names
+    assert kept[1:] == options[1:]
 
 
 @pytest.fixture(scope="module")

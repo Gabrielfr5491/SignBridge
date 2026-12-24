@@ -28,7 +28,7 @@ em que posso | COMO
 em que / que | QUAL
 em frente / reto | RETO
 siga / seguir / segue | IR
-já vai / já vou / já volto / já volta | RÁPIDO
+já vai / já vou | RÁPIDO
 me acompanhe / me acompanha / acompanhe / acompanha | VIR
 me acompanhe / me acompanha | COMIGO
 não falo | NÃO_SABER
@@ -107,7 +107,10 @@ peraí / perai / pera aí / pera ai | ESPERAR
 sei lá / não faço ideia | NÃO_SABER
 tenho certeza / tem certeza / temos certeza / têm certeza / ter certeza / tinha certeza / tenha certeza | CERTEZA
 quem sabe | TALVEZ
-já te chamo/já chamo/já te chama/já chama/já te atendo/já atendo/já estou chegando/já está chegando/já volto/já volta/já vem/já trago | LOGO
 aceita um/aceita uma | QUERER
 sistema voltou/sistema já voltou | FUNCIONAR
 de onde você é/você é de onde/de onde vocês são/de onde ele é/de onde ela é/de onde eles são | NASCER
+meus pêsames / meus sentimentos / minhas condolências | PÊSAMES
+toda vez / toda vez que / todas as vezes / todas as vezes que | SEMPRE
+conta comigo / conte comigo / contem comigo / pode contar comigo | 1S_AJUDAR_2S
+que tal | PODER&POSSIBILIDADE

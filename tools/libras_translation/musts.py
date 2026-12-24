@@ -20,6 +20,10 @@ from verbs import CLITICS, LACKING, people, way_of
 NEGATIVE_WORDS = {
     "não", "nunca", "jamais", "nem", "sem", "nada", "ninguém", "nenhum", "nenhuma", "nenhuns", "nenhumas",
 }  # fmt: skip
+BEFORE_A_LETTER = {
+    "tamanho", "bloco", "sala", "setor", "portão", "fila", "torre", "ala", "guichê", "vitamina", "hepatite", "plano", "letra",
+    "turma", "plataforma", "tipo", "categoria", "opção", "classe", "grupo", "anexo", "quadra", "lote",
+}  # fmt: skip
 ALWAYS_ASK = {"qual", "quais", "quem", "onde", "aonde", "quanto", "quanta", "quantos", "quantas"}
 ASK_AT_THE_START = {"quando", "como", "porque"}
 AFTER_WHAT = {"hora", "horas", "dia", "dias"}  # "que horas são" asks even without a question mark, and "que bom" does not
@@ -38,6 +42,8 @@ HAVING = {
     "tenha", "tenham", "tiver", "tiverem", "tivesse", "há", "havia", "houve", "haverá", "haver", "haja", "houver", "existe",
     "existem", "existia", "existir", "possui", "possuem", "possuo", "possuir",
 }  # fmt: skip
+COMMANDS = {"e": ("AR",), "a": ("ER", "IR")}
+BEFORE_A_COMMAND = {"por", "favor", ",", "não", "então", "agora"}
 BETWEEN = {*CLITICS, "se", "mais"}  # between "não" and what it denies: "não vou mais voltar"
 SOMEWHERE = {
     "em", "no", "na", "nos", "nas", "num", "numa", "neste", "nesta", "nesse", "nessa", "naquele", "naquela", "aqui", "aí", "ali",
@@ -48,7 +54,6 @@ PROOFS = [(FEATURES.index(name), FEATURES.index(name + " seen")) for name in ("f
 PHRASE = FEATURES.index("phrase")
 OF_USE = [FEATURES.index(name) for name in ("form", "lemma")]
 OF_WORD = [*OF_USE, FEATURES.index("same name"), FEATURES.index("same lemma")]
-SAYS = [*OF_WORD, PHRASE]
 SEEN = grade(0.02)
 
 
@@ -68,6 +73,19 @@ def without_invented_negations(words: Sequence[str], options: list[list[Option]]
         ]
         for at, of_word in enumerate(options)
     ]
+
+
+def without_invented_speaker(words: Sequence[str], options: list[list[Option]]) -> list[list[Option]]:
+    """People leave "eu" out, and the network puts EU back: "estou com fome" is EU FOME. But "respire fundo" is a command."""
+    is_command = _is_command([word.lower() for word in words], options)
+    return [[option for option in options[0] if not is_command or option.name != "EU"], *options[1:]]
+
+
+def _is_command(words: Sequence[str], options: list[list[Option]]) -> bool:
+    """Whether the first word is a verb that ends like a command: "respire" of RESPIRAR, "coma" of COMER."""
+    first = next((at for at, word in enumerate(words) if word not in BEFORE_A_COMMAND), len(words) - 1)
+    start, end = words[first][:-1].upper(), words[first][-1]
+    return any(option.name in {start + verb for verb in COMMANDS.get(end, ())} for option in options[first + 1])
 
 
 def _is_proven(option: Option) -> bool:
@@ -158,6 +176,9 @@ def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
             out.append(itself)
         elif word == "1" or (len(word) > 1 and word.isalpha() and word != "não" and not any(found[at].options)):
             out.append(itself | _around(found, at))
+        elif len(word) == 1 and at > 1 and plain[at - 2] in BEFORE_A_LETTER and (word not in "aàeéo" or words[at - 1] in "AEO"):
+            letter = {at * SLOTS + slot for slot, option in enumerate(found[at].options) if option and option.name == word.upper()}
+            out.append(itself | letter)
     for at, first, end in denials(plain):
         negative = _around(found, at + 1, only=denies)
         for place in range(first + 1, end + 1):
@@ -187,15 +208,21 @@ def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str
             if word.lower() in droppable and found[at].itself is not None and not of_verb and not _goes(plain, at - 1):
                 continue
             known = {slot: option for slot, option in enumerate(found[at].options) if option}
-            clear = {slot for slot, option in known.items() if option in of_verb or _reaches(option, SAYS, CLEAR)}
+            clear = {slot for slot, option in known.items() if option in of_verb or _says(option)}
             slots = (clear or set(known)) | {found[at].itself} - {None}
             out.append(frozenset({at * SLOTS + slot for slot in slots} | _around(found, at) | _of_other_words(plain, found, at)))
     return out
 
 
+def _says(option: Option) -> bool:
+    """Whether a sign says the word it is offered for, and not only a word near it."""
+    return _reaches(option, OF_WORD, CLEAR) or (_reaches(option, [PHRASE], CLEAR) and not option.apart & 1)
+
+
 def _of_other_words(words: Sequence[str], found: Sequence[Row], at: int) -> set[int]:
     """The usual sign of that word, picked for another one. The same word twice has two signs."""
-    usual = found[at].options[0]
+    options = found[at].options
+    usual = next((option for option in options if option and _says(option)), options[0])
     return {
         place * SLOTS + slot
         for place, row in enumerate(found)
@@ -229,6 +256,7 @@ def _around(found: Sequence[Row], at: int, only: Callable[[str], bool] = lambda 
         for place in range(max(1, at - LONGEST_PHRASE + 1), at + 1)
         for slot, option in enumerate(found[place].options)
         if option and words_of(option) > 1 and place + words_of(option) > at and only(option.name)
+        if not option.apart >> (at - place) & 1
     }
 
 

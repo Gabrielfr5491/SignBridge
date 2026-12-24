@@ -47,13 +47,14 @@ class Tables:
     lemma: Table
     phrase: Table
     uses: collections.Counter = field(default_factory=collections.Counter)
+    apart: dict[tuple[Run, int], int] = field(default_factory=dict)  # see `signed_apart`
 
     def only(self, available: Container[int]) -> Tables:
         kept = (
             {key: found for key, options in table.items() if (found := [option for option in options if option[0] in available])}
             for table in (self.form, self.lemma, self.phrase)
         )
-        return Tables(*kept, self.uses)
+        return Tables(*kept, self.uses, self.apart)
 
 
 def learn_tables(rows: Rows) -> Tables:
@@ -146,6 +147,29 @@ def phrases(
     return {run: sorted(options, key=lambda option: -option[1])[:3] for run, options in out.items()}
 
 
+def signed_apart(rows: Rows, tables: Tables) -> dict[tuple[Run, int], int]:
+    """The words of the runs in `tables.phrase` that people sign by themselves next to the sign of the run, as bits. "Suco de
+    laranja" is LARANJA&FRUTA because that tells the fruit from the color, and SUCO is signed too."""
+    own = {word: {sign for sign, chance, _ in options if chance >= SURE} for word, options in tables.form.items() if word}
+    many: collections.Counter = collections.Counter()
+    alone: collections.Counter = collections.Counter()
+    longest = max(map(len, tables.phrase), default=0)
+    for words, translation in rows:
+        signs = set(translation)
+        for start in range(len(words)):
+            for end in range(start + 2, min(start + longest, len(words)) + 1):
+                run = tuple(words[start:end])
+                for sign in {option[0] for option in tables.phrase.get(run, ())} & signs:
+                    many[run, sign] += 1
+                    mine = [own.get(word, set()) for word in run]
+                    alone.update((run, sign, i) for i, one in enumerate(mine) if sign not in one and one & signs)
+    out: dict[tuple[Run, int], int] = collections.defaultdict(int)
+    for (run, sign, i), count in alone.items():
+        if many[run, sign] > 1 and 2 * count >= many[run, sign]:
+            out[run, sign] |= 1 << i
+    return dict(out)
+
+
 def grade(chance: float) -> float:
     """0.001 becomes 0 and 1 becomes 1."""
     return max(0.0, 1 + math.log10(chance) / 3) if chance else 0.0
@@ -155,7 +179,8 @@ def _much(count: float, full: float) -> float:
     return min(1.0, math.log1p(count) / full)
 
 
-CLEAR = grade(0.1)  # people used the sign for that word at least one time in ten
+SURE = 0.1
+CLEAR = grade(SURE)  # people used the sign for that word at least one time in ten
 TWICE = _much(2, 6)  # the feature that says how many times
 
 
@@ -165,6 +190,7 @@ class Option:
     name: str
     features: tuple[float, ...]
     verb: int = -1  # among the signs of one word, the same for AVISAR, NÃO_AVISAR and 1S_AVISAR_2S
+    apart: int = 0  # of an expression, the words that have a sign of their own (`signed_apart`)
 
 
 def words_of(option: Option) -> int:
@@ -343,40 +369,47 @@ class Candidates:
         words, plain = [normal(token) for token in tokens], [token.lower() for token in tokens]
         out = [list(self.of_nothing)] + [self._signs_at(plain, at) for at in range(len(plain))]
         for start in range(len(words)):
-            for movement, name, chance, size in self._phrases_at(words, start):
-                self._put_first(out[start + 1], movement, name, chance, size)
+            for phrase in self._phrases_at(words, start):
+                self._put_first(out[start + 1], *phrase)
             del out[start + 1][SLOTS - 1 :]
         for at, sense in senses_in(words, self.senses, LONGEST_PHRASE).items():
-            out[at + 1] = [option for option in out[at + 1] if option.movement == sense.movement or words_of(option) > sense.size]
+            out[at + 1] = [option for option in out[at + 1] if option.movement == sense.movement or _says_more(option, sense.size)]
             self._put_first(out[at + 1], sense.movement, "", 1.0, sense.size)
             for inside in range(at + 1, at + sense.size):
                 out[inside + 1] = []
         return out
 
-    def _put_first(self, options: list[Option], movement: int, name: str, chance: float, size: int) -> None:
+    def _put_first(self, options: list[Option], movement: int, name: str, chance: float, size: int, apart: int = 0) -> None:
         """Puts a sign of an expression first: together its words say more than each one alone."""
         old = next((option for option in options if option.movement == movement), None)
         features = list(old.features if old else self._option(movement, name, {}, sense=False).features)
         features[11], features[12] = max(features[11], chance), max(features[12], size / LONGEST_PHRASE)
         if old:
             options.remove(old)
+            apart = old.apart & apart if words_of(old) == size else apart
         name, verb = (old.name, old.verb) if old else (self.dictionary.names[movement], -1)
-        options.insert(0, Option(movement, name, tuple(features), verb))
+        options.insert(0, Option(movement, name, tuple(features), verb, apart))
 
     def with_sense(self, tokens: Sequence[str]) -> set[int]:
         """The places of the words whose sign the words around choose, counted from 1. These cannot be spelled."""
         found = senses_in([normal(token) for token in tokens], self.senses, LONGEST_PHRASE)
         return {at + 1 + inside for at, sense in found.items() for inside in range(sense.size)}
 
-    def _phrases_at(self, words: list[str], start: int) -> list[tuple[int, str, float, int]]:
+    def _phrases_at(self, words: list[str], start: int) -> list[tuple[int, str, float, int, int]]:
         found = []
         for size in range(1, min(LONGEST_PHRASE, len(words) - start) + 1):
             run = tuple(words[start : start + size])
-            found += [(movement, "", 1.0, size) for movement in self.expressions.get(run, [])]
-            found += [(m, "", grade(chance), size) for m, chance, _ in self.tables.phrase.get(run, [])]
+            apart = self.tables.apart
+            found += [(movement, "", 1.0, size, 0) for movement in self.expressions.get(run, [])]
+            found += [(m, "", grade(chance), size, apart.get((run, m), 0)) for m, chance, _ in self.tables.phrase.get(run, [])]
             entries = self.dictionary.by_phrase.get(tuple(map(fold, run)), [])
-            found += [(movement, name, 1.0, size) for movement, name in entries[:2]]
+            found += [(movement, name, 1.0, size, 0) for movement, name in entries[:2]]
         return found
+
+
+def _says_more(option: Option, size: int) -> bool:
+    """Whether it is an expression of more words, and not one of the usual signs of the word itself."""
+    return words_of(option) > size and max(option.features[at] for at in (0, 2, 4, 5)) < CLEAR
 
 
 def _is_accident(word: str, option: Option) -> bool:

@@ -68,6 +68,9 @@ HAS_BEEN = {
     "estado": {"tenho": "estou", "tem": "está", "temos": "estamos", "têm": "estão"},
     "sido": {"tenho": "sou", "tem": "é", "temos": "somos", "têm": "são"},
 }
+AFTER_ABSENT = END | {"hoje", "agora"}
+NOT_WHO = {"e", "ou", "mas", "que", "se", "porque", "como", "quando", "ainda", "já", "também"}
+WHOSE_PARENTS = {"os", "dos", "aos", "pelos", "meus", "teus", "seus", "nossos"}
 HAS_TO = {
     "tem": "precisa", "tenho": "preciso", "temos": "precisamos", "têm": "precisam", "tinha": "precisava", "tive": "precisei",
     "teve": "precisou", "tiveram": "precisaram", "terá": "precisará", "teria": "precisaria", "ter": "precisar", "tiver": "precisar",
@@ -79,6 +82,8 @@ SHORT_DAYS = {
 }  # fmt: skip
 WEEKDAYS = {"segunda", "terça", "quarta", "quinta", "sexta"}
 DAYS = WEEKDAYS | {"feira", "sábado", "domingo"}
+NEXT = {"ano": "próximo", "mês": "próximo", "semana": "próxima", "sábado": "próximo", "domingo": "próximo"}
+NEXT |= dict.fromkeys(WEEKDAYS, "próxima")
 JOINING = {"a", "à", "e", "ou", "até", ","}
 BETWEEN_DAYS = {"a", "à", "as", "às", "na", "nas", "de"}
 AFTER_DAY = END | {
@@ -98,7 +103,7 @@ TIMES = (["às"], ["à"], ["passada"], ["que", "vem"], ["de", "manhã"], ["de", 
 
 
 def reword(words: list[str]) -> list[str]:
-    for rule in (_spoken, _tag, _found, _possible, _will_be, _wants, _has_been, _has_to, _short_day, _until):
+    for rule in RULES:
         words = _rewrite(words, rule)
     plain = [word.lower() for word in words]
     out = []
@@ -152,8 +157,7 @@ def _tag(plain: Sequence[str], at: int) -> Change | None:
     """ "É aqui, né?" and "não está aqui, está?" ask what comes before, and "volte amanhã, tá?" ends with an "ok?"."""
     word, after, third = (_word(plain, at + i) for i in range(3))
     if word == "," and third == "?" and after in {"viu", "está"}:
-        start = next((i + 1 for i in range(at - 1, -1, -1) if plain[i] in {".", "!", "?"}), 0)
-        return (3, []) if after == "viu" else (2, [] if "está" in plain[start:at] else [",", "ok"])
+        return (3, []) if after == "viu" else (2, [] if "está" in _sentence_before(plain, at) else [",", "ok"])
     if word == "," and after in TAGS and third in END:
         return 2, []
     return (1, []) if word in TAGS and after in (END if word == "né" else {"?"}) and _word(plain, at - 1) not in END else None
@@ -211,6 +215,37 @@ def _will_be(plain: Sequence[str], at: int) -> Change | None:
     return 2, [WILL_BE[plain[at]]]
 
 
+def _absent(plain: Sequence[str], at: int) -> Change | None:
+    """ "O gerente não está hoje" is "o gerente não está aqui hoje"; "mas não está" and "não, ele não está" answer something."""
+    if plain[at] not in {"está", "estão", "estava", "estavam"} or _word(plain, at - 1) != "não":
+        return None
+    who, after = _word(plain, at - 2), _word(plain, at + 1)
+    if not who.isalpha() or who in NOT_WHO or "não" in _sentence_before(plain, at - 1):
+        return None
+    return (1, [plain[at], "aqui"]) if after in AFTER_ABSENT or list(plain[at + 1 : at + 3]) == ["no", "momento"] else None
+
+
+def _sentence_before(plain: Sequence[str], at: int) -> Sequence[str]:
+    start = next((i + 1 for i in range(at - 1, -1, -1) if plain[i] in {".", "!", "?"}), 0)
+    return plain[start:at]
+
+
+def _parents(plain: Sequence[str], at: int) -> Change | None:
+    """ "Meus pais" are two people, PAI MÃE. "Meu pais" lacks an accent, and "dia dos pais" has a sign of its own."""
+    parents = plain[at] == "pais" and _word(plain, at - 1) in WHOSE_PARENTS and _word(plain, at - 2) != "dia"
+    return (1, ["pai", "mãe"]) if parents else None
+
+
+def _next(plain: Sequence[str], at: int) -> Change | None:
+    """ "No ano que vem" is "no próximo ano"; "o ônibus que vem" is not the next one."""
+    weekend = plain[at] in {"fim", "final"} and list(plain[at + 1 : at + 3]) == ["de", "semana"]
+    size = 3 if weekend else 2 if _word(plain, at + 1) == "feira" else 1
+    which = "próximo" if weekend else NEXT.get(plain[at])
+    if which is None or list(plain[at + size : at + size + 2]) != ["que", "vem"]:
+        return None
+    return size + 2, [which, *plain[at : at + size]]
+
+
 def _wants(plain: Sequence[str], at: int) -> Change | None:
     """ "Não estou a fim" is "não quero", and "está a fim de sair?" is "quer sair?"."""
     if plain[at] not in WANTS or [_word(plain, at + 1), _word(plain, at + 2)] != ["a", "fim"]:
@@ -259,6 +294,11 @@ def _until(plain: Sequence[str], at: int) -> Change | None:
     else:
         until = any(first in names and last in names for names in (DAYS, MONTHS))
     return (1, ["até"]) if until else None
+
+
+RULES = (
+    _spoken, _tag, _found, _possible, _will_be, _absent, _parents, _next, _wants, _has_been, _has_to, _short_day, _until,
+)  # fmt: skip
 
 
 def _is_weekday(plain: Sequence[str], at: int) -> bool:

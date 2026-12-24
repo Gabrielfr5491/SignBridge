@@ -3,6 +3,7 @@
 People wrote few of them in VLibrasBD, and the network often takes the usual one. Each line of `senses.txt` says the sign of
 some words, and in parentheses the words that have to be around. A comma separates words that can take the same place, and
 "_" is no word: "(febre _,não) baixar,baixou" is "febre baixar", "febre baixou", "febre não baixar" and "febre não baixou".
+A comma by itself is the comma of the sentence: "(a) conta (, por favor)".
 `LibrasSignChoices.cs` reads the list from the exported file.
 """
 
@@ -49,7 +50,8 @@ def runs(pattern: str) -> Iterator[tuple[Run, int, int]]:
     places, around = [], False
     for part in pattern.split():
         around |= part.startswith("(")
-        places.append([(word, around) for word in part.strip("()").split(",")])
+        words = part.strip("()")
+        places.append([(word, around) for word in ([words] if words == "," else words.split(","))])
         around &= not part.endswith(")")
     for words in itertools.product(*places):
         kept = [(word, outside) for word, outside in words if word != NOTHING]

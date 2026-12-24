@@ -16,7 +16,9 @@ import time
 from pathlib import Path
 
 import numpy as np
-from candidates import LONGEST, LONGEST_PHRASE, SLOTS, Candidates, Dictionary, learn_tables, normal, read_expressions
+from candidates import (
+    LONGEST, LONGEST_PHRASE, SLOTS, Candidates, Dictionary, learn_tables, normal, read_expressions, signed_apart,
+)  # fmt: skip
 from corpus import Movements, Pair, fold_of, for_test, read
 from dataset import Vocabulary, grams, rows, shape, targets
 from kept import said_words
@@ -154,6 +156,7 @@ def main() -> None:
             f"{name}: {len(merged[name])} and {lost[name, 'left out']} left out, "
             f"{lost[name, 'lost'] / lost[name, 'all']:.1%} of the signs cannot be picked"
         )
+    tables.apart = signed_apart(shared["rows"], tables)  # only the rules use it, and not the network
     vocabulary, features = shared["vocabulary"], np.concatenate(features)
     with open(args.out / "examples.pkl", "wb") as file:
         pickle.dump(dict(merged) | {"ids": np.concatenate(ids), "features": features}, file)

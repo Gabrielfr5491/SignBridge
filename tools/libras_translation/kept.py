@@ -23,7 +23,10 @@ from word_forms import base_forms, lemma
 MOST_DROPPED = 0.2
 MOST_DROPPED_OF_RARER = 0.4
 COMMON = 5.0  # 100 times in a million words, in wordfreq's scale
-SAID = {"sim", "conta", "pé", "tirar", "levar", "acabar", "chegou", "chega", "veio"}
+SAID = {
+    "sim", "conta", "pé", "tirar", "levar", "acabar", "chegou", "chega", "veio", "vem", "volta", "liga", "sai", "leva", "levou",
+    "tomar", "futuro", "fora", "cima",
+}  # fmt: skip
 ENOUGH = 5  # sentences with the word; below that its other forms count as much as itself
 FEW = 20  # sentences with some form of the word; below that they do not tell whether people leave it out
 Seen = dict[str, tuple[int, int]]  # word: (sentences where nothing said it, sentences)
