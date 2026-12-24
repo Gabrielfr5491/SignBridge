@@ -84,7 +84,10 @@ def row(options: Sequence[Option], itself: int, signs: dict[int, int]) -> Row:
 
 def rows(tokens: Sequence[str], candidates: Candidates, signs: dict[int, int]) -> list[Row]:
     """One row for no word and one for each word of the sentence."""
-    options = candidates.of_sentence(tokens)
+    return rows_of(tokens, candidates.of_sentence(tokens), signs)
+
+
+def rows_of(tokens: Sequence[str], options: list[list[Option]], signs: dict[int, int]) -> list[Row]:
     return [row(options[0], 0, signs)] + [row(found, itself(token), signs) for token, found in zip(tokens, options[1:])]
 
 

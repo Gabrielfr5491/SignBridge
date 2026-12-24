@@ -8,10 +8,11 @@ expressions of the counter in `expressions.txt`, which that corpus of government
 from __future__ import annotations
 
 import collections
+import copy
 import functools
 import math
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,6 +49,13 @@ class Tables:
     lemma: Table
     phrase: Table
     uses: collections.Counter = field(default_factory=collections.Counter)
+
+    def only(self, available: Container[int]) -> Tables:
+        kept = (
+            {key: found for key, options in table.items() if (found := [option for option in options if option[0] in available])}
+            for table in (self.form, self.lemma, self.phrase)
+        )
+        return Tables(*kept, self.uses)
 
 
 def learn_tables(rows: Rows) -> Tables:
@@ -140,7 +148,7 @@ def phrases(
     return {run: sorted(options, key=lambda option: -option[1])[:3] for run, options in out.items()}
 
 
-def _grade(chance: float) -> float:
+def grade(chance: float) -> float:
     """0.001 becomes 0 and 1 becomes 1."""
     return max(0.0, 1 + math.log10(chance) / 3) if chance else 0.0
 
@@ -156,11 +164,16 @@ class Option:
     features: tuple[float, ...]
 
 
+def words_of(option: Option) -> int:
+    """How many words an expression has; 0 for the sign of a single word."""
+    return round(option.features[FEATURES.index("phrase length")] * LONGEST_PHRASE)
+
+
 class Dictionary:
     """The names of the VLibras dictionary by the Portuguese word they start from."""
 
     def __init__(self, movements: Movements, uses: collections.Counter, names: dict[int, str]):
-        self.names = dict(names)
+        self.movements, self.names = movements, dict(names)
         self.by_word: dict[str, list[tuple[int, str]]] = collections.defaultdict(list)
         self.by_phrase: dict[tuple[str, ...], list[tuple[int, str]]] = collections.defaultdict(list)
         for name, movement in movements.of_name.items():
@@ -184,9 +197,17 @@ class Dictionary:
         for word in self.by_word:
             self.unaccented[fold(word)].append(word)
 
+    def only(self, available: Container[int]) -> Dictionary:
+        kept = copy.copy(self)
+        for name in ("by_word", "by_phrase"):
+            table = getattr(self, name)
+            rest = {key: [entry for entry in entries if entry[0] in available] for key, entries in table.items()}
+            setattr(kept, name, {key: entries for key, entries in rest.items() if entries})
+        return kept
+
     def entries(self, word: str) -> Iterable[tuple[int, str]]:
         found = [word] if word in self.by_word else self.unaccented.get(fold(word), [])[:3]
-        return (entry for one in found for entry in self.by_word[one][:14])
+        return (entry for one in found for entry in self.by_word.get(one, ())[:14])
 
 
 def _marks(name: str) -> tuple[float, float, float, float]:
@@ -212,11 +233,22 @@ def read_expressions(movements: Movements, path: Path = EXPRESSIONS) -> dict[tup
 
 
 class Candidates:
-    def __init__(self, tables: Tables, dictionary: Dictionary, expressions: dict[tuple[str, ...], list[int]]):
+    """`available` are the movements the avatar can make, when not all of them."""
+
+    def __init__(
+        self,
+        tables: Tables,
+        dictionary: Dictionary,
+        expressions: dict[tuple[str, ...], list[int]],
+        available: Container[int] | None = None,
+    ):
+        if available is not None:
+            tables, dictionary = tables.only(available), dictionary.only(available)
+            expressions = {run: kept for run, signs in expressions.items() if (kept := [m for m in signs if m in available])}
         self.tables, self.dictionary, self.expressions = tables, dictionary, expressions
         self.of_word = functools.lru_cache(None)(self._of_word)
         self.of_nothing = [
-            self._option(movement, "", {0: _grade(chance), 1: _much(seen, 6)}, sense=False)
+            self._option(movement, "", {0: grade(chance), 1: _much(seen, 6)}, sense=False)
             for movement, chance, seen in tables.form.get(None, [])[: SLOTS - 1]
         ]
 
@@ -239,7 +271,7 @@ class Candidates:
         names: dict[int, str] = {}
         for table, key, at in ((self.tables.form, word, 0), (self.tables.lemma, root, 2)):
             for movement, chance, seen in table.get(key, [])[:10]:
-                found[movement] |= {at: _grade(chance), at + 1: _much(seen, 6)}
+                found[movement] |= {at: grade(chance), at + 1: _much(seen, 6)}
         for key, at in ((word.upper(), 4), (root.upper(), 5)):
             for movement, name in self.dictionary.entries(key):
                 names.setdefault(movement, name)
@@ -269,7 +301,7 @@ class Candidates:
         for size in range(1, min(LONGEST_PHRASE, len(words) - start) + 1):
             run = tuple(words[start : start + size])
             found += [(movement, "", 1.0, size) for movement in self.expressions.get(run, [])]
-            found += [(m, "", _grade(chance), size) for m, chance, _ in self.tables.phrase.get(run, [])]
+            found += [(m, "", grade(chance), size) for m, chance, _ in self.tables.phrase.get(run, [])]
             entries = self.dictionary.by_phrase.get(tuple(map(fold, run)), [])
             found += [(movement, name, 1.0, size) for movement, name in entries[:2]]
         return found

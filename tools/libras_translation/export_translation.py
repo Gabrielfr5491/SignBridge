@@ -1,0 +1,236 @@
+"""Writes what the site needs to say Portuguese sentences with signs: the network, in two ONNX files, and the candidates.
+
+    python tools/libras_translation/export_translation.py --model model.pt --lexicon lexicon.pkl \
+        --pack models/avatar-signs/signs.json --out models/avatar-translation --version 2026.12.1
+
+`reader.onnx` runs once per sentence and `picker.onnx` once per sign, for all the sentences of the beam at the same time.
+`lexicon.bin.gz` has the candidates of every common word, already computed, with only the signs the avatar has.
+`LibrasTranslator.cs` reads the three.
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import struct
+from collections.abc import Iterable, Sequence
+from pathlib import Path
+
+import numpy as np
+import onnx
+import torch
+from accents import Accents
+from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Candidates, Option, grade
+from dataset import RARE_SIGN, Vocabulary
+from onnxruntime.quantization import QuantType, quantize_dynamic
+from picker import FARTHEST, Picker
+from torch import nn
+from torch.nn import functional as F
+from translate import Translator
+
+MAGIC, FORMAT = b"SBLT", 1
+OPSET = 17
+FROM_READER = ("places", "signs_read", "keys", "prior", "empty", "needed", "words_read")
+
+
+class Reader(nn.Module):
+    """Everything that is computed once per sentence, without a batch."""
+
+    def __init__(self, net: Picker):
+        super().__init__()
+        self.net = net
+
+    def forward(self, words, letters, shapes, signs, features):
+        mask = torch.ones_like(words, dtype=torch.bool)
+        read = self.net.encode(words, letters, shapes, signs, features, mask)
+        pairs = [_pairs(block.cross, read.words) for block in self.net.pickers]
+        flat = read.signs.flatten(1, 2)
+        return read.places, flat, read.keys, read.prior, read.empty, read.needed, torch.cat(pairs)
+
+
+class Step(nn.Module):
+    """One pick for every sentence of the beam. `past` keeps what the last picks left in each layer."""
+
+    def __init__(self, net: Picker):
+        super().__init__()
+        self.net = net
+
+    def forward(self, places, signs, keys, prior, empty, needed, words, picked, last, times, source, past):
+        net = self.net
+        slot = (picked - 1).clamp(min=0)
+        x = places[0][slot // SLOTS] + net.widen_signs(signs[0][slot]) * 8
+        x = torch.where((picked == 0)[:, None], net.start, x) + net.wave[past.shape[3]]
+        x = x[:, None]
+        past = past[:, source]
+        present = []
+        for i, block in enumerate(net.pickers):
+            own = torch.cat([past[2 * i : 2 * i + 2], _pairs(block.own, block.own_norm(x))], 3)
+            present.append(own)
+            x = x + _attend(block.own, block.own_norm(x), own)
+            x = x + _attend(block.cross, block.cross_norm(x), words[2 * i : 2 * i + 2])
+            x = x + block.narrow(F.relu(block.wide(block.norm(x))))
+        x = net.pick_norm(x)[:, 0]
+        at = torch.arange(places.shape[1])
+        apart = (at - last[:, None]).clamp(-FARTHEST, FARTHEST) + FARTHEST
+        order = net.step[torch.where(at == 0, 2 * FARTHEST + 1, apart)] + net.again[times.clamp(max=2)]
+        scores = net.query(x) @ keys[0].T / net.size**0.5 + prior
+        scores = (scores + order[:, :, None].expand(-1, -1, SLOTS).flatten(1)).masked_fill(empty, -1e4)
+        left = (needed * (times == 0)).sum(1)
+        end = (x * net.end).sum(1) / net.size**0.5 * 4 - F.softplus(net.hold) * left
+        return torch.cat([scores, end[:, None]], 1), torch.cat(present)
+
+
+def _pairs(layer, x: torch.Tensor) -> torch.Tensor:
+    """Keys and values [2, b, heads, n, d / heads]"""
+    b, n, d = x.shape
+    return layer.key_value(x).view(b, n, 2, layer.heads, d // layer.heads).permute(2, 0, 3, 1, 4)
+
+
+def _attend(layer, x: torch.Tensor, pairs: torch.Tensor) -> torch.Tensor:
+    """Attention of one position over the keys and values of the others, which can be the same for the whole batch."""
+    b, n, d = x.shape
+    query = layer.query(x).view(b, n, layer.heads, d // layer.heads).transpose(1, 2)
+    share = (query @ pairs[0].transpose(-1, -2) / (d // layer.heads) ** 0.5).softmax(-1)
+    return layer.out((share @ pairs[1]).transpose(1, 2).reshape(b, n, d))
+
+
+def export_network(net: Picker, out: Path, settings: dict) -> None:
+    n, b, size, heads = 7, 3, net.size, net.sizes["heads"]
+    reader, step = Reader(net).eval(), Step(net).eval()
+    signs = torch.randint(0, net.sizes["signs"], (1, n + 1, SLOTS))
+    sentence = (
+        torch.randint(0, net.sizes["words"], (1, n)), torch.randint(0, 99, (1, n, 16)), torch.randint(0, 6, (1, n)),
+        signs, torch.rand(1, n + 1, SLOTS, len(FEATURES)),
+    )  # fmt: skip
+    with torch.no_grad():
+        read = reader(*sentence)
+    places = {1: "places"}
+    slots = {1: "slots"}
+    names = ["words", "letters", "shapes", "signs", "features"]
+    axes = {name: {1: "words"} for name in names[:3]} | {name: places for name in names[3:]}
+    of_read = {"places": places, "signs_read": slots, "keys": slots, "prior": slots, "empty": slots, "needed": places,
+               "words_read": {3: "words"}}  # fmt: skip
+    _export(reader, sentence, out / "reader.onnx", names, list(FROM_READER), axes | of_read, settings)
+    layers = 2 * net.sizes["pickers"]
+    picks = (
+        torch.tensor([1, 0, 5]), torch.tensor([0, 0, 1]), torch.zeros(b, n + 1, dtype=torch.long), torch.tensor([0, 0, 1]),
+        torch.rand(layers, b, heads, 2, size // heads),
+    )  # fmt: skip
+    beam = {0: "beam"}
+    axes = of_read | {"picked": beam, "last": beam, "times": beam | places, "source": beam,
+                      "past": {1: "before", 3: "picks"}, "scores": beam | {1: "answers"}, "present": {1: "beam", 3: "after"}}  # fmt: skip
+    inputs = [*FROM_READER, "picked", "last", "times", "source", "past"]
+    _export(step, (*read, *picks), out / "picker.onnx", inputs, ["scores", "present"], axes, settings)
+
+
+def _export(module: nn.Module, example: tuple, path: Path, inputs, outputs, axes, settings: dict) -> None:
+    whole = path.with_suffix(".whole.onnx")
+    torch.onnx.export(module, example, str(whole), input_names=inputs, output_names=outputs, dynamic_axes=axes,
+                      opset_version=OPSET, dynamo=False)  # fmt: skip
+    quantize_dynamic(whole, path, weight_type=QuantType.QInt8, per_channel=True)
+    whole.unlink()
+    model = onnx.load(path)
+    onnx.helper.set_model_props(model, {"signbridge": json.dumps(settings, ensure_ascii=False)})
+    onnx.save(model, path)
+
+
+def fnv1a64(text: str) -> int:
+    value = 0xCBF29CE484222325
+    for byte in text.encode():
+        value = ((value ^ byte) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return value
+
+
+class Lexicon:
+    """The candidates as bytes. Keys are 64-bit hashes in order, so that the site finds a word without loading any text."""
+
+    def __init__(self, candidates: Candidates, vocabulary: Vocabulary, accents: Accents):
+        self.candidates, self.vocabulary, self.accents = candidates, vocabulary, accents
+        self.places: dict[int, int] = {}
+
+    def place(self, movement: int) -> int:
+        return self.places.setdefault(movement, len(self.places))
+
+    def write(self, words: Iterable[str]) -> bytes:
+        tables, dictionary = self.candidates.tables, self.candidates.dictionary
+        nothing = self._options(self.candidates.of_nothing)
+        of_word = {word: self._options(self.candidates.of_word(word)) for word in sorted(set(words))}
+        of_word = {word: found for word, found in of_word.items() if found or word in self.vocabulary.words}
+        exact: dict[str, list[tuple[int, float]]] = {}
+        for run, movements in self.candidates.expressions.items():
+            exact[" ".join(run)] = [(movement, 1.0) for movement in movements]
+        for run, options in tables.phrase.items():
+            exact.setdefault(" ".join(run), []).extend((movement, grade(chance)) for movement, chance, _ in options)
+        folded = {" ".join(run): [(movement, 1.0) for movement, _ in entries[:2]] for run, entries in dictionary.by_phrase.items()}
+        parts = [
+            struct.pack("<I", len(nothing) // (2 + len(FEATURES))) + nothing,
+            self._keyed(of_word, [struct.pack("<H", self.vocabulary.words.get(word, 0)) for word in of_word], 2 + len(FEATURES)),
+            self._keyed({run: self._chances(options) for run, options in exact.items()}, None, 3),
+            self._keyed({run: self._chances(options) for run, options in folded.items()}, None, 3),
+            self._accents(),
+        ]
+        head = MAGIC + struct.pack("<IIII", FORMAT, SLOTS, len(FEATURES), LONGEST_PHRASE)
+        return head + self._movements() + b"".join(parts)
+
+    def _options(self, options: Sequence[Option]) -> bytes:
+        return b"".join(
+            struct.pack("<H", self.place(option.movement)) + bytes(np.round(np.array(option.features) * 255).astype(np.uint8))
+            for option in options
+        )
+
+    def _chances(self, options: Sequence[tuple[int, float]]) -> bytes:
+        return b"".join(struct.pack("<HB", self.place(movement), round(chance * 255)) for movement, chance in options)
+
+    @staticmethod
+    def _keyed(values: dict[str, bytes], extra: list[bytes] | None, size: int) -> bytes:
+        keys = [fnv1a64(key) for key in values]
+        if len(set(keys)) != len(keys):
+            raise ValueError("Two entries have the same key.")
+        order = np.argsort(np.array(keys, np.uint64))
+        ordered = [list(values.values())[i] for i in order]
+        ends = np.cumsum([len(value) // size for value in ordered]).astype("<u4")
+        return (
+            struct.pack("<I", len(keys)) + np.array(keys, "<u8")[order].tobytes() + ends.tobytes()
+            + (b"".join(extra[i] for i in order) if extra else b"") + b"".join(ordered)
+        )  # fmt: skip
+
+    def _movements(self) -> bytes:
+        out = [struct.pack("<I", len(self.places))]
+        for movement in self.places:
+            name = self.candidates.dictionary.names[movement].encode()
+            use = self.candidates._option(movement, "", {}, sense=False).features[FEATURES.index("use")]
+            sign = self.vocabulary.signs.get(movement, RARE_SIGN)
+            out.append(struct.pack("<HBB", sign, round(use * 255), len(name)) + name)
+        return b"".join(out)
+
+    def _accents(self) -> bytes:
+        out = [struct.pack("<I", len(self.accents.of))]
+        for word, sure in self.accents.of.values():
+            out.append(struct.pack("<BB", sure, len(word.encode())) + word.encode())
+        return b"".join(out)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--lexicon", type=Path, required=True)
+    parser.add_argument("--pack", type=Path, required=True)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--version", required=True)
+    args = parser.parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    translator = Translator.load(args.model, args.lexicon, args.pack)
+    sizes = translator.net.sizes
+    settings = {"version": args.version, "layers": sizes["pickers"], "heads": sizes["heads"], "size": sizes["size"]}
+    export_network(translator.net, args.out, settings)
+    lexicon = Lexicon(translator.candidates, translator.vocabulary, translator.accents)
+    content = lexicon.write(translator.words)
+    (args.out / "lexicon.bin.gz").write_bytes(gzip.compress(content, 9, mtime=0))
+    for path in sorted(args.out.iterdir()):
+        print(f"{path.name}: {path.stat().st_size / 1e6:.1f} MB")
+    print(f"{len(translator.words)} words, {len(lexicon.places)} movements, {len(content) / 1e6:.1f} MB of candidates in memory")
+
+
+if __name__ == "__main__":
+    main()

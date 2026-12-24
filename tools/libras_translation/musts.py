@@ -1,0 +1,113 @@
+"""What a translation can never leave out: numbers, names, words without a sign, negations and the question word.
+
+Each one is a set of picks, and the translation has to have one of them. In VLibrasBD people keep 97% of the negations and
+95 to 99% of the question words. `LibrasMusts.cs` follows the same rules.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Sequence
+
+from candidates import FEATURES, LONGEST_PHRASE, SLOTS, Option, grade, words_of
+from dataset import Row
+
+NEGATIVE_WORDS = {
+    "não", "nunca", "jamais", "nem", "sem", "nada", "ninguém", "nenhum", "nenhuma", "nenhuns", "nenhumas",
+}  # fmt: skip
+ALWAYS_ASK = {"qual", "quais", "quem", "onde", "aonde", "quanto", "quanta", "quantos", "quantas"}
+ASK_AT_THE_START = {"quando", "como", "porque"}
+NEGATIVE_SIGN = re.compile(r"(NÃO|NUNCA|JAMAIS|NEM|SEM|NADA|NINGUÉM|NENHUM|NENHUMA|AINDA_NÃO|DE_NADA)($|[_&(])")
+CLEAR = grade(0.1)  # people used the sign for that word at least one time in ten
+PROOFS = [FEATURES.index(name) for name in ("form", "lemma", "phrase")]
+
+
+def denies(name: str) -> bool:
+    return NEGATIVE_SIGN.match(name) is not None
+
+
+def without_invented_negations(words: Sequence[str], options: list[list[Option]]) -> list[list[Option]]:
+    """Without a word that denies something, "bom" cannot become NÃO_BOM; "recusado" can still be NÃO_ACEITAR."""
+    if any(word.lower() in NEGATIVE_WORDS for word in words):
+        return options
+    return [
+        [
+            option
+            for option in of_word
+            if not denies(option.name) or max(option.features[at] for at in PROOFS) >= CLEAR
+        ]
+        for of_word in options
+    ]
+
+
+def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
+    """`found` has a row for no word and one for each word; a pick is `place * SLOTS + slot`."""
+    plain = [word.lower() for word in words]
+    out = []
+    for at, word in enumerate(plain, 1):
+        if word[0].isdigit() or (len(word) > 1 and word.isalpha() and not any(found[at].options)):
+            out.append({at * SLOTS + found[at].itself} | _around(found, at))
+    for at, first, end in denials(plain):
+        negative = _around(found, at + 1, only=denies)
+        for place in range(first + 1, end + 1):
+            negative |= {place * SLOTS + slot for slot, one in enumerate(found[place].options) if one and denies(one.name)}
+        out.append(negative)
+    question = question_at(plain)
+    if question:
+        of_word = {at * SLOTS + slot for at in question for slot, option in enumerate(found[at].options) if option}
+        out.append(of_word.union(*(_around(found, at) for at in question)))
+    return [frozenset(picks) for picks in out if picks]
+
+
+def _around(found: Sequence[Row], at: int, only: Callable[[str], bool] = lambda name: True) -> set[int]:
+    """The expressions of several words that include that one: "de nada" says "nada"."""
+    return {
+        place * SLOTS + slot
+        for place in range(max(1, at - LONGEST_PHRASE + 1), at + 1)
+        for slot, option in enumerate(found[place].options)
+        if option and words_of(option) > 1 and place + words_of(option) > at and only(option.name)
+    }
+
+
+def denials(words: Sequence[str]) -> list[tuple[int, int, int]]:
+    """The word that denies something in each part of the sentence, and the words (first, end) whose sign can say so."""
+    cuts = [i for i, word in enumerate(words) if not word[0].isalnum()]
+    found: list[int] = []
+    for i, word in enumerate(words):
+        if word not in NEGATIVE_WORDS or (word == "não" and _is_tag(words, i)) or (word == "nem" and found):
+            continue
+        start = max((cut + 1 for cut in cuts if cut < i), default=0)
+        # "Não quero nada" denies once.
+        if word in {"não", "sem"} or not any(other >= start for other in found):
+            found.append(i)
+    alone = [i for i in found if words[i] == "não" and (i + 1 == len(words) or i + 1 in cuts)]
+    found = [i for i in found if i not in alone] or alone[:1]  # "não, eu não vi" also denies once
+    out = []
+    for order, i in enumerate(found):
+        start = max((cut + 1 for cut in cuts if cut < i), default=0)
+        first = i if order or words[i] == "sem" else max(start, i - 2)  # "quero não"
+        out.append((i, first, min([len(words), i + 7] + [cut for cut in cuts if cut > i] + found[order + 1 :])))
+    return out
+
+
+def _is_tag(words: Sequence[str], at: int) -> bool:
+    """ "Você vai, não vai?" asks for a yes."""
+    return at > 0 and words[at - 1] == "," and "?" in words[at + 1 : at + 3]
+
+
+def question_at(words: Sequence[str]) -> tuple[int, ...]:
+    """The places (counted from 1) of the word that asks: of one word, or of two in "o que" and "por que"."""
+    asks = words[-1] == "?"
+    for i, word in enumerate(words):
+        start = i == 0 or (i == 1 and words[0] in {"e", "mas"})
+        if not start and not asks:
+            break
+        if word in ALWAYS_ASK:
+            return (i + 1,)
+        if i > 3:
+            continue
+        if word in {"o", "por"} and words[i + 1 : i + 2] == ["que"]:
+            return i + 1, i + 2
+        if word in ASK_AT_THE_START or (word == "que" and i == 0 and words[1:2] != ["tal"]):
+            return (i + 1,)
+    return ()

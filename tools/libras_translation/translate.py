@@ -1,0 +1,197 @@
+"""Says Portuguese sentences with signs, by beam search over the trained network, and checks that nothing important was lost.
+
+    python tools/libras_translation/translate.py --model model.pt --lexicon lexicon.pkl "Você tem febre?"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import pickle
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import torch
+import wordfreq
+from accents import Accents
+from candidates import LONGEST, SLOTS, Candidates, Dictionary, normal, read_expressions, words_of
+from corpus import Movements
+from dataset import GRAMS, Row, Vocabulary, grams, rows_of, shape
+from musts import musts, without_invented_negations
+from picker import Picker
+from text_tokens import fold, tokens
+
+CACHE = Path.home() / ".cache/signbridge-avatar-signs"
+BEAM = 3
+INSISTENCE = 3.0  # added to the score of what the first search left out
+LENGTH_PENALTY = 0.7
+COMMON_WORDS = 120_000
+
+
+@dataclass(frozen=True)
+class Pick:
+    """One sign: the word it comes from (0 is no word), and what is shown (a movement, a number or a spelled word).
+
+    `words` is how many words, from that one on, the sign stands for: more than one only for an expression.
+    """
+
+    place: int
+    slot: int
+    name: str
+    movement: int | None
+    words: int = 1
+
+
+@dataclass
+class Translation:
+    """`complete` says that numbers, names, negations and the question word are all there."""
+
+    tokens: list[str]
+    picks: list[Pick]
+    score: float
+    complete: bool
+
+    @property
+    def names(self) -> list[str]:
+        return [pick.name for pick in self.picks]
+
+
+class Translator:
+    """`words` are the ones whose candidates go to the site."""
+
+    def __init__(self, net: Picker, vocabulary: Vocabulary, candidates: Candidates, words: set[str]):
+        self.net, self.vocabulary, self.candidates, self.words = net.eval(), vocabulary, candidates, words
+        self.accents = Accents.of_words(words)
+
+    @classmethod
+    def load(cls, model: Path, lexicon: Path, pack: Path | None = None) -> Translator:
+        """With `pack`, the list of the avatar's signs, only what the avatar can sign."""
+        saved = torch.load(model)
+        net = Picker(**saved["sizes"])
+        net.load_state_dict(saved["weights"])
+        with open(lexicon, "rb") as file:
+            data = pickle.load(file)  # written by prepare_translation.py on this machine
+        movements = Movements.load(CACHE)
+        available = None
+        if pack:
+            available = {movements.of_name[name] for name in json.loads(pack.read_text(encoding="utf-8"))["signs"]}
+        dictionary = Dictionary(movements, data["uses"], data["names"])
+        candidates = Candidates(data["tables"], dictionary, read_expressions(movements), available)
+        words = {normal(word) for word in wordfreq.top_n_list("pt", COMMON_WORDS) if word.isalpha()}
+        words |= {word.lower() for word in dictionary.by_word} | set(data["vocabulary"].words)
+        words |= {word for word in data["tables"].form if word and word.isalpha()}
+        return cls(net, data["vocabulary"], candidates, words)
+
+    @torch.no_grad()
+    def __call__(self, sentences: Sequence[str], beam: int = BEAM, together: int = 48) -> list[list[Translation]]:
+        """The best translations of each sentence: the complete ones first, and then by score."""
+        read = [self.accents.restore(tokens(sentence)[:LONGEST]) for sentence in sentences]
+        out: list[list[Translation]] = [[] for _ in sentences]
+        order = sorted((i for i, words in enumerate(read) if words), key=lambda i: len(read[i]))
+        # What the best translations leave out is searched for once more, with insistence.
+        for insistence in (0.0, INSISTENCE):
+            order = [i for i in order if not (out[i] and out[i][0].complete)]
+            for start in range(0, len(order), together):
+                group = order[start : start + together]
+                for i, found in zip(group, self._search([read[i] for i in group], beam, insistence)):
+                    out[i] = sorted(found + out[i], key=lambda one: not one.complete)
+        return out
+
+    def rows(self, words: list[str]) -> list[Row]:
+        options = without_invented_negations(words, self.candidates.of_sentence(words))
+        return rows_of(words, options, self.vocabulary.signs)
+
+    def _search(self, sentences: list[list[str]], beam: int, insistence: float) -> list[list[Translation]]:
+        found = [self.rows(words) for words in sentences]
+        needed = [musts(words, rows) for words, rows in zip(sentences, found)]
+        inputs = self._inputs(sentences, found)
+        mask = inputs[-1]
+        sentence = self.net.encode(*inputs)
+        sentence = type(sentence)(*(part.repeat_interleave(beam, 0) for part in sentence))
+        b, n = mask.shape
+        mask, last = mask.repeat_interleave(beam, 0), (n + 1) * SLOTS
+        scores = torch.full((b, beam), -1e9)
+        scores[:, 0] = 0
+        picked = torch.zeros(b * beam, 1, dtype=torch.long)
+        done = torch.zeros(b * beam, dtype=torch.bool)
+        need = torch.zeros(b, max(map(len, needed)), last + 1, dtype=torch.bool)  # which picks say each thing
+        for i, one in enumerate(needed):
+            for j, picks in enumerate(one):
+                need[i, j, list(picks)] = True
+        need = need.repeat_interleave(beam, 0)
+        for _ in range(int(n * 1.3) + 3):
+            chance = self.net.decode(sentence, picked, mask)[:, -1].float()
+            said = torch.zeros(b * beam, last + 2, dtype=torch.bool).scatter_(1, picked, True)[:, 1:]
+            if insistence:
+                left = need & ~(need & said[:, None]).any(2, keepdim=True)
+                chance = chance + insistence * left.any(1)
+                chance[:, last].masked_fill_(left.any(2).any(1), -1e9)
+            chance = chance.masked_fill(said, -1e9).log_softmax(-1)
+            chance[done] = -1e9
+            chance[done, last] = 0
+            scores, best = (scores.view(-1, 1) + chance).view(b, -1).topk(beam, 1)
+            source = (best // (last + 1) + torch.arange(b)[:, None] * beam).view(-1)
+            place = (best % (last + 1)).view(-1)
+            picked = torch.cat([picked[source], torch.where(place == last, 0, place + 1)[:, None]], 1)
+            done = done[source] | (place == last)
+            if done.all():
+                break
+        length = (picked > 0).sum(1).view(b, beam) + 1
+        scores = scores / length.float() ** LENGTH_PENALTY
+        out = []
+        for i, words in enumerate(sentences):
+            options = []
+            for j in range(beam):
+                places = [at - 1 for at in picked[i * beam + j, 1:].tolist() if at]
+                if scores[i, j] > -1e6:
+                    complete = all(picks.intersection(places) for picks in needed[i])
+                    options.append(Translation(words, self._picks(words, found[i], places), float(scores[i, j]), complete))
+            out.append(sorted(options, key=lambda option: (not option.complete, -option.score)))
+        return out
+
+    def _inputs(self, sentences: list[list[str]], found: list[list[Row]]):
+        b, n = len(sentences), max(map(len, sentences))
+        words, shapes = np.zeros((b, n), np.int64), np.zeros((b, n), np.int64)
+        letters, mask = np.zeros((b, n, GRAMS), np.int64), np.zeros((b, n), bool)
+        signs = np.zeros((b, n + 1, SLOTS), np.int64)
+        features = np.zeros((b, n + 1, SLOTS, found[0][0].features.shape[1]), np.float32)
+        for i, sentence in enumerate(sentences):
+            size = len(sentence)
+            words[i, :size] = [self.vocabulary.words.get(normal(word), 0) for word in sentence]
+            shapes[i, :size] = [shape(word, at) for at, word in enumerate(sentence)]
+            letters[i, :size] = [grams(normal(word)) for word in sentence]
+            mask[i, :size] = True
+            signs[i, : size + 1] = [row.ids for row in found[i]]
+            features[i, : size + 1] = [row.features / np.float32(255) for row in found[i]]
+        return tuple(map(torch.from_numpy, (words, letters, shapes, signs, features, mask)))
+
+    @staticmethod
+    def _picks(words: list[str], found: list[Row], places: list[int]) -> list[Pick]:
+        out = []
+        for at in places:
+            place, slot = divmod(at, SLOTS)
+            option = found[place].options[slot]
+            if option:
+                out.append(Pick(place, slot, option.name, option.movement, max(1, words_of(option))))
+            else:
+                word = words[place - 1]
+                out.append(Pick(place, slot, "1" if word.lower() in {"um", "uma"} else fold(word).upper(), None))
+        return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--lexicon", type=Path, required=True)
+    parser.add_argument("--pack", type=Path)
+    parser.add_argument("sentences", nargs="+")
+    args = parser.parse_args()
+    translator = Translator.load(args.model, args.lexicon, args.pack)
+    for sentence, found in zip(args.sentences, translator(args.sentences)):
+        print(sentence, "→", " ".join(found[0].names))
+
+
+if __name__ == "__main__":
+    main()
