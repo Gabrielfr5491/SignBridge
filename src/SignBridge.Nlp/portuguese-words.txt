@@ -29,7 +29,7 @@ bactéria, calor, catapora, caxumba, chikungunya, ciúme, coceira, covid-19, den
 dor de cabeça, dor de dente, dor no peito, dúvida, enjoo, estresse, falta de ar, febre, febre amarela, fome, frio,
 gripe, infecção, inflamação, influenza, inveja, leptospirose, malária, medo, meningite, nojo, pânico, pneumonia,
 preguiça, raiva, ressaca, rubéola, sarampo, saudade, sede, sintoma, sono, tédio, tuberculose, varicela, varíola,
-vergonha, vírus, vômito, zika
+vergonha, vírus, vômito, vontade, zika
 
 # Lasts, so it is said with "ter": "eu tenho diabetes".
 [ter]
@@ -326,17 +326,18 @@ se vira, tanto faz, te amo, vamos
 [adverb]
 à direita, a noite toda, à prova de bala, à toa, à vista, à vontade, afinal, agora, aham, ainda, ainda não, além,
 aliás, amanhã, amém, ano passado, ano que vem, anteontem, antes, ao vivo, aquém, às vezes, até hoje, através, breve,
-cara a cara, caramba, cedo, confira, cujo, daqui, de fato, de novo, de repente, demais, demasiado, depois,
-depois de amanhã, devagar, dia da semana, diante, dois anos, dois dias, dois meses, domingo, duas horas, duas semanas,
-duas vezes, em breve, em detalhe, em seguida, enfim, et, et al., etc, ex, extra, face a face, faz tempo,
-fim de semana, frente a frente, futuro, hoje, hora em ponto, horas e horas, ido, in natura, inclusive, invés, já,
-já foi, lato sensu, madrugada, mais ou menos, mais tarde, manhã, me, meia hora, mesmo, muitas horas, muitas vezes,
-muito tempo, não apenas, noite, novamente, nunca, nunca mais, o dia todo, oba, on line, ontem, outra vez, para frente,
-passado, pela ordem, ponto a ponto, por acaso, por morte, pouco tempo, pré, primeira vez, pró, quão, quarta-feira,
-quase, quatro anos, quatro horas, quatro meses, quatro semanas, quinta-feira, recém, sábado, segunda vez,
-segunda-feira, semi, sempre, sensu, sequer, sexta-feira, si, só, somente, stricto sensu, sub, tal, talvez, também,
-tampouco, tanta, tarde, terça-feira, toda hora, toda vez, todo ano, todo dia, trás, três anos, três dias, três horas,
-três meses, três semanas, três vezes, ufa, ultra, um ano, várias vezes, versus, vice-versa
+cara a cara, caramba, cedo, comigo, confira, conosco, contigo, cujo, daqui, de fato, de novo, de repente, demais,
+demasiado, depois, depois de amanhã, devagar, dia da semana, diante, dois anos, dois dias, dois meses, domingo,
+duas horas, duas semanas, duas vezes, em breve, em detalhe, em seguida, enfim, et, et al., etc, ex, extra,
+face a face, faz tempo, fim de semana, frente a frente, futuro, hoje, hora em ponto, horas e horas, ido, in natura,
+inclusive, invés, já, já foi, lato sensu, madrugada, mais ou menos, mais tarde, manhã, me, meia hora, mesmo,
+muitas horas, muitas vezes, muito tempo, não apenas, noite, novamente, nunca, nunca mais, o dia todo, oba, on line,
+ontem, outra vez, para frente, para mim, passado, pela ordem, ponto a ponto, por acaso, por morte, pouco tempo, pré,
+primeira vez, pró, quão, quarta-feira, quase, quatro anos, quatro horas, quatro meses, quatro semanas, quinta-feira,
+recém, sábado, segunda vez, segunda-feira, semi, sempre, sensu, sequer, sexta-feira, si, só, somente, stricto sensu,
+sub, tal, talvez, também, tampouco, tanta, tarde, terça-feira, toda hora, toda vez, todo ano, todo dia, trás,
+três anos, três dias, três horas, três meses, três semanas, três vezes, ufa, ultra, um ano, várias vezes, versus,
+vice-versa
 
 # Join two clauses.
 [before a clause]
@@ -349,8 +350,7 @@ perante, por, por causa de, sem, sob, sobre
 
 # Stand for a person or a thing, so they take no article.
 [points at]
-algo, alguém, aquilo, cada um, comigo, conosco, contigo, ele mesmo, isso, isto, mais alguém, nada, ninguém, para mim,
-si mesmo, tudo
+algo, alguém, aquilo, cada um, ele mesmo, isso, isto, mais alguém, nada, ninguém, si mesmo, tudo
 
 # Begin like a verb, but are things.
 [not a verb]

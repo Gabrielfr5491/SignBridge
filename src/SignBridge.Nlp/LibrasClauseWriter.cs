@@ -39,7 +39,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     /// <summary>Told after they happened, unless a sign says when.</summary>
     private static readonly FrozenSet<string> AlreadyHappened = Set(
         "esquecer perder quebrar cair morrer nascer roubar desmaiar vomitar bater acontecer chegar machucar engravidar falecer "
-        + "adoecer assaltar furtar sumir estragar rasgar acabar terminar");
+        + "adoecer assaltar furtar sumir estragar rasgar acabar terminar atrasar errar");
 
     /// <summary>In a question, these have not happened yet: "que horas termina?".</summary>
     private static readonly FrozenSet<string> StillToHappen = Set("chegar acabar terminar");
@@ -98,7 +98,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
 
     private static readonly FrozenDictionary<string, string> BetweenQualityAndVerb = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["de"] = "cansado capaz incapaz medo vergonha preguiça saudade orgulhoso",
+        ["de"] = "cansado capaz incapaz medo vergonha vontade preguiça saudade orgulhoso",
         ["para"] = "pronto apto",
         ["a"] = "acostumado",
         ["em"] = "feliz contente",
@@ -106,7 +106,27 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     }.SelectMany(static group => group.Value.Split(' ').Select(word => (word, group.Key)))
         .ToFrozenDictionary(static pair => pair.word, static pair => pair.Key, StringComparer.Ordinal);
 
+    /// <summary>Said of somebody without a verb: "EU FÉRIAS" is "eu estou de férias".</summary>
+    private static readonly FrozenDictionary<string, string> TakingPart = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["aula"] = "em aula",
+        ["cirurgia"] = "em cirurgia",
+        ["férias"] = "de férias",
+        ["festa"] = "na festa",
+        ["folga"] = "de folga",
+        ["greve"] = "em greve",
+        ["luto"] = "de luto",
+        ["plantão"] = "de plantão",
+        ["reunião"] = "em reunião",
+        ["viagem"] = "em viagem",
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
+    /// <summary>With a time, somebody has them: "eu tenho reunião amanhã".</summary>
+    private static readonly FrozenSet<string> Appointments = Set(
+        "aula audiência cirurgia compromisso consulta entrevista exame festa prova reunião");
+
     private readonly bool _already = words.Any(static word => word is { Role: SignRole.Adverb, Text: "já" });
+    private readonly bool _often = words.Any(static word => word is { Role: SignRole.Adverb, Text: "sempre" or "nunca" or "às vezes" });
     private readonly List<string> _said = [];
 
     private SignWord? _doer;
@@ -222,6 +242,12 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     {
         SignWord doer = words[i];
         bool acts = SignWordOrder.Acts(words, i);
+        if (_quality is not null && _preposition.Length == 0 && !acts && AfterQualities.TryGetValue(_quality.Text, out string? link))
+        {
+            Say(PortugueseVerbLinks.WithPronoun(link, doer)); // "bravo com você"
+            return;
+        }
+
         if (_preposition.Length > 0 && !(acts && _verb is null))
         {
             Say(PortugueseVerbLinks.WithPronoun(_preposition, doer));
@@ -261,7 +287,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         Wait(doer);
     }
 
-    /// <summary>"EU VOCÊ IR" is "eu e você vamos".</summary>
+    /// <summary>"EU VOCÊ IR" is "eu e você vamos", but in "ESTE FASE VOCÊ ESPERAR" only you wait.</summary>
     private void JoinDoers(SignWord doer, bool acts)
     {
         if (_doer!.Text == doer.Text)
@@ -269,10 +295,16 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
             return;
         }
 
-        if (!acts)
+        bool called = _doer.Role != SignRole.Subject && doer.Text is "você" or "vocês" or "nós"; // "Tom, você pode vir?"
+        if (!acts || called || !SignWordOrder.IsSomebody(_doer))
         {
             Comma();
             Say(doer.Text);
+            if (acts)
+            {
+                Wait(doer);
+            }
+
             return;
         }
 
@@ -303,7 +335,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     /// <summary>What joins this verb and somebody else who does something: "quero que", "acho que" or a comma.</summary>
     private void StartAnother(bool acts)
     {
-        bool joined = acts && _open && context.First is null
+        bool joined = acts && _open && context.First is not PortugueseTense.Supposed
             && (PortugueseVerbLinks.Wishes(_verb!.Text) || PortugueseVerbLinks.Thinks(_verb.Text));
         if (joined)
         {
@@ -361,7 +393,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     /// <summary>"Capaz de fazer", "é difícil entender", but "este remédio é difícil de tomar".</summary>
     private string? AfterQuality(SignWord quality)
     {
-        string? link = BetweenQualityAndVerb.GetValueOrDefault(quality.Head);
+        string? link = BetweenQualityAndVerb.GetValueOrDefault(quality.Head.Split(' ')[^1]); // "sem vontade de comer"
         return link == "" && _doer is { } doer && !IsAPerson(doer) ? "de" : link;
     }
 
@@ -389,6 +421,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     private void WriteMainVerb(SignWord action, int i)
     {
         PortuguesePerson? who = _waiting ? _doer!.Person : Implied(action, i);
+        bool told = _who is not null; // "eu sei que você tem" does not ask
         _who = who;
         string pronoun = Pronoun(action, i);
         _notAt = _said.Count;
@@ -414,7 +447,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         Say(_afterItsVerb);
         _afterItsVerb = "";
         _asks |= action.Text == "poder" && !_denied && !_waiting && _said.Count == 1;
-        _onlyYouKnow |= _waiting && _doer!.Text is "você" or "vocês" && OnlyYouKnow.Contains(action.Text) && !_denied
+        _onlyYouKnow |= !told && _waiting && _doer!.Text is "você" or "vocês" && OnlyYouKnow.Contains(action.Text) && !_denied
             && context is { Before: null, First: null, Past: false }
             && !(action.Text == "ter" && NextWord(i)?.Text is "razão" or "direito");
         _waiting = false;
@@ -518,7 +551,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     private PortugueseTense Tense(string verb)
     {
         bool lasting = Lasting.Contains(verb);
-        bool happened = (AlreadyHappened.Contains(verb) && !(context.Asked.Length > 0 && StillToHappen.Contains(verb)))
+        bool happened = (AlreadyHappened.Contains(verb) && !_often && !(context.Asked.Length > 0 && StillToHappen.Contains(verb)))
             || (verb == "faltar" && _waiting && SignWordOrder.IsSomebody(_doer!)); // "o médico faltou"
         return _tense is { } tense ? tense
             : context.Future ? (lasting && !context.OnlyInTheVerb ? PortugueseTense.Present : PortugueseTense.Future)
@@ -558,7 +591,21 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
             SayNot();
             Say(_verb is { Text: "ter" } && quality.IsHad ? Much(quality) : SignWordOrder.Describe(quality, _doer ?? quality));
         }
-        else if (impersonal && (_not || context.Asked.Length > 0 || context.Before is not null || _tense is not null || IsWeather(quality)))
+        else if (impersonal && Judges(quality, i))
+        {
+            SayLink("ser", PortuguesePerson.HeOrYou);
+            Say(SignWordOrder.Describe(quality, quality));
+            _tense = PortugueseTense.Judged; // "é melhor vocês esperarem"
+            _verb = null;
+            _who = null;
+            return;
+        }
+        else if (impersonal && IsWeather(quality))
+        {
+            SayLink("estar", PortuguesePerson.HeOrYou);
+            Say(Much(quality)); // "hoje está muito frio"
+        }
+        else if (impersonal && (_not || context.Asked.Length > 0 || context.Before is not null || _tense is not null))
         {
             Link(quality, context.Before ?? PortuguesePerson.HeOrYou);
         }
@@ -585,6 +632,12 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         quality.Linking == "ser" && BetweenQualityAndVerb.GetValueOrDefault(quality.Text) == "" && IsAPerson(_doer!)
         && i + 1 < words.Count && words[i + 1].Role == SignRole.Action;
 
+    /// <summary>"MELHOR VOCÊ IR" says what is better, and not that you are.</summary>
+    private bool Judges(SignWord quality, int i) =>
+        BetweenQualityAndVerb.GetValueOrDefault(quality.Text) == "" && i + 1 < words.Count
+        && (words[i + 1].Role == SignRole.Subject || words[i + 1].IsNoun) && SignWordOrder.Acts(words, i + 1)
+        && words.Skip(i + 2).Any(static word => word.Role == SignRole.Action);
+
     /// <summary>"Libras" and "Brasil" are names too, but of nobody.</summary>
     private static bool IsAPerson(SignWord word) =>
         SignWordOrder.IsSomebody(word) && word is not { Role: SignRole.Name, Spelled: false };
@@ -592,7 +645,7 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     /// <summary>"EU SEM DINHEIRO" is "eu estou sem dinheiro", and "EU CONTRA ISSO" is "eu sou contra isso".</summary>
     private void LinkBeforeAPreposition(int i)
     {
-        if (_waiting && SignWordOrder.IsSomebody(_doer!) && _preposition is "com" or "sem" or "contra"
+        if (_waiting && SignWordOrder.IsSomebody(_doer!) && _preposition is "com" or "sem" or "contra" or "junto com"
             && !words.Skip(i + 1).Any(static word => word.Role is SignRole.Action or SignRole.Quality))
         {
             SayLink(_preposition == "contra" ? "ser" : "estar", _doer!.Person);
@@ -704,7 +757,8 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
     {
         SignWord noun = words[i];
         SayNot();
-        if (SignWordOrder.Acts(words, i))
+        bool takesPart = SignWordOrder.IsSomebody(noun) && i + 2 == words.Count && TakingPart.ContainsKey(words[i + 1].Text);
+        if (takesPart || SignWordOrder.Acts(words, i))
         {
             if (_said.Count > 0 && _noun is { Spelled: false })
             {
@@ -764,6 +818,18 @@ internal sealed class LibrasClauseWriter(IReadOnlyList<SignWord> words, LibrasCl
         {
             SayLink("ter", doer.Person); // "eu tenho dois filhos"
             Say(noun.Text);
+        }
+        else if (somebody && last && !noun.Determined && Appointments.Contains(noun.Head)
+            && (!TakingPart.ContainsKey(noun.Text) || words.Any(static word => word.Role == SignRole.Adverb)))
+        {
+            _tense ??= context.Past ? null : PortugueseTense.Present; // "amanhã eu tenho reunião"
+            SayLink("ter", doer.Person);
+            Say(noun.Text);
+        }
+        else if (somebody && last && !noun.Determined && TakingPart.TryGetValue(noun.Text, out string? there))
+        {
+            SayLink("estar", doer.Person);
+            Say(there);
         }
         else if ((pronoun && noun.Spelled) || doer.Role == SignRole.Pointer || (!pronoun && NamesIt(doer, noun)))
         {

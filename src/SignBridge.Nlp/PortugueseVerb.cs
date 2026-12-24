@@ -16,6 +16,9 @@ public enum PortugueseTense
 
     /// <summary>What may happen: "se você quiser", "quando eu chegar".</summary>
     Supposed,
+
+    /// <summary>What is good or difficult to do: "é melhor vocês esperarem".</summary>
+    Judged,
 }
 
 /// <summary>Who does the action. "Você" and "a gente" are conjugated like "ele".</summary>
@@ -200,6 +203,8 @@ public static class PortugueseVerb
                 return Was(infinitive, person);
             case PortugueseTense.Supposed:
                 return Suppose(infinitive, person);
+            case PortugueseTense.Judged:
+                return Judge(infinitive, person);
         }
 
         int form = (int)person + (tense == PortugueseTense.Past ? 4 : 0);
@@ -226,6 +231,15 @@ public static class PortugueseVerb
             _ => unaccented,
         };
     }
+
+    /// <summary>The infinitive also changes with who does it: "irmos", "irem".</summary>
+    private static string Judge(string infinitive, PortuguesePerson person) => person switch
+    {
+        PortuguesePerson.We => infinitive.Replace('ô', 'o') + "mos",
+        PortuguesePerson.They when infinitive.EndsWith("air", StringComparison.Ordinal) => infinitive[..^2] + "írem", // saírem
+        PortuguesePerson.They => infinitive.Replace('ô', 'o') + "em",
+        _ => infinitive,
+    };
 
     /// <summary>"Eu era", "eu estava", "eu queria".</summary>
     private static string Was(string infinitive, PortuguesePerson person)

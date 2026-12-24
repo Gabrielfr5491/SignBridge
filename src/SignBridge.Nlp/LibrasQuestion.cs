@@ -72,10 +72,13 @@ internal static class LibrasQuestion
             }
         }
 
+        bool asksWhat = question == "que" && words.Count > 0 && !(asked < words.Count && IsCommonNoun(words[asked]))
+            && (words.Exists(static word => word.Role == SignRole.Action) || !words.Exists(static word => word.Role == SignRole.Quality));
         return question switch
         {
             "que hora" => "que horas",
             "quantos" or "quantas" => "quanto",
+            "que" when asksWhat => "o que", // "QUE VOCÊ QUERER", but "que bom"
             _ => question,
         };
     }
@@ -97,6 +100,11 @@ internal static class LibrasQuestion
     /// <summary>"Quantos filhos", "quanta água", "quanto tempo".</summary>
     private static string HowMany(SignWord noun)
     {
+        if (noun.Text == "idade")
+        {
+            return "quantos anos";
+        }
+
         bool many = !PortugueseWords.Uncountable.Contains(noun.Text);
         return $"{PortugueseAgreement.Agree("quanto", noun.Feminine, many)} "
             + (many ? PortugueseAgreement.InPluralOf(noun.Text) : noun.Text);
@@ -150,12 +158,12 @@ internal static class LibrasQuestion
     /// <summary>"SEU FILHO QUANTO ANO" is "quantos anos seu filho tem", and "MÉDICO NOME QUAL" is "qual é o nome do médico".</summary>
     private static string? AboutTwo(string question, SignWord who, SignWord thing) =>
         SignWordOrder.IsAboutSomebody(thing) || IsAPrice(thing)
-            ? Which(thing with { Text = $"{thing.Text} {PortugueseVerbLinks.Join("de", who, article: true)}" })
+            ? Which(thing with { Text = $"{thing.Text} {PortugueseVerbLinks.WithPronoun("de", who)}" })
             : question == "quanto" && SignWordOrder.IsSomebody(who)
                 ? $"{HowMany(thing)} {who.WithArticle} {PortugueseVerb.Conjugate("ter", who.Person, PortugueseTense.Present)}"
                 : null;
 
-    private static bool IsAPrice(SignWord one) => PortugueseWords.Prices.Contains(one.Head) || one.Head == "idade";
+    public static bool IsAPrice(SignWord one) => PortugueseWords.Prices.Contains(one.Head) || one.Head == "idade";
 
     /// <summary>"REMÉDIO QUANTO" may ask how many or how much it costs, so it is left as signed.</summary>
     private static bool MayHaveAPrice(SignWord one) =>

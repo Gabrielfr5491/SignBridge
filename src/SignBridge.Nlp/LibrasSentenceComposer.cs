@@ -24,12 +24,24 @@ public sealed record LibrasWord(string Gloss, string Text, bool Spelled = false)
 /// </summary>
 public static class LibrasSentenceComposer
 {
-    /// <summary>After these, a question word begins another clause: "não sei onde fica o banheiro".</summary>
-    private static readonly FrozenSet<string> SaysAQuestion = Set(
-        "saber dizer falar perguntar explicar mostrar entender lembrar esquecer ver descobrir procurar contar escolher");
-
     private static readonly FrozenSet<string> Greetings = Set("oi olá alô").Union(["bom dia", "boa tarde", "boa noite"])
         .ToFrozenSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Said to another person, as in "repita, por favor". Buying or paying are not here: whoever signs them is asking to do it.
+    /// </summary>
+    private static readonly FrozenSet<string> AskedOfSomebody = Set(
+        "abrir acalmar acordar aguardar ajudar anotar apagar arrumar assinar avisar buscar chamar conferir confirmar consertar continuar "
+        + "copiar cuidar deixar desligar devolver digitar dizer entrar entregar enviar escrever escutar esperar explicar falar fazer "
+        + "fechar guardar ler levantar levar ligar limpar mandar mexer mostrar olhar ouvir parar pegar perguntar preencher procurar "
+        + "repetir responder sair segurar sentar seguir tentar tirar trazer verificar vir voltar");
+
+    /// <summary>"Obrigado, entendi" does not thank for understanding.</summary>
+    private static readonly FrozenSet<string> NotThankedFor = Set(
+        "entender saber conseguir querer ter poder gostar precisar receber ir voltar pagar comprar lembrar esquecer chegar");
+
+    private static readonly FrozenSet<string> ApologizedFor = Set(
+        "incomodar atrasar demorar interromper atrapalhar perturbar errar assustar machucar confundir");
 
     /// <summary>They join two clauses without a comma.</summary>
     private static readonly FrozenSet<string> WithoutComma = Set("porque se enquanto ou caso nem quando");
@@ -39,14 +51,86 @@ public static class LibrasSentenceComposer
         ArgumentNullException.ThrowIfNull(signs);
         List<Part> parts = [];
         PortuguesePerson? who = null;
-        foreach (List<SignWord> part in Split(SignWordReader.Read(signs)))
+        List<List<SignWord>> clauses = [.. Split(SignWordReader.Read(signs))];
+        for (int i = 0; i < clauses.Count; i++)
         {
-            Part written = Write(part, who);
+            string before = i > 0 ? CourtesyOf(clauses[i - 1]) : "";
+            string after = i + 1 < clauses.Count ? CourtesyOf(clauses[i + 1]) : "";
+            bool thanks = SaysWhatFor(before, clauses[i]);
+            Part written = AsksToDoIt(clauses[i], before == "por favor", after == "por favor")
+                ? Write(clauses[i], PortuguesePerson.HeOrYou, PortugueseTense.Wished)
+                : Write(clauses[i], thanks ? null : who);
             who = written.Who ?? who;
-            parts.Add(written);
+            parts.Add(thanks ? written with { Link = " " } : written);
         }
 
         return Join(parts);
+    }
+
+    private static string CourtesyOf(List<SignWord> clause) => clause is [{ Role: SignRole.Courtesy } said] ? said.Text : "";
+
+    /// <summary>"OBRIGADO ESPERAR" is "obrigado por esperar", and "OBRIGADO DICA" is "obrigado pela dica".</summary>
+    private static bool SaysWhatFor(string courtesy, List<SignWord> words)
+    {
+        bool thanks = courtesy.EndsWith("obrigado", StringComparison.Ordinal);
+        if (!thanks && courtesy != "desculpa")
+        {
+            return false;
+        }
+
+        bool helped = words is [{ Role: SignRole.Subject, Inside: true, Text: "você" }, { Receiver.Text: "eu" or "nós" }, ..];
+        bool done = words[0] is { Role: SignRole.Action } action
+            && (thanks ? !NotThankedFor.Contains(action.Text) : ApologizedFor.Contains(action.Text));
+        bool thing = words.TrueForAll(static word => word.Role is SignRole.Thing or SignRole.Pointer or SignRole.Owner or SignRole.Which
+                or SignRole.Adverb || (word.Role == SignRole.Action && word.Receiver is null))
+            && words[0].Role is SignRole.Thing or SignRole.Pointer or SignRole.Owner
+            && words.Count(static word => word.IsNoun || word.Role == SignRole.Action) == 1
+            && !words.Exists(static word => PortugueseWords.People.Contains(word.Head) || PortugueseWords.Relatives.Contains(word.Head));
+        if (helped)
+        {
+            words.RemoveAt(0); // "por me ajudar"
+        }
+        else if (!done && !thing)
+        {
+            return false;
+        }
+
+        if (done && words.Count == 1)
+        {
+            words[0] = SignWordOrder.AsThing(words[0]); // "pela ajuda"
+        }
+
+        words.Insert(0, new(SignRole.BeforeANoun, words[0].Role == SignRole.Thing ? "pelo" : "por"));
+        return true;
+    }
+
+    /// <summary>"POR_FAVOR REPETIR" is "por favor, repita", and "DEIXAR EU VER" is "deixe que eu veja".</summary>
+    private static bool AsksToDoIt(List<SignWord> words, bool pleaseBefore, bool pleaseAfter)
+    {
+        if (words.Exists(static word => word.Role == SignRole.Question))
+        {
+            return false;
+        }
+
+        if (pleaseBefore && words is [{ Role: SignRole.Subject, Inside: true, Text: "você" }, { Receiver.Text: "eu" or "nós" }, ..])
+        {
+            words.RemoveAt(0); // "por favor, me ajude"
+            return true;
+        }
+
+        if (words is [{ Role: SignRole.Action, Text: "permitir" or "deixar", Receiver: null } allow, var next, ..]
+            && (next.Role == SignRole.Action || (next is { Role: SignRole.Subject, Inside: false } && SignWordOrder.Acts(words, 1))))
+        {
+            if (next.Role == SignRole.Action)
+            {
+                words[0] = allow with { Receiver = new(SignRole.Subject, "eu") { Person = PortuguesePerson.I } }; // "me deixe ver"
+            }
+
+            return true;
+        }
+
+        SignWord? first = words.Find(static word => word.Role is not (SignRole.Not or SignRole.Adverb));
+        return (pleaseBefore || pleaseAfter) && first is { Role: SignRole.Action } && AskedOfSomebody.Contains(first.Text);
     }
 
     /// <param name="Text">Without a full stop or question mark.</param>
@@ -144,7 +228,7 @@ public static class LibrasSentenceComposer
     /// <summary>"EU NÃO SABER ONDE BANHEIRO": the question is part of what is said.</summary>
     private static bool AsksInside(List<SignWord> words, List<SignWord> part, int i)
     {
-        if (words[i].Role != SignRole.Question || part[^1] is not { Role: SignRole.Action } verb || !SaysAQuestion.Contains(verb.Text))
+        if (words[i].Role != SignRole.Question || part[^1] is not { Role: SignRole.Action } verb || !PortugueseVerbLinks.SaysAQuestion(verb.Text))
         {
             return false;
         }
@@ -154,7 +238,8 @@ public static class LibrasSentenceComposer
         return more || (aboutMe && verb.Text is not ("falar" or "ver" or "procurar"));
     }
 
-    private static Part Write(List<SignWord> words, PortuguesePerson? before)
+    /// <param name="first">The form of the first verb, when it is not the one the signs for the time tell.</param>
+    private static Part Write(List<SignWord> words, PortuguesePerson? before, PortugueseTense? first = null)
     {
         if (words is [{ Role: SignRole.Courtesy or SignRole.WholeSentence } said])
         {
@@ -169,11 +254,11 @@ public static class LibrasSentenceComposer
             words.RemoveAt(0);
         }
 
-        PortugueseTense? first = join switch
+        first = join switch
         {
             "se" or "quando" => PortugueseTense.Supposed,
             "caso" or "embora" => PortugueseTense.Wished,
-            _ => null,
+            _ => first,
         };
         (string text, bool asks, PortuguesePerson? who) = Clause(words, before, first);
         string link = inside || WithoutComma.Contains(join) ? " " : ", ";
@@ -185,6 +270,16 @@ public static class LibrasSentenceComposer
     {
         bool asksLast = words.Count > 0 && words[^1].Role == SignRole.Question;
         string question = LibrasQuestion.Take(words);
+        if (question == "que" && words is [{ Role: SignRole.Quality } felt])
+        {
+            if (!asksLast)
+            {
+                return ($"que {felt.Text}!", false, null); // "QUE BOM"
+            }
+
+            question = "o que"; // "ERRADO QUE"
+        }
+
         (bool past, bool future, bool onlyInTheVerb) = SignWordOrder.Times(words);
         SignWordOrder.Arrange(words, question);
         if (LibrasQuestion.WithoutAVerb(question, words, asksLast) is { } known)
@@ -203,8 +298,9 @@ public static class LibrasSentenceComposer
         string text = "";
         for (int i = 0; i < parts.Count; i++)
         {
-            string link = i == 0 ? "" : text.EndsWith('?') ? " " : parts[i].Link;
-            text += link + (i > 0 && text.EndsWith('?') ? Capital(parts[i].Text) : parts[i].Text);
+            bool ended = text.Length > 0 && text[^1] is '?' or '!';
+            string link = i == 0 ? "" : ended ? " " : parts[i].Link;
+            text += link + (ended ? Capital(parts[i].Text) : parts[i].Text);
         }
 
         if (text.Length == 0)

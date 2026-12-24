@@ -4,12 +4,13 @@ namespace SignBridge.Tests.Nlp;
 internal static class SignTexts
 {
     /// <summary>Text in Portuguese by the name of the sign. The signs that the site never offers have none.</summary>
-    public static IReadOnlyDictionary<string, string> Portuguese { get; } = File.ReadLines(FindList())
+    public static IReadOnlyDictionary<string, string> Portuguese { get; } = File.ReadLines(Find("tools", "sign_names.tsv"))
         .Select(static line => line.Split('\t'))
         .Where(static row => row[1].Length > 0)
         .ToDictionary(static row => row[0], static row => row[1], StringComparer.Ordinal);
 
-    private static string FindList()
+    /// <summary>A file of the repository, by its path from the root.</summary>
+    public static string Find(params string[] path)
     {
         DirectoryInfo? folder = new(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "SignBridge.sln")))
@@ -18,6 +19,6 @@ internal static class SignTexts
         }
 
         folder.Should().NotBeNull("the tests run from inside the repository");
-        return Path.Combine(folder!.FullName, "tools", "sign_names.tsv");
+        return Path.Combine([folder!.FullName, .. path]);
     }
 }

@@ -500,6 +500,17 @@ public sealed class LibrasSentenceComposerTests
     }
 
     [Theory]
+    [InlineData("trazer", "trazer", "trazermos", "trazerem")]
+    [InlineData("ir", "ir", "irmos", "irem")]
+    [InlineData("pôr", "pôr", "pormos", "porem")]
+    public void Conjugate_WhatIsJudged_ShouldBeTheInfinitiveOfSomebody(string infinitive, string you, string we, string they)
+    {
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.HeOrYou, PortugueseTense.Judged).Should().Be(you);
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.We, PortugueseTense.Judged).Should().Be(we);
+        PortugueseVerb.Conjugate(infinitive, PortuguesePerson.They, PortugueseTense.Judged).Should().Be(they);
+    }
+
+    [Theory]
     [InlineData("querer", "quiser", "queria")]
     [InlineData("poder", "puder", "podia")]
     [InlineData("ter", "tiver", "tinha")]
@@ -529,6 +540,155 @@ public sealed class LibrasSentenceComposerTests
     [InlineData("por")]
     public void IsInfinitive_NounsThatLookLikeVerbs_ShouldBeFalse(string noun) =>
         PortugueseVerb.IsInfinitive(noun).Should().BeFalse();
+
+    [Theory]
+    [InlineData("EU DÍVIDA QUANTO", "Qual é a minha dívida?")]
+    [InlineData("ELE DÍVIDA QUANTO", "Qual é a dívida dele?")]
+    [InlineData("QUANTIDADE FILHO VOCÊ TER", "Quantos filhos você tem?")]
+    [InlineData("QUANTIDADE HORA", "Quanto tempo?")]
+    [InlineData("QUANTIDADE HORA VOCÊ ESPERAR", "Quanto tempo você espera?")]
+    [InlineData("QUANTIDADE GRANDE", "Quantidade grande.")]
+    [InlineData("QUE VOCÊ QUERER", "O que você quer?")]
+    [InlineData("QUE EU FAZER AGORA", "O que eu faço agora?")]
+    [InlineData("VOCÊ PRECISAR QUE", "Do que você precisa?")]
+    [InlineData("QUE REMÉDIO VOCÊ TOMAR", "Que remédio você toma?")]
+    [InlineData("QUE HORA VOCÊ CHEGAR", "Que horas você chega?")]
+    [InlineData("ONDE VOCÊ NOITE", "Onde você está à noite?")]
+    [InlineData("ESPOSA *Tom ONDE", "Onde está a esposa de Tom?")]
+    [InlineData("QUANTIDADE IDADE VOCÊ TER", "Quantos anos você tem?")]
+    public void Compose_QuestionAsPeopleSignIt_ShouldAskTheSame(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU QUERER QUE VOCÊ VIR", "Eu quero que você venha.")]
+    [InlineData("QUE VOCÊ ESPERAR QUE NÓS FAZER", "O que você espera que nós façamos?")]
+    [InlineData("EU SABER QUE VOCÊ TER GATO", "Eu sei que você tem gato.")]
+    [InlineData("EU SABER QUE ELE FAZER", "Eu sei o que ele faz.")]
+    [InlineData("EU CRER QUE ELE FAZER", "Eu acredito que ele faz.")]
+    [InlineData("TODOS SABER VOCÊ RICA", "Todos sabem que você é rico.")]
+    [InlineData("TODO SABER", "Todos sabem.")]
+    public void Compose_ThatBetweenTwoClauses_ShouldAskOnlyWhatIsMissing(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("ELE BRAVO COMIGO", "Ele está bravo comigo.")]
+    [InlineData("VOCÊ QUERER IR COMIGO", "Você quer ir comigo?")]
+    [InlineData("VOCÊ PODER FALAR CONOSCO", "Você pode falar conosco?")]
+    [InlineData("EU SAUDADE VOCÊ", "Eu estou com saudade de você.")]
+    [InlineData("*Tom BRAVO VOCÊ", "Tom está bravo com você.")]
+    [InlineData("EU TRABALHO JUNTO VOCÊ", "Eu trabalho junto com você.")]
+    [InlineData("ELE TRABALHO JUNTO COM MÃE", "Ele trabalha junto com a mãe.")]
+    [InlineData("NÓS IR JUNTO", "Nós vamos juntos.")]
+    [InlineData("*Tom EU VIAJAR JUNTO", "Tom e eu viajamos juntos.")]
+    [InlineData("*Tom JUNTO FILHO", "Tom está junto com o filho.")]
+    [InlineData("*Tom VOCÊ PODER VIR AMANHÃ", "Tom, você pode vir amanhã?")]
+    [InlineData("VOCÊ MAIS VELHO QUE EU", "Você é mais velho do que eu.")]
+    [InlineData("ELE FALAR IGUAL CRIANÇA", "Ele fala como criança.")]
+    [InlineData("EU IGUAL VOCÊ", "Eu sou igual a você.")]
+    [InlineData("ELE VELHO DO_QUE VOCÊ", "Ele é mais velho do que você.")]
+    [InlineData("*Tom VELHO 2S_DO_QUE_1S", "Tom é mais velho do que eu.")]
+    [InlineData("EU MELHOR DO_QUE ANTES", "Eu estou melhor do que antes.")]
+    public void Compose_WithWhomAndLikeWhom_ShouldTakeTheirPreposition(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("EU TER CERTO", "Eu tenho certeza.")]
+    [InlineData("EU NÃO_TER HORA", "Eu não tenho tempo.")]
+    [InlineData("EU PRECISAR HORA", "Eu preciso de tempo.")]
+    [InlineData("EU TER 1 HORA", "Eu tenho 1 hora.")]
+    [InlineData("EU VONTADE COMER", "Eu estou com vontade de comer.")]
+    [InlineData("EU TER VONTADE COMER", "Eu tenho vontade de comer.")]
+    [InlineData("EU GOSTAR OUVINTE MÚSICA", "Eu gosto de ouvir música.")]
+    [InlineData("EU OUVINTE", "Eu sou ouvinte.")]
+    [InlineData("EU TELEFONE MÉDICO", "Eu ligo para o médico.")]
+    [InlineData("EU TELEFONE AMANHÃ", "Eu vou ligar amanhã.")]
+    [InlineData("EU PERDER TELEFONE", "Eu perdi o telefone.")]
+    [InlineData("ELE GANHAR JOGO", "Ele ganha jogo.")]
+    [InlineData("EU IR EMBORA", "Eu vou embora.")]
+    [InlineData("EU QUERER EMBORA", "Eu quero ir embora.")]
+    [InlineData("ELE DORMIR CONTINUAR", "Ele continua dormindo.")]
+    [InlineData("ELE CONTINUAR CASA", "Ele continua em casa.")]
+    [InlineData("EU NADAR BOM", "Eu nado bem.")]
+    [InlineData("VOCÊ FALAR MUITO_BEM", "Você fala muito bem.")]
+    [InlineData("ELE FALAR MUITO BOM", "Ele fala muito bem.")]
+    [InlineData("VOCÊ FALAR BEM PORTUGUÊS", "Você fala bem português.")]
+    [InlineData("NÓS TODO NASCER", "Nós todos nascemos.")]
+    [InlineData("ESTE FASE VOCÊ PRECISAR TRAZER DOCUMENTO", "Esta etapa, você precisa trazer documento.")]
+    public void Compose_SignWithMoreThanOneUse_ShouldTakeTheOneThatFits(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("POR_FAVOR REPETIR DEVAGAR", "Por favor, repita devagar.")]
+    [InlineData("ESPERAR POR_FAVOR", "Espere, por favor.")]
+    [InlineData("POR_FAVOR NÃO_MEXER", "Por favor, não mexa.")]
+    [InlineData("POR_FAVOR 2S_AJUDAR_1S", "Por favor, me ajude.")]
+    [InlineData("2S_AJUDAR_1S POR_FAVOR", "Você me ajuda, por favor?")]
+    [InlineData("PODER FALAR DEVAGAR POR_FAVOR", "Pode falar devagar, por favor?")]
+    [InlineData("COMPRAR ÁGUA POR_FAVOR", "Comprar água, por favor.")]
+    [InlineData("PERMITA EU FALAR", "Permita que eu fale.")]
+    [InlineData("DEIXAR EU VER", "Deixe que eu veja.")]
+    [InlineData("DEIXAR VER", "Me deixe ver.")]
+    public void Compose_Request_ShouldAskTheOtherPersonToDoIt(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("MUITO OBRIGADO", "Muito obrigado.")]
+    [InlineData("QUE BOM", "Que bom!")]
+    [InlineData("ERRADO QUE", "O que está errado?")]
+    [InlineData("EU NUNCA ATRASAR", "Eu nunca me atraso.")]
+    [InlineData("DESCULPA EU ATRASAR", "Desculpa, eu me atrasei.")]
+    [InlineData("OBRIGADO DICA", "Obrigado pela dica.")]
+    [InlineData("OBRIGADO SEU AJUDAR", "Obrigado por sua ajuda.")]
+    [InlineData("OBRIGADO TUDO", "Obrigado por tudo.")]
+    [InlineData("OBRIGADO ESPERAR", "Obrigado por esperar.")]
+    [InlineData("OBRIGADO AJUDAR", "Obrigado pela ajuda.")]
+    [InlineData("OBRIGADO 2S_AJUDAR_1S", "Obrigado por me ajudar.")]
+    [InlineData("OBRIGADO MÉDICO", "Obrigado, médico.")]
+    [InlineData("OBRIGADO ENTENDER", "Obrigado, entendo.")]
+    [InlineData("OBRIGADO EU PRECISAR IR", "Obrigado, eu preciso ir.")]
+    [InlineData("DESCULPA INCOMODAR", "Desculpa por incomodar.")]
+    [InlineData("DESCULPA OCUPADA", "Desculpa, ocupado.")]
+    public void Compose_ThanksAndApologies_ShouldSayWhatFor(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("MELHOR VOCÊ IR", "É melhor você ir.")]
+    [InlineData("IMPORTANTE VOCÊS TRAZER DOCUMENTO", "É importante vocês trazerem documento.")]
+    [InlineData("MELHOR VOCÊ NÃO_IR", "É melhor você não ir.")]
+    [InlineData("HOJE FRIO(+)", "Hoje está muito frio.")]
+    [InlineData("EU FÉRIAS", "Eu estou de férias.")]
+    [InlineData("*Tom REUNIÃO", "Tom está em reunião.")]
+    [InlineData("MÉDICO REUNIÃO", "O médico está em reunião.")]
+    [InlineData("EU REUNIÃO AMANHÃ", "Eu tenho reunião amanhã.")]
+    [InlineData("EU CONSULTA MÉDICO", "Eu tenho consulta médica.")]
+    [InlineData("EU CASA PERTO", "Eu moro perto.")]
+    [InlineData("PARECER FELIZ ELE", "Ele parece feliz.")]
+    public void Compose_WithoutAVerb_ShouldSayTheOneThatIsMissing(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    [Theory]
+    [InlineData("*Tom 2S_AJUDAR_1S", "Tom me ajuda.")]
+    [InlineData("MEU TIO 2S_DAR_1S PRESENTE", "Meu tio me dá presente.")]
+    [InlineData("MEU LIVRO 2S_DAR_1S", "Você me dá meu livro.")]
+    [InlineData("MÉDICO 1S_AJUDAR_2S", "O médico ajuda você.")]
+    [InlineData("EU 1S_VER_2S MOSCA", "Eu vejo mosca.")]
+    [InlineData("VOCÊ JÁ 1S_VER_2S MOSCA", "Você já viu mosca.")]
+    [InlineData("1S_PERGUNTAR_2S *Tom", "Eu pergunto a Tom.")]
+    [InlineData("1S_AJUDAR_2S AGORA", "Eu ajudo você agora.")]
+    [InlineData("COM MÉDICO EU FALAR", "Eu falo com o médico.")]
+    public void Compose_VerbThatMovesAndSomebodyWhoWasSigned_ShouldTellWhoDoesIt(string signs, string expected) =>
+        ComposeFromTheList(signs).Should().Be(expected);
+
+    /// <summary>An entry of two words that is cut at the end of a line becomes two wrong entries.</summary>
+    [Fact]
+    public void WordFile_EntriesOfManyWords_ShouldNotBeCutBetweenLines()
+    {
+        string[] lines = File.ReadAllLines(SignTexts.Find("src", "SignBridge.Nlp", "portuguese-words.txt"));
+        static bool HasWords(string line) => line.Length > 0 && line[0] is not ('[' or '#');
+
+        lines.Where((line, i) => HasWords(line) && !line.EndsWith(',') && i + 1 < lines.Length && HasWords(lines[i + 1]))
+            .Should().BeEmpty();
+    }
 
     /// <summary>With the texts that the list of the site gives to the signs.</summary>
     private static string ComposeFromTheList(string signs) => LibrasSentenceComposer.Compose(

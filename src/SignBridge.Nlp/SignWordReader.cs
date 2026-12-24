@@ -195,6 +195,7 @@ internal static partial class SignWordReader
             }
         }
 
+        SignWordSenses.Choose(words);
         return words;
     }
 
@@ -300,6 +301,7 @@ internal static partial class SignWordReader
         return text switch
         {
             "não" => No,
+            "vós" => Subjects["vocês"],
             "tem" => new(SignRole.Action, "ter") { AboutNobody = true },
             "passada" => new(SignRole.Adverb, "passado"),
             _ when Questions.Contains(text) => new(SignRole.Question, text),
@@ -312,6 +314,7 @@ internal static partial class SignWordReader
             _ when PortugueseWords.Pointers.Contains(text) => SignWord.Noun(SignRole.Pointer, text) with { Feminine = false },
             _ when PortugueseWords.BeforeAClause.Contains(text) => new(SignRole.BeforeAClause, text),
             _ when PortugueseWords.BeforeANoun.Contains(text) => new(SignRole.BeforeANoun, text),
+            "do que" => new(SignRole.BeforeANoun, text),
             _ when BeforeANoun.TryGetValue(text, out string? before) => new(SignRole.BeforeANoun, before) { Head = text },
             _ when Conjugated.TryGetValue(text, out string? verb) => new(SignRole.Action, verb),
             _ => null,

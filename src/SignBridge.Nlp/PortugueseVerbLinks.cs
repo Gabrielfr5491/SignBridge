@@ -26,7 +26,12 @@ internal static class PortugueseVerbLinks
     /// <summary>"Acho que ele vem".</summary>
     private static readonly FrozenSet<string> Thinking = Set(
         "achar saber dizer falar pensar lembrar esquecer acreditar perceber descobrir entender ver ouvir explicar contar "
-        + "responder prometer sonhar imaginar avisar sentir confirmar jurar informar parecer");
+        + "responder prometer sonhar imaginar avisar sentir confirmar jurar informar parecer deduzir concluir garantir supor apostar "
+        + "notar reparar afirmar declarar comunicar");
+
+    /// <summary>After these, a question word begins another clause: "não sei onde fica o banheiro".</summary>
+    private static readonly FrozenSet<string> BeforeAQuestion = Set(
+        "saber dizer falar perguntar explicar mostrar entender lembrar esquecer ver descobrir procurar contar escolher");
 
     private static readonly FrozenDictionary<string, string> BeforeNouns = Dictionary(
         ("de", "precisar gostar desistir participar sofrer necessitar"),
@@ -41,7 +46,7 @@ internal static class PortugueseVerbLinks
 
     /// <summary>What is done at a place: "trabalho no banco".</summary>
     private static readonly FrozenSet<string> DoneAtAPlace = Set(
-        "trabalhar estudar dormir comer almoçar jantar viver ficar estar parar passar esperar estacionar internar cair beber "
+        "trabalhar estudar dormir comer almoçar jantar viver ficar estar continuar parar passar esperar estacionar internar cair beber "
         + "brincar correr nadar andar jogar descansar lanchar sentar aparecer");
 
     private static readonly FrozenSet<string> DoneWithSomebody = Set("morar trabalhar estudar sair viajar jantar almoçar brincar jogar");
@@ -61,6 +66,8 @@ internal static class PortugueseVerbLinks
     public static bool Wishes(string verb) => Wishing.Contains(verb);
 
     public static bool Thinks(string verb) => Thinking.Contains(verb);
+
+    public static bool SaysAQuestion(string verb) => BeforeAQuestion.Contains(verb);
 
     public static bool IsGivenToSomebody(string verb) => GivenToSomebody.Contains(verb);
 
@@ -113,7 +120,7 @@ internal static class PortugueseVerbLinks
             return Join(preposition, noun, article: parts[^1] == "o" && !home);
         }
 
-        return DoneAtAPlace.Contains(verb) && (noun.IsPlace || noun.Role == SignRole.Name)
+        return DoneAtAPlace.Contains(verb) && (noun.IsPlace || (noun.Role == SignRole.Name && !(noun.Spelled && verb == "continuar")))
             ? Join("em", noun, article: !home)
             : noun.Role == SignRole.Name && noun.Article.Length > 0 ? noun.WithArticle // "conheço o Brasil"
             : noun.Text;
@@ -151,10 +158,17 @@ internal static class PortugueseVerbLinks
         };
     }
 
-    /// <summary>"Comigo", "de mim", "dele", "a você".</summary>
-    public static string WithPronoun(string preposition, SignWord somebody) => (preposition, somebody.Text) switch
+    /// <summary>"Comigo", "de mim", "dele", "a você", "por causa dele".</summary>
+    public static string WithPronoun(string preposition, SignWord somebody)
     {
-        _ when somebody.Role != SignRole.Subject => Join(preposition, somebody, article: true), // "ao médico"
+        int last = preposition.LastIndexOf(' ');
+        return somebody.Role != SignRole.Subject ? WithPreposition(preposition, somebody, article: true) // "ao médico"
+            : preposition[..(last + 1)] + AfterOneWord(preposition[(last + 1)..], somebody);
+    }
+
+    private static string AfterOneWord(string preposition, SignWord somebody) => (preposition, somebody.Text) switch
+    {
+        ("como" or "que", _) => $"{preposition} {somebody.Text}", // "do que eu"
         ("com", "eu") => "comigo",
         ("com", "nós") => "conosco",
         ("entre" or "até", "eu") => $"{preposition} eu",
@@ -168,17 +182,24 @@ internal static class PortugueseVerbLinks
     public static string WithPreposition(string preposition, SignWord noun)
     {
         string[] parts = preposition.Split(' ');
-        string last = parts[^1] == "pelo" ? "por" : parts[^1];
+        string last = parts[^1];
         string before = string.Join(' ', parts[..^1]);
         bool somebody = noun.Role is SignRole.Person or SignRole.Name || PortugueseWords.People.Contains(noun.Head);
         bool article = noun.Text != "casa" && last switch
         {
-            "sem" or "por" => preposition is "pelo" or "por causa de",
+            "sem" or "por" or "como" => false,
             "com" => somebody,
             "de" => somebody || noun.IsPlace || before.Length > 0,
             _ => true,
         };
-        return $"{before} {Join(last, noun, article)}".TrimStart();
+        return WithPreposition(preposition, noun, article);
+    }
+
+    private static string WithPreposition(string preposition, SignWord noun, bool article)
+    {
+        int last = preposition.LastIndexOf(' ');
+        string joined = preposition[(last + 1)..];
+        return preposition[..(last + 1)] + Join(joined == "pelo" ? "por" : joined, noun, article);
     }
 
     /// <summary>"De" with "meu trabalho" is "do meu trabalho", and with "esse carro" is "desse carro".</summary>
