@@ -153,6 +153,18 @@ def main():
     print(f"{len(index)} sinais, {len({tuple(v) for v in index.values()})} movimentos, {len(words)} palavras")
 
 
+def packed(movements: list[tuple[list[str], bytes]]) -> tuple[dict[str, tuple[int, int]], bytes]:
+    """Onde fica o movimento de cada nome. O dicionário guarda alguns movimentos em dois arquivos, como TER e TENHO, que só
+    se mostram iguais depois de passados para o nosso avatar: cada um é gravado uma vez só."""
+    index, blob, places = {}, bytearray(), {}
+    for names, movement in movements:
+        if movement not in places:
+            places[movement] = (len(blob), len(movement))
+            blob += movement
+        index |= dict.fromkeys(names, places[movement])
+    return index, bytes(blob)
+
+
 def build_signs(args, manifest: dict, signs: list[str]) -> dict[str, tuple[int, int]]:
     """Converte uma vez cada movimento e o guarda com todos os nomes que o dicionário lhe dá."""
     movement_of = Movements.load(args.cache).of_name
@@ -175,12 +187,7 @@ def build_signs(args, manifest: dict, signs: list[str]) -> dict[str, tuple[int, 
         groups = [group for found in pool.imap(_same_movement, clips, chunksize=16) for group in found]
         encoded = dict(pool.imap_unordered(_convert, [group[0] for group in groups], chunksize=16))
 
-    index, blob = {}, bytearray()
-    for group in groups:
-        movement = encoded[group[0][0]]
-        index |= {name: (len(blob), len(movement)) for name, *_ in group if IN_A_URL.fullmatch(name)}
-        blob += movement
-
+    index, blob = packed([([name for name, *_ in group if IN_A_URL.fullmatch(name)], encoded[group[0][0]]) for group in groups])
     (args.out / "signs.bin").write_bytes(blob)
     header = {
         "format": FORMAT, "quant": QUANT, "bones": BONES, "face": FACE, "concepts": lexicon.CONCEPTS,
