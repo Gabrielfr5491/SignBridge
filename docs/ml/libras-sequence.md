@@ -33,7 +33,7 @@ As frases em inglês foram traduzidas do português para este projeto.
 
 ### Os mesmos nomes do avatar
 
-O objetivo é reconhecer os 4.355 sinais que o avatar 3D faz. Para isso o reconhecimento e o avatar chamam cada sinal
+O objetivo é reconhecer os sinais que o avatar 3D faz. Para isso o reconhecimento e o avatar chamam cada sinal
 pelo mesmo nome (`tools/libras_vocabulary.py`): uma gravação rotulada com o nome do sinal, ou com uma frase em
 português, entra no treino sem tabela de conversão. Nomes com o mesmo movimento, como PAGAR e PAGO, contam como um só.
 

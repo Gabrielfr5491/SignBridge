@@ -176,6 +176,22 @@ def with_senses(tables, tmp_path, text: str):
     return Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), expressions, senses=senses)
 
 
+def test_the_list_of_senses_can_be_compared_with_what_people_signed(tmp_path):
+    from candidates import LONGEST_PHRASE
+    from check_senses import uses
+    from corpus import Pair
+    from senses import read_senses
+
+    path = tmp_path / "senses.txt"
+    path.write_text("(um) acordo | ACORDO&COMBINAR\nacordo (cedo) | ACORDAR\n", encoding="utf-8")
+    people = [("Um acordo.", "ACORDO"), ("Tem um acordo hoje.", "TER ACORDAR"), ("Acordo cedo.", "ACORDAR"), ("Bom dia.", "BOM_DIA")]
+    pairs = [Pair(text, tuple(signs.split()), False) for text, signs in people]
+    found = uses(pairs, read_senses(MOVEMENTS, LONGEST_PHRASE, path), MOVEMENTS)
+    assert {name: [agrees for agrees, _ in pairs] for name, pairs in found.items()} == {
+        "ACORDO&COMBINAR": [MOVEMENTS["ACORDO"] == MOVEMENTS["ACORDO&COMBINAR"], False], "ACORDAR": [True],
+    }  # fmt: skip
+
+
 def test_the_words_around_choose_the_sign_of_a_word_with_two_senses(tables, tmp_path):
     lists = with_senses(tables, tmp_path, "(o _,bom) acordo / (um) acordo | ACORDO&COMBINAR\nacordo (cedo) / acordo | ACORDAR\n")
     assert names_of(lists, "o bom acordo")[2] == ["ACORDO&COMBINAR"]

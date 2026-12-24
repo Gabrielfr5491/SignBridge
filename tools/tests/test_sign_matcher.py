@@ -5,13 +5,13 @@ import sys
 from pathlib import Path
 
 import numpy as np
+import onnx
 import pytest
 import torch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
 from libras_sequence import mirror
-from libras_vocabulary import avatar_signs, one_name
 from sign_clips import SignClips, libras_signs, pack
 from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
 from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
@@ -208,10 +208,12 @@ def test_metadata_refuses_a_sign_nobody_wrote():
         metadata_for(["A", "B"], {"A": ("olá", "hello")}, "1")
 
 
-def test_every_sign_of_the_avatar_has_its_texts():
+def test_every_sign_the_camera_reads_has_its_texts():
     names = names_of_signs()
     assert len(names) == len(TEXTS.read_text(encoding="utf-8").splitlines())
-    assert {one_name(sign) for sign in avatar_signs().values()} - set(names) == TOO_LOW
+    published = onnx.load(TEXTS.parents[1] / "models" / "libras-signs.onnx").metadata_props[0].value
+    assert {sign["gloss"] for sign in json.loads(published)["signs"]} <= set(names)
+    assert not TOO_LOW & set(names)
     for sign, (portuguese, english) in names.items():
         assert bool(portuguese) == bool(english), sign
         assert portuguese == portuguese.strip() and english == english.strip() and "  " not in portuguese + english, sign
