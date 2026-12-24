@@ -232,10 +232,12 @@ public static class RuleBasedTextToGlossSynthesizer
                 ? LibrasLexicon.Default
                 : null;
         bool isWhQuestion = rawTokens.Any(WhQuestionTokens.Contains);
-        bool isQuestion = trimmed.Contains('?', StringComparison.Ordinal) || isWhQuestion;
-        string questionHint = isWhQuestion && string.Equals(targetLocale.LanguageCode, SignLocale.Asl, StringComparison.Ordinal)
-            ? "ASL_WH_FURROWED_BROWS"
-            : "QUESTION_RAISED_BROWS";
+        string questionHint = lexicon is not null ? LibrasFace.OfMessage(trimmed)
+            : isWhQuestion && string.Equals(targetLocale.LanguageCode, SignLocale.Asl, StringComparison.Ordinal) ? "ASL_WH_FURROWED_BROWS"
+            : LibrasFace.RaisedBrows;
+        bool isQuestion = lexicon is not null
+            ? questionHint != LibrasFace.Neutral
+            : trimmed.Contains('?', StringComparison.Ordinal) || isWhQuestion;
 
         if (string.IsNullOrWhiteSpace(request.DisambiguationChoice))
         {
@@ -354,7 +356,7 @@ public static class RuleBasedTextToGlossSynthesizer
                     continue;
                 }
 
-                if (!IsSpelledName(currentRich))
+                if (!IsSpelledName(currentRich.OriginalSurface, currentRich.IsSentenceStart))
                 {
                     if (IsUnsignedInLibras(richTokens, i, lexicon))
                     {
@@ -610,9 +612,42 @@ public static class RuleBasedTextToGlossSynthesizer
             ?? rule.Senses.FirstOrDefault(s => s.Cues.Any(cue => rawTokens.Contains(cue, StringComparer.Ordinal)));
     }
 
-    private static bool IsSpelledName(RichToken token) =>
-        PeopleNames.Contains(token.AsciiUpper)
-        || (token.IsCapitalized && !token.IsSentenceStart && NamesThatAreWords.Contains(token.AsciiUpper));
+    /// <summary>
+    /// Tells the sign and the label of a word with several senses, when the person chose one or the message makes it clear.
+    /// </summary>
+    internal static Func<string, (string SignName, string Label)?> SensesOf(string message, string? disambiguationChoice)
+    {
+        string[] words = [.. TokenizeRich(message).Select(static token => token.AsciiUpper)];
+        return word => ResolveAmbiguousSense(NormalizeToAsciiLettersUpper(word), words, disambiguationChoice) is { } sense
+            ? (sense.SignName, sense.Option.Label)
+            : null;
+    }
+
+    /// <summary>A name that is also an ordinary word, or a very common one, has to be spelled.</summary>
+    internal static bool IsSpelledName(string word, bool isSentenceStart)
+    {
+        string letters = NormalizeToAsciiLettersUpper(word);
+        return PeopleNames.Contains(letters) || (char.IsUpper(word[0]) && !isSentenceStart && NamesThatAreWords.Contains(letters));
+    }
+
+    /// <summary>A word without a sign: a name is spelled, and any other stays as text.</summary>
+    internal static GlossSequenceItem CreateWordItem(string word, bool isSentenceStart, string facialHint)
+    {
+        string letters = NormalizeToAsciiLettersUpper(word);
+        bool isName = (char.IsUpper(word[0]) && (!isSentenceStart || (word.Length > 1 && word.All(char.IsUpper))))
+            || PlaceNames.Contains(letters)
+            || PeopleNames.Contains(letters);
+        return !isName || letters.Length == 0
+            ? CreateUncoveredItem(word)
+            : new GlossSequenceItem(
+                ConceptId: CrossSignTranslationService.FingerspellingConceptId,
+                Gloss: letters,
+                IsFingerspelling: true,
+                FingerspellingWord: letters,
+                FacialExpressionHint: facialHint,
+                TokenKind: TokenCoverageKinds.FingerspellingName,
+                PreservedSurfaceText: word);
+    }
 
     /// <summary>Words of the Portuguese sentence that Libras leaves out.</summary>
     private static bool IsUnsignedInLibras(RichToken[] tokens, int index, LibrasLexicon lexicon)

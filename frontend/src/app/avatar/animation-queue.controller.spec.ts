@@ -108,6 +108,16 @@ describe('animation-queue.controller', () => {
     expect(neutralWeights.every((v) => v === 0)).toBe(true);
   });
 
+  it.each(['QUESTION_FURROWED_BROWS', 'ASL_WH_FURROWED_BROWS'])(
+    'furrows the brows for %s, asked with "qual" or "onde"',
+    (hint) => {
+      const weights = mapFacialExpressionHintToBlendshapes(hint);
+
+      expect(weights[ARKIT_INDEX_BY_NAME.get('browDownLeft')!]).toBeGreaterThan(0.5);
+      expect(weights[ARKIT_INDEX_BY_NAME.get('browInnerUp')!]).toBe(0);
+    },
+  );
+
   it('manages FIFO queue operations cleanly', () => {
     const controller = new AnimationQueueController();
     const clips = expandPlaybackItemsToQueue(

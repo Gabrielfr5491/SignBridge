@@ -9,9 +9,10 @@ using SignBridge.Core.Pivot;
 namespace SignBridge.Nlp;
 
 /// <summary>
-/// Deterministic PT-BR / EN-US → sign gloss service using <see cref="IChatClient"/> (Ollama via OllamaSharp)
-/// configured with <c>Temperature = 0.1</c>, fixed <c>Seed = 42</c>, strict JSON Schema response format,
-/// per-phrase in-memory cache and automatic fallback to <see cref="RuleBasedTextToGlossSynthesizer"/>.
+/// Deterministic PT-BR / EN-US → sign gloss service. Portuguese → Libras uses the trained <see cref="LibrasTranslator"/>.
+/// The rest uses <see cref="IChatClient"/> (Ollama via OllamaSharp) configured with <c>Temperature = 0.1</c>, fixed
+/// <c>Seed = 42</c>, strict JSON Schema response format, per-phrase in-memory cache and automatic fallback to
+/// <see cref="RuleBasedTextToGlossSynthesizer"/>.
 /// </summary>
 public sealed class DeterministicTextToGlossService : ITextToGlossService
 {
@@ -43,13 +44,16 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
     private readonly IChatClient? _chatClient;
     private readonly DeterministicTextToGlossOptions _options;
     private readonly BoundedPhraseCache<TextToGlossResult> _phraseCache;
+    private readonly LibrasTranslator? _translator;
 
     public DeterministicTextToGlossService(
         IChatClient? chatClient = null,
         DeterministicTextToGlossOptions? options = null,
-        IMemoryCache? memoryCache = null)
+        IMemoryCache? memoryCache = null,
+        LibrasTranslator? translator = null)
     {
         _chatClient = chatClient;
+        _translator = translator;
         _options = (options ?? DeterministicTextToGlossOptions.Default).Validate();
         _phraseCache = new BoundedPhraseCache<TextToGlossResult>(memoryCache, "t2g:", _options.MaxCacheEntries);
     }
@@ -70,7 +74,8 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
         string choiceKey = string.IsNullOrWhiteSpace(request.DisambiguationChoice)
             ? "NONE"
             : request.DisambiguationChoice.Trim().ToUpperInvariant();
-        string cacheKey = $"{sourceLang}|{targetLocale.Code}|{choiceKey}|{collapsedText.ToUpperInvariant()}";
+        // "A Rosa" is a person and "a rosa" is a flower, so the case is part of the key, except in the first letter.
+        string cacheKey = $"{sourceLang}|{targetLocale.Code}|{choiceKey}|{char.ToLowerInvariant(collapsedText[0])}{collapsedText[1..]}";
 
         if (_phraseCache.TryGetValue(cacheKey, out TextToGlossResult? cached) && cached is not null)
         {
@@ -81,10 +86,20 @@ public sealed class DeterministicTextToGlossService : ITextToGlossService
             request,
             fallbackReason: "Ollama chat client not configured.");
 
+        bool isAmbiguous = string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal);
+        if (_translator is not null && !isAmbiguous
+            && string.Equals(sourceLang, "pt-BR", StringComparison.Ordinal)
+            && string.Equals(targetLocale.LanguageCode, SignLocale.Libras, StringComparison.Ordinal)
+            && TrainedTextToGlossSynthesizer.Synthesize(_translator, request, ruleBaseline) is { } translated)
+        {
+            _phraseCache.Set(cacheKey, translated);
+            return translated;
+        }
+
         // The LLM only knows the closed concept schema: it cannot recover a missing interrogative
         // and would flatten the dictionary signs back to 40 concepts. Other unknown words may
         // still be mapped by it.
-        if (string.Equals(ruleBaseline.CoverageStatus, PhraseCoverageStatuses.Ambiguous, StringComparison.Ordinal)
+        if (isAmbiguous
             || ruleBaseline.Items.Any(static item => item.SignName is not null)
             || RuleBasedTextToGlossSynthesizer.HasUncoveredQuestionWord(ruleBaseline))
         {

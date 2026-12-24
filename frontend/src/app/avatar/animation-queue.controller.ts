@@ -115,6 +115,7 @@ export function mapFacialExpressionHintToBlendshapes(hint: string | null): numbe
       setBlendshape(weights, 'eyeWideRight', 0.35);
       break;
 
+    case 'QUESTION_FURROWED_BROWS':
     case 'ASL_WH_FURROWED_BROWS':
       setBlendshape(weights, 'browDownLeft', 0.7);
       setBlendshape(weights, 'browDownRight', 0.7);

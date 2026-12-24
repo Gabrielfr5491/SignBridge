@@ -32,7 +32,19 @@ public sealed class TextToGlossServiceTests
 
         result.CoverageStatus.Should().Be(PhraseCoverageStatuses.Covered);
         result.Items.Should().ContainSingle(item => item.SignName == sign)
-            .Which.FacialExpressionHint.Should().Be("QUESTION_RAISED_BROWS");
+            .Which.FacialExpressionHint.Should().Be("QUESTION_FURROWED_BROWS");
+    }
+
+    [Theory]
+    [InlineData("Você tem febre?", "QUESTION_RAISED_BROWS")]
+    [InlineData("Quando você chegar, eu aviso", "NEUTRAL")]
+    [InlineData("Qual seu nome", "QUESTION_FURROWED_BROWS")]
+    public async Task SynthesizeAsync_LibrasFace_ShouldTellTheKindsOfQuestionApart(string text, string face)
+    {
+        var service = new DeterministicTextToGlossService(chatClient: null);
+        TextToGlossResult result = await service.SynthesizeAsync(new TextToGlossRequest(text, "pt-BR", SignLocale.LibrasBr));
+
+        result.Items.Should().NotBeEmpty().And.OnlyContain(item => item.FacialExpressionHint == face);
     }
 
     [Theory]
