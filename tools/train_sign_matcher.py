@@ -330,15 +330,18 @@ class Examples:
     in_sentences: np.ndarray
 
     def people(self) -> Counter:
-        """How many were recorded making each sign."""
-        shown = set(zip(self.sign.tolist(), self.person.tolist(), strict=True))
-        return Counter(self.names[sign] for sign, person in shown if person)
+        """How many were recorded making each sign by itself. Who only made it in a sentence does not count: what is cut
+        out of a sentence and looks like such a sign is too often another one to go into the message without asking."""
+        alone = ~self.in_sentences & (self.person != "")
+        return Counter(self.names[sign] for sign, _ in set(zip(self.sign[alone], self.person[alone])))
 
 
 def examples_of(clips: SignClips, encoders: Sequence[nn.Module]) -> Examples:
-    """A sign without a text in ``sign_names.tsv``, such as a swear word, is never offered."""
+    """A sign with an empty text in ``sign_names.tsv``, such as a swear word, is never offered. One that is not there still
+    needs a text, unless it only came along inside a sentence."""
     texts = names_of_signs()
-    offered = [all(texts.get(one_name(sign), ("not written yet",))) for sign in clips.signs]
+    offered = [all(texts.get(one_name(sign), ("",) if source == IN_SENTENCES else ("not written yet",)))
+               for sign, source in zip(clips.signs, clips.sources)]
     index = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED) & offered)
     where = example_directions(encoders, clips, index)
     rows = defaultdict(list)

@@ -252,11 +252,13 @@ def test_a_sign_made_in_sentences_is_another_example_of_the_same_person(tmp_path
     pack("avatar", [(movement(1), "BANCO", AVATAR)], small_splitter(), tmp_path)
     pack("world", [(movement(1, 2), "BANCO", "INFORMANTE 3")], small_splitter(), tmp_path)
     pack("sentences", [(movement(1, seed), "BANCO", person) for seed, person in enumerate(
-        ("INFORMANTE 3", "INFORMANTE 3", "INFORMANTE 4"))], small_splitter(), tmp_path)
+        ("INFORMANTE 3", "INFORMANTE 3", "INFORMANTE 4"))] + [(movement(2), "SIGN WITHOUT TEXT", "INFORMANTE 4")],
+         small_splitter(), tmp_path)
     listed = examples_of(SignClips.load(tmp_path, sources_in(tmp_path, LISTED + RECORDED)), encoders(1))
     assert list(zip(listed.person, listed.in_sentences)) == [
         ("", False), ("INFORMANTE 3", False), ("INFORMANTE 3", True), ("INFORMANTE 4", True)]
-    assert listed.people() == {"BANCO": 2}
+    assert listed.names == ["BANCO"]
+    assert listed.people() == {"BANCO": 1}, "INFORMANTE 4 only made it in a sentence"
 
 
 def test_metadata_refuses_a_sign_nobody_wrote():

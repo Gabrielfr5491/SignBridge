@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -111,6 +112,7 @@ def test_a_sign_is_as_close_as_its_closest_example():
     assert closest(seen, listed(), listed().person == "")[0] == pytest.approx([0, 0.1, 0.2, 0])
     assert trusted(listed(), everything).tolist() == [False, False, True, False]
     assert not trusted(listed(), listed().person != "BIA").any(), "one person is not enough"
+    assert not trusted(replace(listed(), in_sentences=listed().person != ""), everything).any(), "only made in sentences"
 
 
 def test_nobody_is_compared_with_their_own_recordings():

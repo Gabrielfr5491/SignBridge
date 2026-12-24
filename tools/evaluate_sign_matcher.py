@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
@@ -113,8 +113,8 @@ def closest(directions: np.ndarray, listed: Examples, use: np.ndarray) -> np.nda
 
 def trusted(listed: Examples, use: np.ndarray) -> np.ndarray:
     """Signs that several people were recorded making. They may go into the message without asking."""
-    shown = {(sign, person) for sign, person in zip(listed.sign[use], listed.person[use]) if person}
-    return np.bincount([sign for sign, _ in shown], minlength=len(listed.names)) >= ENOUGH_PEOPLE
+    people = replace(listed, sign=listed.sign[use], person=listed.person[use], in_sentences=listed.in_sentences[use]).people()
+    return np.array([people[name] >= ENOUGH_PEOPLE for name in listed.names])
 
 
 Look = tuple[np.ndarray, np.ndarray]  # for every sign of the list: similarity, and whether it is trusted
