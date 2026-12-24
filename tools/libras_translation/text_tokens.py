@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from rewording import SHORT_DAYS, reword
+
 UNITS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8, "nove": 9}
 TEENS = {
     "dez": 10, "onze": 11, "doze": 12, "treze": 13, "quatorze": 14, "catorze": 14, "quinze": 15, "dezesseis": 16,
@@ -38,7 +40,7 @@ SHORT_FORMS = {
     "qtos": "quantos", "qts": "quantos", "hj": "hoje", "dps": "depois", "agr": "agora", "fds": "fim de semana",
     "aq": "aqui", "cmg": "comigo", "ngm": "ninguém", "nd": "nada", "td": "tudo", "tds": "todos", "mto": "muito",
     "mt": "muito", "msm": "mesmo", "tb": "também", "tbm": "também", "vdd": "verdade", "msg": "mensagem", "tel": "telefone",
-    "cel": "celular", "ñ": "não", "naum": "não",
+    "cel": "celular", "ñ": "não", "naum": "não", "peraí": "espera aí", "perai": "espera aí",
 }  # fmt: skip
 STATES = {"MT", "TO"}  # of Brazil, when written in capitals
 # "um minuto" is one minute; "um documento" is any document.
@@ -84,6 +86,7 @@ def _digits(match: re.Match) -> str:
     return re.sub(r"[^0-9]", "", match[0])
 
 
+SHORT_DAY = rf"(?i:(?<!\w)({'|'.join(SHORT_DAYS)}))"
 RULES = (
     (re.compile(r"R\$\s*([0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,([0-9]{1,2}))?(?![0-9])"), _money),
     (re.compile(r"(?<![0-9/])([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{4}))?(?![0-9/])"), _date),
@@ -101,6 +104,8 @@ RULES = (
     (re.compile(r"(?<!\w)c/"), "com "),
     (re.compile(r"(?<!\w)s/"), "sem "),
     (re.compile(r"(?<!\w)p/"), "para "),
+    (re.compile(rf"{SHORT_DAY}\.?\s?([-–/])\s?(?={SHORT_DAY}(?!\w))"), lambda match: match[1] + (" e " if match[2] == "/" else " a ")),
+    (re.compile(rf"{SHORT_DAY}\.(?=\s?(?:,|a |à |e |até |das ))"), r"\1"),
 )
 
 
@@ -108,30 +113,12 @@ def tokens(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)
     for pattern, replacement in RULES:
         text = pattern.sub(replacement, text)
-    return _simpler(_join_numbers([part for word in TOKEN.findall(text) for part in _long_form(word).split()]))
+    return reword(_join_numbers([part for word in TOKEN.findall(text) for part in _long_form(word).split()]))
 
 
 def _long_form(word: str) -> str:
     full = None if word in STATES else SHORT_FORMS.get(word.lower())
     return word if full is None else full.capitalize() if word[0].isupper() else full
-
-
-def _simpler(words: list[str]) -> list[str]:
-    """ "De 8 em 8 horas" is "a cada 8 horas", and "a gente" is "nós"."""
-    out, at = [], 0
-    while at < len(words):
-        run = [word.lower() for word in words[at : at + 4]]
-        starts = words[at][0].isupper()
-        if len(run) == 4 and run[0] == "de" and run[2] == "em" and run[1] == run[3] and run[1][0].isdigit():
-            out += ["A" if starts else "a", "cada", words[at + 1]]
-            at += 4
-        elif run[:2] == ["a", "gente"]:
-            out.append("Nós" if starts else "nós")
-            at += 2
-        else:
-            out.append(words[at])
-            at += 1
-    return out
 
 
 def _join_numbers(words: list[str]) -> list[str]:

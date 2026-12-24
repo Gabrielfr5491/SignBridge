@@ -20,8 +20,9 @@ from candidates import LONGEST, SLOTS, Candidates, Dictionary, normal, read_expr
 from corpus import Movements
 from dataset import GRAMS, Row, Vocabulary, grams, rows_of, shape
 from kept import Seen, droppable
-from musts import musts, shoulds, without_invented_negations
+from musts import denies, musts, shoulds, without_invented_negations
 from picker import Picker
+from sentence_parts import parts
 from text_tokens import fold, tokens
 
 CACHE = Path.home() / ".cache/signbridge-avatar-signs"
@@ -29,6 +30,7 @@ BEAM = 3
 INSISTENCE = 4.0  # what it costs to go past something that has to be said
 LENGTH_PENALTY = 0.7
 COMMON_WORDS = 120_000
+ANYWHERE = 1000  # the part of what comes from no word
 
 
 @dataclass(frozen=True)
@@ -134,10 +136,23 @@ class Translator:
         passes = (torch.arange(last + 1) // SLOTS > until.repeat_interleave(beam, 0)[:, :, None]) & ~need
         left = need.any(2)
         paid = torch.zeros_like(left)
+        # A part of the sentence that denies something comes after the ones before it and is over when a later one starts.
+        part, negative = (one.repeat_interleave(beam, 0) for one in _order(sentences, found, last + 1))
+        latest, denied = torch.full((2, b * beam), -1)
+        last_no, last_yes = (
+            torch.where(need & which[:, None], part[:, None], -1).amax(2)[:, :, None] for which in (negative, ~negative)
+        )
         for _ in range(int(n * 1.3) + 3):
             chance = self.net.decode(sentence, picked, mask)[:, -1].float()
             said = torch.zeros(b * beam, last + 2, dtype=torch.bool).scatter_(1, picked, True)[:, 1:]
-            chance = chance.masked_fill(said, -1e9).log_softmax(-1)
+            here = torch.where(part == ANYWHERE, -1, part)
+            closed = said | ((latest[:, None] > part) & (negative | (denied[:, None] >= part)))
+            if insistence:  # nothing may come that makes it too late for what has to be said
+                then = torch.maximum(latest[:, None], here)[:, None]
+                no = torch.maximum(denied[:, None], torch.where(negative, here, -1))[:, None]
+                late = (then > last_no) & (then > last_yes) & (no >= last_yes)
+                closed |= ((left & always)[:, :, None] & ~need & late).any(1)
+            chance = chance.masked_fill(closed, -1e9).log_softmax(-1)
             if insistence:
                 cost = ((left & ~paid)[:, :, None] & passes).sum(1) - ((left & paid)[:, :, None] & need).int().sum(1)
                 chance = chance - insistence * cost
@@ -151,6 +166,9 @@ class Translator:
             chosen = place[:, None, None].expand(-1, need.shape[1], 1)
             paid = paid[source] | passes.gather(2, chosen)[:, :, 0]
             left = left[source] & ~need.gather(2, chosen)[:, :, 0]
+            now = here.gather(1, place[:, None])[:, 0]
+            latest = torch.maximum(latest[source], now)
+            denied = torch.where(negative.gather(1, place[:, None])[:, 0], torch.maximum(denied[source], now), denied[source])
             done = done[source] | (place == last)
             if done.all():
                 break
@@ -197,6 +215,19 @@ class Translator:
                 word = words[place - 1]
                 out.append(Pick(place, slot, "1" if word.lower() in {"um", "uma"} else fold(word).upper(), None))
         return out
+
+
+def _order(sentences: list[list[str]], found: list[list[Row]], size: int) -> tuple[torch.Tensor, torch.Tensor]:
+    """For each pick, the part of the sentence its word is in, and whether its sign denies something."""
+    part = torch.full((len(sentences), size), ANYWHERE)
+    negative = torch.zeros(len(sentences), size, dtype=torch.bool)
+    for i, words in enumerate(sentences):
+        for number, (first, end) in enumerate(parts([word.lower() for word in words])):
+            part[i, (first + 1) * SLOTS : (end + 1) * SLOTS] = number
+        for place, of_word in enumerate(found[i]):
+            for slot, option in enumerate(of_word.options):
+                negative[i, place * SLOTS + slot] = option is not None and denies(option.name)
+    return part, negative
 
 
 def _loss(one: Translation) -> tuple[bool, int]:

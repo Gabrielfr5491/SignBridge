@@ -20,6 +20,7 @@ import numpy as np
 import simplemma
 from corpus import DIRECTION, Movements
 from text_tokens import fold
+from verbs import NAME_SIGN, agrees, is_first_person, people
 
 SLOTS = 13  # 12 signs and the word itself, spelled
 FEATURES = (
@@ -30,6 +31,10 @@ NUMBER = "#"
 LONGEST_PHRASE = 6
 LONGEST = 60  # words read of a sentence
 EXPRESSIONS = Path(__file__).resolve().parent / "expressions.txt"
+PARTICIPLE = re.compile(r"(.{3,})([ai])d[oa]s?")
+PAST = re.compile(r"(.{3,})(?:(a)(?:ram|vam?|ndo|sse|rei|rá)|(e)(?:ram|ndo|sse|rei|rá)|(i)(?:ram|ndo|sse|rei|rá|u)|(?:ei|ou))")
+NO_PARTICIPLES = {"sacada", "sacadas"}  # a balcony is not something taken out
+RARE = 1.5  # times a sign was seen for a word; below that, one in seven was the right one
 Rows = Sequence[tuple[list[str], list[int]]]
 Table = dict[object, list[tuple[int, float, float]]]
 
@@ -41,6 +46,15 @@ def lemma(word: str) -> str:
 
 def normal(token: str) -> str:
     return NUMBER if token[0].isdigit() else token.lower()
+
+
+def infinitives(word: str) -> list[str]:
+    """What the verb may be when the word can only be a form of one: "conversei", "desligada"."""
+    if (found := PARTICIPLE.fullmatch(word)) and word not in NO_PARTICIPLES and lemma(word).endswith(("ado", "ido")):
+        return [found[1] + "ar"] if found[2] == "a" else [found[1] + "er", found[1] + "ir"]
+    if found := PAST.fullmatch(word):
+        return [found[1] + (found[2] or found[3] or found[4] or "a") + "r"]
+    return []
 
 
 @dataclass
@@ -247,6 +261,7 @@ class Candidates:
             expressions = {run: kept for run, signs in expressions.items() if (kept := [m for m in signs if m in available])}
         self.tables, self.dictionary, self.expressions = tables, dictionary, expressions
         self.of_word = functools.lru_cache(None)(self._of_word)
+        self.verb_of = functools.lru_cache(None)(self._verb_of)
         self.of_nothing = [
             self._option(movement, "", {0: grade(chance), 1: _much(seen, 6)}, sense=False)
             for movement, chance, seen in tables.form.get(None, [])[: SLOTS - 1]
@@ -266,6 +281,35 @@ class Candidates:
     def _of_word(self, word: str) -> tuple[Option, ...]:
         if word == NUMBER or not word.isalpha():
             return ()
+        return self._signs_of(word) or next((signs for verb in infinitives(word) if (signs := self._signs_of(verb))), ())
+
+    def _verb_of(self, word: str) -> str:
+        """The verb of a word that only has the signs of a noun: "jogar" for "jogo", and nothing for "ajudo"."""
+        own = {_root(option.name) for option in self.of_word(word)}
+        verbs = [word[:-1] + ending for ending in ("ar", "er", "ir")]
+        verbs = [verb for verb in verbs if verb in self.tables.form or verb.upper() in self.dictionary.by_word]
+        if not verbs or lemma(word).endswith("r") or any(verb.upper() in own for verb in verbs):
+            return ""
+        return max(verbs, key=lambda verb: sum(seen for _, _, seen in self.tables.form.get(verb, [])))
+
+    def _signs_at(self, words: Sequence[str], at: int) -> list[Option]:
+        """The signs of a word, without the ones that the sentence rules out: "eu acordo" has no ACORDO, and "me avise" no
+        1S_AVISAR_2S, because it can be AVISAR or 2S_AVISAR_1S. `words` are in lower case."""
+        word = normal(words[at])
+        verb = self.verb_of(word) if is_first_person(words, at) else ""
+        signs = self.of_word(verb or word)
+        if not any(option.features[7] or option.name == NAME_SIGN for option in signs):
+            return list(signs)
+        doer, receiver = people(words, at)
+        right = [option for option in signs if agrees(option.name, doer, receiver)]
+        verbs = {_root(option.name) for option in right}
+        return [
+            option
+            for option in signs
+            if option in right or (option.name != NAME_SIGN and _root(option.name) not in verbs) or not right
+        ]
+
+    def _signs_of(self, word: str) -> tuple[Option, ...]:
         root = lemma(word)
         found: dict[int, dict[int, float]] = collections.defaultdict(dict)
         names: dict[int, str] = {}
@@ -278,12 +322,13 @@ class Candidates:
                 marks = _marks(name)
                 found[movement] |= {at: 1.0} | {6 + i: mark for i, mark in enumerate(marks) if mark}
         options = [self._option(movement, names.get(movement, ""), values) for movement, values in found.items()]
+        options = [option for option in options if not _is_accident(word, option)]
         return tuple(sorted(options, key=_promise, reverse=True)[: SLOTS - 1])
 
     def of_sentence(self, tokens: Sequence[str]) -> list[list[Option]]:
         """The candidates of each word, after the ones of no word."""
-        words = [normal(token) for token in tokens]
-        out = [list(self.of_nothing)] + [list(self.of_word(word)) for word in words]
+        words, plain = [normal(token) for token in tokens], [token.lower() for token in tokens]
+        out = [list(self.of_nothing)] + [self._signs_at(plain, at) for at in range(len(plain))]
         for start in range(len(words)):
             for movement, name, chance, size in self._phrases_at(words, start):
                 options = out[start + 1]
@@ -305,6 +350,19 @@ class Candidates:
             entries = self.dictionary.by_phrase.get(tuple(map(fold, run)), [])
             found += [(movement, name, 1.0, size) for movement, name in entries[:2]]
         return found
+
+
+def _is_accident(word: str, option: Option) -> bool:
+    """A sign seen for the word hardly once, whose name has nothing in common with it: "modéstia" is not CONVIVER."""
+    f = option.features
+    return not (f[4] or f[5] or max(f[1], f[3]) >= _much(RARE, 6) or fold(_root(option.name))[:5].lower() in fold(word).lower())
+
+
+def _root(name: str) -> str:
+    """AJUDAR for AJUDAR, NÃO_AJUDAR, 1S_AJUDAR_2S and AJUDAR(+)."""
+    word = re.sub(r"\([+-]\)", "", name.split("&")[0]).removeprefix("NÃO_")
+    directed = DIRECTION.fullmatch(word)
+    return directed[2] if directed else word
 
 
 def _promise(option: Option) -> float:

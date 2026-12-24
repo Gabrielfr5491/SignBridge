@@ -30,7 +30,8 @@ MOVEMENTS = Movements(
         "MÉDICO": [10, 1.0], "DOUTOR": [10, 1.0], "NÃO_TER": [11, 1.0], "TER": [12, 1.0], "AJUDAR": [13, 1.0],
         "1S_AJUDAR_2S": [14, 1.0], "FEBRE": [15, 1.0], "VOCÊ": [16, 1.0], "TCHAU": [17, 1.0], "LOGO": [18, 1.0],
         "ATÉ": [19, 1.0], "HOJE": [20, 1.0], "EU": [21, 1.0], "BOM": [22, 1.0], "NÃO_BOM": [23, 1.0], "ONDE": [24, 1.0],
-        "DE_NADA": [25, 1.0], "NADA": [26, 1.0],
+        "DE_NADA": [25, 1.0], "NADA": [26, 1.0], "SE": [27, 1.0], "2S_AJUDAR_1S": [28, 1.0], "ACORDO": [29, 1.0],
+        "ACORDAR": [30, 1.0], "NOME": [31, 1.0], "CHAMAR": [32, 1.0], "CONVERSAR": [33, 1.0], "NÃO_ACORDAR": [34, 1.0],
     }
 )  # fmt: skip
 TALKS = [
@@ -175,14 +176,58 @@ def test_accents_come_back_only_when_there_is_no_doubt(typed, read):
     assert " ".join(Accents.of_words(["você", "não", "está", "cadê"]).restore(typed.split())) == read
 
 
-@pytest.mark.parametrize(("text", "denied", "asked"), fixture("libras-musts.tsv"))
-def test_denials_and_questions_are_the_ones_the_server_finds(text, denied, asked):
+@pytest.mark.parametrize(("text", "denied", "asked", "parted"), fixture("libras-musts.tsv"))
+def test_denials_and_questions_are_the_ones_the_server_finds(text, denied, asked, parted):
     pytest.importorskip("simplemma")
-    from musts import denials, question_at
+    from musts import denials, parts, question_at
 
     words = [token.lower() for token in tokens(text)]
+    assert " ".join(f"{start}-{end}" for start, end in parts(words)) == parted
     assert " ".join(f"{at}:{first}-{end}" for at, first, end in denials(words)) == denied
     assert " ".join(map(str, question_at(words))) == asked
+
+
+@pytest.mark.parametrize(("text", "at", "who", "first"), fixture("libras-verbs.tsv"))
+def test_who_does_what_to_whom_is_what_the_server_finds(text, at, who, first):
+    from verbs import is_first_person, people
+
+    words = [token.lower() for token in tokens(text)]
+    assert ">".join(people(words, int(at))) == who
+    assert " ".join(str(i) for i in range(len(words)) if is_first_person(words, i)) == first
+
+
+def names_of(candidates, sentence: str) -> list[list[str]]:
+    return [[option.name for option in options] for options in candidates.of_sentence(tokens(sentence))[1:]]
+
+
+def test_a_verb_goes_the_way_the_pronouns_say(candidates):
+    assert {"AJUDAR", "2S_AJUDAR_1S"} == set(names_of(candidates, "você me ajuda")[2])
+    assert {"AJUDAR", "1S_AJUDAR_2S"} == set(names_of(candidates, "eu te ajudo")[2])
+    assert {"AJUDAR", "2S_AJUDAR_1S"} == set(names_of(candidates, "ele me ajuda")[2])
+    assert {"AJUDAR", "1S_AJUDAR_2S", "2S_AJUDAR_1S"} == set(names_of(candidates, "ajudar")[0])
+
+
+def test_after_eu_a_word_that_could_be_a_noun_is_the_verb(candidates):
+    assert "ACORDO" in names_of(candidates, "o acordo é bom")[1]
+    assert set(names_of(candidates, "eu acordo hoje")[1]) == {"ACORDAR", "NÃO_ACORDAR"}
+    assert names_of(candidates, "eu gosto")[1] == [], "a verb without a sign stays as it was"
+
+
+def test_a_form_of_a_verb_that_no_list_knows_gets_the_signs_of_the_verb(candidates):
+    assert names_of(candidates, "conversada")[0] == ["CONVERSAR"]
+    assert names_of(candidates, "eu converso")[1] == ["CONVERSAR"]
+    assert names_of(candidates, "desajudada")[0] == [], "a verb without a sign gives nothing"
+
+
+def test_a_sign_seen_next_to_a_word_only_once_is_an_accident():
+    from candidates import Candidates, Dictionary, Tables
+
+    logo, converse = MOVEMENTS["LOGO"], MOVEMENTS["CONVERSAR"]
+    form = {"modéstia": [(logo, 0.8, 0.8)], "recado": [(logo, 0.9, 2.0)], "conversadeira": [(converse, 0.9, 1.0)]}
+    lists = Candidates(Tables(form, {}, {}), Dictionary(MOVEMENTS, collections.Counter(), {}), {})
+    assert names_of(lists, "modéstia")[0] == []
+    assert names_of(lists, "recado")[0] == ["LOGO"]
+    assert names_of(lists, "conversadeira")[0] == ["CONVERSAR"], "unless they look alike"
 
 
 def said(candidates, sentence: str) -> list[set[str]]:
@@ -254,6 +299,22 @@ def test_the_other_words_with_a_sign_should_be_said_too(candidates):
     assert should_say(candidates, "Você tem febre, não tem?") == [1, 3], "a tag question adds nothing"
 
 
+def test_a_condition_should_keep_its_if(candidates):
+    """People leave out most of the "se" of a text, but "se tiver febre" without it says that you have a fever."""
+    from candidates import SLOTS as WIDE
+    from dataset import rows_of
+    from musts import shoulds
+
+    def names(sentence: str) -> list[set[str]]:
+        words = tokens(sentence)
+        found = rows_of(words, candidates.of_sentence(words), {})
+        needed = shoulds(words, found, {"se", "tem", "ela"})
+        return [{found[pick // WIDE].options[pick % WIDE].name for pick in picks if pick % WIDE != found[pick // WIDE].itself} for picks in needed]
+
+    assert names("Se tem febre") == [{"SE"}, {"FEBRE"}]
+    assert names("Ela se cuida") == []
+
+
 def test_a_sentence_that_denies_nothing_gets_no_negative_sign(candidates):
     from musts import without_invented_negations
 
@@ -264,6 +325,16 @@ def test_a_sentence_that_denies_nothing_gets_no_negative_sign(candidates):
     assert "NÃO_BOM" in offered("não é bom")
     assert "NÃO_BOM" not in offered("é bom")
     assert "BOM" in offered("é bom")
+
+
+def test_no_sign_that_denies_comes_from_no_word(candidates):
+    from candidates import Option
+    from musts import without_invented_negations
+
+    words = tokens("não é bom")
+    options = candidates.of_sentence(words)
+    options[0] = [Option(MOVEMENTS[name], name, (0.0,) * 14) for name in ("NÃO_TER", "HOJE")]
+    assert [option.name for option in without_invented_negations(words, options)[0]] == ["HOJE"]
 
 
 @pytest.fixture(scope="module")
@@ -326,6 +397,42 @@ def test_a_word_that_was_left_out_comes_back_in_its_place(translator):
 
     assert likeliest(0.0) == ["VOCÊ", "HOJE"]
     assert likeliest(INSISTENCE) == ["VOCÊ", "FEBRE", "HOJE"]
+
+
+class LastPartFirst(InOrder):
+    """Would rather say "você tem médico" before "não tem febre"."""
+
+    WANTED = (5, 6, 7, 1, 3)
+
+    def encode(self, *inputs):
+        return collections.namedtuple("Read", "empty")(inputs[3].flatten(1) == 0)
+
+    def decode(self, sentence, picked, mask):
+        import torch
+        from candidates import SLOTS as WIDE
+
+        end = mask.shape[1] + 1
+        scores = torch.full((*picked.shape, end * WIDE + 1), -30.0)
+        scores[:, :, :-1] -= torch.arange(WIDE).repeat(end)
+        scores[:, :, :-1].masked_fill_(sentence.empty[:, None], -1e4)
+        scores[:, :, :WIDE] = -1e4  # and no sign comes from no word
+        for one, picks in enumerate(picked.tolist()):
+            said = {(pick - 1) // WIDE for pick in picks if pick}
+            scores[one, -1, next((place for place in self.WANTED if place not in said), end) * WIDE] = 0.0
+        return scores
+
+
+def test_a_negation_stays_with_the_words_it_denies(translator):
+    """VOCÊ TER MÉDICO NÃO_TER FEBRE and NÃO_TER VOCÊ TER MÉDICO FEBRE leave it open what there is not."""
+    from translate import INSISTENCE, Translator
+
+    backwards = Translator(LastPartFirst(skipped=0), translator.vocabulary, translator.candidates, translator.words, {})
+
+    words = tokens("não tem febre, você tem médico")
+    assert not backwards._search([words], 3, 0.0)[0][0].complete, "it starts at the end, and then it is too late"
+    for one in backwards._search([words], 3, INSISTENCE)[0]:
+        in_the_second = [pick.place > words.index(",") for pick in one.picks]
+        assert one.complete and in_the_second == sorted(in_the_second), one.names
 
 
 def test_names_shown_are_the_closest_to_the_word_that_was_written(translator):
