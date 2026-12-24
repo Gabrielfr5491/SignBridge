@@ -77,8 +77,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 
+  // Two in a row on a phone: the longest words ("infraestrutura") only fit with less space around them.
   button {
+    padding-inline: 8px;
     font-size: 1rem;
+    hyphens: auto;
+    hyphenate-limit-chars: 13 4 4;
     overflow-wrap: anywhere;
   }
 
