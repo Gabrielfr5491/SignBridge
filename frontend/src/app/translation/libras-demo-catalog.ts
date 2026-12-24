@@ -93,194 +93,128 @@ export const SITUATION_PHRASE_GROUPS: readonly SituationPhraseGroup[] = [
   },
 ];
 
-function makeDemoItem(
+/** `signName` é o nome no dicionário do avatar, quando a legenda não diz qual dos sinais é. */
+function sign(
   conceptId: string,
   gloss: string,
-  slug: string,
-  options: {
-    directionalVector?: string;
-    facialExpressionHint?: string;
-    validationStatus?: 'VALIDADO' | 'PENDENTE_VALIDACAO';
-    clipUrl?: string;
-  } = {},
+  signName: string = gloss,
+  facialExpressionHint = 'NEUTRAL',
 ): TextToSignPlaybackItem {
   return {
     conceptId,
     gloss,
     isFingerspelling: false,
     fingerspellingWord: null,
-    directionalVector: options.directionalVector ?? 'NONE',
-    facialExpressionHint: options.facialExpressionHint ?? 'NEUTRAL',
-    validationStatus: options.validationStatus ?? 'PENDENTE_VALIDACAO',
+    directionalVector: 'NONE',
+    facialExpressionHint,
+    validationStatus: 'PENDENTE_VALIDACAO',
     usedRegionalFallback: false,
-    clipUrl: options.clipUrl ?? `/api/clips/concepts/${slug}.glb?locale=LIBRAS-BR`,
+    clipUrl: `/api/clips/signs/${encodeURIComponent(signName)}.glb`,
     letterClipUrls: [],
   };
 }
 
+function demo(
+  id: string,
+  phrase: string,
+  file: string,
+  featuredTutorConceptId: string,
+  items: readonly TextToSignPlaybackItem[],
+): LocalLibrasDemoEntry {
+  return {
+    id,
+    phrase,
+    videoUrl: `assets/videos/sinais/${file}.webm`,
+    vttUrl: `assets/videos/sinais/${file}.vtt`,
+    posterUrl: `assets/videos/sinais/poster-${file}.jpg`,
+    glossSummary: items.map((item) => item.gloss).join(' '),
+    featuredTutorConceptId,
+    items,
+  };
+}
+
+const PLEASE = sign('COURTESY_PLEASE', 'POR FAVOR', 'POR_FAVOR', 'POLITE_SMILE');
+
+/** Os sinais são os que o tradutor do site dá para cada frase. */
 export const LOCAL_LIBRAS_DEMO_ENTRIES: Readonly<Record<string, LocalLibrasDemoEntry>> = {
-  'bom dia posso ajudar': {
-    id: 'service-welcome',
-    phrase: 'Bom dia! Posso ajudar?',
-    videoUrl: 'assets/videos/sinais/bom-dia-posso-ajudar.webm',
-    vttUrl: 'assets/videos/sinais/bom-dia-posso-ajudar.vtt',
-    posterUrl: 'assets/videos/sinais/poster-bom-dia-posso-ajudar.jpg',
-    glossSummary: 'BOM DIA PODER AJUDAR?',
-    featuredTutorConceptId: 'VERB_HELP',
-    items: [
-      makeDemoItem('GREETING_HELLO', 'BOM DIA', 'greeting_hello', {
-        facialExpressionHint: 'QUESTION_RAISED_BROWS',
-        clipUrl: '/api/clips/signs/BOM_DIA.glb',
-      }),
-      makeDemoItem('SIGN_PODER', 'PODER', 'poder', {
-        facialExpressionHint: 'QUESTION_RAISED_BROWS',
-        clipUrl: '/api/clips/signs/PODER.glb',
-      }),
-      makeDemoItem('VERB_HELP', 'AJUDAR', 'verb_help', {
-        facialExpressionHint: 'QUESTION_RAISED_BROWS',
-      }),
+  'bom dia posso ajudar': demo(
+    'service-welcome',
+    'Bom dia! Posso ajudar?',
+    'bom-dia-posso-ajudar',
+    'VERB_HELP',
+    [
+      sign('SIGN_BOMDIA', 'BOM DIA', 'BOM_DIA'),
+      sign('SIGN_PODER', 'PODER', 'PODER', 'QUESTION_RAISED_BROWS'),
+      sign('SIGN_AJUDAR', 'EU AJUDAR VOCÊ', '1S_AJUDAR_2S', 'QUESTION_RAISED_BROWS'),
     ],
-  },
-  'preciso do seu documento por favor': {
-    id: 'service-document',
-    phrase: 'Preciso do seu documento, por favor',
-    videoUrl: 'assets/videos/sinais/preciso-do-seu-documento.webm',
-    vttUrl: 'assets/videos/sinais/preciso-do-seu-documento.vtt',
-    posterUrl: 'assets/videos/sinais/poster-preciso-do-seu-documento.jpg',
-    glossSummary: 'PRECISAR SEU DOCUMENTO POR_FAVOR',
-    featuredTutorConceptId: 'GREETING_HELLO',
-    items: [
-      makeDemoItem('VERB_NEED', 'PRECISAR', 'verb_need'),
-      makeDemoItem('SIGN_SEU', 'SEU', 'seu', { clipUrl: '/api/clips/signs/SEU.glb' }),
-      makeDemoItem('SIGN_DOCUMENTO', 'DOCUMENTO', 'documento', {
-        clipUrl: '/api/clips/signs/DOCUMENTO.glb',
-      }),
-      makeDemoItem('COURTESY_PLEASE', 'POR_FAVOR', 'courtesy_please', {
-        facialExpressionHint: 'POLITE_SMILE',
-      }),
+  ),
+  'preciso do seu documento por favor': demo(
+    'service-document',
+    'Preciso do seu documento, por favor',
+    'preciso-do-seu-documento',
+    'GREETING_HELLO',
+    [
+      sign('VERB_NEED', 'PRECISAR'),
+      sign('SIGN_SEU', 'SEU'),
+      sign('SIGN_DOCUMENTO', 'DOCUMENTO', 'DOCUMENTO&IDENTIDADE'),
+      PLEASE,
     ],
-  },
-  'espere um momento por favor': {
-    id: 'service-wait',
-    phrase: 'Espere um momento, por favor',
-    videoUrl: 'assets/videos/sinais/espere-um-momento.webm',
-    vttUrl: 'assets/videos/sinais/espere-um-momento.vtt',
-    posterUrl: 'assets/videos/sinais/poster-espere-um-momento.jpg',
-    glossSummary: 'ESPERAR MOMENTO POR_FAVOR',
-    featuredTutorConceptId: 'GREETING_HELLO',
-    items: [
-      makeDemoItem('VERB_WAIT', 'ESPERAR', 'verb_wait'),
-      makeDemoItem('SIGN_MOMENTO', 'MOMENTO', 'momento', {
-        clipUrl: '/api/clips/signs/MOMENTO.glb',
-      }),
-      makeDemoItem('COURTESY_PLEASE', 'POR_FAVOR', 'courtesy_please', {
-        facialExpressionHint: 'POLITE_SMILE',
-      }),
+  ),
+  'espere um momento por favor': demo(
+    'service-wait',
+    'Espere um momento, por favor',
+    'espere-um-momento',
+    'GREETING_HELLO',
+    [sign('VERB_WAIT', 'ESPERAR'), sign('SIGN_MOMENTO', 'MOMENTO'), PLEASE],
+  ),
+  'seu documento esta pronto': demo(
+    'service-ready',
+    'Seu documento está pronto',
+    'seu-documento-esta-pronto',
+    'GREETING_HELLO',
+    [
+      sign('SIGN_SEU', 'SEU'),
+      sign('SIGN_DOCUMENTO', 'DOCUMENTO', 'DOCUMENTO&PAPEL'),
+      sign('SIGN_PRONTO', 'PRONTO'),
     ],
-  },
-  'seu documento esta pronto': {
-    id: 'service-ready',
-    phrase: 'Seu documento está pronto',
-    videoUrl: 'assets/videos/sinais/seu-documento-esta-pronto.webm',
-    vttUrl: 'assets/videos/sinais/seu-documento-esta-pronto.vtt',
-    posterUrl: 'assets/videos/sinais/poster-seu-documento-esta-pronto.jpg',
-    glossSummary: 'SEU DOCUMENTO PRONTO',
-    featuredTutorConceptId: 'GREETING_HELLO',
-    items: [
-      makeDemoItem('SIGN_SEU', 'SEU', 'seu', { clipUrl: '/api/clips/signs/SEU.glb' }),
-      makeDemoItem('SIGN_DOCUMENTO', 'DOCUMENTO', 'documento', {
-        clipUrl: '/api/clips/signs/DOCUMENTO.glb',
-      }),
-      makeDemoItem('SIGN_PRONTO', 'PRONTO', 'pronto', { clipUrl: '/api/clips/signs/PRONTO.glb' }),
+  ),
+  'ola onde fica o banheiro': demo(
+    'campus-bathroom',
+    'Olá, onde fica o banheiro?',
+    'ola-onde-fica-o-banheiro',
+    'GREETING_HELLO',
+    [
+      sign('GREETING_HELLO', 'OLÁ', 'OLÁ', 'POLITE_SMILE'),
+      sign('SIGN_ONDE', 'ONDE', 'ONDE', 'QUESTION_FURROWED_BROWS'),
+      sign('NOUN_BATHROOM', 'BANHEIRO', 'BANHEIRO', 'QUESTION_FURROWED_BROWS'),
     ],
-  },
-  'ola onde fica o banheiro': {
-    id: 'campus-bathroom',
-    phrase: 'Olá, onde fica o banheiro?',
-    videoUrl: 'assets/videos/sinais/ola-onde-fica-o-banheiro.webm',
-    vttUrl: 'assets/videos/sinais/ola-onde-fica-o-banheiro.vtt',
-    posterUrl: 'assets/videos/sinais/poster-ola-onde-fica-o-banheiro.jpg',
-    glossSummary: 'OLÁ BANHEIRO ONDE?',
-    featuredTutorConceptId: 'GREETING_HELLO',
-    items: [
-      makeDemoItem('GREETING_HELLO', 'OLÁ', 'greeting_hello'),
-      makeDemoItem('NOUN_BATHROOM', 'BANHEIRO', 'noun_bathroom', {
-        facialExpressionHint: 'QUESTION_RAISED_BROWS',
-      }),
-      makeDemoItem('SIGN_ONDE', 'ONDE', 'onde', {
-        facialExpressionHint: 'QUESTION_RAISED_BROWS',
-        clipUrl: '/api/clips/signs/ONDE.glb',
-      }),
+  ),
+  'sou aluno e preciso de ajuda na aula': demo(
+    'campus-class-help',
+    'Sou aluno e preciso de ajuda na aula',
+    'preciso-de-ajuda-na-aula',
+    'VERB_HELP',
+    [
+      sign('NOUN_STUDENT', 'ALUNO'),
+      sign('VERB_NEED', 'PRECISAR'),
+      sign('VERB_HELP', 'AJUDAR'),
+      sign('SIGN_AULA', 'AULA'),
     ],
-  },
-  'sou aluno e preciso de ajuda na aula': {
-    id: 'campus-class-help',
-    phrase: 'Sou aluno e preciso de ajuda na aula',
-    videoUrl: 'assets/videos/sinais/preciso-de-ajuda-na-aula.webm',
-    vttUrl: 'assets/videos/sinais/preciso-de-ajuda-na-aula.vtt',
-    posterUrl: 'assets/videos/sinais/poster-preciso-de-ajuda-na-aula.jpg',
-    glossSummary: 'ALUNO PRECISAR AJUDAR',
-    featuredTutorConceptId: 'VERB_HELP',
-    items: [
-      makeDemoItem('NOUN_STUDENT', 'ALUNO', 'noun_student', {
-        validationStatus: 'PENDENTE_VALIDACAO',
-      }),
-      makeDemoItem('VERB_NEED', 'PRECISAR', 'verb_need', {
-        validationStatus: 'PENDENTE_VALIDACAO',
-      }),
-      makeDemoItem('VERB_HELP', 'AJUDAR', 'verb_help'),
-    ],
-  },
-  'quero agua por favor': {
-    id: 'info-want-water',
-    phrase: 'Quero água, por favor',
-    videoUrl: 'assets/videos/sinais/quero-agua-por-favor.webm',
-    vttUrl: 'assets/videos/sinais/quero-agua-por-favor.vtt',
-    posterUrl: 'assets/videos/sinais/poster-quero-agua-por-favor.jpg',
-    glossSummary: 'QUERER ÁGUA POR_FAVOR',
-    featuredTutorConceptId: 'NOUN_WATER',
-    items: [
-      makeDemoItem('VERB_WANT', 'QUERER', 'verb_want'),
-      makeDemoItem('NOUN_WATER', 'ÁGUA', 'noun_water'),
-      makeDemoItem('COURTESY_PLEASE', 'POR_FAVOR', 'courtesy_please', {
-        validationStatus: 'PENDENTE_VALIDACAO',
-      }),
-    ],
-  },
-  'nao quero agua': {
-    id: 'info-not-want-water',
-    phrase: 'Não quero água',
-    videoUrl: 'assets/videos/sinais/nao-quero-agua.webm',
-    vttUrl: 'assets/videos/sinais/nao-quero-agua.vtt',
-    posterUrl: 'assets/videos/sinais/poster-nao-quero-agua.jpg',
-    glossSummary: 'NÃO QUERER ÁGUA',
-    featuredTutorConceptId: 'VERB_WANT',
-    items: [
-      makeDemoItem('RESPONSE_NO', 'NÃO', 'response_no', {
-        facialExpressionHint: 'NEGATION_HEAD_SHAKE',
-        validationStatus: 'PENDENTE_VALIDACAO',
-      }),
-      makeDemoItem('VERB_WANT', 'QUERER', 'verb_want', {
-        facialExpressionHint: 'NEGATION_HEAD_SHAKE',
-      }),
-      makeDemoItem('NOUN_WATER', 'ÁGUA', 'noun_water'),
-    ],
-  },
-  'eu te ajudo': {
-    id: 'info-i-help-you',
-    phrase: 'Eu te ajudo',
-    videoUrl: 'assets/videos/sinais/eu-te-ajudo.webm',
-    vttUrl: 'assets/videos/sinais/eu-te-ajudo.vtt',
-    posterUrl: 'assets/videos/sinais/poster-eu-te-ajudo.jpg',
-    glossSummary: 'AJUDAR (Eu → Você)',
-    featuredTutorConceptId: 'VERB_HELP',
-    items: [
-      makeDemoItem('VERB_HELP', 'AJUDAR', 'verb_help', {
-        directionalVector: '1S_TO_2S',
-        clipUrl: '/api/clips/concepts/verb_help.glb?locale=LIBRAS-BR&direction=1S_TO_2S',
-      }),
-    ],
-  },
+  ),
+  'quero agua por favor': demo(
+    'info-want-water',
+    'Quero água, por favor',
+    'quero-agua-por-favor',
+    'NOUN_WATER',
+    [sign('PRONOUN_I', 'EU'), sign('VERB_WANT', 'QUERER'), sign('NOUN_WATER', 'ÁGUA'), PLEASE],
+  ),
+  'nao quero agua': demo('info-not-want-water', 'Não quero água', 'nao-quero-agua', 'VERB_WANT', [
+    sign('SIGN_NAO_QUERER', 'NÃO QUERER', 'NÃO_QUERER', 'NEGATION_HEAD_SHAKE'),
+    sign('NOUN_WATER', 'ÁGUA'),
+  ]),
+  'eu te ajudo': demo('info-i-help-you', 'Eu te ajudo', 'eu-te-ajudo', 'VERB_HELP', [
+    sign('SIGN_AJUDAR', 'EU AJUDAR VOCÊ', '1S_AJUDAR_2S'),
+  ]),
 };
 
 export const LOCAL_REVIEWED_LIBRAS_VIDEOS: Readonly<

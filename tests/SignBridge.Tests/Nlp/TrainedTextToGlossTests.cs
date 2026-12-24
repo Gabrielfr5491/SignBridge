@@ -40,6 +40,14 @@ public sealed class TrainedTextToGlossTests(ShippedTranslator shipped) : IClassF
         result.Items.Should().ContainSingle(item => item.SignName == sign).Which.Gloss.Should().Be(gloss);
     }
 
+    [Theory]
+    [InlineData("Estou com dor de cabeça.", "EU · DOR CABEÇA")]
+    [InlineData("Quero marcar uma consulta.", "EU · QUERER · MARCAR · CONSULTAR")]
+    [InlineData("Você me ajuda?", "VOCÊ · AJUDAR EU")]
+    [InlineData("Eu paguei você ontem.", "EU PAGAR · VOCÊ · ONTEM")]
+    public async Task Caption_ShouldSayAllThatTheSentenceSaysAndOnlyOnce(string text, string captions) =>
+        string.Join(" · ", (await Translate(text)).Items.Select(static item => item.Gloss)).Should().Be(captions);
+
     [Fact]
     public async Task QuestionWithQual_ShouldFurrowTheBrowsAndLeaveTheGreetingAlone()
     {

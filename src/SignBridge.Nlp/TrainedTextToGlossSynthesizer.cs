@@ -55,6 +55,7 @@ internal static partial class TrainedTextToGlossSynthesizer
             return null;
         }
 
+        items = [.. items.Select((item, at) => item with { Gloss = GlossBetween(items, at) })];
         string[] uncovered = [.. items.Where(static item => item.TokenKind == TokenCoverageKinds.UncoveredText).Select(static item => item.Gloss)];
         return new TextToGlossResult(
             NormalizedInput: RuleBasedTextToGlossSynthesizer.CollapseWhitespace(request.Text),
@@ -89,7 +90,7 @@ internal static partial class TrainedTextToGlossSynthesizer
             {
                 afterNo = name == No;
                 string said = sign.Token < 0 ? string.Empty : string.Join(' ', tokens.Skip(sign.Token).Take(sign.Words));
-                string gloss = GlossOf(name, sign.Token < 0 ? default : LibrasVerbs.People(words, sign.Token));
+                string gloss = GlossOf(name, said, sign.Token < 0 ? default : LibrasVerbs.People(words, sign.Token));
                 yield return SignItem(name, gloss, said, sign.Denies && hint == LibrasFace.Neutral ? LibrasFace.HeadShake : hint) is var item
                     && sign.Token >= 0 && senseOf(tokens[sign.Token]) is { } sense
                         ? item with { Gloss = sense.Label }
@@ -130,17 +131,20 @@ internal static partial class TrainedTextToGlossSynthesizer
     }
 
     /// <summary>
-    /// What people read: "NÃO TER", "MARCAR", "MUITO BOM", "EU AJUDAR VOCÊ". Verbs go forward from the signer whoever does them,
-    /// so 1S_PERGUNTAR_2S only says who when the sentence does: in "tenho uma pergunta" it is "PERGUNTAR".
+    /// What people read: "NÃO TER", "MARCAR", "MUITO BOM". Two parts of a name are only read when the sentence says both:
+    /// MARCAR&amp;AGENDAR is "MARCAR", but ESCOVAR&amp;DENTE is "ESCOVAR DENTE" in "escove os dentes". Verbs go forward from the
+    /// signer whoever does them, so 1S_AJUDAR_2S is "EU AJUDAR VOCÊ" when the sentence says who, and else "AJUDAR".
     /// </summary>
-    private static string GlossOf(string signName, (Person Doer, Person Receiver) said)
+    private static string GlossOf(string signName, string words, (Person Doer, Person Receiver) people)
     {
-        string name = signName.Split('&')[0];
+        string[] parts = signName.Split('&');
+        bool isAllSaid = parts.Length == 2 && Array.Exists(words.Split(' '), word => IsFormOf(word, parts[1]));
+        string name = isAllSaid ? $"{parts[0]} {parts[1]}" : parts[0];
         if (Directed().Match(name) is { Success: true } directed)
         {
             (string from, string verb, string to) = (directed.Groups[1].Value, directed.Groups[2].Value, directed.Groups[3].Value);
             bool isToSigner = Is(to, Person.Speaker);
-            name = isToSigner || Is(from, said.Doer) || Is(to, said.Receiver) ? $"{People[from]} {verb} {People[to]}" : verb;
+            name = isToSigner || Is(from, people.Doer) || Is(to, people.Receiver) ? $"{People[from]} {verb} {People[to]}" : verb;
         }
 
         name = name.EndsWith("(+)", StringComparison.Ordinal) ? $"MUITO {name[..^3]}"
@@ -148,6 +152,26 @@ internal static partial class TrainedTextToGlossSynthesizer
             : name;
         return name.Replace('_', ' ');
     }
+
+    /// <summary>"VOCÊ", "VOCÊ AJUDAR EU" is read as "VOCÊ", "AJUDAR EU": the two signs say one "você".</summary>
+    private static string GlossBetween(List<GlossSequenceItem> items, int at)
+    {
+        string gloss = items[at].Gloss;
+        if (at > 0 && People.Values.Contains(items[at - 1].Gloss) && gloss.StartsWith($"{items[at - 1].Gloss} ", StringComparison.Ordinal))
+        {
+            gloss = gloss[(items[at - 1].Gloss.Length + 1)..];
+        }
+
+        return at + 1 < items.Count && People.Values.Contains(items[at + 1].Gloss)
+            && gloss.EndsWith($" {items[at + 1].Gloss}", StringComparison.Ordinal)
+                ? gloss[..^(items[at + 1].Gloss.Length + 1)]
+                : gloss;
+    }
+
+    /// <summary>"Dentes" is DENTE and "mãos" is MÃO.</summary>
+    private static bool IsFormOf(string word, string name) =>
+        RuleBasedTextToGlossSynthesizer.NormalizeToAsciiLettersUpper(word)
+            .StartsWith(RuleBasedTextToGlossSynthesizer.NormalizeToAsciiLettersUpper(name), StringComparison.Ordinal);
 
     /// <summary>Whether "1S", "2S" or "3P" is that person.</summary>
     private static bool Is(string people, Person person) => people[0] - '0' == (int)person;

@@ -39,7 +39,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "OLA (expressão acolhedora)",
+            LibrasGlossSummary: "OLÁ TUDO BEM",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO"]),
         new(
@@ -50,7 +50,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "OLA EU ALUNO",
+            LibrasGlossSummary: "BOM DIA EU ESTUDANTE",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO", "NOUN_STUDENT"]),
         new(
@@ -61,7 +61,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "OBRIGADO AJUDAR",
+            LibrasGlossSummary: "OBRIGADO VOCÊ AJUDAR EU",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["COURTESY_THANK_YOU", "VERB_HELP"]),
         new(
@@ -72,7 +72,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "DESCULPA NAO ENTENDER (negação facial)",
+            LibrasGlossSummary: "DESCULPA NÃO ENTENDER",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["COURTESY_SORRY", "VERB_UNDERSTAND"]),
         new(
@@ -83,7 +83,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "ESPERAR POR_FAVOR (sobrancelhas elevadas)",
+            LibrasGlossSummary: "PODER ESPERAR POR FAVOR",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_WAIT", "COURTESY_PLEASE"]),
         new(
@@ -94,7 +94,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "EU CONHECER AJUDAR (1S → 2S)",
+            LibrasGlossSummary: "EU SABER AJUDAR VOCÊ",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -116,7 +116,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "OLA PRECISAR AVISAR",
+            LibrasGlossSummary: "BOA TARDE PRECISAR CONVERSAR",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO", "VERB_TELL"]),
 
@@ -129,7 +129,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: "assets/videos/sinais/quero-agua-por-favor.webm",
             LibrasCaptionVttUrl: "assets/videos/sinais/quero-agua-por-favor.vtt",
-            LibrasGlossSummary: "QUERER AGUA POR_FAVOR",
+            LibrasGlossSummary: "EU QUERER ÁGUA POR FAVOR",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_WANT", "NOUN_WATER"]),
         new(
@@ -140,7 +140,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: "assets/videos/sinais/nao-quero-agua.webm",
             LibrasCaptionVttUrl: "assets/videos/sinais/nao-quero-agua.vtt",
-            LibrasGlossSummary: "NAO QUERER AGUA (negação + movimento de cabeça)",
+            LibrasGlossSummary: "NÃO QUERER ÁGUA",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_WANT", "NOUN_WATER"]),
         new(
@@ -151,7 +151,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: "assets/videos/sinais/eu-te-ajudo.webm",
             LibrasCaptionVttUrl: "assets/videos/sinais/eu-te-ajudo.vtt",
-            LibrasGlossSummary: "AJUDAR (direcional: Eu → Você)",
+            LibrasGlossSummary: "EU AJUDAR VOCÊ",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -162,7 +162,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "AJUDAR (direcional: Você → Eu + pergunta)",
+            LibrasGlossSummary: "VOCÊ AJUDAR EU",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -173,7 +173,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "PRECISAR MEDICO REMEDIO",
+            LibrasGlossSummary: "PRECISAR MÉDICO REMÉDIO",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_NEED", "NOUN_DOCTOR"]),
         new(
@@ -184,7 +184,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "DOR CABECA (expressão facial de dor)",
+            LibrasGlossSummary: "EU DOR CABEÇA",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["SYMPTOM_PAIN", "NOUN_HEAD"]),
         new(
@@ -220,7 +220,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: "assets/videos/sinais/ola-onde-fica-o-banheiro.webm",
             LibrasCaptionVttUrl: "assets/videos/sinais/ola-onde-fica-o-banheiro.vtt",
-            LibrasGlossSummary: "OLA BANHEIRO (pergunta)",
+            LibrasGlossSummary: "OLÁ ONDE BANHEIRO",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO"]),
         new(
@@ -231,7 +231,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: "assets/videos/sinais/preciso-de-ajuda-na-aula.webm",
             LibrasCaptionVttUrl: "assets/videos/sinais/preciso-de-ajuda-na-aula.vtt",
-            LibrasGlossSummary: "ALUNO PRECISAR AJUDAR",
+            LibrasGlossSummary: "ALUNO PRECISAR AJUDAR AULA",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -242,7 +242,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "BARULHO",
+            LibrasGlossSummary: "HAVER BARULHO AQUI",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["GREETING_HELLO"]),
         new(
@@ -253,7 +253,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "PRECISAR TRABALHO CASA",
+            LibrasGlossSummary: "EU PRECISAR TRABALHAR CASA",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["NOUN_WORK", "NOUN_HOME"]),
         new(
@@ -264,7 +264,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "IRMA AJUDAR (Esquerda → Direita) IRMAO",
+            LibrasGlossSummary: "MINHA IRMÃ AJUDAR MEU IRMÃO",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -275,7 +275,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: true,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "IRMAO AJUDAR (Direita → Esquerda) IRMA",
+            LibrasGlossSummary: "MEU IRMÃO AJUDAR MINHA IRMÃ",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: ["VERB_HELP"]),
         new(
@@ -286,7 +286,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: false,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "Cobertura parcial: preserva 'reunião' e '14h' no texto",
+            LibrasGlossSummary: "REUNIÃO 1 4 HORAS",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: []),
         new(
@@ -297,7 +297,7 @@ public static class PhraseValidationCatalog
             LibrasCovered: false,
             LibrasVideoUrl: null,
             LibrasCaptionVttUrl: null,
-            LibrasGlossSummary: "Cobertura parcial: preserva 'reunião' e '15h' no texto",
+            LibrasGlossSummary: "REUNIÃO 1 5 HORAS",
             AslSeparateNotes: AslIndependentNote,
             PracticeConceptIds: []),
     ];

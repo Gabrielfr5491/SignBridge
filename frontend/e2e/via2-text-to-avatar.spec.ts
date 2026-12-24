@@ -46,7 +46,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     await page.getByTestId('via2-translate-btn').click();
 
     await expect(page.getByTestId('via2-gloss-list')).toContainText('QUERER', { timeout: 10_000 });
-    await expect(page.getByTestId('via2-gloss-list')).toContainText('AGUA');
+    await expect(page.getByTestId('via2-gloss-list')).toContainText('ÁGUA');
     await expect(page.getByTestId('via2-gloss-list')).not.toContainText('PENDENTE_VALIDACAO');
 
     await expect
@@ -56,7 +56,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
           return Number(text?.trim() ?? '0');
         },
         {
-          message: 'Expected avatar mixer to finish playing both concept clips (QUERER + AGUA)',
+          message: 'Expected avatar mixer to finish playing both concept clips (QUERER + ÁGUA)',
           timeout: 25_000,
           intervals: [250],
         },
@@ -66,12 +66,13 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     const clipEntries = [...fetchedClipResponses.entries()];
     expect(
       clipEntries.some(
-        ([url, status]) => new URL(url).pathname.endsWith('verb_want.glb') && status === 200,
+        ([url, status]) => new URL(url).pathname.endsWith('/signs/QUERER.glb') && status === 200,
       ),
     ).toBe(true);
     expect(
       clipEntries.some(
-        ([url, status]) => new URL(url).pathname.endsWith('noun_water.glb') && status === 200,
+        ([url, status]) =>
+          decodeURIComponent(new URL(url).pathname).endsWith('/signs/ÁGUA.glb') && status === 200,
       ),
     ).toBe(true);
     expect(pageErrors).toEqual([]);
@@ -107,7 +108,7 @@ test.describe('Via 2: Texto / Voz para Avatar 3D', () => {
     await page.getByTestId('via2-translate-btn').click();
 
     await expect(page.getByTestId('via2-gloss-list')).toContainText('QUERER', { timeout: 10_000 });
-    await expect(page.getByTestId('via2-gloss-list')).toContainText('AGUA');
+    await expect(page.getByTestId('via2-gloss-list')).toContainText('ÁGUA');
     await expect(page.getByTestId('via2-gloss-list')).toContainText('GABRIEL');
 
     await expect
