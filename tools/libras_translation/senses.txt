@@ -128,3 +128,11 @@ inspire,inspira (e,fundo,pelo,devagar) | INSPIRAR&AR
 (motivo,horário,hora,dia,data,valor,preço da,de) consulta / (marcar,remarcar,desmarcar,agendar,cancelar,marquei,agendei,tenho,quero,preciso,próxima,última,antes,depois _,uma,a,de,da,minha,sua,outra) consulta / (minha,sua,outra) consulta / consulta (médica,com,marcada,agendada) | CONSULTAR&MÉDICO
 fim,final,fins,finais de semana | FIM_DE_SEMANA
 (ficou,ficaram,fiquei,estou,está,tá,foi) preso,presa,presos,presas | PRESO
+pagamento,pagamentos | PAGAMENTO
+(preciso,precisa,precisamos,precisam,precisar,precisando,precisei de _,mais,alguma,uma) ajuda | AJUDAR
+(vou,vamos,vai,posso,quero,queria,preciso,deixa,deixe,podemos _,eu) ver | VER
+(vou,vamos,vai,posso,quero,queria) ver (você,vocês) | 1S_VER_2S
+avisar,avise,avisa,avisem,avisou,avisei (a,o,as,os,à,ao,na,no) | AVISAR
+(me) avisar,avise,avisa,avisem (a,o,as,os,na,no) | 2S_AVISAR_1S
+(te,lhe) avisar,avisou,avisei (a,o,as,os,na,no) | 1S_AVISAR_2S
+olá | OLÁ

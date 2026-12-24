@@ -477,7 +477,7 @@ public static partial class LibrasMusts
     private static bool IsTag(string[] words, int at) =>
         at > 0 && words[at - 1] == "," && words.Skip(at + 1).Take(2).Contains("?");
 
-    private static string[] LowerCase(IReadOnlyList<string> tokens) => [.. tokens.Select(static token => token.ToLowerInvariant())];
+    internal static string[] LowerCase(IReadOnlyList<string> tokens) => [.. tokens.Select(static token => token.ToLowerInvariant())];
 
     // "Quando chegar", "quando ele for".
     [GeneratedRegex(@"^(\w+[aei]r(em|mos)?|for(em)?)$")]

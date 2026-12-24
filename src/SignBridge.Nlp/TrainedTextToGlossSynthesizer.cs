@@ -79,6 +79,7 @@ internal static partial class TrainedTextToGlossSynthesizer
         LibrasTranslation sentence, Func<string, (string SignName, string Label)?> senseOf)
     {
         IReadOnlyList<string> tokens = sentence.Tokens;
+        string[] words = LibrasMusts.LowerCase(tokens);
         (string face, int from) = LibrasFace.OfQuestion(tokens);
         bool afterNo = false;
         foreach (TranslatedSign sign in sentence.Signs)
@@ -87,8 +88,9 @@ internal static partial class TrainedTextToGlossSynthesizer
             if (sign.SignName is { } name)
             {
                 afterNo = name == No;
-                string words = sign.Token < 0 ? string.Empty : string.Join(' ', tokens.Skip(sign.Token).Take(sign.Words));
-                yield return SignItem(name, words, sign.Denies && hint == LibrasFace.Neutral ? LibrasFace.HeadShake : hint) is var item
+                string said = sign.Token < 0 ? string.Empty : string.Join(' ', tokens.Skip(sign.Token).Take(sign.Words));
+                string gloss = GlossOf(name, sign.Token < 0 ? default : LibrasVerbs.People(words, sign.Token));
+                yield return SignItem(name, gloss, said, sign.Denies && hint == LibrasFace.Neutral ? LibrasFace.HeadShake : hint) is var item
                     && sign.Token >= 0 && senseOf(tokens[sign.Token]) is { } sense
                         ? item with { Gloss = sense.Label }
                         : item;
@@ -101,7 +103,7 @@ internal static partial class TrainedTextToGlossSynthesizer
             {
                 foreach (char digit in char.IsAsciiDigit(token[0]) ? token : "1")
                 {
-                    yield return SignItem(digit.ToString(), token, hint);
+                    yield return SignItem(digit.ToString(), digit.ToString(), token, hint);
                 }
             }
             else
@@ -111,9 +113,8 @@ internal static partial class TrainedTextToGlossSynthesizer
         }
     }
 
-    private static GlossSequenceItem SignItem(string name, string words, string hint)
+    private static GlossSequenceItem SignItem(string name, string gloss, string words, string hint)
     {
-        string gloss = GlossOf(name);
         string? concept = ConceptByGloss.GetValueOrDefault(gloss);
         string letters = char.IsAsciiDigit(name[0]) && name.Length == 1 ? name : RuleBasedTextToGlossSynthesizer.NormalizeToAsciiLettersUpper(name);
         return new GlossSequenceItem(
@@ -128,13 +129,18 @@ internal static partial class TrainedTextToGlossSynthesizer
             SignName: name);
     }
 
-    /// <summary>What people read: "NÃO TER", "MARCAR", "EU AJUDAR VOCÊ", "MUITO BOM".</summary>
-    internal static string GlossOf(string signName)
+    /// <summary>
+    /// What people read: "NÃO TER", "MARCAR", "MUITO BOM", "EU AJUDAR VOCÊ". Verbs go forward from the signer whoever does them,
+    /// so 1S_PERGUNTAR_2S only says who when the sentence does: in "tenho uma pergunta" it is "PERGUNTAR".
+    /// </summary>
+    private static string GlossOf(string signName, (Person Doer, Person Receiver) said)
     {
         string name = signName.Split('&')[0];
         if (Directed().Match(name) is { Success: true } directed)
         {
-            name = $"{People[directed.Groups[1].Value]} {directed.Groups[2].Value} {People[directed.Groups[3].Value]}";
+            (string from, string verb, string to) = (directed.Groups[1].Value, directed.Groups[2].Value, directed.Groups[3].Value);
+            bool isToSigner = Is(to, Person.Speaker);
+            name = isToSigner || Is(from, said.Doer) || Is(to, said.Receiver) ? $"{People[from]} {verb} {People[to]}" : verb;
         }
 
         name = name.EndsWith("(+)", StringComparison.Ordinal) ? $"MUITO {name[..^3]}"
@@ -142,6 +148,9 @@ internal static partial class TrainedTextToGlossSynthesizer
             : name;
         return name.Replace('_', ' ');
     }
+
+    /// <summary>Whether "1S", "2S" or "3P" is that person.</summary>
+    private static bool Is(string people, Person person) => people[0] - '0' == (int)person;
 
     /// <summary>The sign that the avatar has for a concept, as in <c>"concepts"</c> of <c>models/avatar-signs/signs.json</c>.</summary>
     private static string GlossOf(ConceptNode concept) => concept.ConceptId switch

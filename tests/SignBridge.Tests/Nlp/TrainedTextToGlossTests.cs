@@ -29,6 +29,17 @@ public sealed class TrainedTextToGlossTests(ShippedTranslator shipped) : IClassF
         result.Items.Should().ContainSingle(static item => item.SignName == "1S_AJUDAR_2S").Which.Gloss.Should().Be("EU AJUDAR VOCÊ");
     }
 
+    [Theory]
+    [InlineData("Tenho uma pergunta.", "1S_PERGUNTAR_2S", "PERGUNTAR")]
+    [InlineData("Eu te ajudo com a sua pergunta.", "1S_AJUDAR_2S", "EU AJUDAR VOCÊ")]
+    [InlineData("Obrigado pela ajuda.", "2S_AJUDAR_1S", "VOCÊ AJUDAR EU")]
+    public async Task SignThatGoesForward_ShouldOnlySayWhoWhenTheSentenceDoes(string text, string sign, string gloss)
+    {
+        TextToGlossResult result = await Translate(text);
+
+        result.Items.Should().ContainSingle(item => item.SignName == sign).Which.Gloss.Should().Be(gloss);
+    }
+
     [Fact]
     public async Task QuestionWithQual_ShouldFurrowTheBrowsAndLeaveTheGreetingAlone()
     {
