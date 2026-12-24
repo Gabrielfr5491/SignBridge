@@ -1,0 +1,117 @@
+até logo / até mais / até breve / até mais tarde / até a próxima | TCHAU
+tudo bom / tudo certo com você / como vai / como vai você / beleza | TUDO_BEM
+por gentileza / por obséquio | POR_FAVOR
+por nada / não há de quê / não tem de quê / imagina / disponha / de nada | DE_NADA
+com licença / dá licença / me dá licença | LICENÇA&PERMISSÃO
+melhoras | DESEJAR MELHORAR
+sinto muito / lamento | DESCULPA
+nota fiscal / cupom fiscal / na nota / a nota / sem nota / com nota / sua nota / essa nota / nota da compra / nota do produto / nota da loja / nota de compra | NOTA&FISCAL
+nota de # / notas de # / nota rasgada / nota está rasgada / nota de dinheiro / nota falsa | CÉDULA
+nota # / nota da prova / nota na prova / nota do aluno / nota da escola / nota baixa / nota alta / nota boa | NOTA&AVALIAR
+rasgou / rasgada / rasgado / rasgadas / rasgados | RASGAR
+plano de saúde / convênio / esse plano / seu plano | PLANO&SAÚDE
+ponto de ônibus / parada de ônibus | PONTO&ÔNIBUS
+sala de espera | SALA&ESPERA
+carteira de motorista / carteira de habilitação / habilitação / cnh | CARTEIRA&MOTORISTA
+título de eleitor / título eleitoral | TÍTULO&ELEITOR
+receita médica / receita | RECEITA&MÉDICA
+falta de ar | FALTAR&AR
+pressão arterial / pressão | PRESSÃO&ARTERIAL
+de graça / gratuito / gratuita / gratuitos / gratuitas | GRÁTIS
+fora do ar / sem sistema / caiu / parou / pifou | NÃO_FUNCIONAR
+quebrou / enguiçou | QUEBRADO
+ir embora / vou embora / vai embora / pode ir | EMBORA&SAIR
+tirar foto / tirar uma foto / tirar a foto / tirar fotos | FOTOGRAFAR
+tomar banho | BANHO
+semana que vem / mês que vem / ano que vem / que vem | PRÓXIMO
+em que posso | COMO
+em que / que | QUAL
+em frente / reto | RETO
+siga / seguir / segue | IR
+já vai / já vou | RÁPIDO
+me acompanhe / me acompanha / acompanhe / acompanha | VIR
+me acompanhe / me acompanha | COMIGO
+não falo | NÃO_SABER
+não falamos | NÃO_SABER
+não passou / não passa | NÃO_PASSAR
+não aceitamos / não aceita / não atendemos / recusado / recusada / recusou | NÃO_ACEITAR
+não se preocupe / não se preocupa / não precisa se preocupar | NÃO_PREOCUPAR
+não esqueça / não esquece / não se esqueça | NÃO_ESQUECER
+ao todo / no total | TOTAL
+quanto custa / quanto é / quanto fica / quanto que é / qual o valor / qual é o valor / quanto deu / quanto está | QUANTO&VALOR
+um momento / um instante / um momentinho / um instantinho / um minuto / # minuto / um minutinho / só um pouco / só um pouquinho | ESPERAR
+às / até as / até às / a | ATÉ
+provador / provadores | LUGAR
+provador / provadores | EXPERIMENTAR&ROUPA
+experimentar / provar / vestir / colocar / põe / coloque / coloca | VESTIR&ROUPA
+experimentar / provar / prove / experimente | PROVAR&EXPERIMENTAR
+experimentar / provar | EXPERIMENTAR&ROUPA
+calça / calças | CALÇAS
+feito / feita / sai / sair / saiu / concluído / concluída / finalizado / finalizada | PRONTO
+checar / conferir / confira / olhar / olhada / ver / verifico / confiro | VERIFICAR
+pagamento | PAGAR
+pago / paga / paguei / pagou | JÁ
+atendemos / funcionamos / funciona | ATENDER&AUXILIAR
+abre / abrimos / abrem / aberta / aberto | ABRIR&PORTA
+fecha / fechamos / fecham / fechou | FECHAR&PORTA
+fechou / fechamos / fechada | FECHADO
+vence / vencimento | VENCIMENTO
+venceu / vencida / vencido | VENCIDO
+tranquilo / tranquila / tranquilos | CALMA
+refeição / refeições / almoço / jantar | COMER
+repouso / repousar | DESCANSAR
+injeção | APLICAR&INJEÇÃO
+retire / retira / retirar | PEGAR&CAPTURAR
+mando / mandar / envio / enviar / mandei / enviei | ENVIAR
+piso | CHÃO
+forma de pagamento / formas de pagamento | FORMA&PAGAMENTO
+gostaria / deseja / desejam / queria / queriam / procura | QUERER
+saque / sacar | SACAR&DINHEIRO
+fila | FILA
+chefe / patrão | CHEFE
+operar / operado / operada / operou | CIRURGIA
+ocupado / ocupada / em reunião | OCUPADO
+vez | VEZ
+acabou / acabaram / esgotou / esgotado / esgotada / esgotados | ACABAR&ESGOTAR
+último / última | ÚLTIMO
+tchauzinho | TCHAU
+cadê | ONDE
+moça / moço / dona | VOCÊ
+senhor / senhora | VOCÊ
+aonde | ONDE
+necessário / necessária / necessários / necessárias / tem que / tenho que / temos que / têm que | PRECISAR
+experimente / experimenta / prove / prova | PROVAR&EXPERIMENTAR
+vire / vira / virar / vire à direita / vira à direita / virar à direita | VIRAR&DIREITA
+vire / vira / virar / vire à esquerda / vira à esquerda / virar à esquerda | VIRAR&ESQUERDA
+entre | ENTRAR
+sentem / sente-se / sentar | SENTAR
+atrasou / atrasada / atrasado | ATRASADO
+correto / correta / certinho | CERTO
+instante / instantinho / momentinho | MOMENTO
+bastante | MUITO
+passando mal / passar mal / passa mal / passou mal / passei mal | MAL_ESTAR
+alérgico / alérgica / alérgicos / alérgicas | ALERGIA
+bebida alcoólica / bebidas alcoólicas | BEBIDA&ALCOÓLICA
+no fundo / nos fundos / lá no fundo / ao fundo | FUNDO&ATRÁS
+em falta | ACABAR&ESGOTAR
+que pena | PENA&COMPAIXÃO
+meus pêsames / meus sentimentos / sinto muito pela sua perda | PÊSAMES
+te amo / eu te amo / eu amo você / amo você | EU_TE_AMO
+todos os dias / todo dia | TODO_DIA
+final de semana | FIM_DE_SEMANA
+a pé | ANDAR&CAMINHAR
+valeu | OBRIGADO
+bora | VAMOS
+beleza / está bem / está certo | OK
+peraí / perai / pera aí / pera ai | ESPERAR
+sei lá / não faço ideia | NÃO_SABER
+tenho certeza / tem certeza / temos certeza / têm certeza / ter certeza / tinha certeza / tenha certeza | CERTEZA
+quem sabe | TALVEZ
+aceita um/aceita uma | QUERER
+sistema voltou/sistema já voltou | FUNCIONAR
+de onde você é/você é de onde/de onde vocês são/de onde ele é/de onde ela é/de onde eles são | NASCER
+meus pêsames / meus sentimentos / minhas condolências | PÊSAMES
+toda vez / toda vez que / todas as vezes / todas as vezes que | SEMPRE
+conta comigo / conte comigo / contem comigo / pode contar comigo | 1S_AJUDAR_2S
+que tal | PODER&POSSIBILIDADE
+diário oficial da união dou / diário oficial da união | DIÁRIO_OFICIAL_DA_UNIÃO

@@ -5,12 +5,15 @@ using SignBridge.Core.Pivot;
 namespace SignBridge.Nlp;
 
 /// <summary>
-/// Engine identifiers describing whether a text-to-gloss synthesis came from Ollama LLM or the deterministic rule fallback.
+/// Engine identifiers describing whether a text-to-gloss synthesis came from Ollama LLM, the trained translation or the rules.
 /// </summary>
 public static class TextToGlossEngine
 {
     public const string OllamaLlm = "OLLAMA_LLM";
     public const string RuleBasedFallback = "RULE_BASED_FALLBACK";
+
+    /// <summary>The network trained with sentences that people translated to Libras.</summary>
+    public const string TrainedTranslation = "TRAINED_TRANSLATION";
 }
 
 /// <summary>

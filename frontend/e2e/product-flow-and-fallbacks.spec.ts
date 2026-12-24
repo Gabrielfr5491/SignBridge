@@ -52,11 +52,12 @@ test.describe('Fluxos principais, fallbacks sem 3D, linguagem e Room Beta', () =
       timeout: 15_000,
     });
 
-    // Horário e números preservados em texto com indicação clara do trecho sem sinal
-    await input.fill('Quero água às 14h');
+    // Horário em sinais, e palavra sem sinal preservada em texto com indicação clara do trecho
+    await input.fill('Quero o xpto às 14h');
     await page.getByTestId('via2-translate-btn').click();
-    await expect(page.getByTestId('via2-gloss-list')).toContainText('14h', { timeout: 15_000 });
-    await expect(page.getByTestId('via2-coverage-notice')).toContainText('14h');
+    await expect(page.getByTestId('via2-gloss-list')).toContainText('HORA', { timeout: 15_000 });
+    await expect(page.getByTestId('via2-coverage-notice')).toContainText('xpto');
+    await expect(page.getByTestId('via2-coverage-notice')).not.toContainText('14h');
 
     // Fluxo unificado: escolha/tradução de frase -> tocar em um sinal -> praticar no Tutor
     await input.fill('Quero água, por favor');

@@ -42,14 +42,14 @@ public sealed class HardeningAndFeaturesTests : IClassFixture<WebApplicationFact
         root.GetProperty("onnx").TryGetProperty("librasLoaded", out _).Should().BeTrue();
         root.GetProperty("onnx").TryGetProperty("aslLoaded", out _).Should().BeTrue();
         root.GetProperty("onnx").TryGetProperty("usingFallback", out _).Should().BeTrue();
-        foreach (string model in (string[])["librasSequence", "librasSigns", "librasLetters"])
+        foreach (string model in (string[])["librasSequence", "librasSigns", "librasLetters", "librasTranslation"])
         {
             root.GetProperty("onnx").GetProperty(model).GetString().Should().MatchRegex(@"^\d{4}\.\d+\.\d+$", "it says which {0} is in use", model);
         }
 
         root.GetProperty("clips").GetProperty("concepts").GetInt32().Should().Be(40);
         root.GetProperty("clips").GetProperty("letters").GetInt32().Should().Be(26);
-        root.GetProperty("clips").GetProperty("librasSigns").GetInt32().Should().BeGreaterThan(4000);
+        root.GetProperty("clips").GetProperty("librasSigns").GetInt32().Should().BeGreaterThan(10_000);
         root.GetProperty("clips").GetProperty("locales").GetInt32().Should().BeGreaterThanOrEqualTo(2);
 
         using HttpResponseMessage readyResp = await client.GetAsync("/readyz");

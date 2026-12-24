@@ -175,13 +175,22 @@ var boundedNlpCache = new MemoryCache(new MemoryCacheOptions
 });
 builder.Services.AddSingleton(boundedNlpCache);
 
+// SIGNBRIDGE_LIBRAS_TRANSLATION=off goes back to one sign for each word of the Portuguese sentence.
+if (!string.Equals(builder.Configuration["SIGNBRIDGE_LIBRAS_TRANSLATION"], "off", StringComparison.OrdinalIgnoreCase)
+    && LibrasTranslator.ShippedDirectory is string translationDirectory)
+{
+    builder.Services.AddSingleton(_ => LibrasTranslator.Load(translationDirectory));
+    builder.Services.AddHostedService<LibrasTranslationWarmUp>();
+}
+
 builder.Services.AddSingleton<ITextToGlossService>(static sp =>
 {
     IChatClient? ollamaClient = OllamaChatClientFactory.TryCreateFromEnvironment();
     return new DeterministicTextToGlossService(
         ollamaClient,
         DeterministicTextToGlossOptions.Default,
-        sp.GetRequiredService<MemoryCache>());
+        sp.GetRequiredService<MemoryCache>(),
+        sp.GetService<LibrasTranslator>());
 });
 builder.Services.AddSingleton<IGlossToSentenceService>(static sp =>
 {
@@ -216,6 +225,7 @@ app.MapGet("/health", async (
     [FromServices] LibrasSequenceModel? librasSequence,
     [FromServices] LibrasSignReader? librasSigns,
     [FromServices] LibrasLetterReader? librasLetters,
+    [FromServices] LibrasTranslator? librasTranslator,
     CancellationToken ct) =>
 {
     (bool dbHealthy, string dbMode) = await CheckDatabaseHealthAsync(sp, ct).ConfigureAwait(false);
@@ -235,6 +245,7 @@ app.MapGet("/health", async (
             librasSequence = librasSequence?.Settings.Version,
             librasSigns = librasSigns?.Settings.Version,
             librasLetters = librasLetters?.Settings.Version,
+            librasTranslation = librasTranslator?.Version,
             usingFallback = classifierRegistry.IsUsingFallback,
         },
         clips = new

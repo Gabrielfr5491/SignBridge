@@ -5,9 +5,9 @@ Data: 23/12/2026. Arquivos: `models/libras-signs.onnx`, `models/libras-segments.
 ## O que faz e o que não faz
 
 A [leitura de frases](libras-sequence.md) conhece 167 frases de atendimento. Quando ela não reconhece o que a pessoa
-sinalizou, o site lê **sinal por sinal**, numa lista de **4.794 sinais**: 4.338 dos 4.355 nomes que o avatar 3D faz, os
+sinalizou, o site lê **sinal por sinal**, numa lista de **4.794 sinais**: 4.338 nomes de sinais que o avatar 3D faz, os
 do Libras Signbank e os gravados por pessoas. Ficam de fora os sinais feitos com as mãos abaixo do cotovelo, que a
-câmera toma por mãos em descanso, e 13 palavrões e ofensas.
+câmera toma por mãos em descanso, 13 palavrões e ofensas, e os sinais que o avatar aprendeu em 24/12/2026.
 
 - A pessoa pode fazer vários sinais seguidos, sem baixar as mãos.
 - Cada sinal vira uma pergunta com 4 opções, e "Ver mais" mostra 12. A pessoa também pode procurar o sinal pelo nome ou

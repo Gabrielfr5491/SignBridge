@@ -30,6 +30,7 @@ tools/data/
 *.onnx
 !tests/SignBridge.Tests/Fixtures/*.onnx
 !models/*.onnx
+!models/avatar-translation/*.onnx
 *.task
 spikes/**/assets/*.glb
 spikes/**/models/

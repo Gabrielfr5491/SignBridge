@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ARKIT_52_BLENDSHAPES, ARKIT_INDEX_BY_NAME } from '../contracts/arkit-blendshapes';
 
 /** Suba este número sempre que models/avatar-signs mudar: os clipes ficam um ano no cache do navegador. */
-const SIGN_LIBRARY_VERSION = 2;
+const SIGN_LIBRARY_VERSION = 3;
 
 const RAISE_SECONDS = 0.4;
 const LOWER_SECONDS = 0.5;

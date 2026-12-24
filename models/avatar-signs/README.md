@@ -1,6 +1,6 @@
 # Sinais do avatar
 
-Movimentos de 4.355 sinais de Libras adaptados ao avatar do SignBridge.
+10.843 movimentos de sinais de Libras, com 16.886 nomes, adaptados ao avatar do SignBridge.
 
 - **Origem:** sinais livres do LAViD-UFPB (`vlibras-dictionary-sources`, commit `f8ddb378affd0d6da42f04c9fc888dafe1cc1299`), exportados por [PM-Monte/libras-livre-sinais](https://huggingface.co/datasets/PM-Monte/libras-livre-sinais) (revisão `e4d6db7cb993c70c51722b943be5c868ee8d5600`).
 - **Licença:** GPL-3.0, no arquivo [LICENSE](LICENSE), que vale para esta pasta e para o que ela contém.

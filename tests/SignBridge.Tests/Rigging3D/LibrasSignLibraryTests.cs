@@ -1,4 +1,6 @@
+using System.IO.Compression;
 using System.Numerics;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using SharpGLTF.Schema2;
 using SignBridge.Api.Clips;
@@ -22,7 +24,7 @@ public sealed class LibrasSignLibraryTests
         }
 
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".ToCharArray().Should().OnlyContain(c => Library.Contains(c.ToString()));
-        Library.SignNames.Should().HaveCountGreaterThan(4000);
+        Library.SignNames.Should().HaveCountGreaterThan(10_000);
         Library.SignForConcept("VERB_HELP", DirectionalVerbCodes.FirstToSecond).Should().Be("1S_AJUDAR_2S");
         Library.SignForConcept("VERB_HELP", DirectionalVerbCodes.SecondToFirst).Should().Be("2S_AJUDAR_1S");
         Library.SignForConcept("VERB_HELP", DirectionalVerbCodes.LeftToRight).Should().Be("AJUDAR");
@@ -85,6 +87,49 @@ public sealed class LibrasSignLibraryTests
     }
 
     [Fact]
+    public void BuildClip_NamesOfTheSameMovement_ShouldShowTheSameSign()
+    {
+        GeneratedGlbClip toilet = Library.BuildClip("BANHEIRO")!;
+        GeneratedGlbClip other = Library.BuildClip("SANITÁRIO")!;
+
+        other.FrameCount.Should().Be(toilet.FrameCount);
+        other.DurationSeconds.Should().Be(toilet.DurationSeconds);
+        other.ClipName.Should().Be("SANITÁRIO");
+    }
+
+    [Fact]
+    public void BuildClip_ShouldAddUpTheStepsThatTheFileKeeps()
+    {
+        // x is 0, 100, 250, 250: the first value, the first step, and then how much each step changes. w is always 4095.
+        int[] kept = [0, 100, 50, -150, 0, 0, 0, 0, 0, 0, 0, 0, 4095, 0, 0, 0];
+        int[] folded = [.. kept.Select(static value => (value << 1) ^ (value >> 31))];
+        byte[] sign =
+        [
+            4, 0, 20, 50, 0, 100, 0, 1, // frames, frames per second, start and end in milliseconds, bones
+            0, // the bone moves
+            .. folded.Select(static value => (byte)value), .. folded.Select(static value => (byte)(value >> 8)),
+            0, // no face
+        ];
+        using TemporaryPack pack = new(sign);
+
+        GeneratedGlbClip clip = LibrasSignLibrary.Load(pack.Header, pack.Blob).BuildClip("TESTE")!;
+
+        using MemoryStream stream = new(clip.GlbBytes.ToArray());
+        ModelRoot.ReadGLB(stream).LogicalAnimations.Single().Channels.Single(static c => c.TargetNode.Name == HumanoidBoneNames.Head)
+            .GetRotationSampler().GetLinearKeys().Select(static key => MathF.Round(key.Value.X / key.Value.W * 4095f))
+            .Should().Equal(0f, 100f, 250f, 250f);
+    }
+
+    [Fact]
+    public void Load_FilesOfDifferentBuilds_ShouldFailAtOnce()
+    {
+        using TemporaryPack pack = new([1, 2, 3]);
+        File.AppendAllText(pack.Blob, "x");
+
+        FluentActions.Invoking(() => LibrasSignLibrary.Load(pack.Header, pack.Blob)).Should().Throw<InvalidDataException>();
+    }
+
+    [Fact]
     public void BuildClip_UnknownSign_ShouldReturnNull() => Library.BuildClip("NÃO_EXISTE_ISSO").Should().BeNull();
 
     [Fact]
@@ -107,5 +152,38 @@ public sealed class LibrasSignLibraryTests
         store.FindConceptClip("UNKNOWN_CONCEPT.glb").Should().BeNull();
         store.FindLetterClip("12.glb").Should().BeNull();
         store.FindSignClip("../signs").Should().BeNull();
+    }
+
+    /// <summary>A library with one sign, TESTE, that moves the head.</summary>
+    private sealed class TemporaryPack : IDisposable
+    {
+        private readonly string _directory = Directory.CreateTempSubdirectory("signbridge-signs-").FullName;
+
+        public TemporaryPack(byte[] sign)
+        {
+            using MemoryStream compressed = new();
+            using (ZLibStream deflater = new(compressed, CompressionLevel.Optimal, leaveOpen: true))
+            {
+                deflater.Write(sign);
+            }
+
+            File.WriteAllBytes(Blob, compressed.ToArray());
+            File.WriteAllText(Header, JsonSerializer.Serialize(new
+            {
+                format = 2,
+                quant = 4095,
+                bones = new[] { HumanoidBoneNames.Head },
+                face = Array.Empty<string>(),
+                concepts = new Dictionary<string, string>(),
+                directions = new Dictionary<string, string>(),
+                signs = new Dictionary<string, long[]> { ["TESTE"] = [0, compressed.Length] },
+            }));
+        }
+
+        public string Header => Path.Combine(_directory, "signs.json");
+
+        public string Blob => Path.Combine(_directory, "signs.bin");
+
+        public void Dispose() => Directory.Delete(_directory, recursive: true);
     }
 }

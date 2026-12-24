@@ -1,0 +1,1466 @@
+Olá! / Oi! / Olá / Oi | OI
+Olá, bom dia! / Oi, bom dia! / Oi, bom dia | OI BOM_DIA
+Bom dia! / Bom dia / Tenha um bom dia! | BOM_DIA
+Um bom dia para você! | BOM_DIA VOCÊ
+Boa tarde! / Boa tarde / Tenha uma boa tarde! | BOA TARDE
+Olá, boa tarde! / Oi, boa tarde! | OI BOA TARDE
+Boa noite! / Boa noite / Tenha uma boa noite! | BOA_NOITE
+Bom dia, como posso ajudar? / Bom dia! Como posso ajudar? / Bom dia! Em que posso ajudar? / Bom dia, como posso te ajudar? / Bom dia, em que posso ajudar? | BOM_DIA COMO PODER 1S_AJUDAR_2S
+Boa tarde, como posso ajudar? / Boa tarde! Em que posso ajudar? / Boa tarde! Como posso te ajudar? | BOA TARDE COMO PODER 1S_AJUDAR_2S
+Boa noite, como posso ajudar? / Boa noite! Em que posso ajudar? | BOA_NOITE COMO PODER 1S_AJUDAR_2S
+Como posso ajudar? / Em que posso ajudar? / Como posso te ajudar? / Em que posso ajudar você? | COMO PODER 1S_AJUDAR_2S
+Posso ajudar? / Posso te ajudar? / Posso ajudar você? | PODER 1S_AJUDAR_2S
+Posso ajudar em alguma coisa? | PODER 1S_AJUDAR_2S COISA
+Olá, tudo bem? / Oi, tudo bem? / Oi, tudo bom? / Olá! Tudo bem? | OI TUDO_BEM
+Tudo bem? / Tudo bom? / Como vai? / Está tudo bem? | TUDO_BEM
+Tudo bem com você? / Tudo bem, e você? | TUDO_BEM VOCÊ
+Bom dia, tudo bem? / Bom dia! Tudo bem? | BOM_DIA TUDO_BEM
+Boa tarde, tudo bem? / Boa tarde! Tudo bom? | BOA TARDE TUDO_BEM
+Estou bem, e você? / Eu estou bem, e você? | EU BEM&ESTAR VOCÊ
+Como você está? | COMO VOCÊ
+Como você está hoje? | COMO VOCÊ HOJE
+Seja bem-vindo! / Bem-vindo! / Bem-vinda! / Seja bem-vinda! | BEM_VINDO
+Seja bem-vindo à nossa loja! / Bem-vindo à nossa loja. | BEM_VINDO NOSSA LOJA
+Muito prazer! / Prazer! | PRAZER
+Prazer em conhecer você. / Prazer em te conhecer. / É um prazer conhecer você. | PRAZER CONHECER VOCÊ
+Até logo! / Até mais! / Tchau! / Tchau, até logo! / Tchau, até mais! / Tchau / Até breve! | TCHAU
+Até amanhã! / Tchau, até amanhã! | ATÉ AMANHÃ
+Até semana que vem! / Até a próxima semana! | ATÉ PRÓXIMO SEMANA
+Obrigado! / Obrigada! / Obrigado / Obrigado. | OBRIGADO
+Ok, obrigado. | OK OBRIGADO
+Muito obrigado! / Muito obrigada! / Muito obrigado. | OBRIGADO(+)
+Obrigado pela ajuda. / Obrigada pela ajuda! / Obrigado por me ajudar. | OBRIGADO 2S_AJUDAR_1S
+Obrigado por esperar. / Obrigada por aguardar. / Obrigado pela espera. / Obrigado por ter esperado. | OBRIGADO ESPERAR
+Obrigado por vir. / Obrigada por vir. | OBRIGADO VIR
+Obrigado pela visita. / Obrigada pela visita! | OBRIGADO VISITAR
+De nada. / De nada! / Por nada. / Não há de quê. | DE_NADA
+Boa sorte! / Boa sorte. | BOA_SORTE
+Parabéns! / Parabéns. | PARABÉNS
+Boa viagem! / Faça uma boa viagem. | BOM VIAGEM
+Bom trabalho! | BOM TRABALHO
+Melhoras! / Desejo melhoras. | DESEJAR MELHORAR
+Desejo melhoras para você. | DESEJAR MELHORAR VOCÊ
+Desculpe. / Desculpa! / Me desculpe. / Me desculpa. / Peço desculpas. / Desculpe! / Sinto muito. / Eu sinto muito. / Lamento. / Lamento muito. | DESCULPA
+Desculpe a demora. / Desculpe pela demora. / Desculpa a demora. | DESCULPA DEMORAR
+Desculpe, eu errei. | DESCULPA EU ERRAR
+Desculpe, foi erro meu. | DESCULPA ERRO MEU
+Com licença. | LICENÇA&PERMISSÃO
+Com licença, por favor. | LICENÇA&PERMISSÃO POR_FAVOR
+Espere um momento, por favor. / Aguarde um momento, por favor. / Um momento, por favor. / Só um momento, por favor. / Um instante, por favor. | ESPERAR MOMENTO POR_FAVOR
+Só um minuto, por favor. / Espere um minuto, por favor. / Um minuto, por favor. | ESPERAR 1 MINUTO POR_FAVOR
+Só um momento. / Um momento. / Só um instante. / Um instante. / Aguarde um momento. / Espere um momento. | ESPERAR MOMENTO
+Só um minuto. / Um minuto. / Espere um minuto. / Aguarde um minuto. | ESPERAR 1 MINUTO
+Espere um pouco. / Espera um pouco. / Aguarde um pouco. / Espera um pouquinho. | ESPERAR POUCO
+Por favor, espere um pouco. / Espere um pouco, por favor. / Por favor, aguarde um pouco. | POR_FAVOR ESPERAR POUCO
+Espere aqui, por favor. / Por favor, espere aqui. / Aguarde aqui, por favor. | ESPERAR AQUI POR_FAVOR
+Pode esperar aqui, por favor? | PODER ESPERAR AQUI POR_FAVOR
+Espere aqui. / Aguarde aqui. / Espera aqui. | ESPERAR AQUI
+Espere {em:local}, por favor. / Aguarde {em:local}, por favor. / Por favor, aguarde {em:local}. | ESPERAR {local} POR_FAVOR
+Aguarde na fila, por favor. / Espere na fila, por favor. | ESPERAR FILA POR_FAVOR
+Entre na fila, por favor. | ENTRAR FILA POR_FAVOR
+Aguarde ser chamado. / Espere ser chamado. / Aguarde a chamada. | ESPERAR CHAMAR&CONVOCAR
+Vou chamar você. / Eu vou te chamar. / Vou te chamar. / Eu chamo você. | 1S_CHAMAR_2S
+Vou te chamar pelo nome. / Eu chamo você pelo nome. | 1S_CHAMAR_2S NOME
+Espere, vou te chamar. / Aguarde, eu vou chamar você. | ESPERAR 1S_CHAMAR_2S
+Já volto. / Eu já volto. / Volto logo. / Eu volto logo. | EU VOLTAR RÁPIDO
+Volto em {n} minutos. / Eu volto em {n} minutos. | EU VOLTAR {n} MINUTO
+Vai demorar um pouco. / Demora um pouco. | DEMORAR POUCO
+Vai demorar {n} minutos. / Demora {n} minutos. / Vai demorar uns {n} minutos. | DEMORAR {n} MINUTO
+Não demora. / Não vai demorar. | NÃO_DEMORAR
+É rápido. / Vai ser rápido. | RÁPIDO
+Tem {n} pessoas na sua frente. / Há {n} pessoas na sua frente. | TER {n} PESSOA SUA FRENTE
+Pode entrar. | PODER ENTRAR
+Você pode entrar. | VOCÊ PODER ENTRAR
+Entre, por favor. / Por favor, entre. | ENTRAR POR_FAVOR
+Pode entrar, por favor. | PODER ENTRAR POR_FAVOR
+Pode sentar. / Pode se sentar. | PODER SENTAR
+Você pode sentar. | VOCÊ PODER SENTAR
+Sente, por favor. / Sente-se, por favor. / Por favor, sente-se. / Por favor, sente. / Senta, por favor. | SENTAR POR_FAVOR
+Sente-se aqui. / Sente aqui. / Senta aqui. | SENTAR AQUI
+Pode sentar aqui. | PODER SENTAR AQUI
+Quer sentar? / Você quer sentar? / Quer se sentar? | VOCÊ QUERER SENTAR
+Pode ir. / Já pode ir. | PODER IR
+Você pode ir. | VOCÊ PODER IR
+Venha aqui. / Vem aqui. | VIR AQUI
+Venha cá, por favor. | VIR AQUI POR_FAVOR
+Venha comigo. / Vem comigo. / Me acompanhe. | VIR COMIGO
+Venha comigo, por favor. / Me acompanhe, por favor. | VIR COMIGO POR_FAVOR
+Próximo! | PRÓXIMO
+O próximo, por favor. / Próximo, por favor. | PRÓXIMO POR_FAVOR
+Agora é a sua vez. / Agora é sua vez. | AGORA SUA VEZ
+É a sua vez. / Sua vez. / Chegou a sua vez. / É sua vez. | SUA VEZ
+Agora é você. | AGORA VOCÊ
+Sua vez é a próxima. / Você é o próximo. / Você é a próxima. / O próximo é você. | PRÓXIMO VOCÊ
+Qual o número da sua senha? / Qual é o número da sua senha? | QUAL NÚMERO SUA SENHA
+Qual é a sua senha? / Qual a sua senha? | QUAL SUA SENHA
+Sua senha é {n}. / A sua senha é {n}. / A sua senha é a {n}. | SUA SENHA {n}
+Sua senha é o número {n}. | SUA SENHA NÚMERO {n}
+Pegue uma senha, por favor. / Retire uma senha, por favor. | PEGAR&CAPTURAR SENHA POR_FAVOR
+Pegue uma senha. / Tem que pegar uma senha. | PEGAR&CAPTURAR SENHA
+Você precisa pegar uma senha. | VOCÊ PRECISAR PEGAR&CAPTURAR SENHA
+Senha {n}, guichê {n2}. | SENHA {n} GUICHÊ {n2}
+Senha {n}, guichê {n2}, por favor. | SENHA {n} GUICHÊ {n2} POR_FAVOR
+Vá ao guichê {n}. / Vá até o guichê {n}. / Dirija-se ao guichê {n}. | IR GUICHÊ {n}
+Pode ir ao guichê {n}. | PODER IR GUICHÊ {n}
+Vá {a:local}, por favor. / Por favor, vá {a:local}. | IR {local} POR_FAVOR
+Vá {a:local}. | IR {local}
+Você vai {a:local}. | VOCÊ IR {local}
+Pode ir {a:local}. | PODER IR {local}
+Você pode ir {a:local}. | VOCÊ PODER IR {local}
+Você precisa ir {a:local}. / Precisa ir {a:local}. | VOCÊ PRECISAR IR {local}
+Qual é o seu nome? / Qual o seu nome? / Qual seu nome? / Como você se chama? | QUAL SEU NOME
+Seu nome, por favor. / O seu nome, por favor. | SEU NOME POR_FAVOR
+Pode me dizer o seu nome? / Pode dizer o seu nome? | PODER DIZER SEU NOME
+Você pode me dizer seu nome? | VOCÊ PODER DIZER SEU NOME
+Qual é o seu nome completo? / Qual o seu nome completo? | QUAL SEU NOME COMPLETO
+Seu nome completo, por favor. / O seu nome completo, por favor. | SEU NOME COMPLETO POR_FAVOR
+Meu nome é {nome}. / Eu me chamo {nome}. / Me chamo {nome}. / O meu nome é {nome}. | MEU NOME {nome}
+Eu sou {nome}. / Sou {nome}. / Oi, eu sou {nome}. | EU {nome}
+Olá, meu nome é {nome}. / Oi, meu nome é {nome}. / Oi, me chamo {nome}. | OI MEU NOME {nome}
+Meu nome é {nome} e vou te atender. / Meu nome é {nome} e vou atender você. | MEU NOME {nome} EU ATENDER&AUXILIAR VOCÊ
+Eu sou {nome} e vou te atender. / Eu sou {nome} e vou atender você. | EU {nome} ATENDER&AUXILIAR VOCÊ
+Você é {nome}? / O senhor é {nome}? | VOCÊ {nome}
+{nome}, pode entrar. | {nome} PODER ENTRAR
+{nome}, pode entrar, por favor. | {nome} PODER ENTRAR POR_FAVOR
+{nome}, é a sua vez. / {nome}, sua vez. | {nome} SUA VEZ
+O {prof} {nome} vai atender você. / {prof} {nome} vai te atender. | {prof} {nome} ATENDER&AUXILIAR VOCÊ
+Vou chamar {nome}. | EU CHAMAR&CONVOCAR {nome}
+Vou chamar {nome} para você. | EU CHAMAR&CONVOCAR {nome} VOCÊ
+Vou falar com {nome}. / Fale com {nome}. | FALAR {nome}
+Você precisa falar com {nome}. | VOCÊ PRECISAR FALAR {nome}
+Pode soletrar o seu nome? | PODER SOLETRAR SEU NOME
+Soletre o seu nome, por favor. | SOLETRAR SEU NOME POR_FAVOR
+Você pode soletrar seu nome? | VOCÊ PODER SOLETRAR SEU NOME
+Qual é o seu {dado}? / Qual o seu {dado}? / Qual seu {dado}? | QUAL SEU {dado}
+Seu {dado}, por favor. / O seu {dado}, por favor. | SEU {dado} POR_FAVOR
+Pode me dizer o seu {dado}? / Pode dizer o seu {dado}? | PODER DIZER SEU {dado}
+Meu {dado} é {n}. / O meu {dado} é {n}. | MEU {dado} {n}
+O seu {dado} é {n}? | SEU {dado} {n}
+Confirme o seu {dado}, por favor. | CONFIRMAR SEU {dado} POR_FAVOR
+Pode confirmar o seu {dado}? | PODER CONFIRMAR SEU {dado}
+Qual é a sua idade? / Qual a sua idade? | QUAL SUA IDADE
+Quantos anos você tem? / Quantos anos o senhor tem? / Você tem quantos anos? | QUANTO&QUANTIDADE ANO&IDADE VOCÊ TER
+Eu tenho {n} anos. / Tenho {n} anos. | EU TER {n} ANO&IDADE
+Qual é a sua data de nascimento? / Qual a sua data de nascimento? | QUAL SUA DATA NASCIMENTO
+Data de nascimento, por favor. | DATA NASCIMENTO POR_FAVOR
+Me diz a data de nascimento? / Pode me dizer a data de nascimento? | PODER DIZER DATA NASCIMENTO
+Quando você nasceu? / Você nasceu quando? | QUANDO VOCÊ NASCER
+Em que ano você nasceu? | QUE ANO VOCÊ NASCER
+Onde você mora? / Você mora onde? | ONDE VOCÊ MORAR
+Em que cidade você mora? / Qual cidade você mora? | QUAL CIDADE VOCÊ MORAR
+Em que bairro você mora? / Em qual bairro você mora? | QUAL BAIRRO VOCÊ MORAR
+Qual é o seu bairro? / Qual o seu bairro? | QUAL SEU BAIRRO
+Você mora sozinho? / Você mora sozinha? | VOCÊ MORAR SOZINHO
+Você é casado ou solteiro? / É casado ou solteiro? | VOCÊ CASADO OU SOLTEIRO
+Você tem filhos? / Tem filhos? / Você tem filho? | VOCÊ TER FILHO
+Quantos filhos você tem? | QUANTO&QUANTIDADE FILHO VOCÊ TER
+Você trabalha? / Você está trabalhando? | VOCÊ TRABALHAR
+Onde você trabalha? | ONDE VOCÊ TRABALHAR
+Você tem {doc}? / Tem {doc}? / Você está com {o:doc}? / Está com {o:doc} aí? / Tem {um:doc}? | VOCÊ TER {doc}
+Você trouxe {o:doc}? / Trouxe {o:doc}? / Você trouxe {doc}? / Trouxe {seu:doc}? | VOCÊ TRAZER {doc}
+Me mostra {seu:doc}, por favor. / Me mostre {seu:doc}, por favor. / Mostre {seu:doc}, por favor. | 2S_MOSTRAR_1S SEU {doc} POR_FAVOR
+Pode me mostrar {seu:doc}? / Você pode me mostrar {seu:doc}? | PODER 2S_MOSTRAR_1S SEU {doc}
+Posso ver {seu:doc}? / Eu posso ver {seu:doc}? | EU PODER VER SEU {doc}
+Preciso ver {seu:doc}. / Eu preciso ver {seu:doc}. | EU PRECISAR VER SEU {doc}
+Me dá {seu:doc}, por favor. / Me dê {seu:doc}, por favor. | 2S_DAR_1S SEU {doc} POR_FAVOR
+Pode me dar {seu:doc}, por favor? | PODER 2S_DAR_1S SEU {doc} POR_FAVOR
+{seu:doc}, por favor. | SEU {doc} POR_FAVOR
+{doc}, por favor. | {doc} POR_FAVOR
+Me empresta {seu:doc}? | 2S_EMPRESTAR_1S SEU {doc}
+Me empresta {seu:doc}, por favor. | 2S_EMPRESTAR_1S SEU {doc} POR_FAVOR
+Pode me emprestar {seu:doc}? | PODER 2S_EMPRESTAR_1S SEU {doc}
+Preciso {de:doc}. / Eu preciso {de:doc}. / Vou precisar {de:doc}. | EU PRECISAR {doc}
+Você precisa trazer {o:doc}. / Precisa trazer {o:doc}. / Você tem que trazer {o:doc}. / Precisa trazer {doc}. / Você precisa trazer {doc}. | VOCÊ PRECISAR TRAZER {doc}
+Traga {o:doc}. / Traga {doc} e {doc2}. | TRAZER {doc} {doc2}
+Traga {seu:doc}, por favor. | TRAZER {doc} {doc2} POR_FAVOR
+Você precisa trazer {doc} e {doc2}. / Precisa trazer {o:doc} e {o:doc2}. | VOCÊ PRECISAR TRAZER {doc} {doc2}
+Falta {o:doc}. / Está faltando {o:doc}. / Falta {doc}. / Ficou faltando {o:doc}. | FALTAR {doc}
+Falta um documento. / Está faltando um documento. / Faltou um documento. | FALTAR DOCUMENTO
+Sem {doc} não posso atender. / Sem {o:doc} não podemos atender. | SEM {doc} NÃO_PODER ATENDER&AUXILIAR
+Não esqueça {o:doc}. / Não esquece {o:doc}. | NÃO_ESQUECER {doc}
+Não esqueça de trazer {o:doc}. / Não esquece de trazer {o:doc}. | NÃO_ESQUECER TRAZER {doc}
+Aqui está {seu:doc}. / Aqui está {o:doc}. | AQUI SEU {doc}
+{seu:doc} está vencido. / {seu:doc} está vencida. / {seu:doc} venceu. | SEU {doc} VENCIDO
+Vou tirar uma cópia {de:doc}. / Vou fazer uma cópia {de:doc}. | EU FAZER CÓPIA {doc}
+Assine aqui, por favor. / Por favor, assine aqui. | ASSINAR AQUI POR_FAVOR
+Pode assinar aqui, por favor? | PODER ASSINAR AQUI POR_FAVOR
+Assine aqui. / Assina aqui. | ASSINAR AQUI
+Preciso da sua assinatura. | PRECISAR SUA ASSINATURA
+Preencha este formulário, por favor. / Por favor, preencha este formulário. | PREENCHER ESTE FORMULÁRIO POR_FAVOR
+Pode preencher este formulário? | PODER PREENCHER ESTE FORMULÁRIO
+Você precisa preencher este formulário. / Tem que preencher este formulário. / Precisa preencher o formulário. / Você precisa preencher o formulário. | VOCÊ PRECISAR PREENCHER FORMULÁRIO
+Escreva o seu nome aqui. | ESCREVER SEU NOME AQUI
+Escreva seu nome aqui, por favor. | ESCREVER SEU NOME AQUI POR_FAVOR
+Pode escrever para mim? / Pode escrever? | PODER ESCREVER
+Você pode escrever? / Você pode escrever para mim? | VOCÊ PODER ESCREVER
+Escreva aqui, por favor. / Escreve aqui, por favor. | ESCREVER AQUI POR_FAVOR
+Prefere escrever? / Você prefere escrever? | VOCÊ PREFERIR ESCREVER
+Leia com atenção. | LER ATENÇÃO
+Leia com atenção, por favor. | LER ATENÇÃO POR_FAVOR
+Leia com calma. | LER CALMA
+Leia antes de assinar. | LER ANTES&ANTERIOR ASSINAR
+Leia tudo antes de assinar. | LER TUDO ANTES&ANTERIOR ASSINAR
+Leia e assine. / Leia e depois assine. | LER DEPOIS ASSINAR
+Seu cadastro está pronto. / O seu cadastro está pronto. / Seu cadastro foi feito. / Seu cadastro ficou pronto. | SEU CADASTRO PRONTO
+Vou fazer o seu cadastro. / Vou fazer seu cadastro. | EU FAZER SEU CADASTRO
+Você já tem cadastro? / Já tem cadastro? | VOCÊ JÁ TER CADASTRO
+Já tem cadastro aqui? | VOCÊ JÁ TER CADASTRO AQUI
+Precisa atualizar o cadastro. | PRECISAR ATUALIZAR SEU CADASTRO
+Você precisa atualizar o seu cadastro. | VOCÊ PRECISAR ATUALIZAR SEU CADASTRO
+Você já veio aqui? | VOCÊ JÁ VIR AQUI
+Você já veio aqui antes? | VOCÊ JÁ VIR AQUI ANTES&ANTERIOR
+É a sua primeira vez aqui? / É a primeira vez aqui? | PRIMEIRO VEZ VOCÊ AQUI
+É a primeira vez que você vem aqui? | PRIMEIRO VEZ VOCÊ VIR AQUI
+Não entendi. / Eu não entendi. | EU NÃO_ENTENDER
+Não entendi nada. | EU NÃO_ENTENDER NADA
+Desculpe, não entendi. / Desculpa, não entendi. / Desculpe, eu não entendi. | DESCULPA EU NÃO_ENTENDER
+Não entendi, pode repetir? / Eu não entendi, pode repetir? | NÃO_ENTENDER PODER REPETIR
+Não entendi. Pode repetir, por favor? | NÃO_ENTENDER PODER REPETIR POR_FAVOR
+Não entendi, repete por favor? | NÃO_ENTENDER REPETIR POR_FAVOR
+Desculpe, pode repetir? / Desculpa, pode repetir? | DESCULPA PODER REPETIR
+Pode repetir, por favor? | PODER REPETIR POR_FAVOR
+Repita, por favor. / Repete, por favor. | REPETIR POR_FAVOR
+Você pode repetir, por favor? | VOCÊ PODER REPETIR POR_FAVOR
+Pode repetir? | PODER REPETIR
+Você pode repetir? | VOCÊ PODER REPETIR
+Você entendeu? / Entendeu? / Deu para entender? | VOCÊ ENTENDER
+Entendi. / Eu entendi. / Ah, entendi. | EU ENTENDER
+Mais devagar, por favor. / Devagar, por favor. | DEVAGAR POR_FAVOR
+Pode ir mais devagar? | PODER IR DEVAGAR
+Pode falar mais devagar? | PODER FALAR DEVAGAR
+Fale mais devagar, por favor. | FALAR DEVAGAR POR_FAVOR
+Pode sinalizar mais devagar? | PODER SINALIZAR DEVAGAR
+Sinalize mais devagar, por favor. | SINALIZAR DEVAGAR POR_FAVOR
+Eu não sei Libras. / Não sei Libras. / Eu não falo Libras. / Não falo Libras. | EU NÃO_SABER LIBRAS
+Sei pouco de Libras. / Eu sei um pouco de Libras. | EU SABER POUCO LIBRAS
+Estou aprendendo Libras. / Eu estou aprendendo Libras. | EU APRENDER LIBRAS
+Você sabe Libras? | VOCÊ SABER LIBRAS
+Você usa Libras? | VOCÊ USAR LIBRAS
+Vou chamar o intérprete. / Vou chamar um intérprete. / Vou chamar a intérprete. | EU CHAMAR&CONVOCAR INTÉRPRETE
+Vou chamar um intérprete de Libras. / Vou chamar o intérprete de Libras. | EU CHAMAR&CONVOCAR INTÉRPRETE LIBRAS
+Você precisa de intérprete? / Precisa de um intérprete? | VOCÊ PRECISAR INTÉRPRETE
+Você quer ajuda? / Quer ajuda? / Quer uma ajuda? | VOCÊ QUERER AJUDA
+Precisa de ajuda? / Você precisa de ajuda? | VOCÊ PRECISAR AJUDA
+O que você precisa? / Do que você precisa? / De que você precisa? / Precisa de quê? | QUE VOCÊ PRECISAR
+O que você quer? / O que o senhor quer? | QUE VOCÊ QUERER
+O que você deseja? / O que deseja? / O que a senhora deseja? | QUE VOCÊ DESEJAR
+O que aconteceu? / O que houve? / O que foi que aconteceu? | QUE ACONTECER
+Qual é o problema? / Qual o problema? / Qual é o seu problema? | QUAL PROBLEMA
+O que é isso? / O que é isto? | QUE ISSO
+Por que você não veio? | PORQUE VOCÊ NÃO_VIR
+Pode falar. / Pode dizer. | PODER FALAR
+Você pode falar. | VOCÊ PODER FALAR
+Você tem alguma dúvida? / Tem alguma dúvida? / Alguma dúvida? / Ficou com alguma dúvida? / Você tem dúvida? | VOCÊ TER DÚVIDA
+Se tiver dúvida, pergunte. / Se tiver dúvida, me pergunte. | SE TER DÚVIDA 2S_PERGUNTAR_1S
+Se tiver dúvida, pode perguntar. | SE TER DÚVIDA PODER 2S_PERGUNTAR_1S
+Vou explicar. / Vou te explicar. / Eu vou explicar para você. / Eu explico para você. | EU EXPLICAR VOCÊ
+Não sei. / Eu não sei. | EU NÃO_SABER
+Não sei, vou perguntar. / Eu não sei, vou perguntar {a:prof}. | NÃO_SABER EU PERGUNTAR {prof}
+Vou perguntar {a:prof}. / Vou perguntar para {o:prof}. | EU PERGUNTAR {prof}
+Preciso perguntar {a:prof}. | EU PRECISAR PERGUNTAR {prof}
+Vou verificar. / Vou conferir. / Vou checar. / Deixa eu verificar. / Vou ver. | EU VERIFICAR
+Vou ver no sistema. / Vou verificar no sistema. / Vou olhar no sistema. / Vou conferir no sistema. | EU VERIFICAR SISTEMA
+O sistema caiu. / O sistema está fora do ar. / O sistema não está funcionando. / O sistema não funciona. | SISTEMA NÃO_FUNCIONAR
+Estamos sem sistema. | NÃO_TER SISTEMA
+Sim. / Sim! / É sim. | SIM
+Não. / Não! | NÃO
+Sim, pode. / Pode sim. | SIM PODER
+Sim, você pode. | SIM VOCÊ PODER
+Não pode. / Não, não pode. / Você não pode. | NÃO_PODER
+Sim, temos. / Temos sim. / Sim, tem. / Tem sim. | SIM TER
+Sim, nós temos. | SIM NÓS TER
+Não temos. / Não tem. / Não, não temos. / Não, não tem. | NÃO_TER
+Nós não temos. | NÓS NÃO_TER
+Sinto muito, não temos. / Sinto muito, não tem. / Desculpe, não temos. / Lamento, não temos. | DESCULPA NÃO_TER
+Infelizmente não temos. / Infelizmente não tem. | INFELIZMENTE NÃO_TER
+Infelizmente não posso. / Infelizmente eu não posso. | INFELIZMENTE EU NÃO_PODER
+Sinto muito, não posso. / Desculpe, não posso. | DESCULPA EU NÃO_PODER
+Não, obrigado. / Não, obrigada. | NÃO OBRIGADO
+Sim, por favor. / Sim por favor | SIM POR_FAVOR
+Está tudo certo. / Tudo certo. / Tudo certo! / Tudo certinho. | TUDO CERTO
+Está certo. / Certo. / Certo! / Correto. | CERTO
+Está errado. / Isso está errado. | ERRADO
+Está errado aqui. | ERRADO AQUI
+Não se preocupe. / Não precisa se preocupar. / Não se preocupa. | NÃO_PREOCUPAR
+Fique tranquilo. / Fica tranquilo. / Fica tranquila. / Fique tranquila. / Fique calmo. / Calma. / Fique calma. / Tenha calma. | CALMA
+Talvez. | TALVEZ
+Com certeza! / Com certeza. | CERTEZA
+Onde fica {o:local}? / Onde é {o:local}? / Onde está {o:local}? / Onde tem {um:local}? | ONDE {local}
+{o:local} fica à direita. / {o:local} é à direita. / {o:local} está à direita. | {local} DIREITA
+{o:local} fica à esquerda. / {o:local} é à esquerda. / {o:local} está à esquerda. | {local} ESQUERDA
+{o:local} é no fim do corredor. / {o:local} fica no fim do corredor. | {local} FIM CORREDOR&CASA
+{o:local} fica no final do corredor. / {o:local} é no final do corredor. | {local} FINAL CORREDOR&CASA
+{o:local} é no fim do corredor, à direita. / {o:local} fica no fim do corredor à direita. | {local} FIM CORREDOR&CASA DIREITA
+{o:local} fica no final do corredor, à direita. / {o:local} é no final do corredor à direita. | {local} FINAL CORREDOR&CASA DIREITA
+{o:local} é no fim do corredor, à esquerda. / {o:local} fica no fim do corredor à esquerda. | {local} FIM CORREDOR&CASA ESQUERDA
+{o:local} fica no final do corredor, à esquerda. / {o:local} é no final do corredor à esquerda. | {local} FINAL CORREDOR&CASA ESQUERDA
+{o:local} fica no {ord} andar. / {o:local} é no {ord} andar. | {local} {ord} ANDAR&PRÉDIO
+{o:local} é ali. / {o:local} fica ali. / {o:local} é logo ali. | {local} ALI
+{o:local} fica lá. / {o:local} é lá no fundo. | {local} LÁ
+{o:local} fica em frente {a:local2}. / {o:local} é em frente {a:local2}. | {local} FRENTE {local2}
+{o:local} fica ao lado {do:local2}. / {o:local} é ao lado {do:local2}. | {local} LADO {local2}
+{o:local} fica perto {do:local2}. / {o:local} é perto {do:local2}. | {local} PERTO {local2}
+Siga em frente. / Siga reto. / Vá reto. / Vá em frente. | IR RETO
+Pode seguir reto. / Pode ir reto. | PODER IR RETO
+Vire à direita. / Vira à direita. / Vire a direita. | VIRAR&DIREITA
+Pode virar à direita. | PODER VIRAR&DIREITA
+Depois vire à direita. / Depois vira à direita. | DEPOIS VIRAR&DIREITA
+Vire à esquerda. / Vira à esquerda. / Vire a esquerda. | VIRAR&ESQUERDA
+Pode virar à esquerda. | PODER VIRAR&ESQUERDA
+Depois vire à esquerda. / Depois vira à esquerda. | DEPOIS VIRAR&ESQUERDA
+Siga reto e vire à direita. | IR RETO VIRAR&DIREITA
+Vá reto e depois vire à direita. | IR RETO DEPOIS VIRAR&DIREITA
+Siga reto e vire à esquerda. | IR RETO VIRAR&ESQUERDA
+Vá reto e depois vire à esquerda. | IR RETO DEPOIS VIRAR&ESQUERDA
+Suba a escada. / Suba as escadas. | SUBIR ESCADA
+Pode subir a escada. | PODER SUBIR ESCADA
+Desça a escada. / Desça as escadas. | DESCER ESCADA
+Pode descer a escada. | PODER DESCER ESCADA
+Suba até o {ord} andar. / Suba para o {ord} andar. | SUBIR {ord} ANDAR&PRÉDIO
+Pode subir para o {ord} andar. | PODER SUBIR {ord} ANDAR&PRÉDIO
+Vá até o {ord} andar. / Vá ao {ord} andar. / Vá para o {ord} andar. | IR {ord} ANDAR&PRÉDIO
+Use o elevador. | USAR ELEVADOR
+Pode usar o elevador. | PODER USAR ELEVADOR
+Você pode usar o elevador. | VOCÊ PODER USAR ELEVADOR
+Vá pelo elevador. / Vá de elevador. | IR ELEVADOR
+Use a escada. | USAR ESCADA
+Use a escada, por favor. | USAR ESCADA POR_FAVOR
+Você pode usar a escada. | VOCÊ PODER USAR ESCADA
+Vá pela escada. / Vá de escada. | IR ESCADA
+O elevador está quebrado, use a escada. / O elevador quebrou, use a escada. | ELEVADOR QUEBRADO USAR ESCADA
+O elevador não funciona, use a escada. / O elevador não está funcionando, use a escada. | ELEVADOR NÃO_FUNCIONAR USAR ESCADA
+O elevador não funciona. / O elevador não está funcionando. / O elevador parou. | ELEVADOR NÃO_FUNCIONAR
+O elevador está quebrado. / O elevador quebrou. | ELEVADOR QUEBRADO
+Fica perto. / É perto. / É pertinho. | PERTO
+É aqui perto. | AQUI PERTO
+Fica longe. / É longe. / É longe daqui. | LONGE
+A saída é ali. / A saída fica ali. | SAÍDA&PORTA ALI
+A entrada é ali. / A entrada fica ali. | ENTRADA&PORTA ALI
+O que você está sentindo? / O que você sente? / O que está sentindo? | QUE VOCÊ SENTIR
+Como você está se sentindo? / Como se sente? | COMO VOCÊ SENTIR
+Como você se sente hoje? | COMO VOCÊ SENTIR HOJE
+Você está bem? | VOCÊ BEM&ESTAR
+Está se sentindo bem? | VOCÊ SENTIR BEM
+Onde dói? / Onde está doendo? / Onde é a dor? / Aonde dói? | ONDE DOER
+Me mostra onde dói. / Mostre onde dói. | 2S_MOSTRAR_1S ONDE DOER
+Pode me mostrar onde dói? | PODER 2S_MOSTRAR_1S ONDE DOER
+Está doendo? / Dói? / Está com dor? / Você está com dor? | VOCÊ DOER
+Sente dor? | VOCÊ SENTIR DOER
+Dói muito? / Está doendo muito? / Está doendo muito aí? | DOER(+)
+A dor é forte? / A dor está forte? | DOER FORTE
+Dói aqui? / Está doendo aqui? | DOER AQUI
+Não vai doer. / Não dói. / Isso não dói. | NÃO_DOER
+Vai doer um pouco. / Dói um pouco. | DOER POUCO
+Pode doer um pouco. | PODER DOER POUCO
+Você está com dor {de:parte}? / Está com dor {de:parte}? / Você tem dor {de:parte}? / Tem dor {em:parte}? | VOCÊ DOER {parte}
+Estou com dor {de:parte}. / Estou com dor {em:parte}. / Eu tenho dor {de:parte}. / Sinto dor {em:parte}. | EU DOER {parte}
+Você está com {sint}? / Está com {sint}? / Você tem {sint}? / Teve {sint}? / Você teve {sint}? | VOCÊ TER {sint}
+Estou com {sint}. / Eu estou com {sint}. / Tenho {sint}. | EU TER {sint}
+Há quantos dias você está doente? / Há quantos dias está doente? / Faz quantos dias que você está doente? | QUANTO&QUANTIDADE DIA VOCÊ DOENTE
+Há quantos dias você está com {sint}? / Faz quantos dias que está com {sint}? | QUANTO&QUANTIDADE DIA VOCÊ TER {sint}
+Há quanto tempo você está assim? | QUANTO&QUANTIDADE TEMPO VOCÊ
+Há quanto tempo? / Faz quanto tempo? | QUANTO&QUANTIDADE TEMPO
+Quando começou? / Quando isso começou? | QUANDO COMEÇAR
+Desde quando? | QUANDO
+Quando começou a dor? / Quando começou a doer? | QUANDO COMEÇAR DOER
+Desde quando dói? / Desde quando está doendo? | QUANDO DOER
+Você tem alergia? / Tem alergia? / Você é alérgico? / Tem alguma alergia? | VOCÊ TER ALERGIA
+Você tem alergia a algum remédio? / Tem alergia a remédio? / É alérgico a algum remédio? / Você tem alergia a algum medicamento? | VOCÊ TER ALERGIA REMÉDIO
+Você toma algum remédio? / Está tomando algum remédio? / Toma algum remédio? / Você está tomando remédio? | VOCÊ TOMAR REMÉDIO
+Você toma remédio todo dia? / Toma remédio todos os dias? | VOCÊ TOMAR REMÉDIO TODO_DIA
+Qual remédio você toma? / Que remédio você está tomando? | QUAL REMÉDIO VOCÊ TOMAR
+Você já tomou o remédio? / Já tomou o remédio? | VOCÊ JÁ TOMAR REMÉDIO
+Tomou o remédio hoje? / Você tomou o remédio hoje? | VOCÊ TOMAR REMÉDIO HOJE
+Você fuma? | VOCÊ FUMAR
+Você está grávida? / Está grávida? / A senhora está grávida? | VOCÊ GRÁVIDA
+Você já fez cirurgia? / Já fez alguma cirurgia? | VOCÊ JÁ FAZER CIRURGIA
+Já operou? / Você já foi operado? | VOCÊ JÁ OPERAR
+Tome este remédio {n} vezes por dia. / Tome este remédio {n} vezes ao dia. / Tomar este remédio {n} vezes por dia. | TOMAR ESTE REMÉDIO {n} VEZ DIA
+Toma esse remédio {n} vezes por dia. | TOMAR ESSE REMÉDIO {n} VEZ DIA
+Tome {n} vezes por dia. / Tome {n} vezes ao dia. / É para tomar {n} vezes por dia. | TOMAR {n} VEZ DIA
+Tome um comprimido de manhã e outro à noite. / Tome 1 comprimido de manhã e 1 à noite. / Tomar um comprimido de manhã e outro à noite. | TOMAR 1 COMPRIMIDO MANHÃ OUTRO NOITE
+Um comprimido de manhã e outro à noite. / É um comprimido de manhã e outro à noite. | 1 COMPRIMIDO MANHÃ OUTRO NOITE
+Tome um comprimido por dia. / Tome 1 comprimido por dia. / Tomar um comprimido por dia. | TOMAR 1 COMPRIMIDO DIA
+Um comprimido por dia. / É um comprimido por dia. | 1 COMPRIMIDO DIA
+Tome {n} comprimidos por dia. / Tomar {n} comprimidos por dia. | TOMAR {n} COMPRIMIDO DIA
+São {n} comprimidos por dia. / {n} comprimidos por dia. | {n} COMPRIMIDO DIA
+Tome a cada {n} horas. / Tome de {n} em {n} horas. / Tomar de {n} em {n} horas. | TOMAR CADA {n} HORA
+É de {n} em {n} horas. / De {n} em {n} horas. / A cada {n} horas. | CADA {n} HORA
+Tome um comprimido a cada {n} horas. / Tomar um comprimido a cada {n} horas. | TOMAR 1 COMPRIMIDO CADA {n} HORA
+Um comprimido a cada {n} horas. | 1 COMPRIMIDO CADA {n} HORA
+Tome durante {n} dias. / Tome por {n} dias. | TOMAR {n} DIA
+Tome o remédio por {n} dias. / Tome este remédio durante {n} dias. | TOMAR REMÉDIO {n} DIA
+Tome depois de comer. / Tomar depois de comer. / Tome depois das refeições. | TOMAR DEPOIS COMER
+Tome o remédio depois de comer. / Tome o remédio depois das refeições. | TOMAR REMÉDIO DEPOIS COMER
+Tome depois do almoço. / Tomar depois do almoço. | TOMAR DEPOIS ALMOÇO
+Tome antes de dormir. / Tomar antes de dormir. | TOMAR ANTES&ANTERIOR DORMIR
+Tome à noite. / Tome de noite. | TOMAR NOITE
+Tome de manhã. / Tome pela manhã. | TOMAR MANHÃ
+Não pode beber álcool. / Não beba álcool. / Não pode tomar com álcool. | NÃO_PODER BEBER ÁLCOOL
+Beba bastante água. / Beba muita água. / Tome bastante água. | BEBER ÁGUA MUITO
+Você precisa descansar. / Precisa descansar. | VOCÊ PRECISAR DESCANSAR
+Descanse bastante. | DESCANSAR MUITO
+Descanse por {n} dias. / Descanse {n} dias. / Repouso de {n} dias. | DESCANSAR {n} DIA
+Você precisa descansar {n} dias. | VOCÊ PRECISAR DESCANSAR {n} DIA
+Precisa de receita. / É preciso ter receita. | PRECISAR RECEITA&MÉDICA
+Só com receita. / Só com receita médica. | SÓ&APENAS RECEITA&MÉDICA
+Precisa de receita para este remédio. / Este remédio precisa de receita. / Para este remédio precisa de receita médica. | ESTE REMÉDIO PRECISAR RECEITA&MÉDICA
+Esse remédio só com receita. | ESSE REMÉDIO SÓ&APENAS RECEITA&MÉDICA
+Você tem a receita? / Tem receita? / Está com a receita? / Você tem receita médica? | VOCÊ TER RECEITA&MÉDICA
+Trouxe a receita? / Você trouxe a receita? | VOCÊ TRAZER RECEITA&MÉDICA
+Aqui está a receita. / Aqui está a sua receita. | AQUI RECEITA&MÉDICA
+Vou te dar uma receita. / Vou dar uma receita para você. / Vou te dar a receita. | 1S_DAR_2S RECEITA&MÉDICA
+Aqui está o seu remédio. / Aqui está o remédio. | AQUI SEU REMÉDIO
+Pegue o remédio na farmácia. | PEGAR&CAPTURAR REMÉDIO FARMÁCIA
+Você pega o remédio na farmácia. | VOCÊ PEGAR&CAPTURAR REMÉDIO FARMÁCIA
+Vou medir a sua pressão. / Vou medir sua pressão. | EU MEDIR SUA PRESSÃO&ARTERIAL
+Preciso medir a sua pressão. | EU PRECISAR MEDIR SUA PRESSÃO&ARTERIAL
+Sua pressão está alta. / A sua pressão está alta. | SUA PRESSÃO&ARTERIAL ALTO
+A pressão está alta. | PRESSÃO&ARTERIAL ALTO
+Sua pressão está baixa. / A sua pressão está baixa. | SUA PRESSÃO&ARTERIAL BAIXO
+Sua pressão está normal. / A sua pressão está normal. | SUA PRESSÃO&ARTERIAL NORMAL
+A sua pressão está boa. / Sua pressão está boa. | SUA PRESSÃO&ARTERIAL BOM
+Você tem pressão alta? / Tem pressão alta? | VOCÊ TER PRESSÃO&ARTERIAL ALTO
+Vou medir a sua temperatura. / Vou medir a temperatura. | EU MEDIR TEMPERATURA
+Respire fundo. / Respira fundo. | RESPIRAR FUNDO&PROFUNDO
+Respire fundo, por favor. | RESPIRAR FUNDO&PROFUNDO POR_FAVOR
+Respire devagar. / Respira devagar. | RESPIRAR DEVAGAR
+Abra a boca. / Abre a boca. | ABRIR&BOCA
+Abra a boca, por favor. | ABRIR&BOCA POR_FAVOR
+Feche os olhos. / Fecha os olhos. | FECHAR&OLHO
+Deite aqui, por favor. / Deita aqui, por favor. / Deite-se aqui, por favor. | DEITAR AQUI POR_FAVOR
+Pode deitar aqui. | PODER DEITAR AQUI
+Pode deitar. / Pode se deitar. | PODER DEITAR
+Pode levantar. / Pode se levantar. | PODER LEVANTAR
+Levante-se, por favor. | LEVANTAR POR_FAVOR
+Levante o braço. / Levanta o braço. | LEVANTAR BRAÇO
+Pode tirar {o:roupa}? / Tira {o:roupa}. | PODER TIRAR {roupa}
+Tire {o:roupa}, por favor. | TIRAR {roupa} POR_FAVOR
+Pode tirar {o:roupa}, por favor? | PODER TIRAR {roupa} POR_FAVOR
+Pode vestir a roupa. / Pode colocar a roupa. / Já pode vestir a roupa. | PODER VESTIR&ROUPA
+Não se mexa. / Não mexa. | NÃO_MEXER
+Não se mexa, por favor. | NÃO_MEXER POR_FAVOR
+Vou aplicar uma injeção. / Vou dar uma injeção. / Vou te dar uma injeção. | EU APLICAR&INJEÇÃO
+Você precisa tomar uma injeção. / Precisa tomar uma injeção. / Precisa de uma injeção. | VOCÊ PRECISAR INJEÇÃO
+Você já tomou a vacina? / Já tomou vacina? / Já tomou a vacina? | VOCÊ JÁ VACINAR
+Você tomou a vacina? / Tomou a vacina? | VOCÊ VACINAR
+Vamos fazer um exame de sangue. | VAMOS FAZER EXAME SANGUE
+Vou fazer um exame de sangue. / Fazer exame de sangue. | FAZER EXAME SANGUE
+Precisa fazer um exame de sangue. / Você precisa fazer exame de sangue. / Você precisa fazer um exame de sangue. | VOCÊ PRECISAR FAZER EXAME SANGUE
+Vou tirar sangue. / Vou tirar um pouco de sangue. / Vou colher sangue. | EU TIRAR SANGUE
+Você precisa fazer um exame. / Precisa fazer exame. | VOCÊ PRECISAR FAZER EXAME
+Vamos fazer um exame. | VAMOS FAZER EXAME
+Você está em jejum? / Está em jejum? | VOCÊ JEJUM
+Veio em jejum? | VOCÊ VIR JEJUM
+Precisa estar em jejum. | PRECISAR JEJUM
+Você precisa vir em jejum. | VOCÊ PRECISAR VIR JEJUM
+Jejum de {n} horas. / Fique {n} horas em jejum. | JEJUM {n} HORA
+Precisa de jejum de {n} horas. | PRECISAR JEJUM {n} HORA
+O resultado sai {dia}. / O resultado fica pronto {dia}. / O resultado vai sair {dia}. | RESULTADO PRONTO {dia}
+O resultado do exame sai {dia}. / O resultado do seu exame fica pronto {dia}. / O resultado do exame fica pronto {dia}. | RESULTADO EXAME PRONTO {dia}
+O exame fica pronto {dia}. / Seu exame fica pronto {dia}. | EXAME PRONTO {dia}
+O resultado sai em {n} dias. / O resultado fica pronto em {n} dias. | RESULTADO PRONTO {n} DIA
+O resultado do exame está pronto. / O resultado do seu exame está pronto. | RESULTADO EXAME PRONTO
+Seu exame está pronto. / O seu exame ficou pronto. | SEU EXAME PRONTO
+O seu exame está normal. / Seu exame deu normal. | SEU EXAME NORMAL
+O resultado está normal. / O resultado deu normal. | RESULTADO NORMAL
+{o:prof} já vai atender. / {o:prof} já vai te atender. / {o:prof} já vai atender você. / {o:prof} vai te atender logo. | {prof} ATENDER&AUXILIAR VOCÊ RÁPIDO
+{o:prof} vai atender você. / {o:prof} vai te atender. / {o:prof} vai atender. | {prof} ATENDER&AUXILIAR VOCÊ
+{o:prof} vai chamar você. / {o:prof} vai te chamar. / {o:prof} já vai chamar você. | {prof} CHAMAR&CONVOCAR VOCÊ
+{o:prof} está atendendo outra pessoa. | {prof} ATENDER&AUXILIAR OUTRO PESSOA
+{o:prof} está ocupado. / {o:prof} está ocupada. | {prof} OCUPADO
+{o:prof} está em reunião. / {o:prof} está numa reunião. | {prof} REUNIÃO
+{o:prof} não veio hoje. / Hoje {o:prof} não veio. | HOJE {prof} NÃO_VIR
+{o:prof} já chegou. | {prof} JÁ CHEGAR
+{o:prof} chegou. / {o:prof} acabou de chegar. | {prof} CHEGAR
+{o:prof} ainda não chegou. / {o:prof} não chegou ainda. | {prof} AINDA_NÃO CHEGAR
+{o:prof} está de férias. | {prof} FÉRIAS
+{o:prof} chega às {h} horas. / {o:prof} vai chegar às {h} horas. | {prof} CHEGAR {h} HORA
+Vou chamar {o:prof}. / Eu vou chamar {o:prof}. | EU CHAMAR&CONVOCAR {prof}
+Vou chamar {o:prof} para você. | EU CHAMAR&CONVOCAR {prof} VOCÊ
+Você quer falar com {o:prof}? / Quer falar com {o:prof}? | VOCÊ QUERER FALAR {prof}
+Você quer marcar uma consulta? / Quer marcar uma consulta? / Quer agendar uma consulta? / Você quer agendar consulta? / Gostaria de marcar uma consulta? | VOCÊ QUERER AGENDAR CONSULTAR&MÉDICO
+Quero marcar uma consulta. / Eu quero marcar uma consulta. / Gostaria de marcar uma consulta. / Eu queria agendar uma consulta. | EU QUERER AGENDAR CONSULTAR&MÉDICO
+Sua consulta é {dia} às {h} horas. / A sua consulta é {dia}, às {h} horas. / Sua consulta está marcada para {dia} às {h} horas. | SUA CONSULTAR&MÉDICO {dia} {h} HORA
+A consulta é {dia} às {h} horas. | CONSULTAR&MÉDICO {dia} {h} HORA
+A consulta é {dia}. | CONSULTAR&MÉDICO {dia}
+Sua consulta é {dia}. / A sua consulta ficou para {dia}. | SUA CONSULTAR&MÉDICO {dia}
+Você tem consulta marcada? / Tem consulta marcada? | VOCÊ AGENDAR CONSULTAR&MÉDICO
+Já marcou a consulta? / Você já marcou consulta? | VOCÊ JÁ AGENDAR CONSULTAR&MÉDICO
+Você tem horário marcado? / Tem horário marcado? / Marcou horário? | VOCÊ AGENDAR HORÁRIO
+Sua consulta foi cancelada. | SUA CONSULTAR&MÉDICO CANCELAR
+A consulta foi cancelada. | CONSULTAR&MÉDICO CANCELAR
+Quer cancelar a consulta? / Você quer cancelar a consulta? | VOCÊ QUERER CANCELAR CONSULTAR&MÉDICO
+Precisa remarcar a consulta. | PRECISAR REMARCAR CONSULTAR&MÉDICO
+Vamos remarcar a consulta. | VAMOS REMARCAR CONSULTAR&MÉDICO
+Volte em {n} dias. / Volte daqui a {n} dias. / Retorne em {n} dias. / Volta em {n} dias. | VOLTAR {n} DIA
+Volte {dia}. | VOLTAR {dia}
+Pode voltar {dia}. | PODER VOLTAR {dia}
+Volta {dia}, por favor. | VOLTAR {dia} POR_FAVOR
+Você precisa voltar {dia}. | VOCÊ PRECISAR VOLTAR {dia}
+Volte {dia} às {h} horas. / Volta {dia} às {h} horas. | VOLTAR {dia} {h} HORA
+Venha {dia} às {h} horas. / Você pode vir {dia} às {h} horas? | VIR {dia} {h} HORA
+Venha {dia}. / Vem {dia}. | VIR {dia}
+É uma emergência? / É emergência? | EMERGÊNCIA
+É urgente? / É urgente. | URGENTE
+Vou chamar a ambulância. / Vou chamar uma ambulância. | EU CHAMAR&CONVOCAR AMBULÂNCIA
+Você precisa ir ao hospital. / Precisa ir para o hospital. | VOCÊ PRECISAR IR HOSPITAL
+Vá ao hospital. | IR HOSPITAL
+Quem veio com você? | QUEM VIR JUNTO VOCÊ
+Quem está com você? | QUEM JUNTO VOCÊ
+Quem é o seu acompanhante? | QUEM SEU ACOMPANHANTE
+Você tem acompanhante? / Tem acompanhante? / Você está com acompanhante? | VOCÊ TER ACOMPANHANTE
+Tem alguém com você? / Você está com alguém? | TER ALGUÉM JUNTO VOCÊ
+Veio alguém com você? / Alguém veio com você? | ALGUÉM VIR JUNTO VOCÊ
+Você veio sozinho? / Você veio sozinha? / Veio sozinho? | VOCÊ VIR SOZINHO
+Você está sozinho? / Está sozinha? | VOCÊ SOZINHO
+Você tem plano de saúde? / Tem plano de saúde? / Você tem plano? | VOCÊ TER PLANO&SAÚDE
+Você tem convênio? / Tem convênio? | VOCÊ TER CONVÊNIO
+Não aceitamos esse plano. / Não aceitamos esse plano de saúde. | NÃO_ACEITAR ESSE PLANO&SAÚDE
+Não aceitamos o seu plano. / Não aceitamos seu plano de saúde. | NÃO_ACEITAR SEU PLANO&SAÚDE
+Não atendemos esse plano. | NÃO_ATENDER ESSE PLANO&SAÚDE
+Quer experimentar? / Você quer experimentar? / Quer provar? | VOCÊ QUERER PROVAR&EXPERIMENTAR
+Quer experimentar {o:roupa}? / Quer provar {o:roupa}? / Você quer experimentar {o:roupa}? | VOCÊ QUERER EXPERIMENTAR&ROUPA {roupa}
+Que tamanho você usa? / Qual tamanho você usa? / Que tamanho você veste? | QUAL TAMANHO VOCÊ USAR
+Qual é o seu tamanho? / Qual o seu tamanho? | QUAL SEU TAMANHO
+Qual é o número do seu sapato? / Qual o número do seu sapato? | QUAL NÚMERO SEU SAPATO
+Tem tamanho maior? | TER TAMANHO MAIOR
+Você tem um tamanho maior? | VOCÊ TER TAMANHO MAIOR
+Tem um maior? | TER MAIOR
+Você tem um maior? | VOCÊ TER MAIOR
+Tem tamanho menor? | TER TAMANHO MENOR&TAMANHO
+Você tem um tamanho menor? | VOCÊ TER TAMANHO MENOR&TAMANHO
+Tem um menor? | TER MENOR&TAMANHO
+Você tem um menor? | VOCÊ TER MENOR&TAMANHO
+Ficou grande? / Está grande? | GRANDE
+Ficou pequeno? / Está pequeno? | PEQUENO
+Ficou bom? / Ficou bem? / Está bom? | BOM
+Que cor você quer? / Qual cor você quer? / Você quer que cor? | QUAL COR VOCÊ QUERER
+Qual a cor? / Qual é a cor? | QUAL COR
+Temos {cor} e {cor2}. / Tem {cor} e {cor2}. | TER {cor} {cor2}
+Tem na cor {cor}? / Tem {roupa} na cor {cor}? | TER {roupa} COR {cor}
+Vocês têm {roupa} {cor}? | VOCÊS TER {roupa} {cor}
+Tem {roupa} {cor}? | TER {roupa} {cor}
+Você tem {roupa} {cor}? | VOCÊ TER {roupa} {cor}
+Quero {um:roupa} {cor}. / Eu quero {um:roupa} {cor}. / Eu queria {um:roupa} {cor}. | EU QUERER {roupa} {cor}
+Estou procurando {um:roupa} {cor}. / Eu procuro {um:roupa} {cor}. | EU PROCURAR {roupa} {cor}
+Quanto custa? / Quanto é? / Quanto que é? / Quanto fica? | QUANTO&VALOR
+Quanto custa isso? / Quanto é isso? | QUANTO&VALOR ISSO
+Qual é o preço? / Qual o preço? | QUAL PREÇO
+Qual é o valor? / Qual o valor? | QUAL VALOR
+Quanto custa {o:prod}? / Quanto é {o:prod}? | QUANTO&VALOR {prod}
+Qual é o preço {do:prod}? / Qual o preço {do:prod}? | QUAL PREÇO {prod}
+Custa {preco}. / Está custando {preco}. / {o:prod} custa {preco}. | {prod} CUSTAR {preco}
+É {preco}. / São {preco}. / Fica {preco}. / Deu {preco}. / Vai dar {preco}. | {preco}
+O valor é {preco}. / O valor é de {preco}. / Valor: {preco}. | VALOR {preco}
+O preço é {preco}. / O preço {do:prod} é {preco}. | PREÇO {prod} {preco}
+O total é {preco}. / O total deu {preco}. / Total: {preco}. / Ao todo são {preco}. | TOTAL {preco}
+Vai pagar com cartão ou dinheiro? / Vai pagar em cartão ou dinheiro? / O pagamento é em cartão ou dinheiro? / O pagamento é com cartão ou dinheiro? | PAGAR CARTÃO OU DINHEIRO
+Você vai pagar com cartão ou dinheiro? | VOCÊ PAGAR CARTÃO OU DINHEIRO
+Cartão ou dinheiro? | CARTÃO OU DINHEIRO
+Vai pagar com {meio}? / Vai pagar em {meio}? / O pagamento é com {meio}? | VOCÊ PAGAR {meio}
+Vou pagar com {meio}. / Eu pago com {meio}. / Quero pagar com {meio}. | EU PAGAR {meio}
+Como você vai pagar? / Como vai pagar? | COMO VOCÊ PAGAR
+Como você quer pagar? | COMO VOCÊ QUERER PAGAR
+Qual é a forma de pagamento? / Qual a forma de pagamento? / Qual vai ser a forma de pagamento? | QUAL FORMA&PAGAMENTO
+Débito ou crédito? / É débito ou crédito? / É no débito ou no crédito? / Crédito ou débito? | DÉBITO OU CRÉDITO
+Aceitamos {meio}. | ACEITAR {meio}
+Nós aceitamos {meio}. / A gente aceita {meio}. | NÓS ACEITAR {meio}
+Vocês aceitam {meio}? | VOCÊS ACEITAR {meio}
+Aceitamos {meio} e {meio2}. | ACEITAR {meio} {meio2}
+Nós aceitamos {meio} e {meio2}. | NÓS ACEITAR {meio} {meio2}
+Não aceitamos {meio}. | NÃO_ACEITAR {meio}
+Não aceitamos {meio} aqui. | NÃO_ACEITAR {meio} AQUI
+Aqui não aceita {meio}. | AQUI NÃO_ACEITAR {meio}
+Só aceitamos {meio}. / Aceitamos só {meio}. | SÓ&APENAS ACEITAR {meio}
+Aqui só aceita {meio}. | AQUI SÓ&APENAS ACEITAR {meio}
+Quer parcelar? / Você quer parcelar? | VOCÊ QUERER PARCELAR
+Vai parcelar? | VOCÊ PARCELAR
+Vai parcelar em quantas vezes? / Parcelar em quantas vezes? | PARCELAR QUANTO&QUANTIDADE VEZ
+Em quantas vezes? / Quantas vezes? | QUANTO&QUANTIDADE VEZ
+Pode parcelar em {n} vezes. / Pode parcelar em até {n} vezes. | PODER PARCELAR {n} VEZ
+Parcelamos em {n} vezes. | PARCELAR {n} VEZ
+Coloque o cartão aqui. | COLOCAR CARTÃO AQUI
+Pode colocar o cartão aqui. | PODER COLOCAR CARTÃO AQUI
+Coloca o cartão aqui, por favor. | COLOCAR CARTÃO AQUI POR_FAVOR
+Coloque o cartão na máquina. | COLOCAR CARTÃO MÁQUINA
+Pode colocar o cartão na máquina. | PODER COLOCAR CARTÃO MÁQUINA
+Insira o cartão. | INSERIR CARTÃO
+Pode inserir o cartão. | PODER INSERIR CARTÃO
+Aproxime o cartão. / É só aproximar o cartão. | APROXIMAR CARTÃO
+Pode aproximar o cartão. | PODER APROXIMAR CARTÃO
+Digite a sua senha, por favor. | DIGITAR SUA SENHA POR_FAVOR
+Digite sua senha. / Digite a sua senha. | DIGITAR SUA SENHA
+Pode digitar a sua senha. | PODER DIGITAR SUA SENHA
+Digite a senha. | DIGITAR SENHA
+Pode digitar a senha. | PODER DIGITAR SENHA
+Retire o cartão. / Pode tirar o cartão. / Pode retirar o cartão. | PODER TIRAR CARTÃO
+Seu cartão não passou. / O seu cartão não passou. | SEU CARTÃO NÃO_PASSAR
+O cartão não passou. | CARTÃO NÃO_PASSAR
+Seu cartão não foi aceito. / O seu cartão não foi aceito. / O seu cartão foi recusado. / Seu cartão foi recusado. | SEU CARTÃO NÃO_ACEITAR
+Cartão recusado. / O cartão foi recusado. / O cartão não foi aceito. | CARTÃO NÃO_ACEITAR
+Você tem outro cartão? / Tem outro cartão? | VOCÊ TER OUTRO CARTÃO
+Tente de novo. / Tenta de novo. | TENTAR DE_NOVO
+Vamos tentar de novo. | VAMOS TENTAR DE_NOVO
+Pode tentar de novo. | PODER TENTAR DE_NOVO
+Tente novamente, por favor. | TENTAR DE_NOVO POR_FAVOR
+Aqui está o seu troco. / Aqui está o troco. | AQUI SEU TROCO
+Seu troco é {preco}. / O troco é {preco}. | SEU TROCO {preco}
+Não tenho troco. / Estou sem troco. / Estamos sem troco. | NÃO_TER TROCO
+Quer a nota fiscal? / Você quer a nota fiscal? / Quer nota fiscal? | VOCÊ QUERER NOTA&FISCAL
+Precisa de nota fiscal? / Você precisa da nota fiscal? | VOCÊ PRECISAR NOTA&FISCAL
+Aqui está a nota fiscal. / Aqui está a sua nota fiscal. | AQUI NOTA&FISCAL
+Você tem a nota fiscal? / Está com a nota fiscal? | VOCÊ TER NOTA&FISCAL
+Quer colocar o CPF na nota? / Você quer colocar o CPF na nota? | VOCÊ QUERER COLOCAR CPF NOTA&FISCAL
+Quer CPF na nota? | VOCÊ QUERER CPF NOTA&FISCAL
+CPF na nota? | CPF NOTA&FISCAL
+Quer uma sacola? / Quer sacola? / Você quer sacola? | VOCÊ QUERER SACOLA
+Precisa de sacola? / Você precisa de sacola? | VOCÊ PRECISAR SACOLA
+É para presente? / É presente? | PRESENTE&OBJETO
+Estamos sem esse produto. / Não temos esse produto. | ESSE PRODUTO NÃO_TER
+Estamos sem esse produto hoje. / Não temos esse produto hoje. / Hoje não temos esse produto. | HOJE ESSE PRODUTO NÃO_TER
+Esse produto acabou. | ESSE PRODUTO ACABAR&ESGOTAR
+Este produto acabou. | ESTE PRODUTO ACABAR&ESGOTAR
+O produto acabou. | PRODUTO ACABAR&ESGOTAR
+{o:prod} acabou. / Acabou {o:prod}. | {prod} ACABAR&ESGOTAR
+Não temos {prod}. / Não tem {prod}. / Estamos sem {prod}. | NÃO_TER {prod}
+Nós não temos {prod}. | NÓS NÃO_TER {prod}
+Hoje não temos {prod}. / Não temos {prod} hoje. / Hoje não tem {prod}. | HOJE NÃO_TER {prod}
+Temos {prod}. / Tem {prod}. / Tem {prod}? | TER {prod}
+Nós temos {prod}. | NÓS TER {prod}
+Só temos {prod}. / Só tem {prod}. | SÓ&APENAS TER {prod}
+Vocês têm {prod}? | VOCÊS TER {prod}
+Você tem {prod}? | VOCÊ TER {prod}
+Vai chegar {dia}. / Chega {dia}. / Deve chegar {dia}. | CHEGAR {dia}
+{o:prod} chega em {n} dias. / {o:prod} vai chegar em {n} dias. | {prod} CHEGAR {n} DIA
+Está em promoção. / {o:prod} está em promoção. / {o:prod} entrou em promoção. | {prod} PROMOÇÃO
+Temos {prod} em promoção. | TER {prod} PROMOÇÃO
+Tem desconto. / Está com desconto. / Temos desconto. | TER DESCONTO
+Tem {n}% de desconto. / O desconto é de {n}%. / Damos {n}% de desconto. / {n}% de desconto. | {n} PORCENTAGEM DESCONTO
+Pode trocar em até {n} dias. / Pode trocar até {n} dias. | PODER TROCAR ATÉ {n} DIA
+Você pode trocar em até {n} dias. | VOCÊ PODER TROCAR ATÉ {n} DIA
+Você quer trocar? / Quer trocar? | VOCÊ QUERER TROCAR
+Quer trocar {o:prod}? / Você quer trocar {o:prod}? / Quer fazer a troca {do:prod}? | VOCÊ QUERER TROCAR {prod}
+Quer trocar ou devolver? / Você quer trocar ou devolver? | VOCÊ QUERER TROCAR OU DEVOLVER
+Não pode trocar. / Não fazemos troca. / Não trocamos. | NÃO_PODER TROCAR
+A garantia é de {n} meses. / Tem garantia de {n} meses. / Garantia de {n} meses. | GARANTIA {n} MÊS
+A garantia é de um ano. / Tem um ano de garantia. | GARANTIA 1 ANO
+Está com defeito? / Veio com defeito? | TER DEFEITO
+Vou ver no estoque. / Vou olhar no estoque. / Vou verificar no estoque. | EU VERIFICAR ESTOQUE
+O que você está procurando? / Está procurando o quê? / O que procura? / O que você procura? | QUE VOCÊ PROCURAR
+Só estou olhando. / Estou só olhando. | EU SÓ&APENAS OLHAR
+Quer mais alguma coisa? / Deseja mais alguma coisa? | VOCÊ QUERER MAIS&QUANTIDADE COISA
+Mais alguma coisa? | VOCÊ MAIS&QUANTIDADE COISA
+Só isso? / É só isso? / Só isso mesmo? | SÓ&APENAS ISSO
+Quantos você quer? / Quantas você quer? / Você quer quantos? | QUANTO&QUANTIDADE VOCÊ QUERER
+Seu pedido está pronto. / O seu pedido está pronto. / Seu pedido ficou pronto. / O pedido está pronto. | SEU PEDIDO&ENCOMENDA PRONTO
+Qual é o número do pedido? / Qual o número do seu pedido? | QUAL NÚMERO PEDIDO&ENCOMENDA
+Seu pedido chega {dia}. / Seu pedido vai chegar {dia}. | SEU PEDIDO&ENCOMENDA CHEGAR {dia}
+A entrega chega em {n} dias. | ENTREGA CHEGAR {n} DIA
+A entrega é em {n} dias. | ENTREGA {n} DIA
+Entregamos em {n} dias. | ENTREGAR {n} DIA
+Nós entregamos em {n} dias. | NÓS ENTREGAR {n} DIA
+A entrega é grátis. / A entrega é de graça. / Entrega grátis. | ENTREGA GRÁTIS
+O prazo é de {n} dias. / O prazo é {n} dias. / O prazo de entrega é de {n} dias. | PRAZO {n} DIA
+{o:lugar} abre às {h} horas. / {o:lugar} vai abrir às {h} horas. | {lugar} ABRIR&PORTA {h} HORA
+Hoje {o:lugar} abre às {h} horas. / {o:lugar} abre hoje às {h} horas. | HOJE {lugar} ABRIR&PORTA {h} HORA
+{o:lugar} fecha às {h} horas. / {o:lugar} vai fechar às {h} horas. | {lugar} FECHAR&PORTA {h} HORA
+Hoje {o:lugar} fecha às {h} horas. / {o:lugar} fecha hoje às {h} horas. | HOJE {lugar} FECHAR&PORTA {h} HORA
+Que horas abre {o:lugar}? / A que horas {o:lugar} abre? / Que horas {o:lugar} abre? | QUE HORA {lugar} ABRIR&PORTA
+Que horas fecha {o:lugar}? / A que horas {o:lugar} fecha? / Que horas {o:lugar} fecha? | QUE HORA {lugar} FECHAR&PORTA
+Abrimos às {h} horas. / Abre às {h} horas. | ABRIR&PORTA {h} HORA
+A gente abre às {h} horas. | NÓS ABRIR&PORTA {h} HORA
+Fechamos às {h} horas. / Fecha às {h} horas. | FECHAR&PORTA {h} HORA
+A gente fecha às {h} horas. | NÓS FECHAR&PORTA {h} HORA
+Estamos fechados. / Está fechado. / Já está fechado. / Já fechamos. | FECHADO
+Estamos abertos. / Está aberto. | ABERTO
+{o:lugar} está fechado. / {o:lugar} está fechada. / {o:lugar} já fechou. | {lugar} FECHADO
+{o:lugar} está aberto. / {o:lugar} está aberta. | {lugar} ABERTO
+Abrimos de segunda a sexta. / Abre de segunda a sexta. | ABRIR&PORTA SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+Atendemos de segunda a sexta. / Atendemos de segunda até sexta. | ATENDER&AUXILIAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+Não abrimos {dia}. / Não abre {dia}. | {dia} NÃO_ABRIR
+O atendimento é das {h} às {m} horas. / O horário de atendimento é das {h} às {m} horas. | ATENDIMENTO {h} ATÉ {m} HORA
+Atendemos das {h} às {m} horas. | ATENDER&AUXILIAR {h} ATÉ {m} HORA
+Nós atendemos das {h} às {m} horas. | NÓS ATENDER&AUXILIAR {h} ATÉ {m} HORA
+Para quantas pessoas? / Quantas pessoas? | QUANTO&QUANTIDADE PESSOA
+Mesa para quantas pessoas? | MESA QUANTO&QUANTIDADE PESSOA
+O que você quer comer? | QUE VOCÊ QUERER COMER
+O que vai comer? / Vai comer o quê? | QUE VOCÊ COMER
+O que você quer beber? | QUE VOCÊ QUERER BEBER
+O que vai beber? / Vai beber o quê? | QUE VOCÊ BEBER
+Quer ver o cardápio? / Você quer ver o cardápio? | VOCÊ QUERER VER CARDÁPIO
+Você quer o cardápio? / Quer o cardápio? | VOCÊ QUERER CARDÁPIO
+Aqui está o cardápio. | AQUI CARDÁPIO
+Já escolheu? / Você já escolheu? | VOCÊ JÁ ESCOLHER
+Quer {bebida}? / Você quer {bebida}? | VOCÊ QUERER {bebida}
+Aceita {bebida}? | VOCÊ ACEITAR {bebida}
+Quer {bebida} ou {bebida2}? / Você quer {bebida} ou {bebida2}? | VOCÊ QUERER {bebida} OU {bebida2}
+Prefere {bebida} ou {bebida2}? / Você prefere {bebida} ou {bebida2}? | VOCÊ PREFERIR {bebida} OU {bebida2}
+Com açúcar ou sem açúcar? / Com ou sem açúcar? | COM AÇÚCAR OU SEM AÇÚCAR
+Para comer aqui ou para levar? / É para comer aqui ou levar? / Vai comer aqui ou levar? | COMER AQUI OU LEVAR
+Você está com fome? / Está com fome? | VOCÊ FOME
+Você está com sede? / Está com sede? | VOCÊ SEDE&BEBER
+Você tem reserva? / Tem reserva? | VOCÊ TER RESERVA
+Seu quarto é o {n}. / O seu quarto é o {n}. | SEU QUARTO&CÔMODO {n}
+O quarto é o número {n}. | SEU QUARTO&CÔMODO NÚMERO {n}
+Quantos dias você vai ficar? / Vai ficar quantos dias? | QUANTO&QUANTIDADE DIA VOCÊ FICAR&PERMANECER
+Você quer abrir uma conta? / Quer abrir uma conta? / Quer abrir conta? | VOCÊ QUERER ABRIR&COMEÇAR CONTA&BANCÁRIA
+Você tem conta aqui? | VOCÊ TER CONTA&BANCÁRIA AQUI
+Quer sacar ou depositar? / Você quer sacar ou depositar? | VOCÊ QUERER SACAR&DINHEIRO OU DEPOSITAR
+Quanto você quer sacar? | QUANTO&VALOR VOCÊ QUERER SACAR&DINHEIRO
+Qual o valor do saque? | QUANTO&VALOR VOCÊ SACAR&DINHEIRO
+Esqueceu a senha? / Você esqueceu a senha? | VOCÊ ESQUECER SENHA
+Você precisa pagar uma taxa de {preco}. | VOCÊ PRECISAR PAGAR TAXA {preco}
+A taxa é de {preco}. | TAXA {preco}
+Tem uma taxa de {preco}. | TER TAXA {preco}
+O boleto vence {dia}. / Seu boleto vence {dia}. | BOLETO VENCIMENTO {dia}
+Vence {dia}. | VENCIMENTO {dia}
+Seu pedido foi aprovado. / O seu pedido foi aprovado. | SEU PEDIDO&PEDIR APROVADO
+Foi aprovado. / Está aprovado. | APROVADO
+Você precisa agendar pelo site. / Precisa agendar pelo site. | VOCÊ PRECISAR AGENDAR SITE
+Agende pelo site. | AGENDAR SITE
+Você pode agendar pela internet. | VOCÊ PODER AGENDAR INTERNET
+Pode agendar pela internet. | PODER AGENDAR INTERNET
+Vou te mandar por WhatsApp. / Vou enviar pelo WhatsApp. / Te mando no WhatsApp. / Vou te mandar no WhatsApp. / Eu envio pelo WhatsApp. | 1S_ENVIAR_2S WHATSAPP
+Vou enviar por e-mail. / Vou te mandar por e-mail. / Te envio por e-mail. | 1S_ENVIAR_2S E_MAIL
+A aula começa às {h} horas. / As aulas começam às {h} horas. / A aula vai começar às {h} horas. | AULA COMEÇAR {h} HORA
+A aula começa {dia}. / As aulas começam {dia}. | AULA COMEÇAR {dia}
+A aula termina às {h} horas. / A aula acaba às {h} horas. | AULA TERMINAR {h} HORA
+Hoje não tem aula. / Hoje não vai ter aula. / Não tem aula hoje. | HOJE NÃO_TER AULA
+{dia} não tem aula. / Não tem aula {dia}. / Não vai ter aula {dia}. | {dia} NÃO_TER AULA
+Sua matrícula foi feita. / A sua matrícula está feita. / Sua matrícula está pronta. | SUA MATRÍCULA PRONTO
+A matrícula foi feita. | MATRÍCULA PRONTO
+Quer fazer a matrícula? / Você quer fazer matrícula? | VOCÊ QUERER FAZER MATRÍCULA
+Veio fazer a matrícula? | VOCÊ VIR FAZER MATRÍCULA
+A matrícula começa {dia}. / As matrículas começam {dia}. | MATRÍCULA COMEÇAR {dia}
+A reunião é {dia} às {h} horas. / A reunião vai ser {dia} às {h} horas. / Tem reunião {dia} às {h} horas. | REUNIÃO {dia} {h} HORA
+A prova é {dia}. / Tem prova {dia}. / A prova vai ser {dia}. | PROVA {dia}
+Qual é o nome do aluno? / Qual o nome do aluno? | QUAL NOME ALUNO
+Qual é o nome do seu filho? / Qual o nome do seu filho? | QUAL NOME SEU FILHO
+Você precisa trazer {n} fotos. / Precisa trazer {n} fotos. / Você tem que trazer {n} fotos. | VOCÊ PRECISAR TRAZER {n} FOTO
+Traga {n} fotos. | TRAZER {n} FOTO
+Precisa de {n} fotos. / São necessárias {n} fotos. | PRECISAR {n} FOTO
+O ônibus sai às {h} horas. / O ônibus vai sair às {h} horas. | ÔNIBUS SAIR {h} HORA
+O ônibus chega às {h} horas. / O ônibus vai chegar às {h} horas. | ÔNIBUS CHEGAR {h} HORA
+O ônibus está atrasado. / O ônibus atrasou. | ÔNIBUS ATRASADO
+Para onde você vai? / Você vai para onde? / Aonde você vai? | ONDE VOCÊ IR
+Para onde você quer ir? | ONDE VOCÊ QUERER IR
+Qual é o seu destino? | QUAL SEU DESTINO
+A passagem custa {preco}. | PASSAGEM&VIAGEM CUSTAR {preco}
+A passagem é {preco}. | PASSAGEM&VIAGEM {preco}
+Vou chamar um táxi. | EU CHAMAR&CONVOCAR TÁXI
+Vou chamar um táxi para você. | EU CHAMAR&CONVOCAR TÁXI VOCÊ
+Não pode {v} aqui. / Aqui não pode {v}. / Você não pode {v} aqui. | AQUI NÃO_PODER {v}
+É proibido {v} aqui. | PROIBIDO {v} AQUI
+É proibido {v}. | PROIBIDO {v}
+Aqui é proibido {v}. | AQUI PROIBIDO {v}
+Não pode {v}. / Você não pode {v}. | NÃO_PODER {v}
+Pode {v}. / Já pode {v}. | PODER {v}
+Você pode {v}. | VOCÊ PODER {v}
+Pode {v} aqui. / Aqui pode {v}. | PODER {v} AQUI
+Você pode {v} aqui. | VOCÊ PODER {v} AQUI
+Você precisa {v}. / Precisa {v}. / Você tem que {v}. / Tem que {v}. | VOCÊ PRECISAR {v}
+Não precisa {v}. / Você não precisa {v}. | NÃO_PRECISAR {v}
+Você quer {v}? / Quer {v}? | VOCÊ QUERER {v}
+Eu quero {v}. / Quero {v}. / Eu gostaria de {v}. | EU QUERER {v}
+Eu não quero {v}. / Não quero {v}. | EU NÃO_QUERER {v}
+Eu não posso {v}. / Não posso {v}. | EU NÃO_PODER {v}
+Não posso {v} agora. / Eu não posso {v} agora. / Agora eu não posso {v}. | AGORA EU NÃO_PODER {v}
+Vamos {v}? / Vamos {v}. | VAMOS {v}
+Não precisa pagar. / Você não precisa pagar. | NÃO_PRECISAR PAGAR
+Não paga nada. | NÃO_PRECISAR PAGAR NADA
+É grátis. / É de graça. / É gratuito. | GRÁTIS
+Não tem vaga. / Não temos vaga. / Não há vagas. / Estamos sem vaga. | NÃO_TER VAGA
+Só tem vaga {dia}. / Só temos vaga {dia}. | SÓ&APENAS TER VAGA {dia}
+Tem vaga {dia}. / Temos vaga {dia}. | TER VAGA {dia}
+Temos vaga {dia} às {h} horas. / Tem vaga {dia} às {h} horas. | TER VAGA {dia} {h} HORA
+Não quero. / Eu não quero. | EU NÃO_QUERER
+Eu não gosto. / Não gosto. / Não gostei. | EU NÃO_GOSTAR
+Gostou? / Você gostou? | VOCÊ GOSTAR
+Gostei. / Eu gostei. | EU GOSTAR
+Gostei muito. | EU GOSTAR MUITO
+Não é aqui. / Não é aqui não. | NÃO AQUI
+Não é aqui, é {em:local}. | NÃO AQUI {local}
+Não é aqui, vá {a:local}. | NÃO AQUI IR {local}
+Ainda não está pronto. / Não está pronto ainda. / Ainda não ficou pronto. | AINDA_NÃO PRONTO
+Não está pronto. / Não ficou pronto. | NÃO PRONTO
+Está pronto. / Já está pronto. / Ficou pronto. / Pronto! | PRONTO
+Não funciona. / Não está funcionando. | NÃO_FUNCIONAR
+A máquina não está funcionando. / A máquina não funciona. | MÁQUINA NÃO_FUNCIONAR
+Está funcionando. | FUNCIONAR
+Não tenho certeza. / Eu não tenho certeza. | EU NÃO_TER CERTEZA
+Não tenha medo. / Não precisa ter medo. | NÃO_PRECISAR MEDO
+Que horas são? / Que horas são agora? | QUE HORA AGORA
+São {h} horas. / Agora são {h} horas. | AGORA {h} HORA
+Que dia é hoje? / Hoje é que dia? | HOJE QUE DIA
+Hoje é {semana}. | HOJE {semana}
+Pode ser {dia}? | PODER {dia}
+Pode ser {dia}, às {h} horas? / Pode ser {dia} às {h} horas? | PODER {dia} {h} HORA
+Pode ser às {h} horas? | PODER {h} HORA
+Qual horário é melhor para você? / Qual é o melhor horário para você? | QUAL HORÁRIO MELHOR VOCÊ
+Que horário você prefere? / Qual horário você prefere? | QUAL HORÁRIO VOCÊ PREFERIR
+Você prefere de manhã ou à tarde? / Prefere de manhã ou de tarde? | VOCÊ PREFERIR MANHÃ OU TARDE
+De manhã ou à tarde? / De manhã ou de tarde? | MANHÃ OU TARDE
+{dia} é feriado. | {dia} FERIADO
+Eu trabalho aqui. / Trabalho aqui. | EU TRABALHAR AQUI
+Estou bem. / Eu estou bem. | EU BEM&ESTAR
+Estou doente. / Eu estou doente. | EU DOENTE
+Vou te avisar. / Eu te aviso. / Eu aviso você. | 1S_AVISAR_2S
+Depois eu te aviso. | DEPOIS 1S_AVISAR_2S
+Aviso quando chegar. / Quando chegar, eu aviso. / Quando chegar eu te aviso. | QUANDO CHEGAR 1S_AVISAR_2S
+Quando ficar pronto eu aviso. / Eu aviso quando ficar pronto. / Te aviso quando estiver pronto. | QUANDO PRONTO 1S_AVISAR_2S
+Me avise, por favor. / Me avisa, por favor. | 2S_AVISAR_1S POR_FAVOR
+Vou te ligar {dia}. / Te ligo {dia}. / Eu ligo para você {dia}. | 1S_LIGAR_2S {dia}
+Me liga {dia}. / Me ligue {dia}. | 2S_LIGAR_1S {dia}
+Me ajuda, por favor. / Me ajude, por favor. / Por favor, me ajude. | 2S_AJUDAR_1S POR_FAVOR
+Pode me ajudar? / Você pode me ajudar? | PODER 2S_AJUDAR_1S
+Você me ajuda? | 2S_AJUDAR_1S
+Vou te ajudar. / Eu vou te ajudar. / Vou ajudar você. / Eu ajudo você. / Eu te ajudo. | 1S_AJUDAR_2S
+Vou te mostrar. / Vou mostrar para você. / Eu mostro para você. / Eu te mostro. | 1S_MOSTRAR_2S
+Vou te mostrar {o:local}. / Eu te mostro {o:local}. / Vou mostrar {o:local} para você. | 1S_MOSTRAR_2S {local}
+Pode me mostrar {o:prod}? | PODER 2S_MOSTRAR_1S {prod}
+Me mostra {o:prod}, por favor. | 2S_MOSTRAR_1S {prod} POR_FAVOR
+Vou te mostrar {o:prod}. / Eu mostro {o:prod} para você. | 1S_MOSTRAR_2S {prod}
+Vou te dar {o:prod}. / Vou dar {um:prod} para você. | 1S_DAR_2S {prod}
+Me dá {um:prod}, por favor. / Me dê {um:prod}, por favor. | 2S_DAR_1S {prod} POR_FAVOR
+Pode me dar {um:prod}? | PODER 2S_DAR_1S {prod}
+Quero {um:prod}, por favor. / Eu quero {um:prod}, por favor. / Eu queria {um:prod}, por favor. / Gostaria {de_um:prod}, por favor. | EU QUERER {prod} POR_FAVOR
+Você quer {um:prod}? / Quer {um:prod}? | VOCÊ QUERER {prod}
+Eu não quero {prod}. / Não quero {prod}. | EU NÃO_QUERER {prod}
+Posso te perguntar uma coisa? / Posso perguntar uma coisa? | PODER 1S_PERGUNTAR_2S COISA
+Posso fazer uma pergunta? | PODER 1S_PERGUNTAR_2S
+Vou resolver. / Eu vou resolver. / Eu resolvo. / Vou resolver isso. | EU RESOLVER
+Vou resolver o seu problema. | EU RESOLVER SEU PROBLEMA
+Vamos resolver o seu problema. | VAMOS RESOLVER SEU PROBLEMA
+Já resolvi. / Eu já resolvi. | EU JÁ RESOLVER
+O problema foi resolvido. | PROBLEMA RESOLVER
+O problema já foi resolvido. | PROBLEMA JÁ RESOLVER
+Cuidado! / Tome cuidado. / Cuidado. / Tenha cuidado. | CUIDADO
+Cuidado, está quente. / Está quente, cuidado. | CUIDADO QUENTE
+Cuidado, o chão está molhado. / Cuidado, piso molhado. | CUIDADO CHÃO MOLHADO
+Silêncio, por favor. / Faça silêncio, por favor. | SILÊNCIO POR_FAVOR
+Use a máscara, por favor. | USAR MÁSCARA POR_FAVOR
+Precisa usar máscara. | PRECISAR USAR MÁSCARA
+Feche a porta, por favor. / Fecha a porta, por favor. | FECHAR&PORTA POR_FAVOR
+Abra a porta, por favor. / Abre a porta, por favor. | ABRIR&PORTA POR_FAVOR
+Aperte o botão. / Aperte este botão. / Aperta o botão. | APERTAR&BOTÃO
+Aperte aqui. | APERTAR&BOTÃO AQUI
+Aperte o botão {cor}. / Aperta o botão {cor}. | APERTAR&BOTÃO {cor}
+Coloque o dedo aqui. | COLOCAR DEDO AQUI
+Coloca o dedo aqui, por favor. | COLOCAR DEDO AQUI POR_FAVOR
+Olhe para a câmera, por favor. | OLHAR CÂMERA POR_FAVOR
+Olha para a câmera. / Olhe para a câmera. | OLHAR CÂMERA
+Olhe aqui, por favor. | OLHAR AQUI POR_FAVOR
+Olha aqui. | OLHAR AQUI
+Guarde este papel. / Guarda este papel. | GUARDAR ESTE PAPEL
+Guarde o papel. | GUARDAR PAPEL
+Número {n}. / O número é {n}. / É o número {n}. | NÚMERO {n}
+Seu número é {n}. / O seu número é {n}. | SEU NÚMERO {n}
+Fale com {o:prof}. | FALAR {prof}
+Você precisa falar com {o:prof}. | VOCÊ PRECISAR FALAR {prof}
+Fale com {o:prof}, por favor. | FALAR {prof} POR_FAVOR
+Qual é o seu plano? / Qual é o plano de saúde? / Qual o seu plano de saúde? | QUAL SEU PLANO&SAÚDE
+Falta a sua assinatura. | FALTAR SUA ASSINATURA
+Não quero, obrigado. | NÃO_QUERER OBRIGADO
+Você sabe onde fica {o:local}? | VOCÊ SABER ONDE {local}
+Onde você sente dor? | ONDE VOCÊ SENTIR DOER
+Venha em jejum. | VIR JEJUM
+{o:prof} está atendendo outro paciente. | {prof} ATENDER&AUXILIAR OUTRO PACIENTE
+Quer remarcar a consulta? | VOCÊ QUERER REMARCAR CONSULTAR&MÉDICO
+Qual o nome do seu acompanhante? | QUAL NOME SEU ACOMPANHANTE
+Quer um tamanho maior? | VOCÊ QUERER TAMANHO MAIOR
+Quer parcelar em quantas vezes? | VOCÊ QUERER PARCELAR QUANTO&QUANTIDADE VEZ
+Trouxe a nota fiscal? | VOCÊ TRAZER NOTA&FISCAL
+Esse produto não tem troca. | ESSE PRODUTO NÃO_TER TROCAR
+Você fez reserva? | VOCÊ FAZER RESERVA
+Hoje é dia {n}. | HOJE DIA {n}
+{dia} está bom para você? | {dia} BOM VOCÊ
+Às {h} horas está bom? | {h} HORA BOM
+{dia} não abre, é feriado. | {dia} NÃO ABRIR&PORTA FERIADO
+Coloque a máscara, por favor. | COLOCAR MÁSCARA POR_FAVOR
+Guarde o comprovante. | GUARDAR COMPROVANTE
+Tem conta neste banco? | VOCÊ TER CONTA&BANCÁRIA NESTE BANCO
+Você tem conta no banco? | VOCÊ TER CONTA&BANCÁRIA BANCO
+A gente não faz entrega. / Nós não fazemos entrega. | NÓS NÃO_FAZER ENTREGA
+A gente não entrega. | NÓS NÃO ENTREGAR
+A gente não faz entrega {dia}. / Nós não fazemos entrega {dia}. | NÓS NÃO_FAZER ENTREGA {dia}
+A gente faz entrega. / Nós fazemos entrega. | NÓS FAZER ENTREGA
+A gente entrega na sua casa. / Nós entregamos na sua casa. | NÓS ENTREGAR SUA CASA
+A gente tem {prod}. | NÓS TER {prod}
+A gente não tem {prod}. / A gente está sem {prod}. | NÓS NÃO_TER {prod}
+Aqui a gente não tem {prod}. | AQUI NÓS NÃO_TER {prod}
+Hoje a gente fecha mais cedo. / A gente fecha mais cedo hoje. / Hoje fechamos mais cedo. | HOJE NÓS FECHAR&PORTA CEDO
+Hoje a gente fecha às {h} horas. / A gente fecha hoje às {h} horas. | HOJE NÓS FECHAR&PORTA {h} HORA
+Hoje a gente fecha mais cedo, às {h} horas. | HOJE NÓS FECHAR&PORTA CEDO {h} HORA
+A gente vai fechar {dia}. / Nós vamos fechar {dia}. | NÓS FECHAR&PORTA {dia}
+A gente já te chama. / A gente já chama você. | LOGO NÓS CHAMAR&CONVOCAR VOCÊ
+A gente vai te chamar. / A gente chama você. | NÓS CHAMAR&CONVOCAR VOCÊ
+A gente te avisa. / A gente avisa você. / A gente vai te avisar. | NÓS AVISAR VOCÊ
+Quando chegar, a gente te avisa. / Quando chegar, a gente avisa você. | QUANDO CHEGAR NÓS AVISAR VOCÊ
+A gente te liga. / A gente liga para você. / A gente vai te ligar. | NÓS TELEFONAR VOCÊ
+A gente te liga {dia}. / A gente liga para você {dia}. | NÓS TELEFONAR VOCÊ {dia}
+A gente pode te ajudar. / A gente pode ajudar você. | NÓS PODER AJUDAR VOCÊ
+A gente vai te ajudar. / A gente te ajuda. / A gente ajuda você. | NÓS AJUDAR VOCÊ
+A gente vai resolver. / A gente resolve. | NÓS RESOLVER
+A gente está esperando {o:prof}. / Estamos esperando {o:prof}. | NÓS ESPERAR {prof}
+A gente se encontra {dia}. | NÓS ENCONTRAR {dia}
+Depois a gente conversa. / A gente conversa depois. | DEPOIS NÓS CONVERSAR
+Depois a gente resolve. | DEPOIS NÓS RESOLVER
+Fale com a gente. / Fala com a gente. | FALAR NÓS
+Pode falar com a gente. / Você pode falar com a gente. | VOCÊ PODER FALAR NÓS
+A gente precisa do seu {dado}. / Nós precisamos do seu {dado}. | NÓS PRECISAR SEU {dado}
+A gente precisa ver {seu:doc}. | NÓS PRECISAR VER SEU {doc}
+A gente atende das {h} às {m} horas. | NÓS ATENDER&AUXILIAR {h} ATÉ {m} HORA
+A gente só aceita {meio}. / Nós só aceitamos {meio}. | NÓS SÓ&APENAS ACEITAR {meio}
+A gente não aceita {meio}. / Nós não aceitamos {meio}. | NÓS NÃO_ACEITAR {meio}
+A gente vai embora. / A gente já vai embora. | NÓS EMBORA&SAIR
+A gente gosta muito de você. | NÓS GOSTAR MUITO VOCÊ
+A gente mora aqui perto. / A gente mora perto daqui. | NÓS MORAR PERTO AQUI
+A gente trabalha aqui. | NÓS TRABALHAR AQUI
+Você já tem cadastro com a gente? / Já tem cadastro com a gente? | VOCÊ JÁ TER CADASTRO NÓS
+Quem é o próximo? / Quem é a próxima? | QUEM PRÓXIMO
+Quem é o próximo da fila? / Quem é a próxima da fila? | QUEM PRÓXIMO FILA
+Você é o próximo da fila. / Você é a próxima da fila. | VOCÊ PRÓXIMO FILA
+O próximo da fila, por favor. / Próximo da fila, por favor. | PRÓXIMO FILA POR_FAVOR
+Pode vir o próximo. / O próximo pode vir. | PRÓXIMO PODER VIR
+O próximo horário é às {h} horas. / O próximo horário é {h} horas. | PRÓXIMO HORÁRIO {h} HORA
+Qual é o próximo horário? / Qual o próximo horário? | QUAL PRÓXIMO HORÁRIO
+O próximo ônibus sai às {h} horas. | PRÓXIMO ÔNIBUS SAIR {h} HORA
+O próximo sai às {h} horas. | PRÓXIMO SAIR {h} HORA
+A sua próxima consulta é {dia}. / Sua próxima consulta é {dia}. | SUA PRÓXIMO CONSULTAR&MÉDICO {dia}
+Na próxima vez, traga {o:doc}. / Da próxima vez, traga {o:doc}. | PRÓXIMO VEZ TRAZER {doc}
+É na próxima rua. / Fica na próxima rua. | PRÓXIMO RUA
+Vire na próxima rua à direita. / Na próxima rua, vire à direita. | PRÓXIMO RUA VIRAR&DIREITA
+Vire na próxima rua à esquerda. / Na próxima rua, vire à esquerda. | PRÓXIMO RUA VIRAR&ESQUERDA
+Volte no próximo mês. / Volte no mês que vem. | VOLTAR PRÓXIMO MÊS
+Só no próximo mês. / Só no mês que vem. | SÓ&APENAS PRÓXIMO MÊS
+{o:lugar} é próximo daqui. / {o:lugar} fica próximo daqui. / {o:lugar} é bem próximo. | {lugar} PERTO
+{o:local} fica no fundo da loja. / {o:local} é no fundo da loja. / {o:local} fica lá no fundo da loja. | {local} FUNDO&ATRÁS LOJA
+{o:local} fica nos fundos. / {o:local} fica no fundo. / {o:local} é nos fundos. | {local} FUNDO&ATRÁS
+{o:local} fica no fundo, à direita. / {o:local} é no fundo, à direita. | {local} FUNDO&ATRÁS DIREITA
+{o:local} fica no fundo, à esquerda. / {o:local} é no fundo, à esquerda. | {local} FUNDO&ATRÁS ESQUERDA
+{o:local} fica no fundo do corredor. / {o:local} é no fundo do corredor. | {local} FUNDO&ATRÁS CORREDOR&CASA
+{o:local} fica atrás da loja. / {o:local} é atrás da loja. | {local} ATRÁS LOJA
+Eu já te chamo. / Já te chamo. / Já chamo você. | LOGO 1S_CHAMAR_2S
+Espere ali que eu já te chamo. / Aguarde ali que eu já te chamo. | ESPERAR ALI LOGO 1S_CHAMAR_2S
+Espera ali que eu te chamo. | ESPERAR ALI 1S_CHAMAR_2S
+Pode esperar ali que eu já te chamo. | PODER ESPERAR ALI LOGO 1S_CHAMAR_2S
+Pode aguardar ali que eu te chamo. | PODER ESPERAR ALI 1S_CHAMAR_2S
+Sente ali que eu já te chamo. | SENTAR ALI LOGO 1S_CHAMAR_2S
+Senta ali que eu te chamo. | SENTAR ALI 1S_CHAMAR_2S
+Eu chamo um táxi. / Eu vou chamar um táxi. | EU CHAMAR&CONVOCAR TÁXI
+Eu chamo um táxi para você. / Quer que eu chame um táxi? | EU CHAMAR&CONVOCAR TÁXI VOCÊ
+Quer que eu chame {o:prof}? / Você quer que eu chame {o:prof}? | VOCÊ QUERER EU CHAMAR&CONVOCAR {prof}
+Chame {o:prof}, por favor. / Chama {o:prof}, por favor. | CHAMAR&CONVOCAR {prof} POR_FAVOR
+Você pode chamar {o:prof}? / Pode chamar {o:prof}? | VOCÊ PODER CHAMAR&CONVOCAR {prof}
+Estão chamando você. / Estão te chamando. | CHAMAR&CONVOCAR VOCÊ
+Já chamaram a sua senha. / Já chamaram sua senha. | JÁ CHAMAR&CONVOCAR SUA SENHA
+O sistema caiu, vai demorar. / O sistema caiu e vai demorar. | SISTEMA NÃO_FUNCIONAR DEMORAR
+O sistema caiu, vai demorar um pouco. / Caiu o sistema, vai demorar um pouco. | SISTEMA NÃO_FUNCIONAR DEMORAR POUCO
+O sistema caiu, espere um pouco. / O sistema caiu, aguarde um pouco. | SISTEMA NÃO_FUNCIONAR ESPERAR POUCO
+O sistema está lento. / O sistema está muito lento. | SISTEMA DEVAGAR
+O sistema está lento hoje. / Hoje o sistema está lento. | HOJE SISTEMA DEVAGAR
+O sistema já voltou. | SISTEMA JÁ FUNCIONAR
+O sistema voltou. | SISTEMA FUNCIONAR
+A internet caiu. / Caiu a internet. / A internet não está funcionando. | INTERNET NÃO_FUNCIONAR
+Estamos sem internet. / Não tem internet. / A gente está sem internet. | NÃO_TER INTERNET
+Acabou a luz. / Faltou luz. / Estamos sem luz. | NÃO_TER LUZ
+A maquininha não está funcionando. / A maquininha parou. / A maquininha está fora do ar. | MAQUININHA NÃO_FUNCIONAR
+O telefone não está funcionando. / O telefone parou. | TELEFONE NÃO_FUNCIONAR
+Seu celular caiu. / O seu celular caiu. | SEU CELULAR CAIR&OBJETO
+Seu celular caiu no chão. / Isso caiu no chão. | CAIR&OBJETO CHÃO
+Eu caí. / Eu caí na rua. | EU CAIR&PESSOA
+Ele caiu da escada. / Ele caiu na escada. | ELE CAIR&PESSOA ESCADA
+Ela caiu. | ELA CAIR&PESSOA
+Cuidado para não cair. | CUIDADO NÃO_CAIR
+Cuidado com o chão molhado. / O chão está molhado, cuidado. | CUIDADO CHÃO MOLHADO
+Cuidado com o degrau. / Cuidado, tem um degrau. | CUIDADO DEGRAU
+{o:prod} está em falta. | {prod} ACABAR&ESGOTAR
+{o:prod} acabou, chega {dia}. / {o:prod} está em falta, chega {dia}. / {o:prod} acabou, mas chega {dia}. | {prod} ACABAR&ESGOTAR CHEGAR {dia}
+{o:prod} chega {dia}. / {o:prod} vai chegar {dia}. | {prod} CHEGAR {dia}
+Infelizmente {o:prod} acabou. / Infelizmente {o:prod} está em falta. | INFELIZMENTE {prod} ACABAR&ESGOTAR
+Infelizmente não temos {prod}. / Infelizmente a gente não tem {prod}. | INFELIZMENTE NÓS NÃO_TER {prod}
+Eu te mando o endereço. / Te mando o endereço. / Vou te mandar o endereço. / Eu mando o endereço para você. | 1S_ENVIAR_2S ENDEREÇO
+Eu te mando o endereço pelo WhatsApp. / Te mando o endereço no WhatsApp. / Vou te mandar o endereço pelo WhatsApp. | 1S_ENVIAR_2S ENDEREÇO WHATSAPP
+Eu te mando uma mensagem. / Vou te mandar uma mensagem. / Te mando mensagem. | 1S_ENVIAR_2S MENSAGEM
+Eu te mando {o:doc} por e-mail. / Vou te mandar {o:doc} por e-mail. / Eu envio {o:doc} por e-mail. | 1S_ENVIAR_2S {doc} E_MAIL
+Mande uma foto {do:doc}. / Envie uma foto {do:doc}. / Manda uma foto {do:doc}. | ENVIAR FOTO {doc}
+Envie {o:doc} por e-mail. / Mande {o:doc} por e-mail. / Você pode mandar {o:doc} por e-mail. | ENVIAR {doc} E_MAIL
+Você recebeu a mensagem? / Recebeu a minha mensagem? / Recebeu minha mensagem? | VOCÊ RECEBER MENSAGEM
+Você recebeu o e-mail? / Recebeu o meu e-mail? / Recebeu meu e-mail? | VOCÊ RECEBER E_MAIL
+Eu sou alérgico. / Eu sou alérgica. / Eu tenho alergia. | EU TER ALERGIA
+Eu sou alérgico a {prod}. / Eu tenho alergia a {prod}. / Sou alérgica a {prod}. | EU TER ALERGIA {prod}
+Você é alérgica? | VOCÊ TER ALERGIA
+Você é alérgica a algum remédio? / Você é alérgico a algum remédio? / É alérgica a algum remédio? | VOCÊ TER ALERGIA REMÉDIO
+Você é alérgico a alguma comida? / Tem alergia a alguma comida? | VOCÊ TER ALERGIA COMIDA
+Não pode tomar bebida alcoólica. / Não pode beber bebida alcoólica. / Não beba bebida alcoólica. | NÃO_PODER BEBER BEBIDA&ALCOÓLICA
+Não pode tomar bebida alcoólica com este remédio. / Não beba bebida alcoólica com este remédio. | NÃO_PODER BEBER BEBIDA&ALCOÓLICA ESTE REMÉDIO
+Você toma bebida alcoólica? / Você bebe bebida alcoólica? | VOCÊ BEBER BEBIDA&ALCOÓLICA
+Que pena! / Que pena. | PENA&COMPAIXÃO
+Meus pêsames. / Meus sentimentos. / Sinto muito pela sua perda. | PÊSAMES
+Quando fica pronto? / Quando vai ficar pronto? / Quando vai estar pronto? | QUANDO PRONTO
+Fica pronto {dia}. / Vai ficar pronto {dia}. / Estará pronto {dia}. | PRONTO {dia}
+Fica pronto em {n} dias. / Vai ficar pronto em {n} dias. | PRONTO {n} DIA
+{o:doc} fica pronto em {n} dias. / {o:doc} vai ficar pronto em {n} dias. | {doc} PRONTO {n} DIA
+{o:doc} ainda não está pronto. / {o:doc} não está pronto ainda. / {o:doc} ainda não ficou pronto. | {doc} AINDA_NÃO PRONTO
+Quanto tempo demora? / Quanto tempo leva? / Leva quanto tempo? / Demora quanto tempo? | QUANTO&QUANTIDADE TEMPO&HORA DEMORAR
+Vai demorar muito? / Demora muito? | DEMORAR MUITO
+Não vai demorar muito. / Não demora muito. | NÃO_DEMORAR
+Demora uns {n} minutos. / Vai levar {n} minutos. | DEMORAR {n} MINUTO
+{o:prof} está atrasado {n} minutos. / {o:prof} vai atrasar {n} minutos. | {prof} ATRASAR {n} MINUTO
+{o:prof} vai atrasar um pouco. / {o:prof} está um pouco atrasado. | {prof} ATRASAR POUCO
+{o:prof} já está chegando. / {o:prof} já vai chegar. | {prof} LOGO CHEGAR
+{o:prof} já foi embora. | {prof} JÁ EMBORA&SAIR
+{o:prof} já saiu. | {prof} JÁ SAIR
+{o:prof} não vem hoje. | HOJE {prof} NÃO_VIR
+{o:prof} volta {dia}. / {o:prof} só volta {dia}. | {prof} VOLTAR {dia}
+Vai levar? / Quer levar? / Você vai levar? | VOCÊ QUERER LEVAR
+Vai levar {o:prod}? / Você vai levar {o:prod}? | VOCÊ QUERER LEVAR {prod}
+Dá para {v}? / Será que dá para {v}? | PODER {v}
+Dá para {v} aqui? | PODER {v} AQUI
+Não dá para {v}. / Não vai dar para {v}. | NÃO_PODER {v}
+Dá para parcelar em {n} vezes. / Parcelamos em até {n} vezes. | PODER PARCELAR {n} VEZ
+Deu certo? / Deu tudo certo? | CERTO
+Não deu certo. / Deu errado. | ERRADO
+Deu erro no sistema. | ERRO SISTEMA
+Passe no caixa. / Vá até o caixa. / Vai até o caixa. | IR CAIXA
+Passe no caixa, por favor. / Vá até o caixa, por favor. | IR CAIXA POR_FAVOR
+O ônibus passa em frente {a:lugar}. / Esse ônibus passa em frente {a:lugar}. | ÔNIBUS PASSAR FRENTE {lugar}
+O ônibus passa às {h} horas. | ÔNIBUS PASSAR {h} HORA
+{o:roupa} serviu? / Serviu? | {roupa} SERVIR&CABER
+{o:roupa} ficou boa? | {roupa} BOM
+{o:roupa} não serviu. / Não serviu. | {roupa} NÃO_SERVIR
+Se não servir, pode trocar. / Se não servir, você pode trocar. | SE NÃO_SERVIR PODER TROCAR
+Se não servir, você pode trocar em até {n} dias. / Se não servir, pode trocar em {n} dias. | SE NÃO_SERVIR PODER TROCAR ATÉ {n} DIA
+Você trabalha ou estuda? | VOCÊ TRABALHAR OU ESTUDAR
+Você trabalha onde? | ONDE VOCÊ TRABALHAR
+Onde você estuda? / Você estuda onde? | ONDE VOCÊ ESTUDAR
+Você é casado? / Você é casada? | VOCÊ CASADO
+Vamos almoçar? / Vamos almoçar juntos? | VAMOS ALMOÇAR JUNTO
+Quer ir comigo? / Você quer ir comigo? | VOCÊ QUERER IR COMIGO
+Estou com saudade de você. / Estou com saudades de você. / Que saudade de você! | EU SAUDADE VOCÊ
+Estou com fome. / Eu estou com fome. | EU FOME
+Estou cansado. / Estou cansada. / Eu estou muito cansado. | EU CANSADO
+Estou passando mal. / Tô passando mal. / Eu estou passando mal. | EU MAL_ESTAR
+{o:prof} está passando mal. | {prof} MAL_ESTAR
+Ele está passando mal. / Ele passou mal. | ELE MAL_ESTAR
+Você está passando mal? / Está passando mal? | VOCÊ MAL_ESTAR
+Não estou me sentindo bem. / Eu não estou bem. / Não estou bem. | EU NÃO BEM&ESTAR
+Bom fim de semana! / Bom final de semana! | BOM FIM_DE_SEMANA
+Feliz Natal! | FELIZ NATAL
+Parabéns para você! | PARABÉNS
+Parabéns pelo seu aniversário! | PARABÉNS ANIVERSÁRIO
+Feliz aniversário! | FELIZ ANIVERSÁRIO
+Valeu! / Valeu, obrigado! / Valeu. | OBRIGADO
+Valeu pela ajuda! / Valeu por me ajudar. | OBRIGADO 2S_AJUDAR_1S
+Valeu, até mais! / Valeu, tchau! / Obrigado, até mais! / Obrigada, tchau! / Obrigado, até logo! | OBRIGADO TCHAU
+Falou, até mais! / Então tchau! / Tchau, até mais tarde! / Tchau, tchau! | TCHAU
+Até mais tarde! | TCHAU
+Te vejo mais tarde. / Eu te vejo mais tarde. | VER VOCÊ DEPOIS
+A gente se vê mais tarde. / Nos vemos mais tarde. | NÓS VER DEPOIS
+A gente se vê. / A gente se vê por aí. | NÓS VER DEPOIS
+Te vejo depois. / Te vejo por aí. | VER VOCÊ DEPOIS
+Te vejo {dia}. / Eu te vejo {dia}. | VER VOCÊ {dia}
+Nos vemos {dia}. / A gente se vê {dia}. | NÓS VER {dia}
+Quer um café? / Quer um cafezinho? / Você quer um café? / Aceita um café? / Aceita um cafezinho? | VOCÊ QUERER CAFÉ
+Aceita uma água? / Você quer uma água? / Quer uma água? | VOCÊ QUERER ÁGUA
+Aceita {um:bebida}? / Você aceita {um:bebida}? | VOCÊ QUERER {bebida}
+Quer mais {bebida}? / Você quer mais {bebida}? | VOCÊ QUERER MAIS&QUANTIDADE {bebida}
+Quer mais? / Você quer mais? | VOCÊ QUERER MAIS&QUANTIDADE
+Você quer mais alguma coisa? | VOCÊ QUERER MAIS&QUANTIDADE COISA
+Quer que eu te ajude? / Você quer que eu te ajude? / Quer que eu ajude você? | VOCÊ QUERER 1S_AJUDAR_2S
+Quer que eu escreva? / Você quer que eu escreva? | VOCÊ QUERER EU ESCREVER
+Quer que eu repita? / Você quer que eu repita? | VOCÊ QUERER EU REPETIR
+Quer que eu espere? / Você quer que eu espere? | VOCÊ QUERER EU ESPERAR
+Que horas você chega? / Você chega que horas? / A que horas você chega? | QUE HORA VOCÊ CHEGAR
+Que horas você sai? / Você sai que horas? / A que horas você sai? | QUE HORA VOCÊ SAIR
+Que horas você vai? / Você vai que horas? | QUE HORA VOCÊ IR
+Que horas você acorda? / Você acorda que horas? | QUE HORA VOCÊ ACORDAR&DESPERTAR
+Que horas começa? / Começa que horas? / A que horas começa? | QUE HORA COMEÇAR
+Que horas termina? / Termina que horas? / Que horas acaba? | QUE HORA TERMINAR
+Começa às {h} horas. / Vai começar às {h} horas. | COMEÇAR {h} HORA
+Termina às {h} horas. / Vai terminar às {h} horas. / Acaba às {h} horas. | TERMINAR {h} HORA
+Quando você volta? / Você volta quando? / Quando você vai voltar? | QUANDO VOCÊ VOLTAR
+Quando você vem? / Você vem quando? / Quando você vai vir? | QUANDO VOCÊ VIR
+Quando você vai? / Você vai quando? | QUANDO VOCÊ IR
+Quando você chegou? / Você chegou quando? | QUANDO VOCÊ CHEGAR
+Você vem {dia}? / Você vai vir {dia}? | VOCÊ VIR {dia}
+Eu chego às {h} horas. / Chego às {h} horas. / Vou chegar às {h} horas. | EU CHEGAR {h} HORA
+Eu chego em {n} minutos. / Chego em {n} minutos. / Vou chegar em {n} minutos. | EU CHEGAR {n} MINUTO
+Estou chegando. / Tô chegando. / Eu estou chegando. | EU CHEGAR
+Já estou chegando. / Já tô chegando. / Já vou chegar. | EU LOGO CHEGAR
+Estou saindo agora. / Estou saindo de casa agora. / Tô saindo agora. | EU SAIR AGORA
+Acabei de chegar. / Eu acabei de chegar. / Cheguei agora. | EU CHEGAR AGORA
+Vou me atrasar. / Eu vou me atrasar. / Vou chegar atrasado. / Vou chegar atrasada. | EU ATRASAR
+Vou me atrasar um pouco. / Vou atrasar um pouco. / Vou me atrasar uns minutos. | EU ATRASAR POUCO
+Estou atrasado. / Estou atrasada. / Eu estou atrasado. / Tô atrasado. | EU ATRASADO
+Me espera! / Me espere! / Espera por mim! / Espere por mim. | ESPERAR MIM
+Me espera aqui. / Me espere aqui. / Espere por mim aqui. | ESPERAR MIM AQUI
+Me espera lá fora. / Me espere lá fora. | ESPERAR FORA&EXTERNO
+Te espero aqui. / Eu te espero aqui. / Vou te esperar aqui. | EU ESPERAR VOCÊ AQUI
+Te espero {em:local}. / Eu te espero {em:local}. / Vou te esperar {em:local}. | EU ESPERAR VOCÊ {local}
+Te encontro {em:local}. / Eu te encontro {em:local}. / Nos encontramos {em:local}. | 1S_ENCONTRAR_2S {local}
+Te encontro {dia}. / Eu te encontro {dia}. / Vamos nos encontrar {dia}. | 1S_ENCONTRAR_2S {dia}
+Me manda uma mensagem. / Me mande uma mensagem. / Manda mensagem para mim. / Me manda mensagem. | ENVIAR MENSAGEM MIM
+Me manda o endereço. / Me mande o endereço. / Me envia o endereço. | ENVIAR ENDEREÇO MIM
+Me liga. / Me ligue. / Liga para mim. / Ligue para mim. | 2S_LIGAR_1S
+Me liga depois. / Me ligue mais tarde. / Liga para mim mais tarde. | DEPOIS 2S_LIGAR_1S
+Eu te ligo. / Te ligo. / Vou te ligar. / Eu ligo para você. / Vou ligar para você. | 1S_LIGAR_2S
+Eu te ligo depois. / Te ligo mais tarde. / Depois eu te ligo. / Vou te ligar mais tarde. | DEPOIS 1S_LIGAR_2S
+Eu te ligo {dia}. | 1S_LIGAR_2S {dia}
+Te aviso depois. / Eu te aviso mais tarde. | DEPOIS 1S_AVISAR_2S
+Te aviso. | 1S_AVISAR_2S
+Me avisa. / Me avise. / Você pode me avisar? | 2S_AVISAR_1S
+Me avisa quando chegar. / Me avise quando chegar. / Quando chegar, me avisa. | QUANDO CHEGAR 2S_AVISAR_1S
+Tenho que ir. / Eu tenho que ir. / Preciso ir. / Eu preciso ir. / Preciso ir embora. | EU PRECISAR IR
+Tenho que ir agora. / Preciso ir agora. / Agora eu tenho que ir. | AGORA EU PRECISAR IR
+Eu já vou embora. / Vou embora agora. | EU EMBORA&SAIR
+Já vou indo. / Vou indo. | EU IR
+Vamos embora! / Vamos embora. | VAMOS EMBORA&SAIR
+Vamos? / Vamos! / Bora! / Vamos lá! | VAMOS
+Vamos juntos? / Vamos junto? / Quer ir junto? | VAMOS JUNTO
+Vamos {a:lugar}? / Vamos {a:lugar}! | VAMOS {lugar}
+Vamos {a:lugar} {dia}? / Quer ir {a:lugar} {dia}? | VAMOS {lugar} {dia}
+Vamos comer? / Vamos comer alguma coisa? | VAMOS COMER
+Quer comer? | VOCÊ QUERER COMER
+Vamos tomar um café? / Vamos tomar café? | VAMOS TOMAR&BEBER CAFÉ
+Vamos conversar? / Vamos conversar. | VAMOS CONVERSAR
+Podemos conversar? | PODER CONVERSAR
+Vamos começar? / Vamos começar. | VAMOS COMEÇAR
+Podemos começar? | PODER COMEÇAR
+Você vai? | VOCÊ IR
+Você também vai? / Você vai também? | VOCÊ TAMBÉM IR
+Eu vou {a:lugar}. / Vou {a:lugar}. / Estou indo {a:lugar}. | EU IR {lugar}
+Eu vou {a:lugar} {dia}. / {dia} eu vou {a:lugar}. | EU IR {lugar} {dia}
+Eu fui {a:lugar}. / Fui {a:lugar}. | EU JÁ IR {lugar}
+Eu fui {a:lugar} ontem. / Ontem eu fui {a:lugar}. / Ontem fui {a:lugar}. | ONTEM EU IR {lugar}
+Vou para casa. / Eu vou para casa. / Estou indo para casa. / Tô indo pra casa. | EU IR CASA
+Vou trabalhar. / Eu vou trabalhar. / Vou para o trabalho. / Tô indo pro trabalho. | EU IR TRABALHAR
+Estou em casa. / Eu estou em casa. / Tô em casa. | EU CASA
+Estou no trabalho. / Eu estou no trabalho. / Estou trabalhando. / Tô trabalhando. | EU TRABALHAR
+Estou ocupado. / Estou ocupada. / Agora estou ocupado. / Tô ocupado. | EU OCUPADO
+O que você está fazendo? / O que você tá fazendo? / Você está fazendo o quê? | QUE VOCÊ FAZER
+O que você vai fazer {dia}? / O que você faz {dia}? | QUE VOCÊ FAZER {dia}
+O que você fez ontem? / Ontem você fez o quê? | ONTEM QUE VOCÊ FAZER
+Aconteceu alguma coisa? | QUE ACONTECER
+Não aconteceu nada. / Não foi nada. | NÃO_ACONTECER NADA
+Como foi seu dia? / Como foi o seu dia? | COMO SEU DIA
+Como foi a viagem? / Como foi a sua viagem? / Como foi sua viagem? | COMO SUA VIAGEM
+Como foi a prova? / Como foi na prova? | COMO PROVA&AVALIAÇÃO
+Como foi a consulta? | COMO CONSULTAR&MÉDICO
+Como está a sua família? | COMO SUA FAMÍLIA
+Como vai a família? | COMO FAMÍLIA
+E a família, tudo bem? | FAMÍLIA TUDO_BEM
+Como está a sua mãe? | COMO SUA MÃE
+Sua mãe está bem? | SUA MÃE BEM&ESTAR
+Minha mãe está bem. / A minha mãe está bem. | MINHA MÃE BEM&ESTAR
+Minha mãe está doente. / A minha mãe está doente. | MINHA MÃE DOENTE
+Meu filho está doente. / O meu filho está doente. | MEU FILHO DOENTE
+Meu pai está no hospital. / O meu pai está no hospital. | MEU PAI HOSPITAL
+Eu tenho {n} filhos. / Tenho {n} filhos. | EU TER {n} FILHO
+Não tenho filhos. / Eu não tenho filhos. | EU NÃO_TER FILHO
+Quantos anos ele tem? / Qual a idade dele? | QUAL IDADE ELE
+Quantos anos tem o seu filho? / Quantos anos seu filho tem? | QUAL IDADE SEU FILHO
+Ele tem {n} anos. / Ele está com {n} anos. | ELE TER {n} IDADE
+Meu filho tem {n} anos. / O meu filho tem {n} anos. | MEU FILHO TER {n} IDADE
+Quando é seu aniversário? / Quando é o seu aniversário? | QUANDO SEU ANIVERSÁRIO
+Que dia é o seu aniversário? | QUE DIA SEU ANIVERSÁRIO
+Meu aniversário é {dia}. / O meu aniversário é {dia}. | MEU ANIVERSÁRIO {dia}
+Amanhã é {semana}. | AMANHÃ {semana}
+Você mora com quem? / Com quem você mora? | VOCÊ MORAR JUNTO QUEM
+Eu moro com a minha família. / Moro com a minha família. | EU MORAR JUNTO MINHA FAMÍLIA
+Eu moro sozinho. / Moro sozinha. / Eu moro sozinha. | EU MORAR SOZINHO
+Eu moro longe. / Moro longe daqui. / Eu moro longe daqui. | EU MORAR LONGE
+Eu moro em {nome}. / Moro em {nome}. | EU MORAR {nome}
+De onde você é? / Você é de onde? | ONDE VOCÊ NASCER
+Eu trabalho {em:lugar}. / Trabalho {em:lugar}. | EU TRABALHAR {lugar}
+Eu estudo {em:lugar}. / Estudo {em:lugar}. | EU ESTUDAR {lugar}
+Eu estou de férias. / Estou de férias. / Tô de férias. | EU FÉRIAS
+Você gosta de {prod}? | VOCÊ GOSTAR {prod}
+Eu gosto de {prod}. / Gosto de {prod}. | EU GOSTAR {prod}
+Eu não gosto de {prod}. / Não gosto de {prod}. | EU NÃO_GOSTAR {prod}
+Você gosta do seu trabalho? / Gosta do seu trabalho? | VOCÊ GOSTAR SEU TRABALHO
+Você gosta de ler? | VOCÊ GOSTAR LER
+Você gosta de viajar? | VOCÊ GOSTAR VIAJAR
+Você gostou {do:prod}? / Gostou {do:prod}? | VOCÊ GOSTAR {prod}
+Eu gostei muito. | EU GOSTAR MUITO
+Eu não gostei. / Eu não gostei muito. | EU NÃO_GOSTAR
+Qual você prefere? / Você prefere qual? | QUAL VOCÊ PREFERIR
+Eu prefiro {prod}. / Prefiro {o:prod}. | EU PREFERIR {prod}
+Que cor você prefere? / Qual cor você prefere? | QUAL COR VOCÊ PREFERIR
+Eu acho que sim. / Acho que sim. | EU ACHAR&PENSAR SIM
+Eu acho que não. / Acho que não. | EU ACHAR&PENSAR NÃO
+O que você acha? / O que você acha disso? / Você acha o quê? | QUE VOCÊ ACHAR&PENSAR
+Você acha caro? / Acha caro? | VOCÊ ACHAR&PENSAR CARO
+Eu também. / Eu também! | EU TAMBÉM
+Também quero. / Eu também quero. | EU TAMBÉM QUERER
+Eu também não. | EU TAMBÉM NÃO
+Eu também acho. / Também acho. | EU TAMBÉM ACHAR&PENSAR
+Você tem razão. / Tem razão. / Você está certo. / Você está certa. | VOCÊ CERTO
+Você está errado. / Você está errada. | VOCÊ ERRADO
+Não é verdade. / Isso não é verdade. / É mentira. / Isso é mentira. | MENTIRA
+É verdade. / É verdade! / Isso é verdade. / É mesmo. | VERDADE
+Sério? / É sério? | VERDADE
+Claro! / Claro que sim! / Claro. / Claro que sim. | CLARO&AFIRMAÇÃO
+Claro, pode entrar. | CLARO&AFIRMAÇÃO PODER ENTRAR
+Tenho certeza. | CERTEZA
+Você tem certeza? / Tem certeza? | VOCÊ TER CERTEZA
+Pode ser. / Quem sabe. | TALVEZ
+Talvez {dia}. | TALVEZ {dia}
+Às {h} horas, pode ser? | PODER {h} HORA
+Combinado! / Combinado. / Está combinado. | COMBINAR&HARMONIZAR
+Combinado, {dia} às {h} horas. / Está combinado, {dia} às {h} horas. | COMBINAR&HARMONIZAR {dia} {h} HORA
+Tá certo. / Está bem. / Ok. / Ok! / Beleza! / Blz | OK
+Tudo bem, obrigado. / Tudo bem, obrigada. | TUDO_BEM OBRIGADO
+Tá bom, obrigado. / Está bom, obrigada. | BOM OBRIGADO
+Tudo bem, eu espero. | TUDO_BEM EU ESPERAR
+Tá bom, eu espero. / Está bom, eu espero. | BOM EU ESPERAR
+Não tem problema. / Sem problema. / Sem problemas. | NÃO_TER PROBLEMA
+Que legal! / Legal! / Que bacana! | LEGAL&BOM
+Que bom! / Ótimo! / Que ótimo! / Que maravilha! | ÓTIMO
+Que bom te ver! / Que bom ver você! | BOM VER VOCÊ
+Que lindo! / Que linda! / Que bonito! / Muito bonito! | BONITO
+Que delícia! / Está uma delícia! / Está delicioso! | DELÍCIA
+Que estranho! / Que estranho. | ESTRANHO
+Que susto! | SUSTO
+Não acredito! / Eu não acredito! / Não acredito nisso. | EU NÃO_ACREDITAR
+Eu acredito. / Acredito. | EU ACREDITAR
+Eu acredito em você. / Acredito em você. | EU ACREDITAR VOCÊ
+Sei lá. / Não faço ideia. | EU NÃO_SABER
+Eu não sei onde fica {o:lugar}. / Não sei onde fica {o:lugar}. | EU NÃO_SABER ONDE {lugar}
+Você sabe onde fica {o:lugar}? / Sabe onde fica {o:lugar}? / Você sabe onde é {o:lugar}? | VOCÊ SABER ONDE {lugar}
+Você sabe que horas são? / Sabe que horas são? | VOCÊ SABER QUE HORA
+Você conhece {nome}? | VOCÊ CONHECER {nome}
+Eu não conheço {nome}. / Não conheço {nome}. | EU NÃO_CONHECER {nome}
+Me explica. / Me explique. / Pode me explicar? / Você pode me explicar? | PODER EXPLICAR
+Fala! | PODER FALAR
+Fala devagar, por favor. / Fale devagar, por favor. | FALAR DEVAGAR POR_FAVOR
+Você pode falar mais devagar? | PODER FALAR DEVAGAR
+Eu não entendi nada. | EU NÃO_ENTENDER NADA
+Agora entendi. / Agora eu entendi. | EU ENTENDER
+Você me entendeu? | VOCÊ ENTENDER
+Preciso da sua ajuda. / Eu preciso da sua ajuda. / Preciso de ajuda. | EU PRECISAR AJUDAR
+Socorro! / Me ajuda! / Me ajude! | 2S_AJUDAR_1S
+Pode deixar comigo. / Deixa comigo. / Pode deixar. / Pode deixar que eu faço. | EU FAZER
+Fique à vontade. / Fica à vontade. / Fiquem à vontade. | À_VONTADE
+Não se preocupe, eu te ajudo. / Fica tranquilo, eu te ajudo. | NÃO_PREOCUPAR 1S_AJUDAR_2S
+Não fique triste. / Não fica triste. | NÃO TRISTE
+Não chore. / Não chora. | NÃO_CHORAR
+Não fique bravo comigo. / Não fique brava comigo. | NÃO BRAVO&RAIVA COMIGO
+Estou triste. / Eu estou triste. / Fiquei triste. / Tô triste. | EU TRISTE
+Estou feliz. / Eu estou feliz. / Fiquei feliz. / Estou muito feliz! | EU FELIZ
+Estou bravo. / Estou brava. | EU BRAVO&RAIVA
+Estou com raiva. | EU RAIVA
+Estou com medo. / Eu estou com medo. / Tenho medo. / Tô com medo. | EU MEDO
+Estou nervoso. / Estou nervosa. / Eu estou nervoso. | EU NERVOSO
+Estou preocupado. / Estou preocupada. / Eu estou preocupado. | EU PREOCUPAR
+Estou com sono. / Eu estou com sono. / Tô com sono. | EU SONO
+Estou com frio. / Eu estou com frio. / Tô com frio. | EU FRIO
+Estou com calor. / Eu estou com calor. / Tô com calor. | EU CALOR
+Estou com sede. / Eu estou com sede. / Tô com sede. | EU SEDE&BEBER
+Tô com dor {em:parte}. | EU DOER {parte}
+Está frio hoje. / Hoje está frio. / Hoje tá frio. / Que frio! | HOJE FRIO
+Está calor hoje. / Hoje está calor. / Hoje está quente. / Que calor! | HOJE CALOR
+Está chovendo. / Tá chovendo. / Está chovendo muito. | CHOVER
+Vai chover {dia}. / {dia} vai chover. / Acho que vai chover {dia}. | CHOVER {dia}
+Parou de chover. / Já parou de chover. | PARAR CHOVER
+Você já comeu? / Já comeu? | VOCÊ JÁ COMER
+Você já almoçou? | VOCÊ JÁ ALMOÇAR
+Eu já comi. / Já comi. | EU JÁ COMER
+Eu já almocei. | EU JÁ ALMOÇAR
+Ainda não comi. / Eu ainda não comi. / Não comi ainda. | EU AINDA_NÃO COMER
+Você já viu esse filme? / Já viu esse filme? | VOCÊ JÁ VER ESSE FILME&CINEMA
+Eu ainda não vi. / Não vi ainda. | EU AINDA_NÃO VER
+Já terminei. / Eu já terminei. / Terminei! / Acabei! | EU JÁ TERMINAR
+Ainda não terminei. / Eu ainda não terminei. / Não terminei ainda. | EU AINDA_NÃO TERMINAR
+Já terminou? / Você já terminou? | VOCÊ JÁ TERMINAR
+Você terminou? | VOCÊ TERMINAR
+Eu esqueci. / Esqueci. / Eu me esqueci. | EU ESQUECER
+Esqueci {o:prod} em casa. / Eu esqueci {o:prod} em casa. | EU ESQUECER {prod} CASA
+Esqueci o seu nome. / Eu esqueci o seu nome. | EU ESQUECER SEU NOME
+Eu perdi {o:prod}. / Perdi {o:prod}. / Perdi o meu {prod}. | EU PERDER {prod}
+Eu perdi {o:doc}. / Perdi {o:doc}. | EU PERDER {doc}
+Perdi o ônibus. / Eu perdi o ônibus. | EU PERDER ÔNIBUS
+Eu achei {o:prod}. / Achei {o:prod}. / Encontrei {o:prod}. | EU ENCONTRAR {prod}
+Meu {prod} quebrou. / O meu {prod} quebrou. | MEU {prod} QUEBRAR
+Você pode consertar? | VOCÊ PODER CONSERTAR
+Dá para consertar? / Pode consertar? | PODER CONSERTAR
+Vou a pé. / Eu vou a pé. / Eu vou andando. | EU IR ANDAR&CAMINHAR
+Vou de ônibus. / Eu vou de ônibus. | EU IR ÔNIBUS
+Vou de carro. / Eu vou de carro. | EU IR CARRO
+Você veio como? / Como você veio? | COMO VOCÊ VIR
+Você veio de ônibus? | VOCÊ VIR ÔNIBUS
+Onde você está? / Você está onde? / Cadê você? / Onde vc tá? | ONDE VOCÊ
+Estou aqui. / Eu estou aqui. / Tô aqui. | EU AQUI
+Estou {em:lugar}. / Eu estou {em:lugar}. / Tô {em:lugar}. | EU {lugar}
+Onde fica a sua casa? / Onde é a sua casa? | ONDE SUA CASA
+É muito longe? | LONGE
+Fica aqui perto. | PERTO
+Eu te amo. / Te amo. / Eu amo você. | EU_TE_AMO
+Você é meu amigo. / Você é minha amiga. | VOCÊ MEU AMIGO
+Este é meu amigo. / Esta é minha amiga. / Esse é o meu amigo. | ESTE MEU AMIGO
+Este é meu amigo {nome}. / Esta é minha amiga {nome}. | ESTE MEU AMIGO {nome}
+Você tem namorado? / Você tem namorada? / Você está namorando? | VOCÊ TER NAMORADO
+Eu sou casado. / Eu sou casada. / Sou casado. | EU CASADO
+Eu sou solteiro. / Eu sou solteira. / Sou solteira. | EU SOLTEIRO
+Sabe Libras? / Você fala Libras? | VOCÊ SABER LIBRAS
+Você pode me ensinar? / Me ensina? / Você me ensina? | PODER 2S_ENSINAR_1S
+Eu quero aprender Libras. / Quero aprender Libras. | EU QUERER APRENDER LIBRAS
+Como é o sinal de {prod}? | COMO SINAL {prod}
+Qual é o sinal de {prod}? | QUAL SINAL {prod}
+Qual é o seu sinal? / Qual o seu sinal? | QUAL SEU SINAL
+Eu acordei cedo hoje. / Hoje acordei cedo. / Hoje eu acordei cedo. | HOJE EU ACORDAR&DESPERTAR CEDO
+Vou dormir. / Eu vou dormir. / Vou dormir agora. | EU DORMIR
+Dorme bem! / Durma bem! | DORMIR BEM
+Bom descanso! / Descansa bem! | BOM DESCANSAR
+Você dormiu bem? / Dormiu bem? | VOCÊ DORMIR BEM
+Eu não dormi bem. / Não dormi bem. | EU NÃO_DORMIR BEM
+Dormi mal. | EU DORMIR MAL
+Preciso descansar. / Eu preciso descansar. | EU PRECISAR DESCANSAR
+Eu trabalho todo dia. / Trabalho todos os dias. / Eu trabalho todos os dias. | EU TRABALHAR TODO_DIA
+Você vem aqui sempre? / Você sempre vem aqui? | VOCÊ SEMPRE VIR AQUI
+É a primeira vez que venho aqui. / É minha primeira vez aqui. | PRIMEIRO&ORDINAL VEZ EU VIR AQUI
+Quanto você pagou? / Você pagou quanto? | QUANTO&VALOR VOCÊ PAGAR
+Foi caro? / Foi muito caro? / É caro? | CARO
+Foi barato. / Foi bem barato. / É barato. | BARATO
+Você pode me emprestar {prod}? / Me empresta {o:prod}? / Pode me emprestar {o:prod}? | PODER 2S_EMPRESTAR_1S {prod}
+Me empresta o celular? / Pode me emprestar o celular? | PODER 2S_EMPRESTAR_1S CELULAR
+Me dá {o:prod}, por favor. / Me dê {o:prod}, por favor. / Pode me dar {o:prod}? | 2S_DAR_1S {prod} POR_FAVOR
+Me mostra. / Me mostre. / Pode me mostrar? / Deixa eu ver. | 2S_MOSTRAR_1S
+Obrigado por tudo! / Obrigada por tudo! / Muito obrigado por tudo. | OBRIGADO TUDO
+Desculpe o atraso. / Desculpa o atraso. / Desculpe pelo atraso. | DESCULPA ATRASAR
+Desculpa, eu esqueci. / Desculpe, esqueci. | DESCULPA EU ESQUECER
+Desculpa, não posso. / Desculpe, eu não posso. | DESCULPA EU NÃO_PODER
+Hoje eu não posso. / Eu não posso hoje. / Hoje não posso. / Hoje não dá. | HOJE EU NÃO_PODER
+Agora não posso. / Agora eu não posso. / Agora não dá. | AGORA EU NÃO_PODER
+Não posso, tenho que trabalhar. / Eu não posso, preciso trabalhar. | EU NÃO_PODER PRECISAR TRABALHAR
+Está tudo bem com você? / Você tá bem? | VOCÊ BEM&ESTAR
+Você está cansado? / Você está cansada? | VOCÊ CANSADO
+Você está triste? / Tá triste? | VOCÊ TRISTE
+Por que você está triste? / Por que você tá triste? | PORQUE VOCÊ TRISTE
+Tá com fome? | VOCÊ FOME
+Você está com frio? / Tá com frio? / Está com frio? | VOCÊ FRIO
+Você está sozinha? | VOCÊ SOZINHO
+Você está me vendo? / Tá me vendo? | VOCÊ VER MIM
+Você está me ouvindo? / Tá me ouvindo? / Está ouvindo? | VOCÊ OUVIR
+Não estou ouvindo. / Eu não ouço. | EU NÃO_OUVIR
+Eu não escuto. | EU NÃO_ESCUTAR
+Olha! / Olhe aqui. / Veja aqui. | OLHAR AQUI
+Olha para mim. / Olhe para mim. / Olha pra mim. | 2S_OLHAR_1S
+Toma cuidado! | CUIDADO
+Cuidado com o carro! | CUIDADO CARRO
+Cuidado com {o:prod}! | CUIDADO {prod}
+Para! / Pare! / Pare com isso! / Para com isso! | PARAR
+Vem cá! / Venha cá! | VIR AQUI
+Sai daqui! / Saia daqui! | SAIR AQUI
+Fica aqui. / Fique aqui. | FICAR&PERMANECER AQUI
+Fica aqui comigo. / Fique aqui comigo. | FICAR&PERMANECER AQUI COMIGO
+Espera aí! / Espera aí. / Peraí! / Pera aí! / Calma aí! | ESPERAR
+Fica calmo. / Calma, calma. | CALMA
+Vai logo! / Anda logo! / Rápido! / Depressa! | RÁPIDO
+A nota está rasgada. / Essa nota está rasgada. / Esta nota está rasgada. / A nota de dinheiro está rasgada. | CÉDULA RASGAR
+Não aceitamos nota rasgada. / Não posso aceitar nota rasgada. / Não dá para aceitar nota rasgada. / Nota rasgada a gente não aceita. | NÃO_ACEITAR CÉDULA RASGAR
+O papel rasgou. / O papel está rasgado. | PAPEL RASGAR
+O documento está rasgado. / O documento rasgou. | DOCUMENTO&IDENTIDADE RASGAR
+A roupa rasgou. / A roupa está rasgada. / Minha roupa rasgou. | ROUPA RASGAR
+Rasgou. / Está rasgado. / Está rasgada. | RASGAR
+Sem a nota não dá para trocar. / Não dá para trocar sem a nota. / Não trocamos sem a nota. / Não posso trocar sem a nota. / Sem nota não pode trocar. | SEM NOTA&FISCAL NÃO_PODER TROCAR
+Trouxe a nota? / Você trouxe a nota? / Trouxe a nota da compra? / Você trouxe a nota da compra? | VOCÊ TRAZER NOTA&FISCAL
+Está com a nota? / Você está com a nota? / Tem a nota? / Você tem a nota? / Você tem a nota da compra? | VOCÊ TER NOTA&FISCAL
+Traga a nota. / Traga a nota da compra. / Precisa trazer a nota. / Tem que trazer a nota. | PRECISAR TRAZER NOTA&FISCAL
+Perdi a nota. / Eu perdi a nota. / Perdi a nota da compra. / Perdi a nota fiscal. | EU PERDER NOTA&FISCAL
+Guarde a nota. / Guarda a nota. / Guarde a nota fiscal. | GUARDAR NOTA&FISCAL
+Quero a nota, por favor. / Eu quero a nota. / Quero a nota. | EU QUERER NOTA&FISCAL
+Preciso da nota. / Eu preciso da nota. | EU PRECISAR NOTA&FISCAL
+Me dá a nota, por favor. / Me dá a nota? / Me dá a nota fiscal, por favor. | 2S_DAR_1S NOTA&FISCAL
+Só tenho nota de {n}. / Eu só tenho nota de {n}. | EU SÓ&APENAS TER CÉDULA {n}
+Só tenho uma nota de {n} reais. / Eu só tenho nota de {n} reais. | EU SÓ&APENAS TER CÉDULA {n} REAL&MOEDA
+Aceita nota de {n}? / Vocês aceitam nota de {n}? | VOCÊ ACEITAR CÉDULA {n}
+Tirei nota {n} na prova. / Eu tirei nota {n} na prova. / Minha nota na prova foi {n}. | PROVA NOTA&AVALIAR {n}
+Qual foi a nota da prova? / Qual foi minha nota na prova? | PROVA NOTA&AVALIAR QUAL
+Qual foi a minha nota? / Qual foi minha nota? | MINHA NOTA&AVALIAR QUAL
+O wi-fi está lento. / O wi-fi está muito lento. / O wifi está lento. / O wifi está muito lento. | WIFI DEVAGAR
+A internet está lenta. / A internet está muito lenta. / Internet lenta. | INTERNET DEVAGAR
+A internet está lenta hoje. / Hoje a internet está lenta. / Hoje a internet está muito lenta. | HOJE INTERNET DEVAGAR
+O computador está lento. / O computador está muito lento. / Meu computador está lento. | COMPUTADOR DEVAGAR
+O celular está lento. / Meu celular está muito lento. / Meu celular está lento. | CELULAR DEVAGAR
+A fila está lenta. / A fila está muito lenta. / A fila está andando devagar. | FILA DEVAGAR
+Alguém achou {um:prod}? / Alguém encontrou {um:prod}? / Alguém achou {um:prod} aqui? | ALGUÉM ENCONTRAR {prod}
+Alguém achou minha carteira? / Alguém encontrou minha carteira? | ALGUÉM ENCONTRAR MEU CARTEIRA
+Alguém achou meu celular? / Alguém encontrou meu celular? | ALGUÉM ENCONTRAR MEU CELULAR
+Não acho {o:prod}. / Não encontro {o:prod}. / Não estou achando {o:prod}. / Não consigo achar {o:prod}. | EU NÃO_ENCONTRAR {prod}
+Não acho meu {prod}. / Não encontro meu {prod}. / Não estou encontrando meu {prod}. | EU NÃO_ENCONTRAR MEU {prod}
+Não acho {o:local}. / Não encontro {o:local}. / Não consigo encontrar {o:local}. | EU NÃO_ENCONTRAR {local}
+A gente encontrou {o:prod}. / A gente achou {o:prod}. / Nós achamos {o:prod}. / Nós encontramos {o:prod}. | NÓS ENCONTRAR {prod}
+Você achou {o:prod}? / Você encontrou {o:prod}? / Encontrou {o:prod}? | VOCÊ ENCONTRAR {prod}
+Já achou o que procurava? / Você já achou o que procurava? / Já encontrou o que procurava? | VOCÊ JÁ ENCONTRAR
+Pode me ajudar a achar {o:prod}? / Me ajuda a achar {o:prod}? / Me ajuda a encontrar {o:prod}? | PODER 2S_AJUDAR_1S ENCONTRAR {prod}
+Me ajuda a achar meu filho? / Pode me ajudar a achar meu filho? | 2S_AJUDAR_1S ENCONTRAR MEU FILHO
+Não acho meu filho. / Não encontro meu filho. / Não estou achando meu filho. | NÃO_ENCONTRAR MEU FILHO
+Meu filho sumiu. / Meu filho desapareceu. | MEU FILHO SUMIR
+Achei caro. / Eu achei caro. / Achei muito caro. / Achei o preço caro. | EU ACHAR&PENSAR CARO
+Achei barato. / Eu achei barato. | EU ACHAR&PENSAR BARATO
+Me vê um café. / Me dá um café. / Me vê um café, por favor. / Me dá um café, por favor. / Me traz um café? | 2S_DAR_1S CAFÉ
+Me vê {um:bebida}. / Me vê {um:bebida}, por favor. / Me dá {um:bebida}, por favor. | 2S_DAR_1S {bebida}
+Me vê a conta, por favor. / Me dá a conta, por favor. / Me vê a conta. / Me dá a conta. | 2S_DAR_1S CONTA&PAGAR
+Me vê um café e a conta. / Me dá um café e a conta, por favor. / Me vê um café e a conta, por favor. | 2S_DAR_1S CAFÉ CONTA&PAGAR
+Me dá {o:doc}, por favor. / Me dá {o:doc}. | 2S_DAR_1S {doc}
+Pode me dar {o:doc}? / Você pode me dar {o:doc}? | PODER 2S_DAR_1S {doc}
+Eu vou te dar {o:doc}. / Vou te dar {o:doc}. | 1S_DAR_2S {doc}
+O médico me deu esse remédio. / O médico me deu este remédio. | MÉDICO 3S_DAR_1S REMÉDIO
+Quem te deu {o:doc}? / Quem deu {o:doc} para você? | QUEM DAR {doc} VOCÊ
+Me avise se doer. / Me avisa se doer. / Se doer, me avise. / Se doer, me avisa. | SE DOER 2S_AVISAR_1S
+Me avise se piorar. / Me avisa se piorar. / Se piorar, me avisa. | SE PIORAR 2S_AVISAR_1S
+Te aviso quando ficar pronto. / Eu te aviso quando ficar pronto. / Quando ficar pronto eu te aviso. / Aviso você quando ficar pronto. | QUANDO PRONTO 1S_AVISAR_2S
+Te aviso quando o médico chegar. / Quando o médico chegar eu te aviso. / Aviso você quando o médico chegar. | QUANDO MÉDICO CHEGAR 1S_AVISAR_2S
+Te ligo quando chegar. / Eu te ligo quando chegar. / Quando chegar eu te ligo. | QUANDO CHEGAR 1S_LIGAR_2S
+Me liga quando chegar. / Me ligue quando chegar. / Quando chegar, me liga. | QUANDO CHEGAR 2S_LIGAR_1S
+Você pode me ligar? / Pode me ligar? | 2S_LIGAR_1S
+Me ligue depois. / Me liga mais tarde. / Você pode me ligar mais tarde? / Pode me ligar mais tarde? | DEPOIS 2S_LIGAR_1S
+Você pode me ligar {dia}? | 2S_LIGAR_1S {dia}
+Quando puder, me ligue. / Quando você puder, me ligue. / Me liga quando puder. / Me ligue quando você puder. | QUANDO PODER 2S_LIGAR_1S
+Me chama se precisar. / Me chame se precisar. / Se precisar, me chama. / Se precisar, me chame. / Se precisar de ajuda, me chame. | SE PRECISAR 2S_CHAMAR_1S
+Me chama quando chegar. / Me chame quando chegar. | QUANDO CHEGAR 2S_CHAMAR_1S
+Me chama quando terminar. / Me chame quando terminar. / Quando terminar, me chama. / Quando terminar, me chame. | QUANDO TERMINAR 2S_CHAMAR_1S
+Me manda {o:doc}. / Me mande {o:doc}. / Me manda {o:doc}, por favor. / Você pode me mandar {o:doc}? / Pode me enviar {o:doc}? | ENVIAR {doc} MIM
+Pode me mandar uma mensagem? | ENVIAR MENSAGEM MIM
+Me manda sua localização. / Pode me mandar sua localização? | ENVIAR SUA LOCALIZAÇÃO MIM
+Me manda seu endereço. / Pode me mandar o endereço? | ENVIAR ENDEREÇO MIM
+Se tiver dúvida, pode me perguntar. / Me pergunta se tiver dúvida. | SE TER DÚVIDA 2S_PERGUNTAR_1S
+Me responde, por favor. / Me responda, por favor. | 2S_RESPONDER_1S POR_FAVOR
+Você pode me responder? / Pode me responder? | PODER 2S_RESPONDER_1S
+Eu te respondo {dia}. / Te respondo {dia}. / Vou te responder {dia}. | 1S_RESPONDER_2S {dia}
+Me mostra {o:doc}. / Me mostre {o:doc}. / Pode me mostrar {o:doc}? / Me mostra {o:doc}, por favor. | 2S_MOSTRAR_1S {doc}
+Vou te ensinar. / Eu te ensino. / Eu ensino você. | 1S_ENSINAR_2S
+Não toque. / Não toca. / Não toque aqui. / Não pode tocar. | NÃO_TOCAR
+Não toque, está quente. / Não toque, está muito quente. / Está quente, não toque. / Cuidado, não toque, está quente. | NÃO_TOCAR QUENTE
+Não mexe. / Não mexa aqui. / Não pode mexer. | NÃO_MEXER
+Não corra, o chão está molhado. / Não corre, o chão está molhado. / Cuidado, não corra, o piso está molhado. | NÃO_CORRER CHÃO MOLHADO
+Leva de 2 a 3 dias. / Demora de 2 a 3 dias. | DEMORAR 2 ATÉ 3 DIA
+Fica pronto em 2 a 3 dias. / Vai ficar pronto em 2 a 3 dias. | PRONTO 2 ATÉ 3 DIA
+Demora de 5 a 10 dias. / Leva de 5 a 10 dias. | DEMORAR 5 ATÉ 10 DIA
+Chega em 5 a 10 dias. / Vai chegar em 5 a 10 dias. | CHEGAR 5 ATÉ 10 DIA
+Demora de 10 a 15 minutos. / Leva de 10 a 15 minutos. | DEMORAR 10 ATÉ 15 MINUTO
+Funciona de segunda a sexta. / Funciona de segunda a sexta-feira. / Funcionamos de segunda a sexta. | FUNCIONAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+De segunda a sexta. / De segunda a sexta-feira. | SEGUNDA_FEIRA ATÉ SEXTA_FEIRA
+De segunda a sábado. / Abrimos de segunda a sábado. | SEGUNDA_FEIRA ATÉ SÁBADO
+De segunda a sexta, das {h} às {m} horas. / Segunda a sexta, das {h} às {m} horas. | SEGUNDA_FEIRA ATÉ SEXTA_FEIRA {h} ATÉ {m} HORA
+Atendemos de segunda a sexta, das {h} às {m} horas. / Atendemos de segunda a sexta das {h} às {m} horas. | ATENDER&AUXILIAR SEGUNDA_FEIRA ATÉ SEXTA_FEIRA {h} ATÉ {m} HORA
+Das {h} às {m} horas. / É das {h} às {m} horas. | {h} ATÉ {m} HORA
+Vim a pé. / Eu vim a pé. | EU VIR ANDAR&CAMINHAR
+Dá para ir a pé? / Dá para ir andando? / Posso ir a pé? | PODER IR ANDAR&CAMINHAR
+Fica perto, dá para ir a pé. / É perto, dá para ir a pé. / É perto, pode ir a pé. | PERTO PODER IR ANDAR&CAMINHAR
+Você mora aqui? / Você mora aqui, né? | VOCÊ MORAR AQUI
+Você vem {dia}, né? | VOCÊ VIR {dia}
+Eu acordo às {h} horas. / Todo dia eu acordo às {h} horas. | EU ACORDAR&DESPERTAR {h} HORA
+Eu acordo cedo. / Eu acordo muito cedo. | EU ACORDAR&DESPERTAR CEDO
+Eu almoço ao meio-dia. / Almoço ao meio-dia. | EU ALMOÇAR MEIO_DIA
+Eu almoço às {h} horas. / Eu vou almoçar às {h} horas. | EU ALMOÇAR {h} HORA
+Eu não encontro o endereço. / Não encontro o endereço. / Não acho o endereço. | EU NÃO_ENCONTRAR ENDEREÇO
+Não encontro seu nome aqui. / Não estou achando seu nome. / Não achei seu nome. / Não encontrei seu nome no sistema. | NÃO_ENCONTRAR SEU NOME
+Não encontrei seu cadastro. / Não achei seu cadastro. / Não encontro seu cadastro. | NÃO_ENCONTRAR SEU CADASTRO
+Está quebrado. / Está quebrada. / Quebrou. | QUEBRADO
+Estou com dor nas costas. / Dor nas costas. / Minhas costas doem. / Minhas costas estão doendo. | EU DOER COSTAS
+Você tem alguma dor? / Tem dor? | VOCÊ DOER
+Pode fechar a porta? | FECHAR&PORTA POR_FAVOR
+Tome o remédio com água. | TOMAR REMÉDIO JUNTO ÁGUA

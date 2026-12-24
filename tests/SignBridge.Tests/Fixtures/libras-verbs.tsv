@@ -1,0 +1,68 @@
+Você pode me avisar quando chegar?	3	2>1	
+Eu te aviso quando chegar.	2	1>2	2
+Me avisa se piorar.	1	2>1	
+Vou te ligar amanhã.	2	1>2	
+Envie o documento para mim.	0	2>1	
+Eu mando para você depois.	1	1>2	
+Posso ajudar a senhora?	1	1>2	
+Vou pedir ao senhor.	1	1>2	
+Vou perguntar para o senhor.	1	1>2	
+Vou ajudar ela.	1	1>3	
+Ajude-me aqui.	0	2>1	
+Deixa eu te ajudar.	3	1>2	
+Deixe-me ajudar.	2	1>	
+Pode pagar amanhã.	1	2>	
+Hoje não pode pagar.	3	2>	
+O médico pode ajudar.	3	3>	
+Você já pagou?	2	2>	
+Vocês avisaram ele?	1	2>3	
+Você tem que me avisar.	3	2>1	
+Gostaria de perguntar uma coisa.	2	1>	
+Quero perguntar uma coisa.	1	1>	
+Quem pode me ajudar?	3	3>1	
+Já avisei todo mundo.	1	1>	
+O médico avisou.	2	3>	
+O médico vai te avisar.	4	3>2	
+Manda o resultado do exame para mim.	0	2>1	
+Se ele perguntar, avise que eu já volto.	2	3>	8
+Avise, me ligue.	0	2>	
+Nos ajude, por favor.	1	2>1	
+Fale comigo.	0	2>1	
+Eu me chamo Ana.	2	1>1	2
+Já te chamo.	2	1>2	2
+Me chama quando chegar.	1	2>1	
+Como você se chama?	3	2>	
+Eu acordo às 6 horas.	1	1>	1
+Eu não como carne.	2	1>	2
+Não jogo mais.	1	1>	1
+Eu mesmo pago.	2	1>	2
+O acordo é bom.	1	>	
+Eu gosto do jogo.	1	1>	1
+Eu também não durmo.	3	1>	3
+Ajudo você já.	0	>2	
+Só almoço aqui.	1	>	
+Só me dê mais um minuto.	2	2>1	
+Como te chamas?	2	2>2	
+Avisamos você amanhã.	0	1>2	
+Ligou para você ontem.	0	3>2	
+O médico me deu alta.	3	3>1	
+Ontem avisei a senhora.	1	1>2	
+Não pode me ligar.	3	2>1	
+Preciso de ajuda agora.	2	>	
+Quero ajuda.	1	>	
+Quero que me avise.	3	2>1	
+Eu não fui avisado.	3	>	
+Estou procurando o banheiro.	1	1>	
+O médico está me ajudando.	4	3>1	
+Vamos nos encontrar às 18h.	2	1>1	
+Para avisar a família.	1	>	
+Eu vim para pagar.	3	1>	
+Tenho que vê-lo hoje.	2	1>3	
+Já pedi o documento.	1	1>	
+Ele vai avisar todo mundo.	2	3>	
+Eu como carne, mas não como peixe.	1	1>	1 6
+Sempre acordo cedo.	1	1>	1
+Não foi feito como antes, e não como você queria.	3	>	
+O não cumprimento dá multa.	2	>	
+Conte-me como foi.	0	2>1	
+Mas nunca como merecia.	2	>	

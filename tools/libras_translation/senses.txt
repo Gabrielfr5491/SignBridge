@@ -1,0 +1,139 @@
+(febre,pressão,preço,temperatura,dólar,dor não,já,ainda) baixar,baixa,baixou,baixando / (febre,pressão,preço,temperatura,dólar,dor) baixar,baixou,abaixou / baixar,baixou,baixe,baixem,abaixar,abaixa,abaixe,abaixou (o,a febre,pressão,preço,temperatura) / baixa (o,a febre,pressão,preço,temperatura) | BAIXAR&DIMINUIR
+abaixar,abaixa,abaixe,abaixou,baixar,baixa,baixe,baixou,diminuir,diminua,diminui,diminuiu (o,a,_ volume,som,música,tv,televisão,rádio) | ABAIXAR&SOM
+(aumentar,aumenta,aumente,abaixar,abaixa,abaixe,baixar,baixa,diminuir o,_) volume | VOLUME&SOM
+ligar,liga,ligue,liguei,ligou,ligo,ligada,ligado,ligando (o,a,os,as,meu,minha,seu,sua,_ ventilador,ar,luz,luzes,lâmpada,tv,televisão,computador,notebook,som,rádio,máquina,motor,carro,chuveiro,fogão,forno,aparelho,aquecedor,câmera,microfone,impressora) / acender,acende,acenda,acendeu (a,as,_ luz,luzes,lâmpada) / (luz,ar,televisão,tv,ventilador,computador,som,aparelho,câmera,microfone está,estava,ficou,fica,_) ligada,ligado / (luz está,estava,ficou) acesa | LIGAR&TV
+desligar,desliga,desligue,desligou,desliguei (o,a,os,as,meu,minha,seu,sua,_ ventilador,ar,tv,televisão,computador,som,celular,aparelho,câmera,microfone,fogão,forno,chuveiro,motor,carro) | DESLIGAR
+desligar,desliga,desligue,desligou,desliguei a,as,_ luz,luzes | DESLIGAR&LUZ
+apagar,apaga,apague,apagou,apaguei a,as,_ luz,luzes | APAGAR&LUZ
+apagar,apaga,apague,apagou,apaguei,apagaram (o,a,os,as,essa,esse,esta,este,minha,meu,sua,seu,_ mensagem,mensagens,foto,fotos,vídeo,vídeos,arquivo,arquivos,conversa,conversas,histórico,contato,contatos,email,emails,dados,cadastro,perfil,aplicativo) | DELETAR
+carregar,carrega,carregue,carreguei (o,a,meu,minha,seu,sua celular,bateria,telefone,notebook) | CARREGAR&PREENCHER
+(transferir,transfere,transfiro,transfira,fazer,receber,recebi,recebeu,atender,atende,atenda,perdi,encerrar,retornar,aguardar,aguarde _,a,uma,sua,minha,essa,esta) ligação / ligação (perdida,caiu,cortou,ruim,telefônica) | LIGAÇÃO&TELEFONE
+(aguarde,aguardar,espere,espera,esperar,fique,ficar,continue,permaneça,aguarda na) linha / (na outra) linha | TELEFONE
+(desce,descer,desço,desça,desceu,desci,salta,saltar no,nesse,neste,naquele _,primeiro,segundo,terceiro,quarto,quinto,próximo,último,outro) ponto / (no primeiro,segundo,terceiro,quarto,quinto,próximo,último) ponto / (pare,para,parar no,nesse,neste) ponto | PONTO&ÔNIBUS
+(levei,levou,levar,tomei,tomou,deu,dar,tirar,tirou # ,os,uns,alguns) pontos / (tirar,abriu,abriram os) pontos | PONTO&COSTURAR
+(quero,queria,trazer,traz,traga,pedir,pede,peço,dividir,divide,cadê,rachar a,nossa) conta / (pagar,pago,paguei,vence,venceu _,a,uma,minha,essa,esta,as,minhas) conta,contas / conta,contas (de,da luz,água,telefone,energia,internet,gás,celular) / (a) conta (por favor) / (a) conta (, por favor) / (a,essa,esta,nossa,uma) conta (_,já,não veio,está,ficou,chegou,deu,vem,venceu,vence,foi,é,atrasada,errada) / (a,essa,esta,uma,nossa,aquela,à,pela) conta / (as,essas,estas,minhas,suas,nossas,umas) contas | CONTA&PAGAR
+(abrir,abro,abri,encerrar,cancelar,ter,tenho,tem,qual,quer _,uma,a,sua,minha) conta (no,neste,nesse,do,deste banco) / conta (do,no,deste,desse,neste,nesse banco) / conta (poupança,bancária,salário,conjunta) / (abrir,encerrar _,uma,a,sua,minha) conta / (número,agência,saldo,titular,dados da,e _,sua,minha) conta / (minha,sua) conta / (a,minha,sua,essa) conta (_,já,ainda,não foi,está,ficou,continua bloqueada,desbloqueada,negativa,zerada,encerrada,vazia) / (bloquearam,bloquear,bloqueou,desbloquear,desbloqueia,movimentar a,minha,sua) conta / (dinheiro,reais,pix,salário,saldo,depósito,valor,tenho,tem,caiu,cai,entrou,entra,depositar,depositei,depositou,cobraram,cobrado,cobrou _,ainda,já na,da minha,sua) conta / (dinheiro,reais,pix,salário,saldo,depósito,valor,tenho,caiu,cai,entrou,depositar,depositei,depositou na) conta | CONTA&BANCÁRIA
+(criar,crie,criou,criei,acessar,acesse,acesso,entrar,entre _,a,uma,na,em _,sua,minha) conta / conta (gov,govbr,digital,google) / conta (do,da,no,na,de gov,google,instagram,facebook,whatsapp,tiktok,youtube,spotify,uber,ifood,aplicativo,site,netflix,email) | CONTA&LOGIN
+(preço,valor,custo,aluguel,juro,juros,taxa _,está,estão,é,são,muito,tão,mais,ficou,foi _,muito,mais,tão) alto,altos,alta,altas / (preço,valor,juro,juros,taxa do,da,desse,dessa,deste,desta empréstimo,cartão,conta,produto,aluguel,banco,carro é,está _,muito,tão) alto,altos,alta | CARO
+(som,música,volume,barulho,voz _,está,é,muito,tão,mais _,muito,mais,tão) alto,alta / (falar,fala,fale,falem,falando,falou,cantar,gritar _,muito,mais,tão) alto | ALTO&VOLUME
+(_,o meu,seu,teu) sinal (em libras) / (qual é,_ o,_ seu,teu) sinal / (é o meu,seu) sinal / (meu) sinal (é) / (faz,fazer,faço,fez,aprender,aprendi,ensina,ensinar,ensine,conhece,conheço,sabe,sei,repete,repita,repetir,esqueci o,esse,este,seu,meu,um) sinal / (mostra,mostre,mostrar o,esse,este,seu,meu) sinal / (aprender,aprendi,ensina,ensinar,ensine,conhece,conheço,sabe,sei,repete,repita _,os,esses,alguns,uns,novos,muitos,poucos) sinais / sinais (de,em libras) | SINAL&LIBRAS
+(sem,pouco,pegando,pega,tem,tenho,perdi,caiu,falta,está,não _,o,de,sem,pega) sinal / sinal (fraco,ruim,péssimo,caiu,sumiu,horrível) / sinal (da,do,de internet,celular,wifi,telefone,tv,televisão,operadora) | SINAL&ANTENA
+sinal (vermelho,verde,amarelo,fechado,aberto,abriu,fechou) / sinal (de trânsito) / (vire,vira,virar,pare,parar,atravesse,atravessar,antes,depois,até,perto no,do,o _,próximo,primeiro,segundo) sinal | SINAL&SEMÁFORO
+(primeiro,segundo,terceiro,quarto,quinto,sexto,sétimo,oitavo,nono,décimo,último,qual,que,outro,mesmo,#) andar / andar (de cima,baixo) / (no meu,seu,outro) andar | ANDAR&PRÉDIO
+bateria (do,da _,meu,seu,sua celular,telefone,aparelho,computador,notebook,controle,relógio) / (_,a minha,sua) bateria (acabou,está,descarregou,acabando,fraca) / (sem,pouca,muita,carregar,acabou _,a) bateria | BATERIA&PILHA
+(sentar,senta,sente,sentado,sentada no,num,naquele,nesse,neste) banco / banco (da,de,do praça,trás,frente,carro,jardim) | BANCO&SENTAR
+(eu,ele,ela,criança,menino,menina,filho,filha,mãe,pai,avó,avô,idoso,idosa,senhora,senhor,marido,esposa,bebê,amigo,amiga,homem,mulher,rapaz,moça,alguém,você _,não,já) caiu,caí,caio,cair,caindo / caí,caiu (da,na,no,do _,da,de escada,rua,moto,bicicleta,cama,banheiro,cadeira,buraco,ônibus) | CAIR&PESSOA
+(internet,sistema,site,conexão,rede,aplicativo,servidor,wifi,luz,energia _,já) caiu,cai,caindo | NÃO_FUNCIONAR
+(preço,temperatura,febre,dólar,pressão _,já,não) caiu,cai,caindo,cair | CAIR&DIMINUIR
+(te) chamo,chamei / (vou,posso,quero,vamos te) chamar / chamo,chamei (você,vocês) / (vou,posso,vamos) chamar (você,vocês) / (vou,posso,vamos) chamar (o senhor) / (vou,posso,vamos) chamar (a senhora) | 1S_CHAMAR_2S
+(te,lhe) chamar,chama,chamou,chamando / chamar,chame,chama,chamem,chamei,chamou (o,a,um,uma,_ médico,médica,enfermeiro,enfermeira,polícia,ambulância,samu,bombeiro,bombeiros,táxi,gerente,segurança,responsável,atendente,intérprete,próximo) / (vai,vão me) chamar / chamar,chame,chama,chamo,chamei,chamou (alguém,ele,ela,eles,elas,ajuda,socorro) | CHAMAR&CONVOCAR
+(como te,lhe,o,a,você) chamar,chamo / chamar,chamo,chama,chamam (você,ele,ela de) / chamar,chame,chamei,chamo,chamou,chama,chamam (de) | CHAMAR&NOMEAR
+chamar,chame,chamei,chamo,chamou,chama (de novo) | CHAMAR&CONVOCAR
+(pagar,pago,pagamento,paguei,comprar,compra,valor,preço,desconto,dinheiro,cartão,é,ou,só,se _,for,pagar) à vista / à vista (ou,tem,dou,fica) | VISTA&PAGAMENTO
+(pagar,pago,comprar,compra,parcelado,é,ou,só,vende _,pagar) a prazo | PRAZO&PRESTAÇÃO
+tempo (está,vai,ficou,fechou,abriu,hoje,amanhã bom,ruim,feio,bonito,frio,quente,fechado,chover,mudar,seco,melhorar,lindo) / tempo (fechou,abriu,mudou) / (previsão do) tempo | TEMPO&METEOROLOGIA
+(sofri,sofreu,caí,caiu,cair,é,foi,evitar _,no,num,em,um) golpe,golpes / golpe (do,no,pelo,na pix,telefone,whatsapp,internet,cartão,boleto) | GOLPE&DESFALQUE
+seguro (do,de,da _,meu,seu carro,casa,moto,vida,celular,viagem,saúde,veículo) / (acionar,contratar,cancelar,fazer _,o,um,meu) seguro | SEGURO&CONTRATO
+(comprar,comprei,dar,dei,ganhei,ganhou,embrulhar,embrulha,embalar,trouxe,recebi _,um,o,seu,meu,esse) presente / (é para,um) presente / presente (para,de mim,você,ele,ela,natal,aniversário) | PRESENTE&OBJETO
+(lado,braço,olho,pé,ouvido,joelho,ombro) direito | DIREITO&DESTRO
+salvar,salva,salve,salvei (o,a,_ número,contato,arquivo,foto,documento,telefone,mensagem) | SALVAR&ARQUIVO
+(perdi,roubaram,esqueci,guardar,guarda,abrir,abra,pegar,pega,pegou,achei,encontrei,deixei,levaram,dentro a,minha,sua,uma,na,da) bolsa | BOLSA&ACESSÓRIO
+passagem,passagens (de,do,para,_ ônibus,avião,trem,metrô,aérea,aéreas) / (comprar,comprei,compro,vender,vende,preço,valor,quanto,custa _,é,da,a,uma,sua,minha) passagem,passagens | PASSAGEM&VIAGEM
+(uma,um,par,as,minhas,suas _,de) meias / (par de) meia | MEIA&ROUPA
+vaga (de,para estacionamento,estacionar,carro,idoso,deficiente,moto) | VAGA&ESTACIONAMENTO
+contar,conta,conte,contei (o,_ dinheiro,troco) | CONTAR&NÚMERO
+(minha,sua,uma,a,essa,esta,outra,nova,sem,com,da,trouxe,trazer,tem,pela _,sua,minha) receita / receita (_,já,está,não,foi venceu,vencida,médica,controlada,digital) / receita (do,da médico,médica,remédio,doutor,doutora) | RECEITA&MÉDICA
+receita federal | RECEITA_FEDERAL
+receita (bruta,anual,líquida,mensal,tributária) | RECEITA&MONETÁRIA
+receita (de,do,da bolo,pão,torta,comida,doce,frango,macarrão,sopa,pudim,chocolate,família,vó,mãe) / (livro,site,vídeo de) receitas | RECEITA&PREPARAR
+(receita,validade,prazo,boleto,fatura,contrato,documento,passaporte,carteira,cnh,rg,remédio,leite,iogurte,produto,aluguel,vacina,exame,garantia,visto,conta,cartão,senha _,já,está,tá,estão,estava,foi _,já) venceu,vencido,vencida,vencidos,vencidas / (já,está,tá _,está) vencido,vencida,vencidos,vencidas / venceu,vencida (a,o,minha,meu,sua,seu receita,validade,prazo,boleto,fatura,contrato,documento,passaporte,carteira,remédio,conta,cartão) | VENCIDO
+(perdi,perdeu,perder,roubaram,roubou,furtaram,levaram,esqueci,esqueceu,achei,achou,encontrei,encontrou,cadê,pegar,guarda,guardar,abre,abra,uma a,minha,sua,_) carteira / (dinheiro,cartão,foto,dentro,tirar,tirei,tira,caiu na,da _,minha,sua) carteira | CARTEIRA&BOLSA
+(engoliu,engoli,engolir,achei,uma,umas,duas,três,algumas,de) moeda,moedas | MOEDA
+dar,dei,deu,dando,dou,dá entrada (no,na,em,ao,com) | ENTRAR&INGRESSAR
+mandou,mandaram,mandar,mandado embora | DEMITIR
+sinto muito (pela,por,pelo _,sua,seu perda,morte,falecimento,mãe,pai) | PÊSAMES
+(dinheiro,valor,celular,documento,documentos,chave,livro,carteira,bolsa) de volta | DEVOLVER
+(suco,doce,bolo,pé,casca de) laranja / (uma,duas,umas,chupar,comer,comprar _,umas,uma) laranja,laranjas | LARANJA&FRUTA
+próximo,próxima (_,# ano,mês,semana,dia,vez,domingo,sábado,segunda,terça,quarta,quinta,sexta,reunião,consulta,parada,estação,ônibus,trem,rua,semestre,feriado) / (o,a,é,pro) próximo,próxima / próximo (fim de semana) / próximo (da fila,vez) / próximos (_,# dias,meses,anos,ônibus) / próximas (_,# semanas,horas,vezes) | PRÓXIMO&SEGUINTE
+(no,do,pelo,fim,final,segue,siga,esse,este _,do,o) corredor | CORREDOR&CASA
+fechar,fecha,feche a,nossa,_ conta | CONTA&PAGAR
+fechar,fecha,feche (minha,sua conta) | ENCERRAR
+abrir,abro,abri,abra,abriu,abre,abrindo (_,uma,a,sua,minha conta) / abrir,abro,abri,abra,abriu,abre,abrindo (_,um,o,uma,a chamado,processo,protocolo,reclamação,ocorrência,boletim,solicitação,inscrição,inscrições,vaga,vagas) / abrir,abri,abriu,abrindo (um,uma empresa,loja,negócio,restaurante) | ABRIR&COMEÇAR
+abrir,abro,abri,abra,abriu,abre,abrindo (_,o,a,um,esse,este,seu,meu arquivo,link,site,aplicativo,programa,página,email,documento,pdf) | ABRIR&ARQUIVO
+abrir,abro,abri,abra,abriu,abre (_,o,um,esse,este,seu,meu livro,caderno) | ABRIR&LIVRO
+abrir,abro,abri,abra,abriu,abre (_,a,uma,essa,esta,sua,minha caixa,embalagem) / abrir,abro,abri,abra,abriu,abre (_,o,um,esse,este,seu,meu pacote,presente,envelope) | ABRIR&CAIXA
+abrir,abro,abri,abra,abriu,abre (_,o,a,um,uma,essa,esse garrafa,lata,pote,frasco,tampa) | ABRIR&TAMPA
+abrir,abre,abra,abriu,abri a,as,_ janela,janelas | ABRIR&JANELA
+fechar,fecha,feche,fechou,fechei a,as,_ janela,janelas | FECHAR&JANELA
+abrir,abre,abra,abriu a,_ boca | ABRIR&BOCA
+abrir,abre,abra,abriu o,os,_ olho,olhos | ABRIR&OLHOS
+fechar,fecha,feche,fechou o,os,_ olho,olhos | FECHAR&OLHO
+abrir,abre,abra,abriu,abri a,as,_ porta,portas | ABRIR&PORTA
+fechar,fecha,feche,fechou,fechei a,as,_ porta,portas | FECHAR&PORTA
+trancar,tranca,tranque,tranquei,trancou a,_ porta | TRANCAR_PORTA
+bater,bate,bata,bateu,bati na,à porta | BATER&PORTA
+respirar,respire,respira (bem,_ fundo) | RESPIRAR
+(respirar,respire,respira bem,_) fundo | FUNDO&PROFUNDO
+(é,são,sou,somos) daqui | DAQUI
+só um segundo / um segundo (, por favor) / um segundo (por favor) / espera,espere,aguarda,aguarde um segundo | ESPERAR
+dou | 1S_DAR_2S
+(no) dou | DIÁRIO_OFICIAL_DA_UNIÃO
+dor,dores de,na cabeça | DOR&CABEÇA
+dor,dores de,na barriga | DOR&BARRIGA
+dor,dores de,no dente / dor,dores nos dentes | DOR&DENTE
+escovar,escovo,escova,escove,escovei,escovou,escovando os,_,meus,seus dentes | ESCOVAR&DENTE
+cortar,corto,corta,corte,cortei,cortou,cortando o,_,meu,seu cabelo | CORTAR&CABELO
+assistir,assisto,assiste,assista,assisti,assistiu,assistindo a,à,_ tv,televisão | ASSISTIR&TV
+atender,atendo,atende,atenda,atendi,atendeu o,_ telefone,celular | ATENDER&TELEFONE
+desligar,desliguei,desligou o,_ telefone | DESLIGAR&TELEFONE
+passar,passo,passa,passe,passei,passou,passando a,as,_ roupa,roupas | PASSAR&ROUPA
+passar,passo,passa,passe,passem,passei,passou (no,na,ao,nesse,neste,nessa,nesta caixa,balcão,guichê,recepção,banco,farmácia,mercado,supermercado,loja,secretaria,portaria,posto,cartório,padaria,triagem,médico,hospital,setor) | IR
+passar,passo,passa,passei,passou,passaram,passamos (no,na,em,nesse,nessa _,minha,meu,primeira,última prova,teste,exame,concurso,vestibular,entrevista) / passar,passei,passou (de ano) | PASSAR&CONSEGUIR
+(ônibus,trem,metrô _,já,não,ainda,só,sempre) passa,passou,passar,passando / passa,passou,passar (o,um,esse,algum ônibus,trem,metrô) | PASSAR&CARRO
+passar,passo,passa,passe,passei,passou (o,meu,seu,esse,este,_ cartão) | PAGAR
+passa,passe,passem (o,a,esse,este,essa,esta,_ sal,açúcar,água,pão,copo,prato,garfo,faca,guardanapo,caneta,papel,documento,telefone,celular,número,endereço,cpf,email,contato,controle) / (me) passa,passe | 2S_DAR_1S
+(deixe,deixa,deixem me,eu) passar / (posso,podemos) passar | PASSAR&PESSOA
+com,dá licença | LICENÇA&PERMISSÃO
+(dor,febre,tosse,enjoo,tontura,crise _,já,ainda) passou,passa,passar | ACABAR&TERMINAR
+andar,ando,anda,andando de bicicleta,bike | ANDAR&BICICLETA
+andar,ando,anda,andando de,a cavalo | ANDAR&CAVALO
+jogar,joga,jogou,jogando futebol | FUTEBOL
+jogar,joga,jogou,jogando futebol americano | FUTEBOL_AMERICANO
+(eu) jogo futebol | FUTEBOL
+apertar,aperto,aperta,aperte,apertei,apertou o,_,esse,este,um botão | APERTAR&BOTÃO
+clicar,clico,clica,clique,cliquei no,nesse,neste,em,num botão | CLICAR&BOTÃO
+já (te,_ chamo,chama,atendo,atende,volto,volta,venho,trago,levo,respondo,mando,ligo) / já (estou,está,estamos,estão chegando,indo,vindo,saindo) | RÁPIDO
+acabou,acabaram (o,a,os,as,meu,minha,nosso,nossa,.,!,?,hoje,ontem,agora,tudo) / (já) acabou,acabaram / acabando | ACABAR&TERMINAR
+alérgico,alérgica,alérgicos,alérgicas | ALERGIA
+(tamanho,tem,uso,visto,quero,queria,usa,veste,prefiro,trocar,um,uma,esse,essa,por _,o,a,um,uma,pelo,pela,tamanho) m | M
+(tamanho,tem,uso,visto,quero,queria,usa,veste,prefiro,trocar,um,uma,esse,essa,por _,o,a,um,uma,pelo,pela,tamanho) p | P
+(tamanho,tem,uso,visto,quero,queria,usa,veste,prefiro,trocar,um,uma,esse,essa,por _,o,a,um,uma,pelo,pela,tamanho) g | G
+próximo,próxima,próximos,próximas (a,ao,à,de,do,da,daqui) | PRÓXIMO&PERTO
+carteira de trabalho / carteira (assinada) / (assinar,assinou,assinam,assina _,a,minha,sua) carteira | CARTEIRA&TRABALHO
+carteira de motorista,habilitação / (tirar,tirei,renovar,renovei a,minha,sua) carteira | CARTEIRA&MOTORISTA
+carteira de identidade / (validade,número,emissão,via da,de) carteira | CARTEIRA&IDENTIDADE
+entre (com a,o,sua,seu) / entre (na,no,nessa,nesse,aqui) / entre (, por favor) | ENTRAR&DENTRO
+carteira,carteirinha de vacinação,vacina | CARTEIRA&VACINAÇÃO
+carteira,carteirinha de estudante | CARTEIRA&ESTUDANTE
+(ficou,ficaram,está,tá,estão,é,fica,muito,tão,meio _,muito,tão,meio) apertado,apertada,apertados,apertadas | JUSTO&APERTADO
+dar,dei,deu,dando uma volta,voltinha | PASSEAR
+(dinheiro,pix,salário,depósito,pagamento,reembolso _,já,não) caiu,cai,cair / caiu,cai,cair (_,o,meu,seu dinheiro,pix,salário,pagamento,reembolso) | DEPOSITAR
+por volta de,das,do,da | APROXIMADAMENTE
+por favor | POR_FAVOR
+à vontade | À_VONTADE
+(minha,sua,nossa,tua) vez | VEZ
+costas | COSTA&CORPO
+sente,senta,sentem (se) / sente,senta,sentem (aqui,ali,aí,na,no,nessa,nesta,nesse,neste,direito,um) / (por favor) sente,sentem / (por favor ,) sente,sentem | SENTAR
+vire,vira,virem,virar (de lado,costas,barriga) / vire,vira,virem,virar (o,a,_ rosto,corpo,cabeça,braço,pescoço) | VIRAR
+inspire,inspira (e,fundo,pelo,devagar) | INSPIRAR&AR
+(motivo,horário,hora,dia,data,valor,preço da,de) consulta / (marcar,remarcar,desmarcar,agendar,cancelar,marquei,agendei,tenho,quero,preciso,próxima,última,antes,depois _,uma,a,de,da,minha,sua,outra) consulta / (minha,sua,outra) consulta / consulta (médica,com,marcada,agendada) | CONSULTAR&MÉDICO
+fim,final,fins,finais de semana | FIM_DE_SEMANA
+(ficou,ficaram,fiquei,estou,está,tá,foi) preso,presa,presos,presas | PRESO
+pagamento,pagamentos | PAGAMENTO
+(preciso,precisa,precisamos,precisam,precisar,precisando,precisei de _,mais,alguma,uma) ajuda | AJUDAR
+(vou,vamos,vai,posso,quero,queria,preciso,deixa,deixe,podemos _,eu) ver | VER
+(vou,vamos,vai,posso,quero,queria) ver (você,vocês) | 1S_VER_2S
+avisar,avise,avisa,avisem,avisou,avisei (a,o,as,os,à,ao,na,no) | AVISAR
+(me) avisar,avise,avisa,avisem (a,o,as,os,na,no) | 2S_AVISAR_1S
+(te,lhe) avisar,avisou,avisei (a,o,as,os,na,no) | 1S_AVISAR_2S
+olá | OLÁ
