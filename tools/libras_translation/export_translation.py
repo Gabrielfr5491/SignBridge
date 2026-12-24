@@ -31,11 +31,13 @@ from picker import FARTHEST, Picker
 from torch import nn
 from torch.nn import functional as F
 from translate import Translation, Translator
-from verbs import BOTH_WAYS, NAME_SIGN, is_first_person, may_be_first_person, way_of
+from senses import Run, Sense
+from verbs import BOTH_WAYS, LACKING, NAME_SIGN, is_first_person, may_be_first_person, way_of
 from word_forms import lemma
 
-MAGIC, FORMAT = b"SBLT", 2
+MAGIC, FORMAT = b"SBLT", 3
 CHOICE = 3 + len(FEATURES)  # bytes of a sign of a word: its place, its verb and the features
+EXPRESSION, SENSE = 4, 3  # bytes of a sign of an expression, and of the sense of a word
 FIRST_PERSON = "eu "  # before "jogo", for the signs of the verb, without the ones of the noun
 DROPPABLE = 1 << 15
 OPSET = 17
@@ -155,7 +157,7 @@ class Lexicon:
 
     `names` are the signs of the avatar. Of the names that show the same movement, people read the one closest to the word
     they wrote, with verbs in the infinitive: "banheiro" is BANHEIRO, even if SANITÁRIO is the one used most, and "quero" is
-    QUERER.
+    QUERER. Of an expression with no such name, they read the one in the lists: "dar de volta" is DEVOLVER, not RESTITUIR.
     """
 
     def __init__(self, translator: Translator, names: Iterable[str]):
@@ -165,6 +167,9 @@ class Lexicon:
         self.names: dict[int, list[str]] = {}
         for name in sorted(names, key=lambda name: ("(" in name, "&" not in name, len(name), name)):
             self.names.setdefault(candidates.dictionary.movements.of_name[name], []).append(name)
+        self.listed = {(" ".join(run), movement): name for run, of in candidates.expressions.items() for movement, name in of.items()}
+        for run, known in candidates.senses.items():
+            self.listed |= {(_said_by(run, sense), sense.movement): sense.name for sense in known}
         self.shown: dict[tuple[int, str], int] = {}  # places of the names, in the order they appear
 
     def place(self, movement: int, written: str = "") -> int:
@@ -173,8 +178,8 @@ class Lexicon:
     def name(self, movement: int, written: str) -> str:
         names = self.names[movement]
         usual = self.candidates.dictionary.names[movement]
-        closest = next((name for form in _forms(written) for name in names if name.split("&")[0] == form), None)
-        return closest or (usual if usual in names else names[0])
+        closest = [name for form in _forms(written) for name in names if name.split("&")[0] == form]
+        return next(name for name in (*closest, self.listed.get((written, movement)), usual, names[0]) if name in names)
 
     def write(self, words: Iterable[str]) -> bytes:
         tables, dictionary = self.candidates.tables, self.candidates.dictionary
@@ -185,16 +190,20 @@ class Lexicon:
         for word, verb in verbs.items():
             if verb:
                 of_word[FIRST_PERSON + word] = self._options(verb, self.candidates.of_first_person(word))
-        exact: dict[str, list[tuple[int, float]]] = {}
+        exact: dict[str, list[tuple[int, float, int]]] = {}
         for run, movements in self.candidates.expressions.items():
-            exact[" ".join(run)] = [(movement, 1.0) for movement in movements]
+            exact[" ".join(run)] = [(movement, 1.0, 0) for movement in movements]
         for run, options in tables.phrase.items():
-            exact.setdefault(" ".join(run), []).extend((movement, grade(chance)) for movement, chance, _ in options)
+            learned = [(movement, grade(chance), tables.apart.get((run, movement), 0)) for movement, chance, _ in options]
+            exact.setdefault(" ".join(run), []).extend(learned)
+        named = {" ".join(run): self._of_names(entries[:2]) for run, entries in dictionary.by_phrase.items()}
+        senses = {" ".join(run): self._senses(run, known) for run, known in self.candidates.senses.items()}
         parts = [
             struct.pack("<I", len(nothing) // CHOICE) + nothing,
             self._keyed(of_word, [self._number(word) for word in of_word], CHOICE),
-            self._keyed({run: self._chances(run, options) for run, options in exact.items()}, None, 3),
-            self._keyed({" ".join(run): self._of_names(entries[:2]) for run, entries in dictionary.by_phrase.items()}, None, 3),
+            self._keyed({run: self._chances(run, options) for run, options in exact.items()}, None, EXPRESSION),
+            self._keyed(named, None, EXPRESSION),
+            self._keyed(senses, None, SENSE),
             self._accents(),
         ]
         head = MAGIC + struct.pack("<IIII", FORMAT, SLOTS, len(FEATURES), LONGEST_PHRASE)
@@ -211,9 +220,16 @@ class Lexicon:
             for option in options
         )
 
-    def _chances(self, run: str, options: Sequence[tuple[int, float]]) -> bytes:
+    def _chances(self, run: str, options: Sequence[tuple[int, float, int]]) -> bytes:
+        """The signs of an expression, each one with the words that people also sign by themselves, as bits."""
         return b"".join(
-            struct.pack("<HB", self.place(movement, run), round(chance * 255)) for movement, chance in options
+            struct.pack("<HBB", self.place(movement, run), round(chance * 255), apart) for movement, chance, apart in options
+        )
+
+    def _senses(self, run: Run, known: Sequence[Sense]) -> bytes:
+        """The sign of some words of the run, the first one of them (4 bits) and how many (4 bits)."""
+        return b"".join(
+            struct.pack("<HB", self.place(sense.movement, _said_by(run, sense)), sense.at << 4 | sense.size) for sense in known
         )
 
     def _of_names(self, entries: Sequence[tuple[int, str]]) -> bytes:
@@ -221,7 +237,7 @@ class Lexicon:
         out = []
         for movement, _ in entries:
             accented = max((name for same, name in entries if same == movement), key=lambda name: sum(not c.isascii() for c in name))
-            out.append(self._chances(accented.split("&")[0].replace("_", " ").lower(), [(movement, 1.0)]))
+            out.append(self._chances(accented.split("&")[0].replace("_", " ").lower(), [(movement, 1.0, 0)]))
         return b"".join(out)
 
     @staticmethod
@@ -260,8 +276,14 @@ class Lexicon:
 
 def traits(sign: str) -> int:
     """The same bits as `SignTraits` in LibrasSignChoices.cs."""
-    known = (denies(sign), sign.startswith("NÃO_"), sign == "NÃO", sign == NAME_SIGN, sign in JOINING, BOTH_WAYS in sign)
+    known = (
+        denies(sign), sign.startswith("NÃO_"), sign == "NÃO", sign == NAME_SIGN, sign in JOINING, BOTH_WAYS in sign, sign == LACKING,
+    )  # fmt: skip
     return sum(1 << bit for bit, has in enumerate(known) if has)
+
+
+def _said_by(run: Run, sense: Sense) -> str:
+    return " ".join(run[sense.at : sense.at + sense.size])
 
 
 def _forms(written: str) -> list[str]:

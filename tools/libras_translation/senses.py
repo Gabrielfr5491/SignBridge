@@ -21,11 +21,12 @@ Run = tuple[str, ...]
 
 @dataclass(frozen=True)
 class Sense:
-    """The words from `at` to `at + size`, inside a run, are said with that movement."""
+    """The words from `at` to `at + size`, inside a run, are said with that movement. `name` is how the list calls it."""
 
     at: int
     size: int
     movement: int
+    name: str
 
 
 def read_senses(movements, longest: int, path: Path = SENSES) -> dict[Run, list[Sense]]:
@@ -36,7 +37,7 @@ def read_senses(movements, longest: int, path: Path = SENSES) -> dict[Run, list[
             for run, at, size in runs(pattern):
                 if len(run) > longest:
                     raise ValueError(f"More than {longest} words: {' '.join(run)}")
-                sense = Sense(at, size, movements.of_name[sign])
+                sense = Sense(at, size, movements.of_name[sign], sign)
                 known = out.setdefault(run, [])
                 if any(other.at == at and other.movement != sense.movement for other in known):
                     raise ValueError(f"Two signs for one word: {' '.join(run)}")

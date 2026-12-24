@@ -33,6 +33,8 @@ LONGEST_PHRASE = 6
 LONGEST = 60  # words read of a sentence
 EXPRESSIONS = Path(__file__).resolve().parent / "expressions.txt"
 RARE = 1.5  # times a sign was seen for a word; below that, one in seven was the right one
+COMMANDS = {"e": ("AR",), "a": ("ER", "IR")}  # "respire" of RESPIRAR, "coma" of COMER
+BEFORE_A_COMMAND = {"por", "favor", ",", "não", "então", "agora"}
 Rows = Sequence[tuple[list[str], list[int]]]
 Table = dict[object, list[tuple[int, float, float]]]
 
@@ -182,6 +184,7 @@ def _much(count: float, full: float) -> float:
 SURE = 0.1
 CLEAR = grade(SURE)  # people used the sign for that word at least one time in ten
 TWICE = _much(2, 6)  # the feature that says how many times
+OF_WORD = [FEATURES.index(name) for name in ("form", "lemma", "same name", "same lemma")]
 
 
 @dataclass(frozen=True)
@@ -196,6 +199,11 @@ class Option:
 def words_of(option: Option) -> int:
     """How many words an expression has; 0 for the sign of a single word."""
     return round(option.features[FEATURES.index("phrase length")] * LONGEST_PHRASE)
+
+
+def reaches(option: Option, features: Sequence[int], least: float) -> bool:
+    """Whether one of those features has that much. Compared as bytes, which is how the server has them."""
+    return round(max(option.features[at] for at in features) * 255) >= round(least * 255)
 
 
 class Dictionary:
@@ -252,14 +260,15 @@ def _marks(name: str) -> tuple[float, float, float, float]:
     )
 
 
-def read_expressions(movements: Movements, path: Path = EXPRESSIONS) -> dict[tuple[str, ...], list[int]]:
-    out: dict[tuple[str, ...], list[int]] = {}
+def read_expressions(movements: Movements, path: Path = EXPRESSIONS) -> dict[Run, dict[int, str]]:
+    """The movements of each expression, with the name that the list gives to each one."""
+    out: dict[Run, dict[int, str]] = {}
     for line in path.read_text(encoding="utf-8").splitlines():
         expressions, signs = line.split("|")
-        found = [movements.of_name[sign] for sign in signs.split()]
         for expression in expressions.split("/"):
-            known = out.setdefault(tuple(expression.split()), [])
-            known += [movement for movement in found if movement not in known]
+            known = out.setdefault(tuple(expression.split()), {})
+            for sign in signs.split():
+                known.setdefault(movements.of_name[sign], sign)
     return out
 
 
@@ -271,14 +280,14 @@ class Candidates:
         self,
         tables: Tables,
         dictionary: Dictionary,
-        expressions: dict[tuple[str, ...], list[int]],
+        expressions: dict[Run, dict[int, str]],
         available: Container[int] | None = None,
         senses: dict[Run, list[Sense]] | None = None,
     ):
         senses = senses or {}
         if available is not None:
             tables, dictionary = tables.only(available), dictionary.only(available)
-            expressions = {run: kept for run, signs in expressions.items() if (kept := [m for m in signs if m in available])}
+            expressions = {run: kept for run, signs in expressions.items() if (kept := {m: signs[m] for m in signs if m in available})}
             senses = {run: kept for run, known in senses.items() if (kept := [one for one in known if one.movement in available])}
         self.tables, self.dictionary, self.expressions, self.senses = tables, dictionary, expressions, senses
         self.of_word = functools.lru_cache(None)(self._of_word)
@@ -335,6 +344,16 @@ class Candidates:
             if option in right or (option.name != NAME_SIGN and option.verb not in verbs) or not right
         ]
 
+    def _is_command(self, words: Sequence[str]) -> bool:
+        """Whether the sentence starts with a verb that ends like a command: "respire fundo", "então coma"."""
+        first = next((at for at, word in enumerate(words) if word not in BEFORE_A_COMMAND), None)
+        if first is None:
+            return False
+        verbs = [words[first][:-1].upper() + ending for ending in COMMANDS.get(words[first][-1], ())]
+        signs = {option.movement for option in self._signs_at(words, first)}
+        names = [entry for verb in verbs for entry in self.dictionary.by_word.get(verb, ())]
+        return any(movement in signs and name.split("&")[0] in verbs for movement, name in names)
+
     def _signs_of(self, word: str) -> tuple[Option, ...]:
         root = lemma(word)
         found: dict[int, dict[int, float]] = collections.defaultdict(dict)
@@ -365,9 +384,12 @@ class Candidates:
         return tuple(out)
 
     def of_sentence(self, tokens: Sequence[str]) -> list[list[Option]]:
-        """The candidates of each word, after the ones of no word."""
+        """The candidates of each word, after the ones of no word. People leave "eu" out, and the network puts EU back, from
+        no word: "estou com fome" is EU FOME. But a command, "respire fundo", is not about who speaks."""
         words, plain = [normal(token) for token in tokens], [token.lower() for token in tokens]
-        out = [list(self.of_nothing)] + [self._signs_at(plain, at) for at in range(len(plain))]
+        invented = {"EU"} if self._is_command(plain) else set()
+        out = [[option for option in self.of_nothing if option.name not in invented]]
+        out += [self._signs_at(plain, at) for at in range(len(plain))]
         for start in range(len(words)):
             for phrase in self._phrases_at(words, start):
                 self._put_first(out[start + 1], *phrase)
@@ -400,7 +422,7 @@ class Candidates:
         for size in range(1, min(LONGEST_PHRASE, len(words) - start) + 1):
             run = tuple(words[start : start + size])
             apart = self.tables.apart
-            found += [(movement, "", 1.0, size, 0) for movement in self.expressions.get(run, [])]
+            found += [(movement, "", 1.0, size, 0) for movement in self.expressions.get(run, ())]
             found += [(m, "", grade(chance), size, apart.get((run, m), 0)) for m, chance, _ in self.tables.phrase.get(run, [])]
             entries = self.dictionary.by_phrase.get(tuple(map(fold, run)), [])
             found += [(movement, name, 1.0, size, 0) for movement, name in entries[:2]]
@@ -409,7 +431,7 @@ class Candidates:
 
 def _says_more(option: Option, size: int) -> bool:
     """Whether it is an expression of more words, and not one of the usual signs of the word itself."""
-    return words_of(option) > size and max(option.features[at] for at in (0, 2, 4, 5)) < CLEAR
+    return words_of(option) > size and not reaches(option, OF_WORD, CLEAR)
 
 
 def _is_accident(word: str, option: Option) -> bool:

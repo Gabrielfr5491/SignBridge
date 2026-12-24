@@ -142,7 +142,7 @@ def tables():
 def candidates(tables):
     from candidates import Candidates, Dictionary
 
-    return Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), {("dona",): signs("VOCÊ")})
+    return Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), {("dona",): {MOVEMENTS["VOCÊ"]: "VOCÊ"}})
 
 
 def found(candidates, sentence: str) -> list[set[int]]:
@@ -160,7 +160,8 @@ def test_candidates_come_from_use_from_runs_of_words_and_from_names(candidates):
 def test_only_what_the_avatar_can_sign_is_a_candidate(tables):
     from candidates import Candidates, Dictionary
 
-    fewer = Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), {("dona",): signs("VOCÊ")}, set(signs("FEBRE TER")))
+    of_dona = {("dona",): {MOVEMENTS["VOCÊ"]: "VOCÊ"}}
+    fewer = Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), of_dona, set(signs("FEBRE TER")))
     assert set().union(*found(fewer, "dona você não tem febre até logo de nada")) == set(signs("FEBRE TER"))
 
 
@@ -171,7 +172,8 @@ def with_senses(tables, tmp_path, text: str):
     path = tmp_path / "senses.txt"
     path.write_text(text, encoding="utf-8")
     senses = read_senses(MOVEMENTS, LONGEST_PHRASE, path)
-    return Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), {("acordo", "bom", "hoje"): signs("BOM")}, senses=senses)
+    expressions = {("acordo", "bom", "hoje"): {MOVEMENTS["BOM"]: "BOM"}}
+    return Candidates(tables, Dictionary(MOVEMENTS, tables.uses, {}), expressions, senses=senses)
 
 
 def test_the_words_around_choose_the_sign_of_a_word_with_two_senses(tables, tmp_path):
@@ -644,16 +646,11 @@ def test_no_sign_that_denies_comes_from_no_word(candidates):
         ("...", "EU HOJE"),
     ],
 )
-def test_a_command_is_not_about_who_speaks(candidates, sentence, names):
+def test_a_command_is_not_about_who_speaks(candidates, monkeypatch, sentence, names):
     from candidates import Option
-    from musts import without_invented_speaker
 
-    words = tokens(sentence)
-    options = candidates.of_sentence(words)
-    options[0] = [Option(MOVEMENTS[name], name, (0.0,) * 14) for name in ("EU", "HOJE")]
-    kept = without_invented_speaker(words, options)
-    assert " ".join(option.name for option in kept[0]) == names
-    assert kept[1:] == options[1:]
+    monkeypatch.setattr(candidates, "of_nothing", [Option(MOVEMENTS[name], name, (0.0,) * 14) for name in ("EU", "HOJE")])
+    assert " ".join(option.name for option in candidates.of_sentence(tokens(sentence))[0]) == names
 
 
 @pytest.fixture(scope="module")
@@ -762,6 +759,35 @@ def test_names_shown_are_the_closest_to_the_word_that_was_written(translator):
     assert [lexicon.name(MOVEMENTS["MÉDICO"], word) for word in ("médico", "doutores", "clínico")] == ["MÉDICO", "DOUTOR", "MÉDICO"]
     assert lexicon.name(MOVEMENTS["NÃO_TER"], "não tenho") == "NÃO_TER"
     assert lexicon.name(MOVEMENTS["MÉDICO"], "doutor #") == "DOUTOR", "one of the words of the expression"
+
+
+def test_a_name_far_from_the_words_is_the_one_written_in_the_lists(tables, tmp_path):
+    pytest.importorskip("onnxruntime")
+    from candidates import read_expressions
+    from export_translation import Lexicon
+
+    path = tmp_path / "expressions.txt"
+    path.write_text("clínico geral / quem opera | DOUTOR\n", encoding="utf-8")
+    lists = with_senses(tables, tmp_path, "(o) cirurgião (geral,de) | DOUTOR\n")
+    lists.expressions = read_expressions(MOVEMENTS, path)
+    known = collections.namedtuple("Known", "candidates vocabulary accents droppable")(lists, None, None, set())
+    lexicon = Lexicon(known, ["MÉDICO", "DOUTOR"])
+    names = [lexicon.name(MOVEMENTS["MÉDICO"], words) for words in ("clínico geral", "cirurgião", "geral", "médico geral")]
+    assert names == ["DOUTOR", "DOUTOR", "MÉDICO", "MÉDICO"]
+    assert Lexicon(known, ["MÉDICO"]).name(MOVEMENTS["MÉDICO"], "cirurgião") == "MÉDICO", "the avatar has no DOUTOR"
+
+
+def test_the_server_gets_where_a_sense_is_and_which_words_are_signed_apart(translator):
+    pytest.importorskip("onnxruntime")
+    from export_translation import Lexicon, traits
+    from senses import Sense
+
+    lexicon = Lexicon(translator, list(SIGNS))
+    run, sense = ("não", "acordo", "cedo", "hoje"), Sense(1, 2, MOVEMENTS["ACORDAR"], "ACORDAR")
+    assert lexicon.place(MOVEMENTS["VOCÊ"], "você") == 0
+    assert lexicon._senses(run, [sense]) == bytes([1, 0, 1 << 4 | 2])
+    assert lexicon._chances("suco de laranja", [(MOVEMENTS["VOCÊ"], 1.0, 0b101)]) == bytes([0, 0, 255, 0b101])
+    assert [name for name in SIGNS if traits(name) & 64] == ["NÃO_TER"]
 
 
 def test_verbs_are_shown_in_the_infinitive():

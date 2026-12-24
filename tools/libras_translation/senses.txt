@@ -86,6 +86,14 @@ assistir,assisto,assiste,assista,assisti,assistiu,assistindo a,à,_ tv,televisã
 atender,atendo,atende,atenda,atendi,atendeu o,_ telefone,celular | ATENDER&TELEFONE
 desligar,desliguei,desligou o,_ telefone | DESLIGAR&TELEFONE
 passar,passo,passa,passe,passei,passou,passando a,as,_ roupa,roupas | PASSAR&ROUPA
+passar,passo,passa,passe,passem,passei,passou (no,na,ao,nesse,neste,nessa,nesta caixa,balcão,guichê,recepção,banco,farmácia,mercado,supermercado,loja,secretaria,portaria,posto,cartório,padaria,triagem,médico,hospital,setor) | IR
+passar,passo,passa,passei,passou,passaram,passamos (no,na,em,nesse,nessa _,minha,meu,primeira,última prova,teste,exame,concurso,vestibular,entrevista) / passar,passei,passou (de ano) | PASSAR&CONSEGUIR
+(ônibus,trem,metrô _,já,não,ainda,só,sempre) passa,passou,passar,passando / passa,passou,passar (o,um,esse,algum ônibus,trem,metrô) | PASSAR&CARRO
+passar,passo,passa,passe,passei,passou (o,meu,seu,esse,este,_ cartão) | PAGAR
+passa,passe,passem (o,a,esse,este,essa,esta,_ sal,açúcar,água,pão,copo,prato,garfo,faca,guardanapo,caneta,papel,documento,telefone,celular,número,endereço,cpf,email,contato,controle) / (me) passa,passe | 2S_DAR_1S
+(deixe,deixa,deixem me,eu) passar / (posso,podemos) passar | PASSAR&PESSOA
+com,dá licença | LICENÇA&PERMISSÃO
+(dor,febre,tosse,enjoo,tontura,crise _,já,ainda) passou,passa,passar | ACABAR&TERMINAR
 andar,ando,anda,andando de bicicleta,bike | ANDAR&BICICLETA
 andar,ando,anda,andando de,a cavalo | ANDAR&CAVALO
 jogar,joga,jogou,jogando futebol | FUTEBOL

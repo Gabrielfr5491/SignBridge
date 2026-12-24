@@ -11,7 +11,7 @@ import re
 from collections.abc import Callable, Container, Sequence
 from itertools import pairwise
 
-from candidates import CLEAR, FEATURES, LONGEST_PHRASE, SLOTS, TWICE, Option, grade, words_of
+from candidates import CLEAR, FEATURES, LONGEST_PHRASE, OF_WORD, SLOTS, TWICE, Option, grade, reaches, words_of
 from dataset import Row
 from rewording import BEING, DAYS, MONTHS
 from sentence_parts import is_condition, parts
@@ -42,8 +42,6 @@ HAVING = {
     "tenha", "tenham", "tiver", "tiverem", "tivesse", "há", "havia", "houve", "haverá", "haver", "haja", "houver", "existe",
     "existem", "existia", "existir", "possui", "possuem", "possuo", "possuir",
 }  # fmt: skip
-COMMANDS = {"e": ("AR",), "a": ("ER", "IR")}
-BEFORE_A_COMMAND = {"por", "favor", ",", "não", "então", "agora"}
 BETWEEN = {*CLITICS, "se", "mais"}  # between "não" and what it denies: "não vou mais voltar"
 SOMEWHERE = {
     "em", "no", "na", "nos", "nas", "num", "numa", "neste", "nesta", "nesse", "nessa", "naquele", "naquela", "aqui", "aí", "ali",
@@ -53,7 +51,6 @@ NEGATIVE_SIGN = re.compile(r"(NÃO|NUNCA|JAMAIS|NEM|SEM|NADA|NINGUÉM|NENHUM|NEN
 PROOFS = [(FEATURES.index(name), FEATURES.index(name + " seen")) for name in ("form", "lemma")]
 PHRASE = FEATURES.index("phrase")
 OF_USE = [FEATURES.index(name) for name in ("form", "lemma")]
-OF_WORD = [*OF_USE, FEATURES.index("same name"), FEATURES.index("same lemma")]
 SEEN = grade(0.02)
 
 
@@ -75,27 +72,9 @@ def without_invented_negations(words: Sequence[str], options: list[list[Option]]
     ]
 
 
-def without_invented_speaker(words: Sequence[str], options: list[list[Option]]) -> list[list[Option]]:
-    """People leave "eu" out, and the network puts EU back: "estou com fome" is EU FOME. But "respire fundo" is a command."""
-    is_command = _is_command([word.lower() for word in words], options)
-    return [[option for option in options[0] if not is_command or option.name != "EU"], *options[1:]]
-
-
-def _is_command(words: Sequence[str], options: list[list[Option]]) -> bool:
-    """Whether the first word is a verb that ends like a command: "respire" of RESPIRAR, "coma" of COMER."""
-    first = next((at for at, word in enumerate(words) if word not in BEFORE_A_COMMAND), len(words) - 1)
-    start, end = words[first][:-1].upper(), words[first][-1]
-    return any(option.name in {start + verb for verb in COMMANDS.get(end, ())} for option in options[first + 1])
-
-
 def _is_proven(option: Option) -> bool:
-    of_word = any(_reaches(option, [share], CLEAR) and _reaches(option, [seen], TWICE) for share, seen in PROOFS)
-    return of_word or _reaches(option, [PHRASE], CLEAR)
-
-
-def _reaches(option: Option, features: Sequence[int], least: float) -> bool:
-    """Compared as bytes, which is how the server has them."""
-    return round(max(option.features[i] for i in features) * 255) >= round(least * 255)
+    of_word = any(reaches(option, [share], CLEAR) and reaches(option, [seen], TWICE) for share, seen in PROOFS)
+    return of_word or reaches(option, [PHRASE], CLEAR)
 
 
 def fullest(words: Sequence[str], options: list[list[Option]]) -> list[list[Option]]:
@@ -111,7 +90,7 @@ def fullest(words: Sequence[str], options: list[list[Option]]) -> list[list[Opti
             for place in range(at + 1, verb + 2):
                 out[place] = [option for option in out[place] if option.name != LACKING]
         negative = [option for option in out[verb + 1] if option.name.startswith("NÃO_")]
-        if any(_reaches(option, OF_USE, SEEN) for option in negative) and not _is_state(plain, verb):
+        if any(reaches(option, OF_USE, SEEN) for option in negative) and not _is_state(plain, verb):
             out[at + 1] = [option for option in out[at + 1] if option.name != "NÃO"]
             out[verb + 1] = [option for option in out[verb + 1] if option in negative or words_of(option) > 1]
             _deny_nothing_else(plain, verb, out)
@@ -163,7 +142,7 @@ def directed(words: Sequence[str], at: int, signs: Sequence[Option | None]) -> l
     doer, receiver = people(words, at) if known else ("", "")
     if not doer or not receiver or doer == receiver:
         return []
-    return [option for option, end in known if end == receiver and _reaches(option, OF_USE, SEEN)]
+    return [option for option, end in known if end == receiver and reaches(option, OF_USE, SEEN)]
 
 
 def musts(words: Sequence[str], found: Sequence[Row]) -> list[frozenset[int]]:
@@ -216,7 +195,7 @@ def shoulds(words: Sequence[str], found: Sequence[Row], droppable: Container[str
 
 def _says(option: Option) -> bool:
     """Whether a sign says the word it is offered for, and not only a word near it."""
-    return _reaches(option, OF_WORD, CLEAR) or (_reaches(option, [PHRASE], CLEAR) and not option.apart & 1)
+    return reaches(option, OF_WORD, CLEAR) or (reaches(option, [PHRASE], CLEAR) and not option.apart & 1)
 
 
 def _of_other_words(words: Sequence[str], found: Sequence[Row], at: int) -> set[int]:

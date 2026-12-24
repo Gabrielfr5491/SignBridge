@@ -62,7 +62,7 @@ refeição / refeições / almoço / jantar | COMER
 repouso / repousar | DESCANSAR
 injeção | APLICAR&INJEÇÃO
 retire / retira / retirar | PEGAR&CAPTURAR
-mando / mandar / envio / enviar / mandei / enviei | 1S_ENVIAR_2S
+mando / mandar / envio / enviar / mandei / enviei | ENVIAR
 piso | CHÃO
 forma de pagamento / formas de pagamento | FORMA&PAGAMENTO
 gostaria / deseja / desejam / queria / queriam / procura | QUERER

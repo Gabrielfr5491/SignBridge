@@ -40,7 +40,7 @@ def fnv1a(text: str) -> int:
 @functools.lru_cache(200_000)
 def grams(word: str) -> tuple[int, ...]:
     """Pieces of 3 to 5 letters, so that a word never seen looks like its relatives."""
-    text = f"<{'0' if word[0].isdigit() else word}>"
+    text = f"<{word}>"
     pieces = [text[i : i + size] for size in (3, 4, 5) for i in range(len(text) - size + 1)][:GRAMS]
     return tuple(1 + fnv1a(piece) % (BUCKETS - 1) for piece in pieces) + (0,) * (GRAMS - len(pieces))
 
