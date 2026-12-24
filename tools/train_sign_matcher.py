@@ -41,7 +41,8 @@ FOLDS = 2
 LISTED = ("avatar", "signbank")  # one recording of each sign: they are the list
 COPIED = ("minds", "signedu", "world")  # everyone in the set repeats the same movement
 OPEN = ("synae", *COPIED)  # open sets of people signing Libras
-RECORDED = (*OPEN, "contributed")  # and what people recorded on the site
+IN_SENTENCES = "sentences"  # signs that cut_sentence_signs.py found in whole sentences
+RECORDED = (*OPEN, "contributed", IN_SENTENCES)  # and what people recorded on the site
 FOREIGN, WEBCAMS = "lsfb", ("bim", "usl", "swl")  # other sign languages
 SEVERAL_PEOPLE = ("MINDS", "INFORMANTE")
 SHARES = {"foreign": 0.3, "webcams": 0.2, "libras": 0.3}  # of a batch; the rest is the list against itself
@@ -67,10 +68,14 @@ def fold_of_person(person: str) -> int | None:
     return int(person[-2:].strip("_ ")) % FOLDS if person.startswith(SEVERAL_PEOPLE) else None
 
 
+def fold_of_sentence(text: str) -> int | None:
+    return zlib.crc32(text.encode()) % FOLDS if text else None
+
+
 def left_out(clips: SignClips, fold: int) -> np.ndarray:
-    """Every recording of half of the signs, and every one of half of the people."""
-    people = np.isin(clips.sources, RECORDED)
-    return people & np.array([fold in (fold_of_sign(s), fold_of_person(p)) for s, p in zip(clips.signs, clips.people)])
+    """Every recording of half of the signs, every one of half of the people and what was cut out of half of the sentences."""
+    folds = zip(map(fold_of_sign, clips.signs), map(fold_of_person, clips.people), map(fold_of_sentence, clips.texts))
+    return np.isin(clips.sources, RECORDED) & np.array([fold in own for own in folds])
 
 
 @dataclass
@@ -191,8 +196,8 @@ def train(clips: SignClips, steps: int, seed: int = 0, fold: int | None = None, 
     torch.manual_seed(seed)
     batches = Batches(clips, fold, alike or {}, np.random.default_rng(seed), batch)
     column = {name: i for i, name in enumerate(batches.names)}
-    name_of = [column.get(one_name(s) if source in LISTED + RECORDED else s, -1) for s, source in zip(clips.signs, clips.sources)]
-    names = torch.tensor(name_of)
+    names = torch.tensor([column.get(one_name(sign) if source in LISTED + RECORDED else sign, -1)
+                          for sign, source in zip(clips.signs, clips.sources)])
     avatar, foreign = torch.from_numpy(clips.sources == "avatar"), torch.from_numpy(clips.sources == FOREIGN)
     encoder = SignEncoder(**size)
     learned = nn.Parameter(torch.randn(len(column), encoder.leave.out_features) * 0.05)
@@ -313,24 +318,39 @@ def look(clips: SignClips, encoders: Sequence[nn.Module], neighbours: int = 20) 
     return {"same": same, "signs": {name: [names[j] for j in order[i]] for i, name in enumerate(names)}}
 
 
-def example_rows(clips: SignClips, encoders: Sequence[nn.Module]) -> tuple[list[str], np.ndarray, torch.Tensor, np.ndarray]:
-    """The list: names, and the name, direction and person of each example. One per person and movement of the list.
+@dataclass(frozen=True)
+class Examples:
+    """The list of signs. The avatar and the Signbank show each movement once. A person is one example of each sign that
+    they recorded, and another one if they also made it in sentences, where it is faster and comes from another sign."""
 
-    A sign without a text in ``sign_names.tsv``, such as a swear word, is never offered.
-    """
+    names: list[str]
+    sign: np.ndarray  # of each example, its place in ``names``
+    directions: torch.Tensor
+    person: np.ndarray  # empty for the avatar and the Signbank
+    in_sentences: np.ndarray
+
+    def people(self) -> Counter:
+        """How many were recorded making each sign."""
+        shown = set(zip(self.sign.tolist(), self.person.tolist(), strict=True))
+        return Counter(self.names[sign] for sign, person in shown if person)
+
+
+def examples_of(clips: SignClips, encoders: Sequence[nn.Module]) -> Examples:
+    """A sign without a text in ``sign_names.tsv``, such as a swear word, is never offered."""
     texts = names_of_signs()
     offered = [all(texts.get(one_name(sign), ("not written yet",))) for sign in clips.signs]
     index = np.flatnonzero(np.isin(clips.sources, LISTED + RECORDED) & offered)
     where = example_directions(encoders, clips, index)
     rows = defaultdict(list)
     for row, i in enumerate(index):
-        person = f"{i}" if clips.sources[i] in LISTED else clips.people[i]
-        rows[one_name(clips.signs[i]), person].append(row)
-    names = sorted({name for name, _ in rows})
+        who = (i, "") if clips.sources[i] in LISTED else (-1, clips.people[i])
+        rows[one_name(clips.signs[i]), *who, clips.sources[i] == IN_SENTENCES].append(row)
+    names = sorted({name for name, *_ in rows})
     column = {name: i for i, name in enumerate(names)}
-    examples = F.normalize(torch.stack([where[own].mean(0) for own in rows.values()]), dim=-1)
-    people = np.array(["" if person.isdigit() else person for _, person in rows])
-    return names, np.array([column[name] for name, _ in rows]), examples, people
+    signs, _, people, in_sentences = zip(*rows)
+    return Examples(names, np.array([column[sign] for sign in signs]),
+                    F.normalize(torch.stack([where[own].mean(0) for own in rows.values()]), dim=-1),
+                    np.array(people), np.array(in_sentences))
 
 
 def metadata_for(signs: Sequence[str], texts: dict[str, tuple[str, str]], version: str, people: dict[str, int] | None = None,
@@ -457,11 +477,10 @@ def main() -> None:
     if args.command == "look":
         args.output.write_text(json.dumps(look(clips, encoders), ensure_ascii=False), encoding="utf-8")
     else:
-        names, owner, examples, people = example_rows(clips, encoders)
-        recorded = Counter(names[sign] for sign in owner[people != ""])
-        metadata = metadata_for(names, names_of_signs(), args.version, recorded, **DEFAULTS)
-        write_onnx(matcher_of(encoders, owner, examples), metadata, args.output)
-        print(f"{len(names)} signs, {len(owner)} examples, {args.output.stat().st_size / 1e6:.1f} MB")
+        listed = examples_of(clips, encoders)
+        metadata = metadata_for(listed.names, names_of_signs(), args.version, listed.people(), **DEFAULTS)
+        write_onnx(matcher_of(encoders, listed.sign, listed.directions), metadata, args.output)
+        print(f"{len(listed.names)} signs, {len(listed.sign)} examples, {args.output.stat().st_size / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

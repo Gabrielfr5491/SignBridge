@@ -3,13 +3,18 @@
     # First only with conversations, then also with Libras signs put in a row, cut by the first network:
     python train_sign_splitter.py train first.pt signs_folder
     python sign_clips.py signs_folder first.pt minds.npz synae.npz signedu.npz signbank.npz --avatar signs.npz
-    python train_sign_splitter.py train splitter.pt signs_folder --start first.pt --libras avatar signbank synae minds signedu
+    python train_sign_splitter.py train second.pt signs_folder --start first.pt --libras avatar signbank synae minds signedu
+    # And then also with real sentences, in which the second one found the signs:
+    python cut_sentence_signs.py signs_folder second.pt ../models/libras-sequence.onnx world.npz
+    python train_sign_splitter.py train splitter.pt signs_folder --start second.pt --sentences \\
+        --libras avatar signbank synae minds signedu
     python train_sign_splitter.py test splitter.pt signs_folder
     python train_sign_splitter.py export splitter.pt ../models/libras-segments.onnx --version 2026.12.1
     python train_sign_splitter.py fixture ../tests/SignBridge.Tests/Fixtures
 
 signs_folder holds lsfb.npy and .json, from extract_foreign_signs.py. One conversation partner in ten is left out of
-the training for the test.
+the training for the test. With ``--sentences --fold 0`` (or 1), so are half of the people of the sentences and half of
+the sentences, and ``test --fold`` reads the ones that both are left out of.
 """
 
 from __future__ import annotations
@@ -18,27 +23,34 @@ import argparse
 import json
 import time
 from pathlib import Path
-from typing import Sequence
+from typing import Callable, Protocol, Sequence
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import nn
 
+from cut_sentence_signs import load
 from libras_sequence import FPS, transition
 from sign_clips import HALF_SPEED, SignClips, camera_view, restore_splitter
 from sign_matcher import DEGREES, HAND_POINTS, MOMENTS, SIDES, _lowered, _rotations
-from sign_splitter import INSIDE, MARGIN, SHORTEST, START, SignSplitter, SplitterFile, pieces, probabilities
+from sign_splitter import INSIDE, MARGIN, SHORTEST, START, SignSplitter, SplitterFile, cuts, pieces, probabilities
+from train_sign_matcher import fold_of_person, fold_of_sentence
 
 STREAM_FPS = 25  # of lsfb.npy
 WINDOW = 128  # frames of the camera in a training example
-LIBRAS_SHARE = 0.4
+ROW_SHARE, SENTENCE_SHARE = 0.4, 0.3  # of the training examples; the rest are conversations of LSFB
 ATTRIBUTION = (
     "Trained on LSFB-CONT, University of Namur, https://lsfb.info.unamur.be, CC BY-NC-SA 4.0; Libras Signbank, "
     "UFSC, CC BY-NC-SA 4.0; MINDS-Libras, doi:10.5281/zenodo.2667329, CC BY 4.0; Synae, doi:10.5281/zenodo.20724652, "
-    "CC BY 4.0; SignEdu-LIBRAS, doi:10.5281/zenodo.24954075, CC BY 4.0; and the VLibras avatar dictionary, LAViD-UFPB, "
-    "GPL-3.0. Non-commercial use only."
+    "CC BY 4.0; SignEdu-LIBRAS, doi:10.5281/zenodo.24954075, CC BY 4.0; LIBRAS-EQT-UECE, doi:10.5281/zenodo.21398895, "
+    "CC BY-NC 4.0; and the VLibras avatar dictionary, LAViD-UFPB, GPL-3.0. Non-commercial use only."
 )
+Example = tuple[np.ndarray, np.ndarray]  # frames, and for each one whether it is inside a sign and whether one starts there
+
+
+class Examples(Protocol):
+    def window(self, count: int, rng: np.random.Generator) -> Example: ...
 
 
 class Conversations:
@@ -57,8 +69,8 @@ class Conversations:
     def length(self, recording: int) -> int:
         return int((self.recordings[recording]["last"] - self.recordings[recording]["first"] + 1) / self.RATE)
 
-    def window(self, recording: int, start: float, count: int, speed: float = 1.0) -> tuple[np.ndarray, np.ndarray]:
-        """Frames, and for each one whether it is inside a sign and whether one starts there. 0.5 is half the speed."""
+    def window(self, recording: int, start: float, count: int, speed: float = 1.0) -> Example:
+        """0.5 is half the speed."""
         first, last = self.recordings[recording]["first"], self.recordings[recording]["last"]
         places = np.clip(((start + np.arange(count) * speed) * self.RATE).round().astype(int), 0, last - first)
         frames = np.asarray(self.frames[first + places[0] : first + places[-1] + 1], np.float32)[places - places[0]]
@@ -72,6 +84,21 @@ class Conversations:
         return frames, wanted
 
 
+def in_a_row(piece: Callable[[], Example], count: int, rng: np.random.Generator) -> Example:
+    """One after the other. Between two of them, the hands take up to five frames to get to the next one."""
+    skipped = rng.integers(12)
+    frames, wanted = [], []
+    while sum(map(len, frames)) < count + 12:
+        seen, answer = piece()
+        if frames:
+            between = int(rng.integers(0, 6))
+            frames.append(transition(frames[-1][-1], seen[0], between))
+            wanted.append(np.zeros((between, 2), np.float32))
+        frames.append(seen)
+        wanted.append(answer)
+    return np.concatenate(frames)[skipped : skipped + count], np.concatenate(wanted)[skipped : skipped + count]
+
+
 class LibrasRow:
     """Libras signs recorded one by one, put in a row as in a conversation. One piece each, whatever repeats inside."""
 
@@ -80,7 +107,7 @@ class LibrasRow:
         shares = np.array([2.0 if name in ("avatar", "signbank") else 1.0 for name in names])
         self.shares = shares / shares.sum()
 
-    def _sign(self, name: str, clips: SignClips, speed: float, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    def _sign(self, name: str, clips: SignClips, speed: float, rng: np.random.Generator) -> Example:
         clip = rng.integers(len(clips.signs))
         (low, high), (a, b) = clips.raised[clip], clips.itself[clip]
         before, after = rng.uniform(0, 3, 2)
@@ -94,19 +121,36 @@ class LibrasRow:
         wanted[inside.argmax(), 1] = 1
         return camera_view(frames) if name == "avatar" else frames, wanted
 
-    def window(self, count: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
+    def window(self, count: int, rng: np.random.Generator) -> Example:
         name, clips = self.sources[rng.choice(len(self.sources), p=self.shares)]
-        speed, skipped = np.exp(rng.uniform(np.log(0.6), np.log(1.5))), rng.integers(12)
-        frames, wanted = [], []
-        while sum(map(len, frames)) < count + 12:
-            sign, answer = self._sign(name, clips, speed, rng)
-            if frames:
-                between = int(rng.integers(0, 6))
-                frames.append(transition(frames[-1][-1], sign[0], between))
-                wanted.append(np.zeros((between, 2), np.float32))
-            frames.append(sign)
-            wanted.append(answer)
-        return np.concatenate(frames)[skipped : skipped + count], np.concatenate(wanted)[skipped : skipped + count]
+        speed = np.exp(rng.uniform(np.log(0.6), np.log(1.5)))
+        return in_a_row(lambda: self._sign(name, clips, speed, rng), count, rng)
+
+
+class LibrasSentences:
+    """Real sentences, from cut_sentence_signs.py: only the ones in which every sign was clearly seen."""
+
+    def __init__(self, folder: Path, fold: int | None = None) -> None:
+        self.known, self.left_out = [], []
+        for sentence in load(folder):
+            out = {fold_of_person(sentence.person) == fold, fold_of_sentence(sentence.text) == fold}
+            if sentence.complete and len(out) == 1:
+                (self.left_out if True in out else self.known).append(sentence)
+
+    def _sentence(self, speed: float, rng: np.random.Generator) -> Example:
+        sentence = self.known[rng.integers(len(self.known))]
+        places = np.arange(0, len(sentence.frames) - 0.5, speed)
+        frames = np.asarray(sentence.frames, np.float32)[places.round().astype(int)]
+        wanted = np.zeros((len(frames), 2), np.float32)
+        for _, (a, b) in sentence.signs:
+            inside = (places >= a - 0.5) & (places <= b + 0.5)
+            wanted[inside, 0] = 1
+            wanted[inside.argmax(), 1] = 1
+        return frames, wanted
+
+    def window(self, count: int, rng: np.random.Generator) -> Example:
+        speed = np.exp(rng.uniform(np.log(0.7), np.log(1.4)))
+        return in_a_row(lambda: self._sentence(speed, rng), count, rng)
 
 
 def disturb(points: torch.Tensor) -> torch.Tensor:
@@ -141,8 +185,9 @@ def disturb(points: torch.Tensor) -> torch.Tensor:
     return out
 
 
-def train(conversations: Conversations, row: LibrasRow | None, steps: int, start: SignSplitter | None = None,
+def train(conversations: Conversations, others: Sequence[tuple[Examples, float]], steps: int, start: SignSplitter | None = None,
           batch: int = 32, seed: int = 0, **size: int) -> SignSplitter:
+    """``others``: more examples, and the share of each batch that they are."""
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)
     known = [k for k, person in enumerate(conversations.people) if person not in conversations.left_out]
@@ -153,18 +198,16 @@ def train(conversations: Conversations, row: LibrasRow | None, steps: int, start
     optimizer = torch.optim.AdamW(splitter.parameters(), rate, weight_decay=0.02)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.1)
     started = time.time()
+
+    def conversation() -> Example:
+        k = known[rng.choice(len(known), p=shares)]
+        speed = np.exp(rng.uniform(np.log(0.35), np.log(1.1)))  # these conversations are fast
+        return conversations.window(k, rng.uniform(0, max(1, conversations.length(k) - WINDOW * speed)), WINDOW, speed)
+
+    limits = np.cumsum([share for _, share in others])
     for step in range(steps):
-        frames, wanted = [], []
-        for _ in range(batch):
-            if row and rng.random() < LIBRAS_SHARE:
-                example = row.window(WINDOW, rng)
-            else:
-                k = known[rng.choice(len(known), p=shares)]
-                speed = np.exp(rng.uniform(np.log(0.35), np.log(1.1)))  # these conversations are fast
-                example = conversations.window(
-                    k, rng.uniform(0, max(1, conversations.length(k) - WINDOW * speed)), WINDOW, speed)
-            frames.append(example[0])
-            wanted.append(example[1])
+        kinds = np.searchsorted(limits, rng.random(batch), side="right")
+        frames, wanted = zip(*(others[kind][0].window(WINDOW, rng) if kind < len(others) else conversation() for kind in kinds))
         points = disturb(torch.from_numpy(np.stack(frames)).view(batch, WINDOW, 54, 3))
         inside, starts = torch.from_numpy(np.stack(wanted)).unbind(2)
         beside = torch.maximum(F.pad(starts[:, 1:], (0, 1)), F.pad(starts[:, :-1], (1, 0)))
@@ -183,6 +226,12 @@ def train(conversations: Conversations, row: LibrasRow | None, steps: int, start
     return splitter.eval()
 
 
+def overlap(sign: tuple[float, float], piece: tuple[int, int]) -> float:
+    """Of the time that any of them takes, how much they share. The last frame belongs to the piece, not to the sign."""
+    (a, b), (c, d) = sign, piece
+    return (min(b, d + 1) - max(a, c)) / (max(b, d + 1) - min(a, c))
+
+
 def evaluate(splitter: SignSplitter, conversations: Conversations, longest: int = 1500) -> dict[str, float]:
     """People left out of the training: signs found, and starts within two frames of the annotated one."""
     signs = found = matched = starts = right_starts = 0
@@ -192,9 +241,9 @@ def evaluate(splitter: SignSplitter, conversations: Conversations, longest: int 
         wanted = [(a, b) for a, b in conversations.signs[k] if b < count]
         cut = pieces(probabilities(splitter, frames), start=0.35)
         signs, found, used = signs + len(wanted), found + len(cut), set()
-        for a, b in wanted:
-            overlap = [(min(b, d + 1) - max(a, c)) / (max(b, d + 1) - min(a, c)) for c, d in cut]
-            if overlap and max(overlap) >= 0.5 and (best := int(np.argmax(overlap))) not in used:
+        for sign in wanted:
+            shares = [overlap(sign, piece) for piece in cut]
+            if shares and max(shares) >= 0.5 and (best := int(np.argmax(shares))) not in used:
                 used.add(best)
         matched += len(used)
         firsts = np.array([c for c, _ in cut])
@@ -203,6 +252,16 @@ def evaluate(splitter: SignSplitter, conversations: Conversations, longest: int 
             right_starts += sum(np.abs(np.array(wanted)[:, 0] - c).min() <= 2 for c in firsts)
     return {"pieces per sign": found / signs, "signs matched": matched / signs, "pieces matched": matched / found,
             "starts found": starts / signs, "starts right": right_starts / found}
+
+
+def evaluate_sentences(splitter: SignSplitter, sentences: LibrasSentences) -> dict[str, float]:
+    """Sentences left out of the training, signed by people left out of it."""
+    signs = found = matched = 0
+    for sentence in sentences.left_out:
+        cut = cuts(splitter, np.asarray(sentence.frames, np.float32))
+        signs, found = signs + len(sentence.signs), found + len(cut)
+        matched += sum(any(overlap((a, b + 1), piece) >= 0.5 for piece in cut) for _, (a, b) in sentence.signs)
+    return {"pieces per sign": found / signs, "signs in one piece": matched / signs}
 
 
 def write_onnx(splitter: SignSplitter, version: str, path: Path) -> None:
@@ -244,9 +303,9 @@ def write_fixture(folder: Path) -> None:
         {"frames": frames.round(4).tolist(), "expected": answer.round(5).tolist()}), encoding="utf-8")
 
 
-def save(splitter: SignSplitter, path: Path) -> None:
+def save(splitter: SignSplitter, path: Path, fold: int | None = None) -> None:
     size = {"width": splitter.leave.in_features, "layers": len(splitter.across_time)}
-    torch.save({"state": splitter.state_dict(), "size": size}, path)
+    torch.save({"state": splitter.state_dict(), "size": size, "fold": -1 if fold is None else fold}, path)
 
 
 def main() -> None:
@@ -257,10 +316,13 @@ def main() -> None:
     command.add_argument("folder", type=Path)
     command.add_argument("--start", type=Path)
     command.add_argument("--libras", nargs="*", default=[])
+    command.add_argument("--sentences", action="store_true")
+    command.add_argument("--fold", type=int)
     command.add_argument("--steps", type=int, default=1200)
     command = commands.add_parser("test")
     command.add_argument("splitter", type=Path)
     command.add_argument("folder", type=Path)
+    command.add_argument("--fold", type=int)
     command = commands.add_parser("export")
     command.add_argument("splitter", type=Path)
     command.add_argument("output", type=Path)
@@ -269,12 +331,19 @@ def main() -> None:
     command.add_argument("folder", type=Path)
     args = parser.parse_args()
     if args.command == "train":
-        row = LibrasRow(args.folder, args.libras) if args.libras else None
+        torch.set_num_threads(1)
+        others = [(LibrasRow(args.folder, args.libras), ROW_SHARE)] if args.libras else []
+        if args.sentences:
+            others.append((LibrasSentences(args.folder, args.fold), SENTENCE_SHARE))
         start = restore_splitter(args.start) if args.start else None
-        save(train(Conversations(args.folder), row, args.steps, start), args.output)
+        save(train(Conversations(args.folder), others, args.steps, start), args.output, args.fold)
     elif args.command == "test":
-        for name, value in evaluate(restore_splitter(args.splitter), Conversations(args.folder)).items():
-            print(f"{name:16s} {value:.2f}")
+        splitter = restore_splitter(args.splitter)
+        tests = {"Conversations of LSFB": evaluate(splitter, Conversations(args.folder))}
+        if args.fold is not None:
+            tests["Sentences in Libras"] = evaluate_sentences(splitter, LibrasSentences(args.folder, args.fold))
+        for title, found in tests.items():
+            print(title, *(f"{name}: {value:.2f}" for name, value in found.items()), sep="\n  ")
     elif args.command == "export":
         write_onnx(restore_splitter(args.splitter), args.version, args.output)
     else:

@@ -10,10 +10,14 @@ import torch
 
 sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
 
+from cut_sentence_signs import Sentence, write
 from sign_clips import restore_splitter
 from sign_movements import movement, signs_folder, small_splitter
 from sign_splitter import cut, cuts, join, pieces
-from train_sign_splitter import WINDOW, Conversations, LibrasRow, save, train, write_fixture
+from train_sign_matcher import fold_of_person, fold_of_sentence
+from train_sign_splitter import (
+    WINDOW, Conversations, LibrasRow, LibrasSentences, evaluate_sentences, save, train, write_fixture,
+)
 
 torch.set_num_threads(1)  # faster for networks this small
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "SignBridge.Tests" / "Fixtures"
@@ -32,6 +36,24 @@ def folder(tmp_path_factory) -> Path:
         place += len(frames)
     np.save(folder / "lsfb.npy", np.concatenate(stored))
     (folder / "lsfb.json").write_text(json.dumps({"recordings": recordings}), encoding="utf-8")
+    return folder
+
+
+TEXTS = ("Quero pagar", "Faltou luz", "Quero falar", "A luz voltou")
+MARKS = (0, 1, 3, 7)  # no mark is halfway between two others, where the hands pass from one sentence to the next
+
+
+@pytest.fixture(scope="module")
+def sentences(folder) -> Path:
+    """Four people sign four sentences of three signs. The left elbow says who it is and which sentence."""
+    signed = []
+    for person in range(4):
+        for number, text in enumerate(TEXTS):
+            frames = np.concatenate([movement(k + number, person, 15) for k in range(3)])
+            frames[:, 6], frames[:, 7] = MARKS[person], MARKS[number]
+            signs = [(f"S{k}", (15 * k + 3, 15 * k + 11)) for k in range(3)]
+            signed.append(Sentence(text, f"INFORMANTE {person}", frames, signs, complete=(person, number) != (2, 1)))
+    write(signed, folder)
     return folder
 
 
@@ -81,8 +103,37 @@ def test_examples_say_where_each_sign_is(folder):
         assert wanted[:, 1].sum() >= 2 and (wanted[wanted[:, 1] == 1, 0] == 1).all()
 
 
-def test_trains_and_comes_back_from_the_file(folder, tmp_path):
-    splitter = train(Conversations(folder), LibrasRow(folder, ["avatar"]), 2, small_splitter(), batch=2)
+def test_real_sentences_say_where_one_sign_gives_way_to_the_next(sentences):
+    row, rng = LibrasSentences(sentences), np.random.default_rng(0)
+    assert len(row.known) == 15 and not row.left_out, "one of the sixteen has a sign that was not clearly seen"
+    for _ in range(5):
+        frames, wanted = row.window(WINDOW, rng)
+        assert frames.shape == (WINDOW, 162) and np.isfinite(frames).all()
+        starts = np.flatnonzero(wanted[:, 1])
+        assert len(starts) >= 4 and (wanted[starts, 0] == 1).all()
+        assert (np.diff(starts) >= 8).all(), "one start for each sign"
+
+
+def test_a_test_run_never_sees_the_people_or_the_sentences_left_out(sentences):
+    row, rng = LibrasSentences(sentences, fold=0), np.random.default_rng(0)
+    out = {number for number, text in enumerate(TEXTS) if fold_of_sentence(text) == 0}
+    assert 0 < len(out) < 4
+    seen = np.concatenate([row.window(WINDOW, rng)[0][:, 6:8] for _ in range(30)])
+    marked = {(person, number) for person in range(4) for number in range(4) if [MARKS[person], MARKS[number]] in seen.tolist()}
+    assert marked == {(person, number) for person in (1, 3) for number in range(4) if number not in out}
+    assert {fold_of_person(f"INFORMANTE {person}") for person in (1, 3)} == {1}
+    assert len(row.left_out) == 2 * len(out) - (1 in out)
+
+
+def test_counts_the_signs_of_a_sentence_that_come_out_as_one_piece(sentences, monkeypatch):
+    row = LibrasSentences(sentences, fold=0)
+    monkeypatch.setattr("train_sign_splitter.cuts", lambda splitter, frames: [(3, 11), (18, 26), (38, 44)])
+    assert evaluate_sentences(small_splitter(), row) == {"pieces per sign": 1, "signs in one piece": pytest.approx(2 / 3)}
+
+
+def test_trains_and_comes_back_from_the_file(sentences, tmp_path):
+    others = [(LibrasRow(sentences, ["avatar"]), 0.4), (LibrasSentences(sentences), 0.4)]
+    splitter = train(Conversations(sentences), others, 2, small_splitter(), batch=4)
     save(splitter, tmp_path / "splitter.pt")
     again = restore_splitter(tmp_path / "splitter.pt")
     assert cuts(again, movement(1)) == cuts(splitter, movement(1))

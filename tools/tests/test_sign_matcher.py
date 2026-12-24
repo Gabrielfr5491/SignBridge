@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -17,8 +18,9 @@ from sign_clips import SignClips, avatar_movements, libras_signs, pack
 from sign_matcher import AVATAR, MOMENTS, SignEncoder, SignMatcher, as_seen, embed, leading_hand_right, moments, vary
 from sign_movements import PEOPLE, load, movement, signs_folder, small_splitter
 from train_sign_matcher import (
-    LISTED, RECORDED, TEXTS, Batches, directions, example_directions, example_rows, fold_of_person, fold_of_sign, left_out,
-    look, metadata_for, names_of_signs, restore, save, sources_in, train, write_fixture,
+    LISTED, RECORDED, TEXTS, Batches, directions, example_directions, examples_of, fold_of_person,
+    fold_of_sentence, fold_of_sign, left_out, look, metadata_for, names_of_signs, restore, save, sources_in, train,
+    write_fixture,
 )
 
 torch.set_num_threads(1)  # faster for networks this small
@@ -142,13 +144,19 @@ def test_half_of_the_signs_and_half_of_the_people_are_left_out(clips):
     assert fold_of_person("SYNAE 1") is None  # one person made the whole set
 
 
+def test_what_was_cut_out_of_half_of_the_sentences_is_left_out_too(clips):
+    spoken = np.array([f"frase {i % 5}" if source == "minds" else "" for i, source in enumerate(clips.sources)])
+    out = left_out(replace(clips, texts=spoken), 0)
+    assert out[[fold_of_sentence(text) == 0 for text in spoken]].all()
+    assert (out & (spoken == "") == left_out(clips, 0) & (spoken == "")).all()
+
+
 def test_training_never_touches_the_part_left_out(clips):
     frames = {name: np.array(stream) for name, stream in clips.streams.items()}
     for i in np.flatnonzero(left_out(clips, 1)):
         first, last = clips.raised[i].astype(int)
         frames[clips.sources[i]][first : last + 1] = np.nan
-    damaged = SignClips(frames, clips.sources, clips.raised, clips.itself, clips.signs, clips.people)
-    encoder = train(damaged, 3, fold=1, batch=10, **SIZE)
+    encoder = train(replace(clips, streams=frames), 3, fold=1, batch=10, **SIZE)
     assert all(torch.isfinite(p).all() for p in encoder.parameters())
 
 
@@ -164,13 +172,14 @@ def test_a_batch_has_each_sign_once(clips):
 def test_learns_which_recordings_are_the_same_sign(clips, trained, tmp_path):
     save(trained, tmp_path / "run.pt", None)
     encoder = restore(tmp_path / "run.pt")
-    names, owner, examples, people = example_rows(clips, [encoder])
-    assert names == sorted(f"S{k}" for k in range(12))
-    assert len(owner) == 12 + 8 * (PEOPLE + 1) and (people == "").sum() == 12  # one of each person and of the avatar
-    alike = (examples @ examples.T).numpy()
+    listed = examples_of(clips, [encoder])
+    assert listed.names == sorted(f"S{k}" for k in range(12))
+    assert len(listed.sign) == 12 + 8 * (PEOPLE + 1)  # one of each person and of the avatar
+    assert (listed.person == "").sum() == 12
+    alike = (listed.directions @ listed.directions.T).numpy()
     np.fill_diagonal(alike, -1)
-    several = np.isin(owner, np.unique(owner[people != ""]))
-    assert (owner[alike.argmax(1)] == owner)[several].mean() > 0.8
+    several = np.isin(listed.sign, np.unique(listed.sign[listed.person != ""]))
+    assert (listed.sign[alike.argmax(1)] == listed.sign)[several].mean() > 0.8
 
     found = look(clips, [encoder])
     assert all(len({clips.signs[i] for i in same}) == 1 for same in found["same"])
@@ -183,7 +192,8 @@ def test_an_example_is_the_same_in_every_export_and_close_to_its_recording(clips
     example = example_directions(both, clips, index)
     torch.manual_seed(7)
     assert torch.equal(example, example_directions(both, clips, index))
-    assert example.reshape(len(index), 2, -1).norm(dim=2).numpy() == pytest.approx(0.5**0.5, abs=1e-5)  # networks count the same
+    of_each_network = example.reshape(len(index), 2, -1).norm(dim=2).numpy()
+    assert of_each_network == pytest.approx(0.5**0.5, abs=1e-5)  # they count the same
     closest = (example @ directions(both, clips, index).T).argmax(1).numpy()
     assert (clips.signs[closest] == clips.signs).mean() > 0.9
 
@@ -224,8 +234,8 @@ def test_people_of_the_site_are_examples_but_may_know_another_sign_for_the_word(
     people = [("SITE a", 1), ("SITE b", 1), ("SITE c", 7)]
     pack("contributed", ((movement(kind), "S1", person) for person, kind in people), small_splitter(), tmp_path)
     clips = SignClips.load(tmp_path, sources_in(tmp_path, LISTED + RECORDED))
-    names, owner, _, who = example_rows(clips, [trained])
-    assert {"SITE a", "SITE b", "SITE c"} <= set(who[owner == names.index("S1")])
+    listed = examples_of(clips, [trained])
+    assert {"SITE a", "SITE b", "SITE c"} <= set(listed.person[listed.sign == listed.names.index("S1")])
     same = [{clips.people[i] for i in group if clips.sources[i] == "contributed"} for group in look(clips, [trained])["same"]]
     assert {"SITE a", "SITE b"} in same
     assert not any("SITE c" in group and len(group) > 1 for group in same)
@@ -235,8 +245,18 @@ def test_a_sign_without_a_text_is_never_offered(tmp_path):
     names = names_of_signs()
     rude = next(sign for sign, texts in names.items() if texts == ("", ""))
     pack("avatar", [(movement(k), sign, AVATAR) for k, sign in enumerate((rude, "PIX", "BANCO"))], small_splitter(), tmp_path)
-    offered, *_ = example_rows(SignClips.load(tmp_path, ["avatar"]), encoders(1))
-    assert offered == ["BANCO", "PIX"]
+    assert examples_of(SignClips.load(tmp_path, ["avatar"]), encoders(1)).names == ["BANCO", "PIX"]
+
+
+def test_a_sign_made_in_sentences_is_another_example_of_the_same_person(tmp_path):
+    pack("avatar", [(movement(1), "BANCO", AVATAR)], small_splitter(), tmp_path)
+    pack("world", [(movement(1, 2), "BANCO", "INFORMANTE 3")], small_splitter(), tmp_path)
+    pack("sentences", [(movement(1, seed), "BANCO", person) for seed, person in enumerate(
+        ("INFORMANTE 3", "INFORMANTE 3", "INFORMANTE 4"))], small_splitter(), tmp_path)
+    listed = examples_of(SignClips.load(tmp_path, sources_in(tmp_path, LISTED + RECORDED)), encoders(1))
+    assert list(zip(listed.person, listed.in_sentences)) == [
+        ("", False), ("INFORMANTE 3", False), ("INFORMANTE 3", True), ("INFORMANTE 4", True)]
+    assert listed.people() == {"BANCO": 2}
 
 
 def test_metadata_refuses_a_sign_nobody_wrote():
@@ -282,7 +302,8 @@ def test_the_recording_page_asks_for_each_movement_the_camera_reads():
 
 def test_the_servers_fixture_is_what_this_program_writes(tmp_path):
     write_fixture(tmp_path)
-    ours, theirs = (json.loads((place / "tiny-libras-signs.json").read_text(encoding="utf-8")) for place in (tmp_path, FIXTURES))
+    ours, theirs = (json.loads((folder / "tiny-libras-signs.json").read_text(encoding="utf-8"))
+                    for folder in (tmp_path, FIXTURES))
     assert ours["columns"] == theirs["columns"] and ours["frames"] == theirs["frames"]
     for name, values in ours["expected"].items():
         assert values == pytest.approx(theirs["expected"][name], abs=1e-4)

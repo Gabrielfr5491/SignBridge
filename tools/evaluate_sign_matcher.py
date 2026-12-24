@@ -1,6 +1,6 @@
 """What a visitor of the site would get from sign_matcher.py, with signs and people the network never saw.
 
-    python evaluate_sign_matcher.py signs_folder splitter.pt gloss.csv --runs run/a-0.pt run/a-1.pt
+    python evaluate_sign_matcher.py signs_folder gloss.csv --runs run/a-0.pt run/a-1.pt --splitters run/cut-0.pt run/cut-1.pt
 
 Each run left half of the signs and half of the people out of its training (``train_sign_matcher.py train --fold``).
 Only recordings of a sign that was left out, by a person who was left out, are tested. They go through the same steps
@@ -8,12 +8,16 @@ as on the site: ``sign_splitter.py`` cuts the sign, the network compares it with
 said before and after help to choose (``LibrasSignContext`` and ``LibrasSignConversation`` on the server). The counts of
 which signs follow each other come from nine tenths of the sentences of gloss.csv; the places in a sentence, from the
 other tenth. Every sign weighs the same, however many recordings it has.
+
+The last table is of real sentences, made without stopping (``cut_sentence_signs.py``). Neither the network, nor the
+splitter (``train_sign_splitter.py train --sentences --fold``), nor the examples of the list come from the person who
+made the sentence, or from anyone else making that sentence.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
@@ -23,13 +27,16 @@ import numpy as np
 import torch
 
 from count_sign_pairs import SERVICE_SHARE, count, sentences, service_signs
+from cut_sentence_signs import Sentence
 from libras_vocabulary import one_name
 from sign_clips import SignClips, restore_splitter
 from sign_matcher import MOMENTS, embed, moments
 from sign_splitter import MOST_JOINED, SignSplitter, cut, cuts, join
 from train_sign_matcher import (
-    DEFAULTS, LISTED, OPEN, RECORDED, example_rows, fold_of_person, fold_of_sign, restore, sources_in,
+    DEFAULTS, LISTED, OPEN, RECORDED, Examples, examples_of, fold_of_person, fold_of_sentence, fold_of_sign, restore,
+    sources_in,
 )
+from train_sign_splitter import LibrasSentences, overlap
 
 CANDIDATES = 120  # of each place, as on the server
 UNSEEN = 0.3  # what a sign that never appears in the sentences counts as
@@ -96,46 +103,43 @@ def chances(similarity: Sequence[np.ndarray], context: Context, scale: float, kn
     return found
 
 
-@dataclass
-class Looks:
-    """What each recording looks like, given some of the examples of the list."""
+def closest(directions: np.ndarray, listed: Examples, use: np.ndarray) -> np.ndarray:
+    """Similarity of each direction with the closest example of every sign, given which examples are in the list."""
+    found = np.full((len(directions), len(listed.names)), -1.0, np.float32)
+    for row, similarity in zip(found, directions @ listed.directions.numpy()[use].T):
+        np.maximum.at(row, listed.sign[use], similarity)
+    return found
 
-    similarity: np.ndarray  # (recordings, signs)
-    trusted: np.ndarray  # the same shape: signs that may go into the message without asking
 
-    def of(self, i: int) -> tuple[np.ndarray, np.ndarray]:
-        return self.similarity[i], self.trusted[i]
+def trusted(listed: Examples, use: np.ndarray) -> np.ndarray:
+    """Signs that several people were recorded making. They may go into the message without asking."""
+    shown = {(sign, person) for sign, person in zip(listed.sign[use], listed.person[use]) if person}
+    return np.bincount([sign for sign, _ in shown], minlength=len(listed.names)) >= ENOUGH_PEOPLE
+
+
+Look = tuple[np.ndarray, np.ndarray]  # for every sign of the list: similarity, and whether it is trusted
 
 
 @dataclass
 class Takes:
-    """Recordings of signs and people the network did not see, compared with the examples of the list."""
+    """Recordings of signs and people the network did not see."""
 
-    names: list[str]  # the signs of the list
+    listed: Examples
     sign: np.ndarray  # of each recording, its place in the list
     person: np.ndarray
     source: np.ndarray
     directions: np.ndarray
-    of_example: np.ndarray  # similarity of each recording with each example
-    example_sign: np.ndarray
-    example_person: np.ndarray  # empty for the ones of the avatar and of the Signbank
     cut_badly: int  # recordings the splitter did not see as one sign
 
-    def looks(self, own: Callable[[int], np.ndarray]) -> Looks:
+    def look(self, i: int, own: np.ndarray) -> Look:
         """``own`` says which examples of the sign being tested are in the list. The ones of the same person never are."""
-        rows = np.full((len(self.sign), len(self.names)), -1.0, np.float32)
-        people = np.zeros(rows.shape, int)
-        for i, sign in enumerate(self.sign):
-            use = (self.example_person != self.person[i]) & ((self.example_sign != sign) | own(i))
-            np.maximum.at(rows[i], self.example_sign[use], self.of_example[i, use])
-            recorded = {pair for pair in zip(self.example_sign[use], self.example_person[use]) if pair[1]}
-            np.add.at(people[i], [shown for shown, _ in recorded], 1)
-        return Looks(rows, people >= ENOUGH_PEOPLE)
+        use = (self.listed.person != self.person[i]) & ((self.listed.sign != self.sign[i]) | own)
+        return closest(self.directions[i][None], self.listed, use)[0], trusted(self.listed, use)
 
     @cached_property
-    def new(self) -> Looks:
+    def new(self) -> list[Look]:
         """As for most of the list: nobody was recorded making the sign for us, there is only the avatar or the Signbank."""
-        return self.looks(lambda i: self.example_person == "")
+        return [self.look(i, self.listed.person == "") for i in range(len(self.sign))]
 
 
 def seen_as(encoders: Sequence[torch.nn.Module], signs: Sequence[np.ndarray]) -> np.ndarray:
@@ -145,34 +149,65 @@ def seen_as(encoders: Sequence[torch.nn.Module], signs: Sequence[np.ndarray]) ->
         return embed(encoders, points).numpy()
 
 
-def takes_of(clips: SignClips, encoders: Sequence[torch.nn.Module], fold: int, splitter: SignSplitter) -> Takes:
-    names, owner, examples, people = example_rows(clips, encoders)
-    examples, column = examples.numpy(), {name: k for k, name in enumerate(names)}
-    listed = {names[k] for k in owner[people == ""]}
+def cut_out(frames: np.ndarray, examples: np.ndarray, encoders: Sequence[torch.nn.Module], splitter: SignSplitter
+            ) -> tuple[list[tuple[int, int]], np.ndarray]:
+    """The signs in it as the site finds them, given the examples of its list: first and last frame, and direction."""
+    pieces = cuts(splitter, frames) if len(frames) >= 4 else []
+    spans = [(a, b) for a in range(len(pieces)) for b in range(a, min(len(pieces), a + MOST_JOINED))]
+    if not spans:
+        return [], np.zeros((0, 0), np.float32)
+    directions = seen_as(encoders, [cut(frames, pieces[a][0], pieces[b][1]) for a, b in spans])
+    alike = dict(zip(spans, (directions @ examples.T).max(1)))
+    signs = join(lambda a, b: alike[a, b], len(pieces))
+    return [(pieces[a][0], pieces[b][1]) for a, b in signs], directions[[spans.index(sign) for sign in signs]]
+
+
+def takes_of(clips: SignClips, listed: Examples, encoders: Sequence[torch.nn.Module], splitter: SignSplitter,
+             fold: int) -> Takes:
+    examples, column = listed.directions.numpy(), {name: k for k, name in enumerate(listed.names)}
+    shown = {listed.names[k] for k in listed.sign[listed.person == ""]}
     tested, found, bad = [], [], 0
     # Not the recordings of the site: the ones from the translator are of signs that it had already found.
     for i in np.flatnonzero(np.isin(clips.sources, OPEN)):
         name, person = one_name(clips.signs[i]), fold_of_person(clips.people[i])
-        if fold_of_sign(clips.signs[i]) != fold or person not in (None, fold) or name not in listed:
+        if fold_of_sign(clips.signs[i]) != fold or person not in (None, fold) or name not in shown:
             continue
-        frames = clips.frames(i)
-        pieces = cuts(splitter, frames)
-        spans = [(a, b) for a in range(len(pieces)) for b in range(a, min(len(pieces), a + MOST_JOINED))]
-        if not spans:
-            bad += 1
-            continue
-        directions = seen_as(encoders, [cut(frames, pieces[a][0], pieces[b][1]) for a, b in spans])
-        others = (people == "") | ((people != clips.people[i]) & (owner != column[name]))
-        likeness = dict(zip(spans, (directions @ examples[others].T).max(1)))
-        signs = join(lambda a, b: likeness[a, b], len(pieces))
+        others = (listed.person == "") | ((listed.person != clips.people[i]) & (listed.sign != column[name]))
+        signs, directions = cut_out(clips.frames(i), examples[others], encoders, splitter)
         if len(signs) != 1:
             bad += 1
             continue
         tested.append(i)
-        found.append(directions[spans.index(signs[0])])
-    directions = np.stack(found)
-    return Takes(names, np.array([column[one_name(clips.signs[i])] for i in tested]), clips.people[tested],
-                 clips.sources[tested], directions, directions @ examples.T, owner, people, bad)
+        found.append(directions[0])
+    return Takes(listed, np.array([column[one_name(clips.signs[i])] for i in tested]), clips.people[tested],
+                 clips.sources[tested], np.stack(found), bad)
+
+
+@dataclass
+class Spoken:
+    """What the site makes of a sentence made without stopping."""
+
+    signs: list[int]  # the ones of the list that are in it
+    piece: list[int | None]  # what was found in the place of each one, if anything
+    looks: list[Look]  # of everything that was found
+
+
+def spoken(sentence: Sentence, listed: Examples, use: np.ndarray, encoders: Sequence[torch.nn.Module],
+           splitter: SignSplitter) -> Spoken:
+    """``use``: which examples are in the list. The ones of the person who made the sentence never are."""
+    column, use = {name: k for k, name in enumerate(listed.names)}, use & (listed.person != sentence.person)
+    frames = np.asarray(sentence.frames, np.float32)
+    found, directions = cut_out(frames, listed.directions.numpy()[use], encoders, splitter)
+    known = [(column[one_name(sign)], span) for sign, span in sentence.signs if one_name(sign) in column]
+    several = trusted(listed, use)
+    return Spoken([sign for sign, _ in known], [piece_at(span, found) for _, span in known],
+                  [(row, several) for row in closest(directions, listed, use)] if found else [])
+
+
+def piece_at(sign: tuple[int, int], found: Sequence[tuple[int, int]]) -> int | None:
+    """What was found at the time of a sign: they share at least half of the time that any of them takes."""
+    shares = [overlap((sign[0], sign[1] + 1), piece) for piece in found]
+    return int(np.argmax(shares)) if shares and max(shares) >= 0.5 else None
 
 
 class Tally:
@@ -186,6 +221,11 @@ class Tally:
         best = int(chance.argmax())
         likely = float(chance[best] / chance.sum()) if trusted[best] else 0.0
         self.sure.append((right, likely, best == right))
+
+    def miss(self, right: int) -> None:
+        """Nothing was found where this sign was made."""
+        self.places[right].append(np.inf)
+        self.sure.append((right, 0.0, False))
 
     def __str__(self) -> str:
         among = [np.mean([np.mean(np.array(p) < n) for p in self.places.values()]) for n in OPTIONS]
@@ -210,16 +250,18 @@ def sample(takes: Takes, which: np.ndarray, rng: np.random.Generator) -> Iterabl
         yield from rng.permutation(own)[:MOST]
 
 
+def given(look: Look, usual: np.ndarray, scale: float) -> Look:
+    """How likely every sign is, up to a factor. ``usual``: log-probability of each one before looking."""
+    score = scale * look[0] + usual
+    return np.exp(score - score.max()), look[1]
+
+
 def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequence[Sequence[str]], scale: float) -> None:
-    names = groups[0].names
+    names = groups[0].listed.names
     context, column = Context(known, names), {name: k for k, name in enumerate(names)}
     alone, rare = context.after(None)[:-1], Context(known, names, frozenset()).after(None)[:-1] + np.log(1 - SERVICE_SHARE)
     print(f"{len(names)} signs. Recordings tested: {sum(len(t.sign) for t in groups)}; not seen as one sign: "
           f"{sum(t.cut_badly for t in groups)}")
-
-    def given(look: tuple[np.ndarray, np.ndarray], usual: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        score = scale * look[0] + usual
-        return np.exp(score - score.max()), look[1]
 
     heading("One sign alone, only the avatar or the Signbank as example")
     sources = np.unique(np.concatenate([takes.source for takes in groups]))
@@ -232,27 +274,27 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
                 usual, sign = alone.copy(), takes.sign[i]
                 if outside:
                     usual[sign] = rare[sign]
-                tally.add(*given(takes.new.of(i), usual), sign)
+                tally.add(*given(takes.new[i], usual, scale), sign)
         print(f"| {title} | {tally} |", flush=True)
 
     heading("One sign alone, with examples of other people too")
     for source in ("world", "minds", "signedu"):
-        for most in (1, 99):
+        for title, most, in_sentences in (("one other person", 1, False), ("everyone else", None, False),
+                                          ("everyone else, in sentences too", None, True)):
             tally, rng = Tally(), np.random.default_rng(1)
             for takes in groups:
-                def others(i: int) -> np.ndarray:
-                    own = np.flatnonzero((takes.example_sign == takes.sign[i]) & (takes.example_person != "")
-                                         & (takes.example_person != takes.person[i]))
-                    chosen = np.isin(np.arange(len(takes.example_sign)), rng.permutation(own)[:most])
-                    return (takes.example_person == "") | chosen
-                recorded = {sign for sign in np.unique(takes.sign)
-                            if len(set(takes.example_person[takes.example_sign == sign]) - {""}) > 1}
-                which = (takes.source == source) & np.isin(takes.sign, list(recorded))
-                looks = takes.looks(others)
+                listed = takes.listed
+                recorded = (listed.person != "") & (in_sentences | ~listed.in_sentences)
+                people = Counter(sign for sign, _ in set(zip(listed.sign[recorded & ~listed.in_sentences],
+                                                             listed.person[recorded & ~listed.in_sentences])))
+                which = (takes.source == source) & np.array([people[sign] > 1 for sign in takes.sign], bool)
                 for i in sample(takes, which, rng):
-                    tally.add(*given(looks.of(i), alone), takes.sign[i])
+                    own = np.flatnonzero(recorded & (listed.sign == takes.sign[i]) & (listed.person != takes.person[i]))
+                    use = listed.person == ""
+                    use[rng.permutation(own)[:most]] = True
+                    tally.add(*given(takes.look(i, use), alone, scale), takes.sign[i])
             if tally.sure:
-                print(f"| {source}, {'one other person' if most == 1 else 'everyone else'} | {tally} |", flush=True)
+                print(f"| {source}, {title} | {tally} |", flush=True)
 
     places = defaultdict(list)
     for sentence in new:
@@ -274,12 +316,12 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
             for i in sample(takes, np.array([bool(places.get(k)) for k in takes.sign]), rng):
                 own = places[takes.sign[i]]
                 before, after = own[rng.integers(len(own))]
-                look = after_teaching(takes, i, taught[title]) if title in taught else takes.new.of(i)
+                look = after_teaching(takes, i, taught[title]) if title in taught else takes.new[i]
                 if look is not None:
-                    tally.add(*given(look, value(before, after)), takes.sign[i])
+                    tally.add(*given(look, value(before, after), scale), takes.sign[i])
         print(f"| {title} | {tally} |", flush=True)
 
-    heading("Whole sentences, nobody says which sign it was")
+    heading("Sentences put together from single recordings, nobody says which sign it was")
     can = {}
     for number, takes in enumerate(groups):
         for sign in np.unique(takes.sign):
@@ -289,15 +331,38 @@ def report(groups: Sequence[Takes], known: Sequence[Sequence[str]], new: Sequenc
     for title, confirmed in (("at once", False), ("each sign confirmed before the next", True)):
         tally, rng = Tally(), np.random.default_rng(1)
         for row in chosen:
-            looks, trusted = zip(*(groups[can[s][0]].new.of(rng.choice(can[s][1])) for s in row))
+            looks, several = zip(*(groups[can[s][0]].new[rng.choice(can[s][1])] for s in row))
             for k, sign in enumerate(row):
                 if confirmed or k == 0:
                     found = chances(looks[: k + 1] if confirmed else looks, context, scale, dict(enumerate(row[:k])))
-                tally.add(found[k], trusted[k], sign)
+                tally.add(found[k], several[k], sign)
         print(f"| {title}, {len(chosen)} sentences | {tally} |", flush=True)
 
 
-def after_teaching(takes: Takes, i: int, same: bool, others: int = 12) -> tuple[np.ndarray, np.ndarray] | None:
+def report_spoken(plain: Sequence[Spoken], taught: Sequence[Spoken], context: Context, scale: float) -> None:
+    """``plain``: with examples made alone. ``taught``: also with what was cut out of other sentences of other people."""
+    usual = context.after(None)[:-1]
+    places = [piece is not None for said in taught for piece in said.piece]
+    print(f"\n{len(taught)} real sentences. Signs of the list in them: {len(places)}; found as one sign: {np.mean(places):.0%}")
+    heading("Real sentences, made without stopping")
+    for title, heard, together in (("each sign by itself, examples made alone", plain, False),
+                                   ("each sign by itself, examples from other sentences too", taught, False),
+                                   ("the same, and the signs around it help", taught, True)):
+        tally = Tally()
+        for said in heard:
+            if together and said.looks:
+                found = [(row, said.looks[0][1]) for row in chances([look for look, _ in said.looks], context, scale)]
+            else:
+                found = [given(look, usual, scale) for look in said.looks]
+            for sign, piece in zip(said.signs, said.piece):
+                if piece is None:
+                    tally.miss(sign)
+                else:
+                    tally.add(*found[piece], sign)
+        print(f"| {title} | {tally} |", flush=True)
+
+
+def after_teaching(takes: Takes, i: int, same: bool, others: int = 12) -> Look | None:
     """The person has already confirmed up to ``others`` other signs, and also this one if ``same``."""
     rng = np.random.default_rng(i)
     # Synae has a few recordings under two names, such as ACIMA and CIMA. They are not another sign.
@@ -310,18 +375,17 @@ def after_teaching(takes: Takes, i: int, same: bool, others: int = 12) -> tuple[
     taught = [rng.choice(np.flatnonzero(mine & another & (takes.sign == sign))) for sign in signs]
     if same:
         taught.append(rng.choice(again))
-    look, trusted = (row.copy() for row in takes.new.of(i))
+    look, known = (row.copy() for row in takes.new[i])
     for k in taught:
         alike = float(takes.directions[i] @ takes.directions[k]) + OWN_EXAMPLE
         look[takes.sign[k]] = max(look[takes.sign[k]], alike)
-        trusted[takes.sign[k]] = True
-    return look, trusted
+        known[takes.sign[k]] = True
+    return look, known
 
 
-def not_signs(clips: SignClips, encoders: Sequence[torch.nn.Module], splitter: SignSplitter) -> None:
+def not_signs(clips: SignClips, listed: Examples, encoders: Sequence[torch.nn.Module], splitter: SignSplitter) -> None:
     """How often something is offered: for a sign, and for hands that only go up and down."""
-    _, _, examples, people = example_rows(clips, encoders)
-    examples = examples.numpy()[people == ""]
+    examples = listed.directions.numpy()[listed.person == ""]
     kinds: dict[str, list[float]] = {"a sign": [], "hands up and down": []}
     for i in np.flatnonzero(np.isin(clips.sources, ("minds", "world", "synae", "signedu"))):
         frames, (a, b) = clips.frames(i), (clips.itself[i] - clips.raised[i][0]).astype(int)
@@ -336,27 +400,42 @@ def not_signs(clips: SignClips, encoders: Sequence[torch.nn.Module], splitter: S
         print(f"| {kind} | " + " | ".join(f"{np.mean(np.array(best) >= limit):.0%}" for limit in limits) + " |", flush=True)
 
 
+def by_fold(files: Sequence[Path], read: Callable[[Path], torch.nn.Module]) -> dict[int, list[torch.nn.Module]]:
+    folds = defaultdict(list)
+    for file in files:
+        folds[torch.load(file, weights_only=True)["fold"]].append(read(file))
+    if min(folds) < 0:
+        raise ValueError("What learned from everything cannot be tested.")
+    return dict(sorted(folds.items()))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("folder", type=Path)
-    parser.add_argument("splitter", type=Path)
     parser.add_argument("corpus", type=Path)
     parser.add_argument("--runs", type=Path, nargs="+", required=True)
+    parser.add_argument("--splitters", type=Path, nargs="+", required=True)
     parser.add_argument("--scale", type=float, default=DEFAULTS["scale"])
     args = parser.parse_args()
     clips = SignClips.load(args.folder, sources_in(args.folder, LISTED + RECORDED))
-    splitter = restore_splitter(args.splitter)
-    folds = defaultdict(list)
-    for run in args.runs:
-        folds[torch.load(run, weights_only=True)["fold"]].append(restore(run))
-    if min(folds) < 0:
-        raise ValueError("A run that learned from everything cannot be tested.")
-    groups = [takes_of(clips, encoders, fold, splitter) for fold, encoders in sorted(folds.items())]
-    found = sentences(args.corpus, frozenset(groups[0].names))
+    splitters = {fold: splitter for fold, [splitter] in by_fold(args.splitters, restore_splitter).items()}
+    groups, plain, taught = [], [], []
+    for fold, encoders in by_fold(args.runs, restore).items():
+        listed = examples_of(clips.only(np.array([fold_of_sentence(text) != fold for text in clips.texts])), encoders)
+        groups.append(takes_of(clips, listed, encoders, splitters[fold], fold))
+        for sentence in LibrasSentences(args.folder, fold).left_out:
+            plain.append(spoken(sentence, listed, ~listed.in_sentences, encoders, splitters[fold]))
+            taught.append(spoken(sentence, listed, listed.sign >= 0, encoders, splitters[fold]))
+    names = groups[0].listed.names
+    if any(takes.listed.names != names for takes in groups):
+        raise ValueError("Some signs are only known from the sentences of one half.")
+    found = sentences(args.corpus, frozenset(names))
     last = np.random.default_rng(0).random(len(found)) < 0.1
-    report(groups, [s for s, x in zip(found, last) if not x], [s for s, x in zip(found, last) if x], args.scale)
+    known = [s for s, x in zip(found, last) if not x]
+    report(groups, known, [s for s, x in zip(found, last) if x], args.scale)
+    report_spoken(plain, taught, Context(known, names), args.scale)
     print()
-    not_signs(clips, next(iter(folds.values())), splitter)
+    not_signs(clips, listed, encoders, splitters[fold])
 
 
 if __name__ == "__main__":
